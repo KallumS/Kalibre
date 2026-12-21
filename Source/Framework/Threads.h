@@ -17,11 +17,11 @@
     user-initiated, normal: default, low: utility, background); on Windows,
     the thread's priority (time-critical, highest, normal, lowest, idle); on
     Linux, nothing, as JUCE's (its threads are all the system's default).
-    Real-time threads (startRealtimeThread, 0199 layer 6), as JUCE starts them:
-    on the Mac a time-constraint policy (its computation 10 ms unless told);
-    on Linux the round-robin scheduler at the priority asked for (refused
-    without the right, as JUCE's is); on Windows time-critical, and the whole
-    program raised to real-time priority, as JUCE's does.
+    Real-time threads (startRealtimeThread, 0199 layer 6; written again for
+    Kalibre, 0201): on the Mac a time-constraint policy (each run 10 ms unless
+    told); on Linux the round-robin scheduler at the priority asked for
+    (refused without the right to it); on Windows time-critical, and the whole
+    program raised to real-time priority.
 
     Names as each system shows them (in a debugger, a crash report, Activity
     Monitor), and two better than JUCE's: on Linux a name is cut to the 15
@@ -78,7 +78,8 @@ public:
     enum class Priority { highest = 2, high = 1, normal = 0, low = -1, background = -2 };
     using ThreadID = void*;
 
-    // As JUCE's: a priority 0 to 10 (Linux's scheduler), times in milliseconds (the Mac's).
+    // What a real-time thread asks for: a priority 0 to 10 (Linux's scheduler), and
+    // times in milliseconds (the Mac's: how often it runs, how long each run takes).
     struct RealtimeOptions
     {
         RealtimeOptions withPriority (int p) const               { auto o = *this; o.priority = p < 0 ? 0 : (p > 10 ? 10 : p); return o; }

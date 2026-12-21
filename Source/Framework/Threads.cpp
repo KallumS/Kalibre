@@ -92,26 +92,40 @@ struct Start
 };
 
 #if defined (__APPLE__)
-// JUCE's tryToUpgradeCurrentThreadToRealtime, sum for sum.
-bool upgradeToRealtime (const Thread::RealtimeOptions& options)
+// Real time on the Mac, asked for on the thread itself: a time-constraint policy, in the
+// machine's ticks. It runs every period (none: whenever it's woken), each run taking the
+// processing time asked for (else the most it may take, else the period, else 10 ms), and
+// never more than the most (else that same time). A time the system finds too long is
+// tried once more at 50 ms.
+bool askForTimeConstraint (const Thread::RealtimeOptions& asked)
 {
-    const auto periodMs = options.getPeriodMs().value_or (0.0);
-    auto processingTimeMs = 10.0;
-    for (const auto& o : { options.getProcessingTimeMs(), options.getMaximumProcessingTimeMs(), options.getPeriodMs() })
-        if (o.has_value()) { processingTimeMs = *o; break; }
-    const auto maxProcessingTimeMs = options.getMaximumProcessingTimeMs().value_or (processingTimeMs);
-
+    const auto ticks = [] (double ms) { return (uint32_t) time::secondsToTicks (ms / 1'000.0); };
+    const double runMs = asked.getProcessingTimeMs().value_or (asked.getMaximumProcessingTimeMs().value_or (asked.getPeriodMs().value_or (10.0)));
     thread_time_constraint_policy_data_t policy;
-    policy.period = (uint32_t) time::secondsToTicks (periodMs / 1'000.0);
-    policy.computation = (uint32_t) time::secondsToTicks (processingTimeMs / 1'000.0);
-    policy.constraint = (uint32_t) time::secondsToTicks (maxProcessingTimeMs / 1'000.0);
+    policy.period = ticks (asked.getPeriodMs().value_or (0.0));
+    policy.computation = ticks (runMs);
+    policy.constraint = ticks (asked.getMaximumProcessingTimeMs().value_or (runMs));
     policy.preemptible = true;
-    const auto result = thread_policy_set (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY,
+    const auto answer = thread_policy_set (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY,
                                            (thread_policy_t) &policy, THREAD_TIME_CONSTRAINT_POLICY_COUNT);
-    if (result == KERN_SUCCESS) return true;
-    if (result == KERN_INVALID_ARGUMENT && options.getProcessingTimeMs() > 50.0)
-        return upgradeToRealtime (options.withProcessingTimeMs (50.0));
+    if (answer == KERN_SUCCESS) return true;
+    const auto processingMs = asked.getProcessingTimeMs();
+    if (answer == KERN_INVALID_ARGUMENT && processingMs.has_value() && *processingMs > 50.0)
+        return askForTimeConstraint (asked.withProcessingTimeMs (50.0));
     return false;
+}
+#elif ! defined (_WIN32)
+// Real time on Linux: the round-robin scheduler, its priority the asked one (0 to 10) put
+// on the system's range. Without the right to it, the thread isn't made.
+void askForRoundRobin (pthread_attr_t& attr, int asked)
+{
+    const int lowest = std::max (0, sched_get_priority_min (SCHED_RR));
+    const int highest = std::max (1, sched_get_priority_max (SCHED_RR));
+    sched_param param {};
+    param.sched_priority = lowest + (highest - lowest) * asked / 10;
+    pthread_attr_setinheritsched (&attr, PTHREAD_EXPLICIT_SCHED);
+    pthread_attr_setschedpolicy (&attr, SCHED_RR);
+    pthread_attr_setschedparam (&attr, &param);
 }
 #endif
 
@@ -199,22 +213,16 @@ bool Thread::startThreadInternal (Priority priority)
                                            [] (void* d) -> unsigned { runOnNewThread (d); return 0; },
                                            start, CREATE_SUSPENDED, &id);
     if (handle == nullptr) { delete start; return false; }
-    if (realtime)
+    // Real time on Windows: the whole program in the real-time class (Windows gives the
+    // high one where that isn't allowed) and the thread time-critical; refused, not started.
+    if (realtime) SetPriorityClass (GetCurrentProcess(), REALTIME_PRIORITY_CLASS);
+    const bool prioritySet = SetThreadPriority (handle, realtime ? THREAD_PRIORITY_TIME_CRITICAL : windowsPriorityFor (priority)) != 0;
+    if (realtime && ! prioritySet)
     {
-        // As JUCE's: the whole program at real-time priority (Windows gives high
-        // unless it may), the thread time-critical; refused, not started.
-        SetPriorityClass (GetCurrentProcess(), REALTIME_PRIORITY_CLASS);
-        if (! SetThreadPriority (handle, THREAD_PRIORITY_TIME_CRITICAL))
-        {
-            TerminateThread (handle, 0);
-            CloseHandle (handle);
-            delete start;
-            return false;
-        }
-    }
-    else
-    {
-        SetThreadPriority (handle, windowsPriorityFor (priority));
+        TerminateThread (handle, 0);   // never resumed: it hasn't run
+        CloseHandle (handle);
+        delete start;
+        return false;
     }
     s->handle = handle;
     threadId = (ThreadID) (uintptr_t) id;
@@ -234,18 +242,8 @@ bool Thread::startThreadInternal (Priority priority)
         upgraded = start->upgraded->get_future();
     }
    #else
-    (void) priority;   // as JUCE's on Linux: every thread the system's default, but a real-time one
-    if (realtime)
-    {
-        // JUCE's: the round-robin scheduler, 0 to 10 mapped onto the system's range.
-        const int low = std::max (0, sched_get_priority_min (SCHED_RR));
-        const int high = std::max (1, sched_get_priority_max (SCHED_RR));
-        sched_param param {};
-        param.sched_priority = low + ((high - low) * realtime->getPriority()) / 10;
-        pthread_attr_setinheritsched (&attr, PTHREAD_EXPLICIT_SCHED);
-        pthread_attr_setschedpolicy (&attr, SCHED_RR);
-        pthread_attr_setschedparam (&attr, &param);
-    }
+    (void) priority;   // on Linux every thread has the system's default, but a real-time one
+    if (realtime) askForRoundRobin (attr, realtime->getPriority());
    #endif
     pthread_t handle {};
     const int made = pthread_create (&handle, &attr, [] (void* d) -> void* { runOnNewThread (d); return nullptr; }, start);
@@ -275,7 +273,7 @@ void Thread::runOnNewThread (void* data)
    #if defined (__APPLE__)
     if (st->realtime)
     {
-        const bool ok = upgradeToRealtime (*st->realtime);
+        const bool ok = askForTimeConstraint (*st->realtime);
         st->upgraded->set_value (ok);
         if (! ok)
         {
@@ -316,7 +314,7 @@ void Thread::threadEntryPoint()
    #if defined (__linux__)
     catch (abi::__forced_unwind&) { throw; }   // stopped by force: glibc's unwinding must go on
    #endif
-    catch (...) {}   // as JUCE's: run() mustn't throw, and a throw ends the thread
+    catch (...) {}   // run() mustn't throw: a throw ends the thread
     currentThread = nullptr;
     threadId = nullptr;
     if (deleteOnThreadEnd) delete this;

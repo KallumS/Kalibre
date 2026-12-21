@@ -235,3 +235,8 @@ comparison above is its own measure of how on time they are.
   and timers. The timer queue's two shuffles are now one `settle` (the
   queue is always in order, so it moves only one way); every message, timer
   and lock test passes unchanged.
+- 21 December 2026 (0201): the real-time part of `Threads.cpp` written again
+  for Kalibre, not after JUCE's code: the Mac's time-constraint policy with
+  the same times, Linux's round-robin priority and Windows' real-time class
+  as before; the real-time, multi-core and helper workgroup tests pass
+  unchanged.
