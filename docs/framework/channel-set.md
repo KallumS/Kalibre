@@ -95,3 +95,7 @@ None: it's settled when a plug-in's layout is, not while sound plays.
   named layouts built from their beds and heights in one table, not after
   JUCE's code; the same answers (its tests and the hosting, LV2, LADSPA and
   plug-ins apart tests pass unchanged).
+- 21 December 2026 (0201): `ChannelSetCoreAudio.h` written again for
+  Kalibre, each tag's speakers in words as Apple's header lists them, not
+  after JUCE's code; the same answers (its tests and the Audio Unit tests
+  pass unchanged).

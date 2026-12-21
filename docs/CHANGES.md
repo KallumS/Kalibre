@@ -25,7 +25,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Done so far: the tool that builds LV2's descriptions into Kalibre; the
   owned list, envelope, gain, lock-free queue, base64 and resizing; the MIDI
   buffer, message, file and live collector (the tests' own copy of JUCE's
-  collector replaced by its answers, kept). Every test passes unchanged.
+  collector replaced by its answers, kept); the audio buffer, the crossover,
+  FFT and resampler, the parameters and the speaker layouts. Every test
+  passes unchanged.
 - An Ogg or Opus file's title, artist and other tags with accents or
   symbols read as written: "café", "♫ tune", not "cafÃ©" (JUCE read them a
   byte per letter, and Kalibre kept that until now so the two matched).
