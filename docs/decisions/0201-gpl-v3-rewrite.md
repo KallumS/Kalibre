@@ -143,3 +143,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 5: `Properties` written again.
   Step 5: `Streams` written again.
   Step 5: `Zip` written again.
+  Step 5: `Sockets` written again.

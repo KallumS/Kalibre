@@ -107,3 +107,6 @@ None yet.
   this Mac (0199, layer 6, piece 5); the MCP server and network MIDI moved
   onto it. Windows' and Linux's code checked by compiling with stand-in
   headers only; CI runs them.
+- 21 December 2026 (0201): `Sockets.cpp` written again for Kalibre, not after
+  JUCE's code; the same answers (its tests and the agents', OSC's and the
+  surfaces' pass unchanged).

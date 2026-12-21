@@ -1,30 +1,29 @@
 /*
-    kf's sockets - a connection to another program (TCP) and datagrams (UDP),
-    in place of JUCE's StreamingSocket and DatagramSocket (stage 6, decision
-    0199, layer 6, piece 5). docs/framework/sockets.md explains them.
+    kf's sockets - a connection to another program (TCP) and datagrams (UDP)
+    (stage 6, decision 0199, layer 6, piece 5; written again for Kalibre,
+    0201). docs/framework/sockets.md explains them.
 
     What Kalibre talks over: the MCP server agents reach it through (a
     listener on 127.0.0.1, each request a connection), the bridge that passes
     an agent's messages to it, OSC control surfaces (datagrams, Osc.h) and the
     network MIDI session off the Mac (datagrams on a pair of ports).
 
-    Made as JUCE's are, call for call, on each system: the same socket options
-    (receive and send room of at least 64 KB, TCP_NODELAY, SO_REUSEADDR on a
-    listener but Windows' and on every datagram socket), a connection made
-    without blocking and waited for, poll (select on Windows) for
-    waitUntilReady, a read that blocks or not as asked, a listener woken from
-    accept() by a connection to itself when it's closed, a lock that lets a
-    close wait for a read in progress. The answers are JUCE's: -1 for an
-    error or a closed socket, 0 for nothing yet, a read of a closed peer 0
-    (or -1 when asked to block for an amount). Unlike JUCE's, writing to a
+    On each system's own sockets: receive and send room of at least 64 KB,
+    TCP_NODELAY, SO_REUSEADDR on a listener (but Windows') and on every
+    datagram socket; a connection made without blocking and waited for; poll
+    (select on Windows) for waitUntilReady; a read that blocks or not as
+    asked; a listener woken from accept() by a connection to itself when
+    it's closed; a lock that lets a close wait for a read in progress. The
+    answers: -1 for an error or a closed socket, 0 for nothing yet, a read of
+    a closed peer 0 (or -1 when asked to block for an amount). Writing to a
     peer that has gone never raises SIGPIPE (which would end Kalibre): it
     answers -1.
 
-    Only IPv4 for listening and datagrams, as JUCE's; a connection goes to
-    whatever the host name gives (getaddrinfo), as JUCE's.
+    Only IPv4 for listening and datagrams; a connection goes to whatever the
+    host name gives (getaddrinfo).
 
-    Proved against JUCE's in Tests/App/TestOwnNetwork.cpp (each talking to
-    the other on this computer). No JUCE. Not for the audio thread.
+    Held to how JUCE's talked, in Tests/App/TestOwnNetwork.cpp (both kinds
+    talking on this computer). Not for the audio thread.
 */
 
 #pragma once
@@ -47,7 +46,7 @@ public:
     StreamingSocket (const StreamingSocket&) = delete;
     StreamingSocket& operator= (const StreamingSocket&) = delete;
 
-    // As JUCE's: only a socket that has one already (a connected one) can be bound.
+    // Only a socket that has one already (a connected one) can be bound.
     bool bindToPort (int port, const String& localAddress = {});
     int getBoundPort() const noexcept;                  // -1 if not bound
 
@@ -100,7 +99,7 @@ public:
     int read (void* destBuffer, int maxBytesToRead, bool blockUntilSpecifiedAmountHasArrived);
     int read (void* destBuffer, int maxBytesToRead, bool blockUntilSpecifiedAmountHasArrived,
               String& senderIPAddress, int& senderPortNumber);
-    // Sent to that host and port (its address looked up once and kept, as JUCE's).
+    // Sent to that host and port (its address looked up once and kept).
     int write (const String& remoteHostname, int remotePortNumber, const void* sourceBuffer, int numBytesToWrite);
 
     // Closed, waking a read or wait in progress.
