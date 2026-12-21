@@ -170,7 +170,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "0d3d701e4449b7c34aad3044f672577dfb8c3287",
+      "commit": "96ad96a4f511262d4787e35e030d8a9590b37482",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -256,8 +256,8 @@
     {
       "name": "Waveshape Drawer",
       "repo": "KallumS/Waveshape-Drawer",
-      "ref": "claude/waveshape-drawer-jsfx-vsa162",
-      "commit": "29533d6b30bb5b405d2ddf3ddc01b177895bdc2c",
+      "ref": "main",
+      "commit": "7a188ac6d1824bf7fc8abe3378de83a0cf746fce",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -285,8 +285,8 @@
     {
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
-      "ref": "ccr-3c3b2cc7-zvotkt",
-      "commit": "f498069c6a20a315ba011e9d367c4d9ea38cfaf0",
+      "ref": "main",
+      "commit": "55f75ebbe40abe2957517144e4df81d922cc4f80",
       "kind": "jsfx",
       "decision": "0156",
       "files": {

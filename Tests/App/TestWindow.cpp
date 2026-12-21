@@ -1041,8 +1041,8 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
 
 TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Licences... button finds every library's licence beside the program")
 {
-    // Kalibre is under the GPL v3 (0201): the program says so, and where its source is; and every library's
-    // licence goes with it (the AGPLv3 too, while Audio Drawer, Waveshape Drawer and Audio Gen are under it).
+    // Kalibre is under the GPL v3 (0201), as all the family's devices are: the program says so, and where its
+    // source is; and every library's licence goes with it. Nothing in it is under the AGPLv3 any more.
     const auto about = MainView::aboutText();
     CHECK (about.contains ("GNU General Public License, version 3"));
     CHECK (! about.contains ("Affero"));
@@ -1057,10 +1057,11 @@ TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Li
     const auto text = file.loadFileAsString();
     for (auto* name : { "FLAC", "libogg", "libvorbis", "libopus", "opusfile", "zlib", "VST 3 SDK", "CLAP", "minimp3", "shine",
                         "Signalsmith Stretch", "Ableton Link", "ysfx", "Dear ImGui", "Lua", "JSON for Modern C++", "Bravura",
-                        "GNU AFFERO GENERAL PUBLIC LICENSE", "GNU GENERAL PUBLIC LICENSE" })
+                        "GNU GENERAL PUBLIC LICENSE" })
         if (! text.contains (name)) { std::printf ("    missing: %s\n", name); CHECK (false); }
     CHECK (text.contains ("\nKalibre, the GNU General Public License, version 3\n"));
-    CHECK (! text.contains ("\nKalibre, the GNU Affero"));
+    CHECK (! text.contains ("GNU AFFERO GENERAL PUBLIC LICENSE"));   // the AGPLv3's own text (the GPL v3's names it, in its section 13)
+    CHECK (! text.contains ("GNU Affero General Public License, version 3"));
    #if ! KF_WINDOWS
     CHECK (text.contains ("lilv"));
    #endif

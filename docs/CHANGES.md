@@ -33,7 +33,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   newer serd leaves off the last blank line, which Kalibre puts back).
 - nlohmann/json kept (the musician's choice).
 - Kalibre is under the GNU General Public License, version 3, no longer the
-  AGPLv3 (0201): About Kalibre and Licences.txt say so. First the parts of
+  AGPLv3 (0201): About Kalibre and Licences.txt say so. So are all the
+  family's devices: Audio Drawer, Waveshape Drawer and Audio Gen moved from
+  the AGPLv3 to the GPL v3 in their own repositories and came in with it
+  (only their licence files changed; they play as before), and the seven
+  built into Kalibre's own code already had the GPL v3 in theirs. First the parts of
   Kalibre written after JUCE's code (about 70 files) were written again, a
   part at a time, each passing the same tests: the tool that builds LV2's descriptions into Kalibre; the
   owned list, envelope, gain, lock-free queue, base64 and resizing; the MIDI
