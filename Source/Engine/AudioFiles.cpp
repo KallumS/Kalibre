@@ -6,53 +6,54 @@
 namespace kal::audiofile
 {
 
-// Kalibre's own reader, chosen as JUCE's AudioFormatManager chooses; JUCE's
-// readers, the way back (KALIBRE_JUCE_AUDIO_FILES), are gone (0199 layer 7, piece 5c).
+// Kalibre's own reader for the file, whichever of its formats can read it (0199 layer 7,
+// piece 5c).
 std::unique_ptr<kf::audio::Reader> open (const kf::File& f)
 {
     return kf::audio::Reader::openAny (f);
 }
 
+// Into the buffer's channels from startSample, from the file's at readerStartSample;
+// what the file lacks is silence. Into one or two channels: its left, its right or both
+// as asked (neither is both), and if only one of them is read into the first, it's
+// copied into the second. Into more, the file's channels in order.
 bool read (kf::audio::Reader& r, kf::audio::Buffer<float>& buffer, int startSample, int numSamples,
            std::int64_t readerStartSample, bool useLeft, bool useRight)
 {
-    // AudioFormatReader::read (kf::audio::Buffer<float>*, ...), step for step.
     if (numSamples <= 0) return true;
-    const int targets = buffer.getNumChannels();
-
-    if (targets <= 2)
+    const int into = buffer.getNumChannels();
+    if (into > 2)
     {
-        float* dests[2] = { buffer.getWritePointer (0, startSample), targets > 1 ? buffer.getWritePointer (1, startSample) : nullptr };
-        float* chans[2] = {};
-
-        if (useLeft == useRight)
-        {
-            chans[0] = dests[0];
-            if (r.numChannels > 1) chans[1] = dests[1];
-        }
-        else if (useLeft || r.numChannels == 1)
-            chans[0] = dests[0];
-        else if (useRight)
-            chans[1] = dests[0];
-
-        if (! r.read (chans, 2, readerStartSample, numSamples, true)) return false;
-
-        if (targets > 1 && (chans[0] == nullptr || chans[1] == nullptr) && dests[0] != nullptr && dests[1] != nullptr)
-            std::memcpy (dests[1], dests[0], (size_t) numSamples * sizeof (float));
-        return true;
+        std::vector<float*> to ((size_t) into + 1, nullptr);   // ended by a null
+        for (int c = 0; c < into; ++c) to[(size_t) c] = buffer.getWritePointer (c, startSample);
+        return r.read (to.data(), into, readerStartSample, numSamples, true);
     }
 
-    std::vector<float*> chans ((size_t) targets + 1, nullptr);
-    for (int j = 0; j < targets; ++j)
-        chans[(size_t) j] = buffer.getWritePointer (j, startSample);
-    return r.read (chans.data(), targets, readerStartSample, numSamples, true);
+    float* const first = buffer.getWritePointer (0, startSample);
+    float* const second = into > 1 ? buffer.getWritePointer (1, startSample) : nullptr;
+    float* fromFile[2] = {};   // where the file's left and right go
+    if (useLeft == useRight)
+    {
+        fromFile[0] = first;
+        if (r.numChannels > 1) fromFile[1] = second;
+    }
+    else if (useLeft || r.numChannels == 1)
+        fromFile[0] = first;
+    else
+        fromFile[1] = first;
+
+    if (! r.read (fromFile, 2, readerStartSample, numSamples, true)) return false;
+    const bool onlyOne = fromFile[0] == nullptr || fromFile[1] == nullptr;
+    if (onlyOne && first != nullptr && second != nullptr)
+        std::memcpy (second, first, (size_t) numSamples * sizeof (float));
+    return true;
 }
 
 
 kf::String wildcardForAll()
 {
-    // As JUCE's: trimmed, the empty ones gone, "*." put before each, then
-    // the later of two alike (ignoring case) dropped, joined with ";".
+    // Every extension Kalibre reads: trimmed, the empty ones gone, "*." put before each,
+    // then the later of two alike (ignoring case) dropped, joined with ";".
     std::vector<kf::String> extensions;
     for (const auto& e : kf::audio::Reader::allExtensions())
         if (auto t = e.trim(); t.isNotEmpty())
@@ -84,7 +85,7 @@ std::unique_ptr<kf::audio::Writer> floatWav (const kf::File& f, double rate, int
 
 bool write (kf::audio::Writer& w, const kf::audio::Buffer<float>& source, int startSample, int numSamples)
 {
-    // writeFromAudioSampleBuffer: the source's own channels, from startSample.
+    // The source's own channels, from startSample.
     const int channels = source.getNumChannels();
     if (channels <= 0) return false;
     std::vector<const float*> chans ((size_t) channels);
@@ -108,9 +109,8 @@ bool convertToFloatWav (const kf::File& source, const kf::File& destination)
         auto w = floatWav (part, r->sampleRate, (int) r->numChannels);
         if (! w) { part.deleteFile(); return false; }
         auto writeBlock = [&w] (const kf::audio::Buffer<float>& b, int n) { return write (*w, b, 0, n); };
-        // AudioFormatWriter::writeFromAudioReader: blocks of up to 16384
-        // frames (less with many channels), whole numbers made floats as
-        // JUCE's reader makes them.
+        // Copied in blocks of up to 16384 frames (fewer with many channels),
+        // whole numbers made floats as the reader makes them.
         const int channels = (int) w->getNumChannels();
         const int block = kf::limit (1, 16384, (1 << 20) / kf::largest (1, channels));
         kf::audio::Buffer<float> buffer (channels, block);

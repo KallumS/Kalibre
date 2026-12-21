@@ -433,3 +433,7 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
   either held to. CI saves a machine's answers where they're apart from
   every set kept (`KALIBRE_DIFFERING_ANSWERS`, the `differing-answers-*`
   uploads), for them to be kept from its first Intel run.
+- 21 December 2026 (0201, step 10): the engine's way in (`AudioFiles.cpp`'s
+  `read`) written again from what it must do: a file's left, right or both
+  into one or two channels, one copied into the second, or every channel in
+  order. Its tests pass unchanged.
