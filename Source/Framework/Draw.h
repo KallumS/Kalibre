@@ -3,9 +3,9 @@
 // The arrangement, the piano roll and the meters draw through a Canvas: the
 // handful of calls they use (colours, rectangles plain and rounded, ellipses,
 // lines, paths, text in a box, clipping). A Canvas is played onto whatever
-// draws the pixels: JUCE's Graphics today (Source/App/DrawJuce.h), the graphics
-// card later (layer 3 on). A List keeps the calls, to be drawn again or by
-// another thread's drawer. No JUCE here (docs/framework/draw.md).
+// draws the pixels: the graphics card (kf::gpu), or each system's own drawing for
+// pictures. A List keeps the calls, to be drawn again or by another thread's drawer
+// (docs/framework/draw.md).
 
 #pragma once
 
@@ -24,7 +24,7 @@
 
 namespace kf::draw
 {
-// A colour as JUCE's Colour keeps it: 0xAARRGGBB, not premultiplied.
+// A colour, 0xAARRGGBB, not premultiplied.
 struct Colour
 {
     uint32_t argb = 0xff000000;
@@ -34,9 +34,8 @@ struct Colour
     constexpr uint8_t red() const { return (uint8_t) (argb >> 16); }
     constexpr uint8_t green() const { return (uint8_t) (argb >> 8); }
     constexpr uint8_t blue() const { return (uint8_t) argb; }
-    // Its alpha times this, as JUCE's Colour::withMultipliedAlpha sums and rounds it
-    // (the alpha byte times m, halves to even; 0199 layer 5: it had been m of the
-    // alpha as a fraction, a step apart from JUCE's at a few halves).
+    // Its alpha times this: the alpha byte times m, rounded, halves to even (0199 layer
+    // 5: it had been m of the alpha as a fraction, a step apart at a few halves).
     Colour withMultipliedAlpha (float m) const
     {
         const int byte = kf::limit (0, 0xff, kf::roundToInt (m * (float) alpha()));
@@ -44,8 +43,8 @@ struct Colour
     }
     bool operator== (const Colour&) const = default;
 
-    // JUCE's Colour's calls, by its names, with its answers to the bit (0199, layer 5).
-    // (Made with nothing, a Colour is opaque black, not JUCE's transparent black.)
+    // Made, read and changed; every answer to the bit as every Kalibre has made it
+    // (0199, layer 5; Draw.cpp). Made with nothing, a Colour is opaque black.
     static constexpr Colour fromRGB (uint8_t r, uint8_t g, uint8_t b) { return fromRGBA (r, g, b, 255); }
     static constexpr Colour fromRGBA (uint8_t r, uint8_t g, uint8_t b, uint8_t a)
     {
@@ -68,7 +67,7 @@ struct Colour
     constexpr bool isOpaque() const { return getAlpha() == 0xff; }
     constexpr Colour withAlpha (uint8_t a) const { return Colour ((argb & 0x00ffffffu) | ((uint32_t) a << 24)); }
     Colour withAlpha (float a) const;
-    // JUCE's premultiplied pixel, and its blends.
+    // Its pixel premultiplied by its alpha, and blends.
     uint32_t premultiplied() const;
     Colour interpolatedWith (Colour other, float proportionOfOther) const;
     Colour overlaidWith (Colour src) const;
@@ -91,14 +90,14 @@ struct Colour
 };
 
 // A point, and a rectangle, of whole numbers or of points (0199, layer 5: in
-// place of JUCE's Point and Rectangle). Each has JUCE's calls by JUCE's own
-// names and gives JUCE's answers to the bit (a whole-number rectangle's centre
-// rounded down, a scaled one grown to whole numbers, rounding halves to even),
-// so a view's layout code moves across unchanged. Point and Rect are of points;
+// place of the ones Kalibre's views were first laid out with). Their calls keep the
+// names that layout code uses, and their answers are the ones it always had, to the
+// bit (a whole-number rectangle's centre rounded down, a scaled one grown to whole
+// numbers, rounding halves to even). Point and Rect are of points;
 // IntPoint and IntRect of whole numbers.
 namespace geometry
 {
-// JUCE's floor and ceiling to an int, held to an int's range.
+// Floor and ceiling to an int, held to an int's range.
 inline int floorAsInt (int n) { return n; }
 inline int floorAsInt (float n) { return n > (float) std::numeric_limits<int>::min() ? (int) std::floor (n) : std::numeric_limits<int>::min(); }
 inline int floorAsInt (double n) { return n > (double) std::numeric_limits<int>::min() ? (int) std::floor (n) : std::numeric_limits<int>::min(); }
@@ -158,7 +157,7 @@ struct PointOf
     T getDistanceFrom (PointOf o) const { return geometry::hypot ((T) (x - o.x), (T) (y - o.y)); }
     constexpr T getDistanceSquaredFromOrigin() const { return x * x + y * y; }
     constexpr T getDistanceSquaredFrom (PointOf o) const { return (*this - o).getDistanceSquaredFromOrigin(); }
-    // Clockwise from straight up, as JUCE's.
+    // Clockwise from straight up.
     geometry::FloatOf<T> getAngleToPoint (PointOf o) const
     {
         using F = geometry::FloatOf<T>;
@@ -209,7 +208,7 @@ struct RectOf
     bool empty() const { return w <= T() || h <= T(); }
     bool overlaps (const RectOf& o) const { return x < o.right() && o.x < right() && y < o.bottom() && o.y < bottom(); }
 
-    // JUCE's Rectangle's, by its names.
+    // A rectangle's calls, by the names layout code uses.
     bool isEmpty() const { return w <= T() || h <= T(); }
     bool isFinite() const { return std::isfinite ((double) x) && std::isfinite ((double) y) && std::isfinite ((double) w) && std::isfinite ((double) h); }
     T getX() const { return x; }
@@ -269,7 +268,7 @@ struct RectOf
     RectOf& operator+= (PointOf<T> d) { x += d.x; y += d.y; return *this; }
     RectOf operator- (PointOf<T> d) const { return { (T) (x - d.x), (T) (y - d.y), w, h }; }
     RectOf& operator-= (PointOf<T> d) { x -= d.x; y -= d.y; return *this; }
-    // Scaled, then (a whole-number rectangle) grown out to whole numbers, as JUCE's.
+    // Scaled, then (a whole-number rectangle) grown out to whole numbers.
     template <typename F> RectOf operator* (F s) const { RectOf r (*this); r *= s; return r; }
     template <typename F> RectOf& operator*= (F s) { *this = RectOf<F> ((F) x * s, (F) y * s, (F) w * s, (F) h * s).template roundedTo<T>(); return *this; }
     template <typename F> RectOf operator/ (F s) const { RectOf r (*this); r /= s; return r; }
@@ -318,7 +317,7 @@ struct RectOf
         }
         return {};
     }
-    // Clips `other` to this; false (and `other` partly changed, as JUCE's) when they don't meet.
+    // Clips `other` to this; false (and `other` partly changed) when they don't meet.
     bool intersectRectangle (RectOf& o) const
     {
         const auto maxX = kf::largest (o.x, x);
@@ -362,7 +361,7 @@ struct RectOf
     }
     RectOf<float> toFloat() const { return { static_cast<float> (x), static_cast<float> (y), static_cast<float> (w), static_cast<float> (h) }; }
     RectOf<double> toDouble() const { return { static_cast<double> (x), static_cast<double> (y), static_cast<double> (w), static_cast<double> (h) }; }
-    // JUCE's toType: to whole numbers by the smallest that holds it.
+    // To whole numbers by the smallest that holds it.
     template <typename U> RectOf<U> toType() const { return roundedTo<U>(); }
     template <typename U> RectOf<U> roundedTo() const
     {
@@ -374,7 +373,7 @@ struct RectOf
 using Rect = RectOf<float>;
 using IntRect = RectOf<int>;
 
-// A line from one point to another: JUCE's Line's calls the views use, its answers to the bit.
+// A line from one point to another: the calls the views use.
 template <typename T>
 struct LineOf
 {
@@ -412,7 +411,7 @@ struct LineOf
 };
 using Line = LineOf<float>;
 
-// Where text sits in its box, as JUCE's Justification's flags.
+// Where text sits in its box: flags for each side and the middle, ORed together.
 enum Justify : int
 {
     left = 1, right = 2, centredX = 4,
@@ -424,10 +423,10 @@ enum Justify : int
 
 struct Font
 {
-    float height = 13.0f;   // its height in points (JUCE's FontOptions::withPointHeight)
+    float height = 13.0f;   // its height in points
     bool bold = false;
     bool italic = false;   // the CC lanes' marks (0197: a view moved needed it)
-    String face;           // a typeface by name ("Segoe UI"); empty: JUCE's default sans-serif (0199: ScaleView's on Windows)
+    String face;           // a typeface by name ("Segoe UI"); empty: the system's sans-serif (0199: ScaleView's on Windows)
     bool operator== (const Font&) const = default;
 };
 
@@ -442,8 +441,8 @@ struct LineLayout
     float height() const { return ascent + descent; }
 };
 
-// What lays text out: the app's drawing's own shaper (JUCE's today); without
-// one, each character 0.6 of the font's height wide, for tests without JUCE.
+// What lays text out: each system's own shaper, set by the app; without one, each
+// character 0.6 of the font's height wide, for the core's tests.
 class Measurer
 {
 public:
@@ -455,24 +454,23 @@ Measurer& measurer();
 // The system's own: Core Text on the Mac, DirectWrite on Windows, Pango on Linux (the app's).
 Measurer& systemMeasurer();
 
-// A font by JUCE's height (its ascent and descent together: JUCE's Font (15.0f) and
-// FontOptions (15.0f)) rather than its points: the points worked out from the
-// typeface's own ascent and descent, as JUCE's getHeightToPointsFactor does (0199 layer
-// 7, piece 6, step 8: a fixed 0.85 was the Mac's font's, a pixel out on Linux's and Windows').
+// A font by its height (its ascent and descent together, as the views have always
+// sized their words) rather than its points: the points worked out from the typeface's
+// own ascent and descent (0199 layer 7, piece 6, step 8: a fixed 0.85 was the Mac's
+// font's, a pixel out on Linux's and Windows').
 Font ofHeight (float height, Font f = {});
-// A line of text as JUCE's shaper takes it (its SanitisedString): a tab, a carriage
-// return or a line feed shaped as a no-break space, the return of a return and line
+// A line of text as the shaper is given it: a tab, a carriage return or a line feed
+// shaped as a no-break space, the return of a return and line
 // feed as a word joiner, one character for each, so every caret stays where it was
 // (0199 layer 7, piece 6, step 11: the Mac laid a tab out to its tab stops).
 String asShaped (const String&);
-// The other way: a font's height as JUCE's Font::getHeight gives it (its ascent and
-// descent together), and its ascent (getAscent), by the app's measurer.
+// The other way: a font's height (its ascent and descent together), and its ascent,
+// by the app's measurer.
 float heightOf (Font);
 float ascentOf (Font);
 
-// A line's width as JUCE's GlyphArrangement::getStringWidth gives it (its glyphs'
-// advances, spaces at its ends too), by the app's measurer; textWidthInt rounded up, as
-// getStringWidthInt (0199 layer 7, piece 6, step 8).
+// A line's width: its glyphs' advances, spaces at its ends too, by the app's measurer;
+// textWidthInt rounded up (0199 layer 7, piece 6, step 8).
 float textWidth (const String&, Font);
 int textWidthInt (const String&, Font);
 
@@ -487,14 +485,14 @@ struct Path
     bool empty() const { return pieces.empty(); }
     Rect bounds() const;
 
-    // JUCE's Path's calls for straight lines, by its names (0199, layer 5). Its
-    // curves aren't here: a view that draws one keeps JUCE's Path for now.
+    // Straight lines only (0199, layer 5); a view that draws curves makes a Shape
+    // and draws its lines() (Shape.h).
     void startNewSubPath (float x, float y) { moveTo (x, y); }
     void startNewSubPath (Point p) { moveTo (p.x, p.y); }
     void lineTo (Point p) { lineTo (p.x, p.y); }
     void closeSubPath() { close(); }
     void clear() { pieces.clear(); }
-    // Nothing but moves: no line to draw (JUCE's isEmpty).
+    // Nothing but moves: no line to draw.
     bool isEmpty() const
     {
         for (auto& piece : pieces)
@@ -507,7 +505,7 @@ struct Path
         moveTo (x1, y1); lineTo (x2, y2); lineTo (x3, y3); close();
     }
     void addTriangle (Point a, Point b, Point c) { addTriangle (a.x, a.y, b.x, b.y, c.x, c.y); }
-    // From the bottom left, up, across and down, as JUCE's.
+    // From the bottom left, up, across and down.
     void addRectangle (float x, float y, float w, float h)
     {
         auto x1 = x, y1 = y, x2 = x + w, y2 = y + h;
@@ -518,7 +516,7 @@ struct Path
     void addRectangle (Rect r) { addRectangle (r.x, r.y, r.w, r.h); }
 };
 
-// How a path's outline is drawn (JUCE's PathStrokeType, its default joints and ends).
+// How a path's outline is drawn: its thickness, mitred joints and flat ends unless asked.
 struct Stroke
 {
     enum class Joint { Mitered, Curved, Beveled };
@@ -527,16 +525,16 @@ struct Stroke
     Joint joint = Joint::Mitered;
     End end = End::Butt;
     constexpr Stroke() = default;
-    // As JUCE's PathStrokeType (thickness, joint, end) is made (0199, layer 5).
+    // Thickness, joint, end (0199, layer 5).
     constexpr Stroke (float t, Joint j = Joint::Mitered, End e = End::Butt) : thickness (t), joint (j), end (e) {}
     bool operator== (const Stroke&) const = default;
 };
 
 // A picture: pixels made once and drawn many times (a spectrogram, an icon, a
 // film's frame; 0197, layer 2). 0xAARRGGBB premultiplied, as kf::gpu::Pixels and
-// JUCE's ARGB images keep them, row by row from the top. Not changed once drawn:
+// kf::draw::Image keep them, row by row from the top. Not changed once drawn:
 // new pixels are a new picture. Each has its own number, by which a drawer
-// keeps its copy (on the card, or as JUCE's image).
+// keeps its copy (on the card, or as a system's image).
 struct Picture
 {
     int width = 0, height = 0;
@@ -549,9 +547,8 @@ struct Picture
 using PictureRef = std::shared_ptr<const Picture>;
 
 // What a view draws onto. Coordinates are the view's own, in points.
-// How words are fitted into a box (Canvas::drawFittedText), chosen as JUCE's
-// GlyphArrangement::addFittedText chooses (its createFittedText), the same on every
-// system: on one line if they fit; else squeezed onto one, no narrower than minScale;
+// How words are fitted into a box (Canvas::drawFittedText), chosen the same on every
+// system (Draw.cpp's fitText): on one line if they fit; else squeezed onto one, no narrower than minScale;
 // else over more lines at the box's width, the font smaller to fit their number (no
 // smaller than 8); only then squeezed, as little as lets them fit, the last line cut
 // with "..." if they still don't. `widths (height, scale, lines)` asks the system's own
@@ -584,10 +581,10 @@ public:
     virtual void drawLine (Point from, Point to, float thickness) = 0;
     virtual void fillPath (const Path&) = 0;
     virtual void strokePath (const Path&, Stroke) = 0;
-    // One line of text in a box (JUCE's drawText, with "..." when it doesn't fit).
+    // One line of text in a box, with "..." when it doesn't fit.
     virtual void drawText (const String&, Rect, int justify, bool ellipsis) = 0;
     // Text over at most maxLines lines, squeezed to fit, no narrower than
-    // minScale (0: JUCE's own 0.7) of its width (JUCE's drawFittedText).
+    // minScale (0: 0.7) of its width.
     virtual void drawFittedText (const String&, Rect, int justify, int maxLines, float minScale) = 0;
     // save() keeps the colour, the font and where drawing may go; restore()
     // brings back the last kept. clipTo narrows where drawing may go.
@@ -596,7 +593,7 @@ public:
     virtual void clipTo (Rect) = 0;
     // The text's width in the font, for laying out (the drawer's own measure).
     virtual float textWidth (const String&, Font) = 0;
-    // A picture stretched to fill `to` (JUCE's drawImage with stretchToFit), at
+    // A picture stretched to fill `to`, at
     // `opacity` (0 to 1): smoothed where it's made larger or smaller.
     virtual void drawPicture (const PictureRef&, Rect to, float opacity) = 0;
 };
@@ -680,10 +677,9 @@ private:
     }
 };
 
-// How a view is drawn in its parent beyond its place (JUCE's AffineTransform,
-// as Kalibre uses it: 0199 layer 7, piece 6): scaled the same both ways about
-// the parent's top left, then moved. A point p in its parent's place is at
-// p * scale + (x, y), as JUCE's AffineTransform::scale (s).translated (x, y).
+// How a view is drawn in its parent beyond its place (0199 layer 7, piece 6):
+// scaled the same both ways about the parent's top left, then moved. A point p in
+// its parent's place is at p * scale + (x, y).
 struct Transform
 {
     float scale = 1.0f, x = 0.0f, y = 0.0f;
@@ -697,7 +693,7 @@ struct Transform
     bool operator== (const Transform&) const = default;
 };
 
-// Every call passed on through a transform (as JUCE's Graphics::addTransform):
+// Every call passed on through a transform:
 // placed, and made larger or smaller, lines, corners and the font's height too.
 class Transformed : public Canvas
 {
@@ -720,8 +716,8 @@ public:
     void drawFittedText (const String& t, Rect r, int j, int l, float s) override { target.drawFittedText (t, k.apply (r), j, l, s); }
     void save() override { target.save(); }
     void restore() override { target.restore(); }
-    // JUCE's clipToRectangle through a transform that doesn't turn: the smallest
-    // whole rectangle around it (its Rectangle<int>::transformedBy), never shaded.
+    // A clip through a transform that doesn't turn: the smallest whole rectangle
+    // around it, never shaded.
     void clipTo (Rect r) override
     {
         const auto t = k.apply (r);

@@ -175,3 +175,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   and the buffer sizes in steps of their own).
   Step 8: `Shape` written again (a curve halved by a function calling itself, not a stack;
   the same lines, in the same order).
+  Step 8: `Draw.cpp`'s colours and `fitText` written again (the hue sectors a table, the
+  blend's step a function, the fitting in three stages), and `Draw.h`'s notes.
