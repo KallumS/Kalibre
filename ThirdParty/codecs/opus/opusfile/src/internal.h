@@ -29,7 +29,7 @@
 # endif
 
 # include <stdlib.h>
-# include "../include/opusfile.h"
+# include <opusfile.h>
 
 typedef struct OggOpusLink OggOpusLink;
 

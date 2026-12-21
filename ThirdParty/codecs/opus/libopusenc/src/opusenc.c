@@ -36,7 +36,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
-#include "../include/opusenc.h"
+#include "opusenc.h"
 #include "opus_header.h"
 #include "speex_resampler.h"
 #include "picture.h"

@@ -29,11 +29,11 @@
 #define OPUS_HEADER_H
 
 #include <stdlib.h>
-#include "../../opus/include/opus.h"
+#include <opus.h>
 
-#include "../../opus/include/opus_multistream.h"
+#include <opus_multistream.h>
 #ifdef OPUS_HAVE_OPUS_PROJECTION_H
-#include "../../opus/include/opus_projection.h"
+#include <opus_projection.h>
 #endif
 
 typedef struct OpusGenericEncoder OpusGenericEncoder;

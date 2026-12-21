@@ -30,9 +30,9 @@
 #endif
 
 #include <math.h>
-#include "../include/opus_types.h"
-#include "../include/opus_defines.h"
-#include "../celt/arch.h"
+#include "opus_types.h"
+#include "opus_defines.h"
+#include "arch.h"
 #include "mlp.h"
 
 #define fmadd(a, b, c) ((a)*(b)+(c))

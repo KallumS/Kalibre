@@ -31,10 +31,10 @@ POSSIBILITY OF SUCH DAMAGE.
 #ifdef FIXED_POINT
 #include "main_FIX.h"
 #else
-#include "float/main_FLP.h"
+#include "main_FLP.h"
 #endif
 #include "tuning_parameters.h"
-#include "../celt/cpu_support.h"
+#include "cpu_support.h"
 
 #ifdef ENABLE_DRED
 #include "dred_encoder.h"

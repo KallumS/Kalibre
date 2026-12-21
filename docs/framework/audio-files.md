@@ -269,16 +269,17 @@ libvorbis has two changes of Kalibre's own, marked in its files, so it plays
 and writes as Kalibre's copy always has: the same rounding on every system,
 and a seek's first-page case (`ThirdParty/codecs/vorbis/UPSTREAM.txt`). minimp3 (`codecs/KfMp3.c`, fetched by
 `cmake/App.cmake` at a fixed commit) is built into `KalibreCodecs` too,
-its names made "kf_" by `codecs/KfMp3.h`. libopus and opusfile
-(`codecs/KfOpus.c`, `KfOpusFile.c`) are JUCE's files, included in JUCE's
-order with JUCE's settings (`codecs/OpusSettings.h`, from
-`juce_opus_config.h`: the floating-point build, NEON on Apple silicon and
-64-bit Arm, SSE2 on 64-bit Intel), their names in `CodecNames.h` too;
-opusfile reads its pages with Kalibre's libogg. libopusenc 0.3, JUCE's
-Opus writer (`ThirdParty/codecs/opus/libopusenc`, copied from JUCE's on 20
-December), is built after opusfile in `KfOpusFile.c` with JUCE's settings
-(its resampler's names `libopusenc_`, its `ogg_page_checksum_set` and
-`shift_buffer` renamed), as `juce_audio_formats_opusfile.c` builds it.
+its names made "kf_" by `codecs/KfMp3.h`. libopus 1.6.1,
+opusfile and libopusenc 0.3, Opus's writer (`ThirdParty/codecs/opus`, their
+makers' own files since 21 December, `UPSTREAM.txt` in each), are built a
+file at a time as well, each opened by a small file `cmake/App.cmake` makes
+that reads `codecs/OpusSettings.h` first (the floating-point build, NEON on
+Apple silicon and 64-bit Arm, SSE2 on 64-bit Intel; libopus's processor
+files are built only for their processor) and gives what each library's
+own build gives it (the versions, and libopusenc's resampler's prefix
+`libopusenc_`); their names are in `CodecNames.h` too, and
+`tools/codec_names.py` reads their lists from `cmake/App.cmake`. opusfile
+reads its pages with Kalibre's libogg.
 Vorbis's encoder is among its 21 files (`vorbisenc.c`).
 
 The system's decoders: on the Mac, Core Audio (`AudioToolbox`, which

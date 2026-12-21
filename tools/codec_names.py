@@ -35,7 +35,31 @@ with tempfile.TemporaryDirectory() as tmp:
     open(os.path.join(tmp, 'ogg/config_types.h'), 'w').write(types)
     folders = ['-I' + codecs, '-I' + carried, '-I' + tmp] + ['-I' + os.path.join(carried, d) for d in
                ('flac/include', 'flac/src/libFLAC/include', 'ogg/include', 'vorbis/include')]
-    sources = [(os.path.join(codecs, f), []) for f in ('KfFlac.c', 'KfFlacEncoder.c', 'KfOgg.c', 'KfOpus.c', 'KfOpusFile.c')]
+    sources = [(os.path.join(codecs, f), []) for f in ('KfFlac.c', 'KfFlacEncoder.c', 'KfOgg.c')]
+    # libopus, opusfile and libopusenc, each file on its own, opened by the same small file
+    # cmake/App.cmake makes for it (its lists read from there, so the two stay in step).
+    cmake = open(os.path.join(root, 'cmake/App.cmake')).read()
+    def cmakeList(name):
+        return re.search(r'set\(' + name + r'\s+([^)]*)\)', cmake).group(1).split()
+    opus = os.path.join(carried, 'opus')
+    opusFolders = ['-I' + os.path.join(opus, d) for d in ('opus/include', 'opusfile/include', 'libopusenc/include')]
+    def made(name, text):
+        path = os.path.join(tmp, name.replace('/', '-'))
+        open(path, 'w').write('#include "OpusSettings.h"\n' + text)
+        return path
+    version = cmakeList('_kalibre_opus_version')[0]
+    neon, sse = cmakeList('_kalibre_opus_neon'), cmakeList('_kalibre_opus_sse')
+    for f in cmakeList('_kalibre_opus_files') + neon + sse:
+        guard = 'OPUS_ARM_PRESUME_NEON_INTR' if f in neon else 'OPUS_X86_PRESUME_SSE2' if f in sse else '1'
+        text = f'#define PACKAGE_VERSION "{version}"\n#if {guard}\n#include "{os.path.join(opus, "opus", f)}"\n#endif\n'
+        sources.append((made('opus-' + f, text), opusFolders + ['-I' + os.path.join(opus, 'opus', d) for d in ('', 'celt', 'silk', 'silk/float')]))
+    for f in cmakeList('_kalibre_opusfile_files'):
+        sources.append((made(f'opusfile-{f}.c', f'#include "{os.path.join(opus, "opusfile/src", f + ".c")}"\n'), opusFolders))
+    version = cmakeList('_kalibre_opusenc_version')[0]
+    for f in cmakeList('_kalibre_opusenc_files'):
+        text = (f'#define PACKAGE_NAME "libopusenc"\n#define PACKAGE_VERSION "{version}"\n#define RANDOM_PREFIX libopusenc\n'
+                f'#define OUTSIDE_SPEEX 1\n#include "{os.path.join(opus, "libopusenc/src", f + ".c")}"\n')
+        sources.append((made(f'opusenc-{f}.c', text), opusFolders))
     sources += [(os.path.join(carried, 'vorbis/lib', f + '.c'), ['-I' + os.path.join(carried, 'vorbis/lib'),
                  '-include', os.path.join(codecs, 'CodecSettings.h'), '-include', 'tgmath.h']) for f in VORBIS]
     for arch in ('arm64', 'x86_64'):

@@ -35,8 +35,8 @@
 #  include "custom_support.h"
 #endif
 
-#include "../include/opus_types.h"
-#include "../include/opus_defines.h"
+#include "opus_types.h"
+#include "opus_defines.h"
 
 #include <string.h>
 #include <stdlib.h>

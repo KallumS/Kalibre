@@ -28,8 +28,8 @@
 #ifndef PICTURE_H
 #define PICTURE_H
 
-#include "../../opus/include/opus.h"
-#include "../include/opusenc.h"
+#include <opus.h>
+#include "opusenc.h"
 
 typedef enum{
   PIC_FORMAT_JPEG,

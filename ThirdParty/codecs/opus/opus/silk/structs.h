@@ -31,8 +31,8 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "typedef.h"
 #include "SigProc_FIX.h"
 #include "define.h"
-#include "../celt/entenc.h"
-#include "../celt/entdec.h"
+#include "entenc.h"
+#include "entdec.h"
 
 #ifdef ENABLE_DEEP_PLC
 #include "lpcnet.h"

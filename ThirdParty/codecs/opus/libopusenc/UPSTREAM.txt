@@ -1,0 +1,8 @@
+Upstream: https://opus-codec.org (downloads.xiph.org/releases/opus/libopusenc-0.3.tar.gz)
+Version: 0.3
+
+The release's own files, unchanged: src/ (the library and its Speex
+resampler), include/opusenc.h and COPYING. Kalibre builds each file on its
+own (cmake/App.cmake), with its settings first
+(Source/Framework/codecs/OpusSettings.h), then what the release's own build
+gives it: its name and version, and the Speex resampler's prefix and setting.

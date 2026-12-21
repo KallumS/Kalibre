@@ -29,14 +29,14 @@
 #include "config.h"
 #endif
 
-#include "../celt/mathops.h"
-#include "../celt/os_support.h"
+#include "mathops.h"
+#include "os_support.h"
 #include "opus_private.h"
-#include "../include/opus_defines.h"
-#include "../include/opus_projection.h"
-#include "../include/opus_multistream.h"
+#include "opus_defines.h"
+#include "opus_projection.h"
+#include "opus_multistream.h"
 #include "mapping_matrix.h"
-#include "../celt/stack_alloc.h"
+#include "stack_alloc.h"
 
 struct OpusProjectionDecoder
 {

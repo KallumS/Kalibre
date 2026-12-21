@@ -29,10 +29,10 @@
 #include "config.h"
 #endif
 
-#include "../include/opus.h"
+#include "opus.h"
 #include "opus_private.h"
-#include "../celt/os_support.h"
-#include "../celt/stack_alloc.h"
+#include "os_support.h"
+#include "stack_alloc.h"
 
 
 int opus_repacketizer_get_size(void)

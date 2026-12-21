@@ -1,0 +1,12 @@
+Upstream: https://opus-codec.org (downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz)
+Version: 1.6.1
+
+Some of the release's own files, unchanged, in its own folders: the ones the
+floating-point build of the library uses, from src/, celt/ (with celt/arm/ and
+celt/x86/), silk/ (with silk/arm/ and silk/float/) and include/, and its
+COPYING. LICENSE_PLEASE_READ.txt, Xiph's note on the patents and their
+licences, isn't in the release's download and is kept as Kalibre had it.
+
+Kalibre builds each file on its own (cmake/App.cmake lists them), with its
+settings first (Source/Framework/codecs/OpusSettings.h) and the version the
+release's own build gives it. Nothing in the files is changed.

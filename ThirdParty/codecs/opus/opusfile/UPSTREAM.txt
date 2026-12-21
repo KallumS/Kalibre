@@ -1,0 +1,9 @@
+Upstream: https://github.com/xiph/opusfile (the files at commit
+6dfd29e7adb87f2e193575fc3fa88cbf1a0b27df)
+Version: 0.12, and 59 changes after it (0.12-59-g6dfd29e)
+
+The library's own files from that commit, unchanged: src/ (the five files
+Kalibre builds and the headers they read), include/opusfile.h and COPYING.
+Kalibre builds each file on its own (cmake/App.cmake), with its settings first
+(Source/Framework/codecs/OpusSettings.h). opusfile reads Ogg's pages with
+Kalibre's libogg (ThirdParty/codecs/ogg).

@@ -35,8 +35,8 @@ POSSIBILITY OF SUCH DAMAGE.
 #include "PLC.h"
 #include "control.h"
 #include "debug.h"
-#include "../celt/entenc.h"
-#include "../celt/entdec.h"
+#include "entenc.h"
+#include "entdec.h"
 
 #if defined(OPUS_X86_MAY_HAVE_SSE4_1)
 #include "x86/main_sse.h"

@@ -33,8 +33,8 @@
 #ifndef MAPPING_MATRIX_H
 #define MAPPING_MATRIX_H
 
-#include "../include/opus_types.h"
-#include "../include/opus_projection.h"
+#include "opus_types.h"
+#include "opus_projection.h"
 
 typedef struct MappingMatrix
 {
