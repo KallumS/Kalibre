@@ -97,3 +97,6 @@ graph directly.
 ## History
 
 - 14 December 2026: made (0199, layer 3), Kalibre's own graph's player.
+- 21 December 2026 (0201): the collector's placing written again for
+  Kalibre, from what it gives, not after JUCE's code; its 4,800 blocks the
+  same as before, to the sample.
