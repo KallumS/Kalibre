@@ -232,8 +232,11 @@ took it out of the app's start; tests and pictures make their own, so
 nothing showed it): the main window makes it now, and with it About
 Kalibre's crash, the ring on a question's main button and Apple's Audio
 Units' windows were mended. Next: a CI build with these, then the UAT of it
-(the prompt below). The session record's "Left, in order" says
-the rest.
+(the prompt below). After it, the musician's order (21 December): styling
+and animations together, on one panel first; per-note expression for CLAP
+and VST3; then declarative views, a panel at a time; staying in C++
+(`docs/research/OWN-FRAMEWORK.md`, "After JUCE"). The session record's
+"Left, in order" says the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).

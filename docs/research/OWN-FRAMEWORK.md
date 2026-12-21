@@ -314,6 +314,34 @@ the GNU GPL v3, as all the family's devices are, with JUCE thanked
 libraries' own licences checked: the MP3 encoder follows shine's LGPL code,
 Link is GPL, and so are the family's devices.)
 
+## After JUCE: what comes next (the musician's order, 21 December)
+
+One at a time, each finished before the next. Kalibre stays in C++: moving
+to another language was talked over and set aside.
+
+1. **The UAT finished** (Build 934 or later, row for row with 16
+   December's), and what the musician picks from it mended.
+2. **Styling and animations, together, on one panel first.** Styling: the
+   colours already come from one place (`Theme.h`, 0132); spacing, corners,
+   shadows and text sizes to come from there too. Animations: one shared
+   way to fade, slide and time things, on the frames a window can already
+   ask for (`framesWanted`). The musician sees the one panel before any
+   other is changed.
+3. **Per-note expression in CLAP and VST3**: each format's own way to bend
+   or shape one note of a chord, and modulating voices apart where a format
+   has it. First, what the hosts and the piano roll's MPE (`Core/Mpe`) do
+   today, checked properly: a quick search found neither format's own in
+   the hosts.
+4. **The declarative way of making views**: a view says what it shows, the
+   framework brings the screen up to date. On top of `kf::ui`, a panel at a
+   time (a settings window first, then the browser, the mixer, the device
+   panels), each drawn as it was before it's changed. The arrangement and
+   the piano roll are likely to stay drawn directly, for speed: to measure
+   and put to the musician when it comes to them.
+
+Each gets its decision record and its page here when it's begun; the aims
+above still hold (nothing lost, a window that answers within a frame).
+
 ## What it costs, and the risks
 
 - **Time**: stages 1 and 2 are where the musician gains most (no crashes
