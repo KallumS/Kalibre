@@ -1,6 +1,5 @@
 /*
-    kf::ui::MacWindow - see WindowMac.h. JUCE's NSViewComponentPeer's ways
-    kept: a flipped view; the wheel's sizes (precise deltas * 0.5 / 256, a
+    kf::ui::MacWindow - see WindowMac.h. A flipped view; the wheel's sizes (precise deltas * 0.5 / 256, a
     wheel's notches * 10 / 256); keys by their characters ignoring modifiers,
     letters in capitals; the system's typing first when a text box has the
     keys and no Command or Ctrl is held, the key itself to the views only if
@@ -55,7 +54,7 @@ int buttonsOf (NSUInteger pressed)
     return m;
 }
 
-// A key as Kalibre's codes have it, from the Mac's characters (JUCE's way).
+// A key as Kalibre's codes have it, from the Mac's characters (the key's own, ignoring modifiers).
 Key keyOf (NSEvent* ev)
 {
     NSString* plain = [ev charactersIgnoringModifiers];
@@ -93,7 +92,7 @@ Key keyOf (NSEvent* ev)
 }
 
 // The Mac's diagonal resizing pointer, which AppKit doesn't name before macOS 15:
-// HIServices' own picture, as JUCE's MouseCursor reads it; the arrow if it's not there.
+// HIServices' own picture for the corner; the arrow if it's not there.
 NSCursor* cornerCursor()
 {
     static NSCursor* made = []() -> NSCursor*
@@ -201,9 +200,9 @@ NSCursor* cursorFor (const Cursor& c)
 }
 @end
 
-// A view as the Mac's screen reader finds it: JUCE's AccessibilityElement's
-// answers (juce_Accessibility_mac.mm), from the view's own (its role, title,
-// description, help, value, actions), as Kalibre's JUCE carrier gives them.
+// A view as the Mac's screen reader finds it, from the view's own answers (its
+// role, title, description, help, value, actions), as VoiceOver has always heard
+// Kalibre's views.
 @interface KalibreOwnElement : NSAccessibilityElement
 {
 @public
@@ -219,7 +218,7 @@ using kf::ui::Role;
 bool checkable (const View& v) { return v.tickState() >= 0; }
 TextInput* textOf (const View& v) { return dynamic_cast<TextInput*> (const_cast<View*> (&v)); }
 
-// JUCE's AccessibilityRole for the view (the carrier's createAccessibilityHandler), then the Mac's.
+// The view's role, then the Mac's for it (a read-only text box is static text).
 NSAccessibilityRole roleOf (const View& v)
 {
     if (auto* t = textOf (v); t != nullptr && t->readOnly()) return NSAccessibilityStaticTextRole;
@@ -251,7 +250,8 @@ bool editableText (const View& v)
     return t != nullptr && ! t->readOnly() && v.role() == Role::textBox;
 }
 
-// JUCE's getAccessibilityValueFromInterfaces, in the carrier's order of interfaces.
+// Its value: a tick box's state, else a text box's words (stars if hidden); none for a
+// list or what can be chosen in one; else its spoken value, else its number's words.
 id valueOf (const View& v)
 {
     if (checkable (v))
@@ -362,7 +362,7 @@ bool ranged (const View& v)
 - (BOOL) accessibilityPerformDecrement { return [self step: -1]; }
 - (BOOL) isAccessibilityExpanded { return view != nullptr && view->expandedState() > 0; }
 
-// A text box's words (JUCE's text interface).
+// A text box's words.
 - (NSInteger) accessibilityNumberOfCharacters { auto* t = view != nullptr ? textOf (*view) : nullptr; return t != nullptr ? t->characterCount() : 0; }
 - (NSRange) accessibilitySelectedTextRange
 {
@@ -385,10 +385,9 @@ bool ranged (const View& v)
 - (NSString*) accessibilitySelectedText { return [self accessibilityStringForRange: [self accessibilitySelectedTextRange]]; }
 - (NSInteger) accessibilityInsertionPointLineNumber { return 0; }
 
-// A list's rows (JUCE's table interface): each row's element while it's on
-// screen, a stand-in "Offscreen Row" otherwise; those chosen; one column.
-// JUCE's rows find no list above them (a screen reader's tree is one list),
-// so each says it's row 0.
+// A list's rows: each row's element while it's on screen, a stand-in
+// "Offscreen Row" otherwise; those chosen; one column. A row finds no list above
+// it (a screen reader's tree is one list), so each says it's row 0.
 - (NSInteger) accessibilityRowCount { return view != nullptr ? std::max (0, view->listRowCount()) : 0; }
 - (NSInteger) accessibilityColumnCount { return view != nullptr && view->listRowCount() >= 0 ? 1 : 0; }
 - (NSArray*) accessibilityRows
@@ -481,7 +480,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 - (BOOL) isFlipped { return YES; }
 - (BOOL) acceptsFirstResponder { return YES; }
 
-// A screen reader's way in: every heard view, in JUCE's order.
+// A screen reader's way in: every heard view, in the window's order for them (heardInOrder).
 - (BOOL) isAccessibilityElement { return NO; }
 - (NSArray*) accessibilityChildren
 {
@@ -604,7 +603,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
     if (owner == nullptr) { [super keyDown: ev]; return; }
     auto& w = ownOf (self);
     const auto flags = [ev modifierFlags];
-    // Held, and told (JUCE's handleKeyEvent: updateKeysDown, then handleKeyUpOrDown).
+    // Noted as held, then told (the key's own call comes after).
     const auto held = keyOf (ev);
     kf::ui::noteKeyHeld (held.code(), true, keysOf (flags));
     w.keyState (true);
@@ -624,7 +623,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
     if (! ownOf (self).keyState (false)) [super keyUp: ev];
 }
 
-// A modifier pressed or let go: every key forgotten, and told, as JUCE's redirectModKeyChange.
+// A modifier pressed or let go: every key forgotten, and told.
 - (void) flagsChanged: (NSEvent*) ev
 {
     if (owner == nullptr) { [super flagsChanged: ev]; return; }
@@ -668,7 +667,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
     t->type (String ([s UTF8String]));
     const int length = (int) [s length];
     composing = NSMakeRange ((NSUInteger) start, (NSUInteger) length);
-    // JUCE's: what's composed typed in, chosen as the system asks, underlined.
+    // What's composed typed in, chosen as the system asks, underlined.
     t->chooseText ({ start + (int) chosen.location, start + (int) (chosen.location + chosen.length) });
     if (length > 0) t->underline ({ { start, start + length } });
     else { t->underline ({}); composing = NSMakeRange (0, 0); }
@@ -728,7 +727,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 - (void) doCommandBySelector: (SEL) selector { (void) selector; }   // the key goes to the views instead
 
-// Files dragged in from the Finder (JUCE's sendDragCallback): to the views that take them.
+// Files dragged in from the Finder: to the views that take them.
 - (std::vector<kf::String>) filesIn: (id<NSDraggingInfo>) sender
 {
     std::vector<kf::String> files;
@@ -741,7 +740,7 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 - (draw::Point) placeOf: (id<NSDraggingInfo>) sender
 {
     const NSPoint p = [self convertPoint: [sender draggingLocation] fromView: nil];
-    return { (float) std::lround (p.x), (float) std::lround (p.y) };   // JUCE's: whole points
+    return { (float) std::lround (p.x), (float) std::lround (p.y) };   // whole points
 }
 - (NSDragOperation) draggingUpdated: (id<NSDraggingInfo>) sender
 {
@@ -767,18 +766,18 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
 
 @end
 
-// Kalibre's own window: kept to the screen by the Mac's own rule, always, as JUCE's
-// constrainFrameRect asks it (then its constrainer, whose limits a window of ours
-// keeps itself). Where and when the Mac applies it differs by macOS: CI's older one
-// brings a title bar above the screen down and shrinks the window to fit; it did
-// JUCE's settings windows, so it must ours (0199). Not as 734b36c thought.
+// Kalibre's own window: kept to the screen by the Mac's own rule, always (its size
+// limits a window of ours keeps itself). Where and when the Mac applies it differs by
+// macOS: CI's older one brings a title bar above the screen down and shrinks the
+// window to fit, and the settings windows have always been so (0199). Not as 734b36c
+// thought.
 @interface KalibreOwnNSWindow : NSWindow
 @end
 
 @implementation KalibreOwnNSWindow
 @end
 
-// A pop-up (Options::popup): no frame, yet it takes the keys, as JUCE's temporary windows.
+// A pop-up (Options::popup): no frame, yet it takes the keys.
 @interface KalibreOwnPopupWindow : KalibreOwnNSWindow
 @end
 
@@ -832,7 +831,7 @@ MacWindow::MacWindow (View& content, Options o) : own (content), native (std::ma
     if (o.inFront) [native->window setLevel: NSFloatingWindowLevel];
     if (o.popup)
     {
-        // As JUCE's temporary windows: over the others, a shadow, not in the Window menu.
+        // A pop-up: over the others, a shadow, not in the Window menu.
         [native->window setLevel: NSPopUpMenuWindowLevel];
         [native->window setHasShadow: YES];
         [native->window setExcludedFromWindowsMenu: YES];
@@ -961,7 +960,7 @@ void MacWindow::movePointerTo (draw::Point p)
     CGWarpMouseCursorPosition (CGPointMake (p.x + o.x, p.y + o.y));
 }
 
-// JUCE's getTooltipBounds: beside the pointer, to its right and below unless
+// The tip: beside the pointer, to its right and below unless
 // past the screen's middle, kept on the screen. A window of its own that
 // ignores the mouse and the keys, with the Mac's shadow, over the others.
 void MacWindow::showTip (const String& words, draw::Point pointer)
@@ -1051,7 +1050,7 @@ void MacWindow::viewGone (View& v)
     NSAccessibilityPostNotification (e, NSAccessibilityUIElementDestroyedNotification);
 }
 
-// What changed, told to the screen reader as JUCE's notifyAccessibilityEvent tells it.
+// What changed, told to the screen reader as the Mac's notification for it.
 void MacWindow::heard (View& v, Heard what)
 {
     id element = (__bridge id) accessibilityElementFor (v);

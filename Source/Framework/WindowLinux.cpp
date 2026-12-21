@@ -1,6 +1,5 @@
 /*
-    kf::ui::LinuxWindow - see WindowLinux.h. JUCE's LinuxComponentPeer and
-    XWindowSystem (juce_XWindowSystem_linux.cpp) read for its rules: buttons
+    kf::ui::LinuxWindow - see WindowLinux.h. Buttons
     1 to 3 and 8, 9 (back, forward), 4 and 5 the wheel (50/256 a notch, up
     and down only), a press brings the window to the front; keys by their
     KeySym, the letters' codes in capitals, Ctrl as Command.
@@ -214,7 +213,7 @@ struct Connection
     }
 };
 
-// A key as Kalibre's codes have it, from its KeySym (JUCE's way on Linux).
+// A KeySym's character: Latin-1's own, or a Unicode KeySym's; else none.
 char32_t unicodeOf (KeySym s)
 {
     if ((s >= 0x20 && s <= 0x7e) || (s >= 0xa0 && s <= 0xff)) return (char32_t) s;
@@ -250,7 +249,7 @@ int buttonsOf (unsigned int state)
     return m;
 }
 
-// A modifier key's own flag (JUCE's updateKeyModifiersFromSym), or 0.
+// A modifier key's own flag, or 0.
 int modifierOf (XKeyEvent& ev)
 {
     switch (XLookupKeysym (&ev, 0))
@@ -264,8 +263,7 @@ int modifierOf (XKeyEvent& ev)
 
 Key keyOf (XKeyEvent& ev);
 
-// Held or let go: noted, and told unless it was a modifier (JUCE's handleKeyPressEvent
-// and handleKeyReleaseEvent).
+// Held or let go: noted, and told unless it was a modifier.
 bool noteHeld (XKeyEvent& ev, bool down)
 {
     const auto mods = keysOf (ev.state);   // as they were before this key
@@ -340,7 +338,7 @@ unsigned int fontCursorFor (Cursor::Kind k)
     return XC_left_ptr;
 }
 
-// A text/uri-list's files (file:// only), as JUCE's XDND reader took them.
+// A text/uri-list's files (file:// only).
 std::vector<String> filesOf (const std::string& list)
 {
     std::vector<String> out;
@@ -371,8 +369,8 @@ std::vector<String> filesOf (const std::string& list)
     return out;
 }
 
-// JUCE's scale for a screen: the desktop's own (GDK_SCALE, as GNOME's setting is
-// read), else its dots per inch over 96, rounded, as Chromium and JUCE do.
+// A screen's scale: the desktop's own (GDK_SCALE, as GNOME's setting is read), else
+// its dots per inch over 96, rounded, as Chromium does.
 float scaleOf (Display* d)
 {
     if (const char* g = std::getenv ("GDK_SCALE"); g != nullptr && std::atof (g) > 0) return (float) std::atof (g);
@@ -425,7 +423,7 @@ struct XClipboard : Clipboard
     {
         auto& c = Connection::get();
         if (c.clipWindow != 0) return c.display;
-        c.use();   // kept while the program runs, as JUCE's message window
+        c.use();   // kept while the program runs
         if (c.display == nullptr) return nullptr;
         c.clipWindow = XCreateSimpleWindow (c.display, DefaultRootWindow (c.display), 0, 0, 1, 1, 0, 0, 0);
         clipboard = XInternAtom (c.display, "CLIPBOARD", False);
@@ -471,7 +469,7 @@ struct XClipboard : Clipboard
     }
 
     // Asks the owner to put it in our window's property, and waits up to 200 ms
-    // (JUCE's 50 looks 4 ms apart).
+    // (50 looks, 4 ms apart).
     bool ask (Display* d, Atom selection, Atom format, String& out)
     {
         auto& c = Connection::get();
@@ -556,7 +554,7 @@ struct XClipboard : Clipboard
             {
                 const long can[] = { (long) c.utf8, (long) XA_STRING };   // format 32 is a long each
                 XChangeProperty (r.display, r.requestor, r.property, XA_ATOM, 32, PropModeReplace, (const unsigned char*) can, 2);
-                reply.property = r.property;   // the reply's target still TARGETS, as JUCE's
+                reply.property = r.property;   // the reply's target still TARGETS
             }
         }
         XSendEvent (r.display, r.requestor, False, NoEventMask, (XEvent*) &reply);
@@ -578,14 +576,14 @@ struct LinuxWindow::Native
     Display* d = nullptr;
     ::Window win = 0;
     bool mapped = false;   // on screen: the X server's MapNotify, a moment after asking
-    bool shown = false;    // asked to show (show, until hide): what isVisible says, as JUCE's
+    bool shown = false;    // asked to show (show, until hide): what isVisible says
     bool closable = true;
     bool popup = false;   // Options::popup: override-redirect, keys taken straight
     bool keysWhenMapped = false;   // a pop-up shown taking the keys, not on screen yet
     cairo_surface_t* back = nullptr;   // what's drawn, kept: the window copies from it
     cairo_surface_t* onScreen = nullptr;
     int width = 0, height = 0;   // pixels
-    float scale = 1;             // pixels a point (JUCE's: the desktop's own, else the screen's dpi over 96)
+    float scale = 1;             // pixels a point (the desktop's own, else the screen's dpi over 96)
     bool fullScreen = false;
     draw::Rect beforeFullScreen;
     draw::Rect dirty;
@@ -676,7 +674,7 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         a.bit_gravity = NorthWestGravity;
         a.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask
                      | EnterWindowMask | LeaveWindowMask | StructureNotifyMask | FocusChangeMask;
-        // A pop-up: the window manager leaves it be, no frame (JUCE's windowIsTemporary).
+        // A pop-up: the window manager leaves it be, no frame.
         a.override_redirect = o.popup ? True : False;
         native->popup = o.popup;
         native->win = XCreateWindow (d, RootWindow (d, screen), (int) std::lround (o.frame.x * sc), (int) std::lround (o.frame.y * sc), (unsigned) w, (unsigned) h, 0,
@@ -684,15 +682,14 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         XSetWMProtocols (d, native->win, &conn.wmDelete, 1);
         if (o.inFront)
         {
-            // Asked of the window manager before it's shown, as JUCE asks: _NET_WM_STATE_ABOVE.
+            // Asked of the window manager before it's shown: _NET_WM_STATE_ABOVE.
             const Atom above = XInternAtom (d, "_NET_WM_STATE_ABOVE", False);
             XChangeProperty (d, native->win, XInternAtom (d, "_NET_WM_STATE", False), XA_ATOM, 32, PropModeReplace, (const unsigned char*) &above, 1);
         }
         if (o.bare)
         {
-            // As JUCE's peer with no flags (setWindowType, then removeWindowDecorations):
-            // a combo's type where windows can be see-through (a compositing window manager
-            // and a 32-bit visual, as JUCE asks), else a normal one; not in the taskbar; no frame.
+            // No frame: a combo's type where windows can be see-through (a compositing
+            // window manager and a 32-bit visual), else a normal one; not in the taskbar.
             const std::string cm = "_NET_WM_CM_S" + std::to_string (screen);
             XVisualInfo want {};
             want.screen = screen;
@@ -727,7 +724,7 @@ LinuxWindow::LinuxWindow (View& content, Options o) : own (content), native (std
         }
         else if (o.smallest.x > 0 || o.smallest.y > 0)
         {
-            hints->flags |= PMinSize;   // JUCE's setResizeLimits
+            hints->flags |= PMinSize;   // the least it may be resized to
             hints->min_width = (int) std::lround (o.smallest.x * sc);
             hints->min_height = (int) std::lround (o.smallest.y * sc);
         }
@@ -784,7 +781,7 @@ LinuxWindow::~LinuxWindow()
 float LinuxWindow::scale() const { return native->scale; }
 bool LinuxWindow::hasInputMethod() const { return native->ic != nullptr; }
 
-// Full screen as JUCE's: the window manager told (_NET_WM_STATE_FULLSCREEN) and
+// Full screen: the window manager told (_NET_WM_STATE_FULLSCREEN) and
 // the window set to the screen's size itself; back to where it was after.
 void LinuxWindow::setFullScreen (bool on)
 {
@@ -827,14 +824,14 @@ void LinuxWindow::show (bool takeKeys)
     XMapRaised (native->d, native->win);
     if (takeKeys && native->popup)
     {
-        // No window manager to ask: the keys taken straight, as JUCE's for its temporary
-        // windows, once it's on screen (before, the server would refuse).
+        // No window manager to ask: the keys taken straight, once it's on screen
+        // (before, the server would refuse).
         if (native->mapped) focusPopup (native->d, native->win);
         else native->keysWhenMapped = true;
     }
     else if (takeKeys)
     {
-        // Asked of the window manager, as JUCE's toFront: _NET_ACTIVE_WINDOW.
+        // Asked of the window manager: _NET_ACTIVE_WINDOW.
         XEvent e {};
         e.xclient.type = ClientMessage;
         e.xclient.window = native->win;
@@ -857,7 +854,7 @@ void LinuxWindow::hide()
     XFlush (native->d);
 }
 
-// Shown once asked, as JUCE's Component::isVisible and the Mac's and Windows' own
+// Shown once asked, as the Mac's and Windows' own windows say
 // (the window manager maps it a moment later: onScreen says when it has).
 bool LinuxWindow::isVisible() const { return native->shown; }
 
@@ -877,7 +874,7 @@ void LinuxWindow::setFrame (draw::Rect r)
     const int w = (int) std::max (1L, std::lround (r.w * sc)), h = (int) std::max (1L, std::lround (r.h * sc));
     XMoveResizeWindow (native->d, native->win, (int) std::lround (r.x * sc), (int) std::lround (r.y * sc), (unsigned) w, (unsigned) h);
     XFlush (native->d);
-    // Its new size at once, as JUCE's peer sets its component's bounds: the server's
+    // Its new size at once: the server's
     // ConfigureNotify comes later (and says so again, or what a window manager chose).
     if (w != native->width || h != native->height)
     {
@@ -1007,7 +1004,7 @@ void LinuxWindow::movePointerTo (draw::Point p)
     XFlush (native->d);
 }
 
-// JUCE's getTooltipBounds: beside the pointer, to its right and below unless
+// The tip: beside the pointer, to its right and below unless
 // past the screen's middle, kept on the screen. A window of its own the window
 // manager leaves alone (override-redirect), drawn by the look.
 void LinuxWindow::showTip (const String& words, draw::Point pointer)
@@ -1173,7 +1170,7 @@ void LinuxWindow::handle (const void* raw)
         case KeyRelease:
         {
             // A release the server repeats a held key with is followed at once by a press
-            // of the same key at the same time: not a release (JUCE's).
+            // of the same key at the same time: not a release.
             if (XPending (native->d))
             {
                 XEvent next;
@@ -1224,7 +1221,7 @@ void LinuxWindow::handle (const void* raw)
     }
 }
 
-// ---- files dragged in from other programs (XDND, as JUCE's XWindowSystem read it) ----
+// ---- files dragged in from other programs (XDND) ----
 
 void LinuxWindow::dragEntered (const void* raw)
 {
@@ -1252,7 +1249,7 @@ void LinuxWindow::dragEntered (const void* raw)
     g.hasFiles = std::find (types.begin(), types.end(), c.uriList) != types.end();
     if (g.hasFiles)
     {
-        // Asked for at once (JUCE asked on the first move), read when the source answers.
+        // Asked for at once, not on the first move; read when the source answers.
         g.asked = true;
         XConvertSelection (native->d, c.xdndSelection, c.uriList, c.dropped, native->win, CurrentTime);
         XFlush (native->d);

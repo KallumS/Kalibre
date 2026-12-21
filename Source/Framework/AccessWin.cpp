@@ -1,5 +1,5 @@
 // Windows' screen readers and a window of Kalibre's own: UI Automation's
-// providers, answering as JUCE's did (AccessWin.h says how).
+// providers (AccessWin.h says how they answer).
 
 #ifndef NOMINMAX
  #define NOMINMAX
@@ -86,7 +86,7 @@ struct Com : First, Rest...
     virtual void* also (REFIID) { return nullptr; }   // an interface the others inherit
 };
 
-// The control type JUCE gave each role (roleToControlTypeId).
+// Each role's control type.
 int controlTypeOf (const View& v)
 {
     switch (h::roleOf (v))
@@ -113,7 +113,7 @@ int controlTypeOf (const View& v)
     return UIA_CustomControlTypeId;
 }
 
-// The value JUCE's carrier gave a view (interfacesFor): none for a text box
+// A view's value: none for a text box
 // (it has words instead), a list or a row; else its spoken words, its number,
 // or a tick's "On" or "Off".
 enum class ValueKind { none, words, number, tick };
@@ -196,14 +196,14 @@ public:
 
     bool valid() const { return view != nullptr && access != nullptr; }
 
-    // JUCE's isVisibleWithinParent: a chosen row always; else inside its parent and the window.
+    // On screen: a chosen row always; else inside its parent and the window.
     bool seen() const
     {
         if (view->chosenState() >= 0) return true;
         if (! view->isVisible()) return false;
         for (auto* v = view; v->parent() != nullptr; v = v->parent())
         {
-            const auto b = v->boundsInParent(), p = v->parent()->localBounds();   // through its transform, as JUCE's getBoundsInParent
+            const auto b = v->boundsInParent(), p = v->parent()->localBounds();   // through its transform
             if (b.right() <= p.x || b.x >= p.right() || b.bottom() <= p.y || b.y >= p.bottom() || b.w <= 0 || b.h <= 0) return false;
         }
         const auto a = access->window().areaOf (*view);
@@ -233,7 +233,7 @@ public:
             case UIA_IsControlElementPropertyId: setBool (out, true); break;
             case UIA_IsDialogPropertyId: setBool (out, v.role() == Role::dialog); break;
             case UIA_IsEnabledPropertyId: setBool (out, v.isEnabled()); break;
-            case UIA_IsKeyboardFocusablePropertyId: setBool (out, true); break;   // every handler, as JUCE's
+            case UIA_IsKeyboardFocusablePropertyId: setBool (out, true); break;   // every view a screen reader hears
             case UIA_HasKeyboardFocusPropertyId: setBool (out, access->window().focused() == &v); break;
             case UIA_IsOffscreenPropertyId: setBool (out, ! seen()); break;
             case UIA_IsPasswordPropertyId: if (auto* t = h::textOf (v)) setBool (out, t->hidesText()); break;
@@ -436,7 +436,7 @@ HRESULT STDMETHODCALLTYPE WinElement::get_FragmentRoot (IRawElementProviderFragm
 
 namespace
 {
-// What changed, told to UI Automation (only while a screen reader listens, as JUCE).
+// What changed, told to UI Automation (only while a screen reader listens).
 void raise (IRawElementProviderSimple* p, EVENTID event)
 {
     if (UiaClientsAreListening()) UiaRaiseAutomationEvent (p, event);
@@ -480,7 +480,7 @@ struct ToggleP : Pattern<IToggleProvider>
     HRESULT STDMETHODCALLTYPE Toggle() override
     {
         if (! valid()) return (HRESULT) UIA_E_ELEMENTNOTAVAILABLE;
-        // JUCE's: its toggle, else its press.
+        // Its toggle, else its press.
         const bool done = (h::togglable (v()) && v().toggle()) || (h::pressable (v()) && v().activate());
         if (! done) return (HRESULT) UIA_E_NOTSUPPORTED;
         if (valid())
@@ -571,7 +571,7 @@ struct RangeValueP : Pattern<IRangeValueProvider>
     }
     HRESULT STDMETHODCALLTYPE get_Maximum (double* out) override { return with (out, [] (const View::Number& n) { return n.maximum; }); }
     HRESULT STDMETHODCALLTYPE get_Minimum (double* out) override { return with (out, [] (const View::Number& n) { return n.minimum; }); }
-    HRESULT STDMETHODCALLTYPE get_LargeChange (double* out) override { return get_SmallChange (out); }   // as JUCE's
+    HRESULT STDMETHODCALLTYPE get_LargeChange (double* out) override { return get_SmallChange (out); }   // a large step is a small one
     HRESULT STDMETHODCALLTYPE get_SmallChange (double* out) override { return with (out, [] (const View::Number& n) { return n.step; }); }
 };
 
@@ -588,7 +588,7 @@ struct SelectionItemP : Pattern<ISelectionItemProvider>
             if (valid()) raise (e, UIA_SelectionItem_ElementSelectedEventId);
             return S_OK;
         }
-        if (h::togglable (v())) v().toggle();   // JUCE's: its toggle, then its press
+        if (h::togglable (v())) v().toggle();   // its toggle, then its press
         if (valid() && h::pressable (v())) v().activate();
         return S_OK;
     }
@@ -619,7 +619,7 @@ struct SelectionItemP : Pattern<ISelectionItemProvider>
         if (out == nullptr) return E_INVALIDARG;
         *out = nullptr;
         if (! valid()) return (HRESULT) UIA_E_ELEMENTNOTAVAILABLE;
-        // JUCE's: the row's parent, the window (its rows find no list above them).
+        // The row's parent, the window (a row finds no list above it: the tree is one list).
         if (! radio()) return e->access->root->QueryInterface (__uuidof (IRawElementProviderSimple), (void**) out);
         return S_OK;
     }
@@ -646,7 +646,7 @@ struct ExpandCollapseP : Pattern<IExpandCollapseProvider>
     }
 };
 
-// ---- a text box's words: JUCE's UIATextProvider and its ranges ----
+// ---- a text box's words: its text pattern and its ranges ----
 
 struct TextP;
 
@@ -752,7 +752,7 @@ struct TextRange : Com<ITextRangeProvider>
             at = next;
         }
         *out = moved;
-        ExpandToEnclosingUnit (unit);   // as JUCE's: from where it began
+        ExpandToEnclosingUnit (unit);   // where it began, not where it moved to
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE MoveEndpointByUnit (TextPatternRangeEndpoint which, TextUnit unit, int count, int* out) override
@@ -851,7 +851,7 @@ struct TextP : Pattern<ITextProvider2>
         const auto inWindow = e->access->inWindow (p.x, p.y);
         const auto area = e->access->window().areaOf (v());
         const int at = in()->indexAt ({ inWindow.x - area.x, inWindow.y - area.y });
-        if (at > 0) *out = new TextRange (this, at, at);   // as JUCE's
+        if (at > 0) *out = new TextRange (this, at, at);   // none at the very start
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE get_DocumentRange (ITextRangeProvider** out) override
@@ -915,7 +915,7 @@ HRESULT STDMETHODCALLTYPE TextRange::FindText (BSTR text, BOOL backward, BOOL ig
         lower (here);
         lower (wanted);
     }
-    // As JUCE's: the place found within the range, counted from the words' start.
+    // The place found within the range, but counted from the words' start.
     const auto at = backward ? here.rfind (wanted) : here.find (wanted);
     if (at != std::u32string::npos) *out = new TextRange (owner, (int) at, (int) at + (int) wanted.size());
     return S_OK;
@@ -957,7 +957,7 @@ HRESULT STDMETHODCALLTYPE TextRange::GetEnclosingElement (IRawElementProviderSim
 }
 } // namespace
 
-// The patterns JUCE's carrier gave a view (AccessibilityNativeHandle::GetPatternProvider).
+// The patterns a view answers to, by what it can do.
 HRESULT STDMETHODCALLTYPE WinElement::GetPatternProvider (PATTERNID pattern, IUnknown** out)
 {
     if (out == nullptr) return E_INVALIDARG;
@@ -1038,10 +1038,10 @@ void WindowsAccess::gone (View& v)
     e->access = nullptr;
     UiaDisconnectProvider (e);
     e->Release();
-    raise (impl->root, UIA_LayoutInvalidatedEventId);   // as JUCE's elementDestroyed
+    raise (impl->root, UIA_LayoutInvalidatedEventId);   // a view gone: the layout changed
 }
 
-// What changed, told as JUCE's notifyAccessibilityEvent told it on Windows.
+// What changed, told as UI Automation's event for it.
 void WindowsAccess::heard (View& v, WindowSystem::Heard what)
 {
     if (! UiaClientsAreListening()) return;

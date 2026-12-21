@@ -1,6 +1,5 @@
 /*
-    kf::ui::WindowsWindow - see WindowWin.h. JUCE's HWNDComponentPeer
-    (juce_Windowing_windows.cpp) read for its rules: WM_KEYDOWN for the keys
+    kf::ui::WindowsWindow - see WindowWin.h. WM_KEYDOWN for the keys
     that type nothing, WM_CHAR for those that do (a number pad's digits by
     their scan code; with Ctrl or Alt, the key's own character and none
     typed), the wheel half WM_MOUSEWHEEL's amount over 256 (sideways, the
@@ -123,7 +122,7 @@ int buttonsOf (WPARAM w)
     return m;
 }
 
-// The keys that type nothing, by their virtual key (JUCE's extendedKeyModifier codes).
+// The keys that type nothing, by their virtual key (Kalibre's codes for them, as shortcuts keep them).
 int namedKey (WPARAM vk);
 
 // The key's code as a held key: a named one's, else the character it types
@@ -249,7 +248,7 @@ LRESULT CALLBACK tipProc (HWND h, UINT message, WPARAM w, LPARAM l)
     return DefWindowProcW (h, message, w, l);
 }
 
-// The files in what's dragged (CF_HDROP), as JUCE's peer read them.
+// The files in what's dragged (CF_HDROP).
 std::vector<String> filesIn (IDataObject* d)
 {
     std::vector<String> out;
@@ -276,7 +275,7 @@ std::vector<String> filesIn (IDataObject* d)
     return out;
 }
 
-// Files dragged in from Explorer: OLE's drop target, telling the window as JUCE's peer told it.
+// Files dragged in from Explorer: OLE's drop target, telling the window as they come, move and are let go.
 struct FileDrop : IDropTarget
 {
     WindowsWindow* owner = nullptr;
@@ -335,7 +334,7 @@ constexpr const wchar_t* popupClass = L"KalibreOwnPopup";   // a shadow under it
 
 void registerClasses()
 {
-    askForSharpScreens();   // before the first window, as JUCE asked
+    askForSharpScreens();   // before the first window
     static bool done = []
     {
         WNDCLASSEXW c {};
@@ -453,17 +452,17 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
     if (! o.resizable) native->style &= ~(DWORD) (WS_THICKFRAME | WS_MAXIMIZEBOX);
     if (! o.closable) native->style &= ~(DWORD) WS_SYSMENU;
     native->exStyle = WS_EX_APPWINDOW;
-    if (o.inFront) native->exStyle |= WS_EX_TOPMOST;   // as JUCE's setAlwaysOnTop
+    if (o.inFront) native->exStyle |= WS_EX_TOPMOST;   // always on top
     if (o.popup)
     {
-        // As JUCE's temporary windows: no frame, topmost, not in the taskbar.
+        // A pop-up: no frame, topmost, not in the taskbar.
         native->style = WS_POPUP;
         native->exStyle = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
         if (! o.takesKeys) native->exStyle |= WS_EX_NOACTIVATE;
     }
     if (o.bare)
     {
-        // As JUCE's peer with no flags: a popup, no frame, a tool window (not in the taskbar).
+        // No frame: a popup, a tool window (not in the taskbar).
         native->style = WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
         native->exStyle = WS_EX_TOOLWINDOW;
     }
@@ -475,7 +474,7 @@ WindowsWindow::WindowsWindow (View& content, Options o) : own (content), native 
     {
         if (const UINT dpi = GetDpiForWindow (native->h); dpi > 0) native->scale = (float) dpi / 96.0f;
         setFrame (o.frame);
-        // Files dragged in (OLE, as JUCE's peer: the message thread's apartment).
+        // Files dragged in (OLE, in the message thread's apartment).
         native->ole = SUCCEEDED (OleInitialize (nullptr));
         native->drop = new FileDrop();
         native->drop->owner = this;
@@ -535,7 +534,7 @@ void WindowsWindow::viewGone (View& v)
     if (native->access != nullptr) native->access->gone (v);
 }
 
-// Full screen as JUCE's peer: no frame, the whole of its screen; back as it was after.
+// Full screen: no frame, the whole of its screen; back as it was after.
 void WindowsWindow::setFullScreen (bool on)
 {
     auto* h = native->h;
@@ -562,8 +561,8 @@ void WindowsWindow::setFullScreen (bool on)
 
 bool WindowsWindow::isFullScreen() const { return native->fullScreen; }
 
-// What the input method composes, typed in its place and underlined, as JUCE's
-// peer did and the Mac's own window does; the caret where the system puts it.
+// What the input method composes, typed in its place and underlined, as the Mac's own
+// window does; the caret where the system puts it.
 void WindowsWindow::imeComposing (const String& text, int caretInText)
 {
     auto* t = own.typingTarget();
@@ -782,7 +781,7 @@ void WindowsWindow::movePointerTo (draw::Point p)
     SetCursorPos (at.x, at.y);
 }
 
-// JUCE's getTooltipBounds: beside the pointer, to its right and below unless
+// The tip: beside the pointer, to its right and below unless
 // past the screen's middle, kept on the screen.
 void WindowsWindow::showTip (const String& words, draw::Point pointer)
 {
@@ -827,7 +826,7 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
     {
         case WM_GETOBJECT:
         {
-            // A screen reader asking for the window: UI Automation's root, as JUCE's peer answered.
+            // A screen reader asking for the window: UI Automation's root.
             if (native->access == nullptr) native->access = std::make_unique<WindowsAccess> (*this);
             intptr_t result = 0;
             if (native->access->answer (wp, lp, result)) return result;
@@ -859,9 +858,9 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
         case WM_EXITSIZEMOVE: native->userSizing = false; break;
         case WM_GETMINMAXINFO:
         {
-            // As JUCE's: Kalibre may make a window any size, larger than the screen too
-            // (Windows would keep it to the screen's); the least the content may be,
-            // as its frame, holds only while it's resized by hand (JUCE's setResizeLimits).
+            // Kalibre may make a window any size, larger than the screen too (Windows
+            // would keep it to the screen's); the least the content may be, as its
+            // frame, holds only while it's resized by hand.
             auto* info = (MINMAXINFO*) l;
             info->ptMaxTrackSize.x = info->ptMaxTrackSize.y = 32000;
             if (native->userSizing && (native->smallest.x > 0 || native->smallest.y > 0))
@@ -926,7 +925,7 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
         }
         case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
         {
-            // JUCE's doMouseWheel: half the amount, over 256; sideways the other way.
+            // Half the amount, over 256 (a notch, 120, is about a quarter); sideways the other way.
             const float amount = std::clamp (0.5f * (float) (short) HIWORD (w), -1000.0f, 1000.0f);
             Wheel wh;
             if (message == WM_MOUSEWHEEL) wh.deltaY = amount / 256.0f;
@@ -937,14 +936,14 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
             return 0;
         }
         case WM_KEYUP: case WM_SYSKEYUP:
-            // Let go (JUCE's doKeyUp: handleKeyUpOrDown).
+            // Let go: noted, and told.
             kf::ui::noteKeyHeld (heldCodeOf (w), false, Modifiers (keysNow()));
             own.keyState (false);
             break;
         case WM_KEYDOWN: case WM_SYSKEYDOWN:
         {
             const int mods = keysNow();
-            // Held, and told first (JUCE's doKeyDown: handleKeyUpOrDown, then the key).
+            // Held: noted and told first, then the key itself.
             kf::ui::noteKeyHeld (heldCodeOf (w), true, Modifiers (mods));
             own.keyState (true);
             if (const int named = namedKey (w))
@@ -1003,7 +1002,7 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
             native->composeLength = 0;
             return 0;
         case WM_SYSCHAR:
-            if ((keysNow() & Modifiers::alt) != 0) return 0;   // already sent as a key, as JUCE's
+            if ((keysNow() & Modifiers::alt) != 0) return 0;   // already sent as a key
             break;
         case WM_CHAR:
         {
@@ -1021,7 +1020,7 @@ intptr_t WindowsWindow::handle (unsigned int message, uintptr_t wp, intptr_t lp)
             if (auto* t = own.typingTarget()) { t->type (utf8Of (c)); return 0; }
             int code = (c >= 'a' && c <= 'z') ? (int) (c - 'a' + 'A') : (int) c;
             if (c >= '0' && c <= '9')
-                switch ((l >> 16) & 0xff)   // a number pad's, by its scan code (JUCE's doKeyChar)
+                switch ((l >> 16) & 0xff)   // a number pad's, by its scan code
                 {
                     case 0x52: case 0x4f: case 0x50: case 0x51: case 0x4b: case 0x4c: case 0x4d: case 0x47: case 0x48: case 0x49:
                         code = Key::numberPad0 + (int) (c - '0');
