@@ -3,21 +3,21 @@
     decision 0199, layer 7, piece 5a). docs/framework/midi-message.md explains
     it in full.
 
-    JUCE's MidiMessage, call for call and byte for byte: the same names, the
-    same bytes from every maker (a channel kept to 1..16, a velocity to
-    0..127, a float velocity rounded as JUCE rounds it), the same answers from
-    every question, a message read from a stream (running status, SysEx with
-    or without its length, meta events) as JUCE reads one, and the same words
-    (getDescription, note names, the General MIDI and controller names).
-    Proved against JUCE's on every status byte and random bytes
+    Written for Kalibre (decision 0201), from the MIDI 1.0 standard and what
+    Kalibre has always given: the same bytes from every maker (a channel kept
+    to 1..16, a velocity to 0..127, a float velocity rounded to the nearest
+    step), the same answers from every question, a message read from a stream
+    (running status, SysEx with or without its length, meta events), and the
+    same words (getDescription, note names, the General MIDI and controller
+    names). Its calls keep the names Kalibre's code has always used. Held to
+    the answers kept from JUCE's on every status byte and random bytes
     (Tests/App/TestOwnSoundTypes.cpp) and on its own (Tests/Framework/TestMidiMessage.cpp).
 
-    Where JUCE reads past a short message's end (data[2] of a one-byte
-    message, a byte JUCE leaves unset), Kalibre's reads 0: the bytes past the
-    end are kept at 0.
+    Asking a short message for a byte past its end (data[2] of a one-byte
+    message) reads 0: the bytes past the end are kept at 0.
 
-    Pure: no JUCE, no threads. As JUCE's, a message of 8 bytes or fewer is
-    kept inside it; only a longer one (a SysEx, a meta event) allocates.
+    No threads. A message of 8 bytes or fewer is kept inside it; only a longer
+    one (a SysEx, a meta event) allocates.
 */
 
 #pragma once
@@ -34,7 +34,7 @@ namespace kf::midi
 class Message
 {
 public:
-    // An empty SysEx (F0 F7), as JUCE's.
+    // An empty SysEx (F0 F7).
     Message() noexcept;
     Message (int byte1, double timeStamp = 0) noexcept;
     Message (int byte1, int byte2, double timeStamp = 0) noexcept;

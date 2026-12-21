@@ -127,3 +127,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   runs CI: the first build of zlib 1.4, LV2's newest and zix on Windows and
   Linux.
   Step 3: `MidiBuffer.cpp` written again.
+  Step 3: `MidiMessage.cpp` written again.

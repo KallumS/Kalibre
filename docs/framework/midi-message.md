@@ -98,3 +98,7 @@ None yet: it's as small and quick as JUCE's (inside, no allocation).
 - 16 December 2026: written and proved against JUCE's; the code above
   moved onto it (0199, layer 7, piece 5a).
 - 20 December 2026 (0199 layer 7, piece 8): JUCE's answers kept, a file per system.
+- 21 December 2026 (0201): written again for Kalibre, from the MIDI 1.0
+  standard and what each call gives, not after JUCE's code; the same
+  bytes, answers and words (its tests and the engine's, drums', MIDI file,
+  piano roll and surfaces' pass unchanged).
