@@ -160,3 +160,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 7: `AudioFormats` written again (WAV and AIFF, reading and writing; the header's
   chunks read by one function a kind, and a writer's sample bytes by one loop for every
   depth).
+  Step 7: `AudioCodecs` written again (one buffered read for FLAC, Ogg Vorbis and Opus;
+  Ogg's and Opus's fill one way; their tags from one list).
