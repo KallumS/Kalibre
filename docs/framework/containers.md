@@ -3,7 +3,7 @@
 **In one sentence:** keeps the rows of buttons, sliders and panels a view
 makes for itself, and deletes them in the right order when they go.
 
-**Status:** Kalibre's own (JUCE's `OwnedArray` ported, 0199 layer 7, piece 6, step 11).
+**Status:** Kalibre's own, written for Kalibre (0201, 21 December), behaving as JUCE's `OwnedArray` did (its first copy, 0199 layer 7, piece 6, step 11, was ported from JUCE's).
 **Code:** `Source/Framework/OwnedArray.h` · **Tests:** `Tests/App/TestOwnContainers.cpp` · **Decision:** 0199
 
 ## What it does
@@ -75,3 +75,5 @@ None: it's a list of pointers, as JUCE's.
 - 19 December 2026 (0199 layer 7, piece 6, step 11): ported from JUCE
   9.0.5's `OwnedArray` for the views; the app's and engine's 26 lists moved
   to it.
+- 21 December 2026 (0201): written again for Kalibre, from what Kalibre's
+  code asks of it, not from JUCE's; the same test passes unchanged.

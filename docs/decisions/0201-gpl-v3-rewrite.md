@@ -63,8 +63,8 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   changes. Where a test asks for JUCE's numbers to the bit (the crossover,
   the FFT, Lagrange, the envelope, the fader's ramp, the audio buffer's
   sums), the new part is written to give them from the sums themselves;
-  if one can't, the musician decides (rule: a test isn't changed to make
-  Kalibre pass).
+  if one can't, the musician is asked, each time (their choice, 21
+  December; rule: a test isn't changed to make Kalibre pass).
 - **Names:** Kalibre's own, where JUCE's were kept for comparison's sake
   (they are no longer needed now JUCE is gone); a rename is an API move.
 - **Order** (smallest and most self-contained first, each a commit of its
@@ -115,3 +115,5 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
 
 - 21 December: the inventory (above). Step 1: `tools/lv2_bundles.py`
   written again; `Lv2Bundles.h` comes out the same but its comment.
+  Step 2: `OwnedArray.h` written again (the containers test and the 33
+  views tests pass, but the one AudioSwift fails on this Mac).
