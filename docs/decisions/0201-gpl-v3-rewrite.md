@@ -210,6 +210,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 11: the compiler's settings set out as Kalibre's own (the same switches, so every build compiles as before).
   Step 11: FLAC, libogg and libvorbis as released (compared with each release, downloaded at the musician's yes); Vorbis built as C, one file at a time; Kalibre's two changes to it marked (its rounding, a seek's first-page case), as the musician chose.
   Step 11: the small framework files in their own words (the clock, URL, programs, tree, maths, no-denormals, weak references, parameter attachment, the threaded writer); the Mac's clock and a URL's query written afresh.
+  Step 11: Text.cpp's number reader and number shortener written afresh (each the same as before on 4,000,000 texts made by chance), its places table as a rule; Ui's notes in its own words.
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's

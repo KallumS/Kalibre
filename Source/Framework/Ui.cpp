@@ -25,7 +25,7 @@ char32_t lower (char32_t c) { return (char32_t) std::towlower ((wint_t) c); }
 char32_t upper (char32_t c) { return (char32_t) std::towupper ((wint_t) c); }
 bool letterOrDigit (char32_t c) { return std::iswalnum ((wint_t) c) != 0; }
 
-// JUCE's String::containsWholeWordIgnoreCase: the word, its ends not next to a letter or digit.
+// The word anywhere in the text, case ignored, with no letter or digit just before or after it.
 bool hasWord (const std::u32string& text, const std::u32string& word)
 {
     if (word.empty() || word.size() > text.size()) return false;
@@ -44,7 +44,8 @@ bool hasWord (const std::u32string& text, const std::u32string& word)
 std::u32string wide (const char* ascii) { return std::u32string (ascii, ascii + std::char_traits<char>::length (ascii)); }
 
 struct Named { const char* name; int code; };
-// JUCE's names, in JUCE's order (the first that's in a description is the key).
+// The keys' names, in the order a description is searched (the first that's in it is the key):
+// the names songs' and settings' shortcuts are kept by.
 const Named names[] = {
     { "spacebar", Key::space }, { "return", Key::enter }, { "escape", Key::escape }, { "backspace", Key::backspace },
     { "cursor left", Key::left }, { "cursor right", Key::right }, { "cursor up", Key::up }, { "cursor down", Key::down },
@@ -75,7 +76,7 @@ bool Key::operator== (const Key& o) const
 String Key::description() const
 {
     if (keyCode <= 0) return {};
-    if (text == U'/' && keyCode != numberPadDivide) return "/";   // as JUCE: the modifiers left out
+    if (text == U'/' && keyCode != numberPadDivide) return "/";   // the modifiers left out
     std::string d;
     if (mods.isCtrlDown()) d += "ctrl + ";
     if (mods.isShiftDown()) d += "shift + ";
@@ -86,7 +87,7 @@ String Key::description() const
     if (mods.isAltDown()) d += "alt + ";
    #endif
    #if defined (_WIN32)
-    // Windows' number-pad Delete is Delete's own key to JUCE (both VK_DELETE), so it's named
+    // Windows' number-pad Delete is Delete's own key (both VK_DELETE), so it's named
     // "delete" (Build 913).
     if (keyCode == numberPadDelete) return d + "delete";
    #endif
@@ -143,7 +144,7 @@ Key Key::fromDescription (const String& desc)
 
     if (code == 0)
     {
-        if (! desc.containsChar (U'#'))   // as JUCE: "#f1" isn't F1
+        if (! desc.containsChar (U'#'))   // "#f1" isn't F1
             for (int i = 1; i <= 35; ++i)
                 if (hasWord (text, wide (("f" + std::to_string (i)).c_str()))) code = F1 + i - 1;
         if (code == 0)
@@ -195,11 +196,11 @@ void View::setBounds (draw::Rect r)
     }
 }
 
-// JUCE's setTransform: the old place and the new drawn again, then told as a move that wasn't one.
+// The old place and the new drawn again, then told as a move that wasn't one.
 void View::setTransform (draw::Transform t)
 {
     if (t == turned) return;
-    if (t.scale <= 0.0f) t.scale = 1.0f;   // JUCE's asserts a transform has an inverse
+    if (t.scale <= 0.0f) t.scale = 1.0f;   // a transform must be undoable
     repaint();
     turned = t;
     if (carrier != nullptr) carrier->placed();
@@ -237,7 +238,7 @@ void View::add (View& child, int index)
     if (child.up != nullptr) child.up->remove (child);
     child.up = this;
     if (index < 0 || index > (int) kids.size()) index = (int) kids.size();
-    // JUCE's rule: one that isn't always on top goes behind those that are.
+    // One that isn't always on top goes behind those that are.
     if (! child.onTop)
         while (index > 0 && kids[(size_t) index - 1]->onTop) --index;
     kids.insert (kids.begin() + index, &child);
@@ -245,7 +246,7 @@ void View::add (View& child, int index)
     if (! child.reordering) child.hierarchyChanged();
 }
 
-// JUCE's internalHierarchyChanged: it, then each it holds, the last first.
+// It's told, then each it holds, the last first.
 void View::hierarchyChanged()
 {
     parentHierarchyChanged();
@@ -257,7 +258,7 @@ void View::setAlwaysOnTop (bool on)
 {
     if (on == onTop) return;
     onTop = on;
-    // As JUCE's: brought to the front among its parent's children.
+    // Brought to the front among its parent's children.
     if (on && up != nullptr && up->kids.back() != this)
     {
         auto* parentView = up;
@@ -266,7 +267,7 @@ void View::setAlwaysOnTop (bool on)
         parentView->add (*this);
         reordering = false;
     }
-    hierarchyChanged();   // JUCE's setAlwaysOnTop tells it, once, either way
+    hierarchyChanged();   // told once, either way
 }
 
 void View::remove (View& child)
@@ -286,7 +287,7 @@ void View::setEnabled (bool e)
     if (e == enabled) return;
     enabled = e;
     if (carrier != nullptr) carrier->flagsChanged();
-    // Its own and its children's, as JUCE tells each.
+    // Its own and its children's, each told.
     std::function<void (View&)> tell = [&] (View& v)
     {
         v.enablementChanged();
@@ -300,7 +301,7 @@ void View::setLook (Look* l)
 {
     if (l == ownLook) return;
     ownLook = l;
-    // Its own and its children's, as JUCE's sendLookAndFeelChange: told, and drawn again.
+    // Its own and its children's: each told, and drawn again.
     std::function<void (View&)> tell = [&] (View& v)
     {
         v.themeChanged();
@@ -389,13 +390,13 @@ std::function<Modifiers()>& modifiersSource()
     return source;
 }
 Modifiers lastModifiers;
-bool modifiersFromJuce = false;
+bool modifiersFromSource = false;
 }
 
 void setModifiersSource (std::function<Modifiers()> s) { modifiersSource() = std::move (s); }
-void noteModifiers (Modifiers m) { lastModifiers = m; modifiersFromJuce = false; }
-void modifiersToldBy (bool juce) { modifiersFromJuce = juce; }
-Modifiers modifiersNow() { return modifiersFromJuce && modifiersSource() ? modifiersSource()() : lastModifiers; }
+void noteModifiers (Modifiers m) { lastModifiers = m; modifiersFromSource = false; }
+void modifiersToldBy (bool source) { modifiersFromSource = source; }
+Modifiers modifiersNow() { return modifiersFromSource && modifiersSource() ? modifiersSource()() : lastModifiers; }
 
 namespace
 {
@@ -403,7 +404,7 @@ struct Held
 {
     std::set<int> codes;
     int mods = 0;
-    bool fromJuce = false;
+    bool fromSource = false;
     std::function<bool (const Key&)> source;
 };
 Held& held() { static Held h; return h; }
@@ -411,7 +412,7 @@ int heldCode (int c) { return c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c; }
 }
 
 void setKeysHeldSource (std::function<bool (const Key&)> s) { held().source = std::move (s); }
-void keysToldBy (bool juce) { held().fromJuce = juce; }
+void keysToldBy (bool source) { held().fromSource = source; }
 
 void noteKeyHeld (int code, bool down, Modifiers m)
 {
@@ -431,7 +432,7 @@ void forgetKeysHeld (Modifiers m)
 bool isHeldNow (const Key& k)
 {
     auto& h = held();
-    if (h.fromJuce && h.source) return h.source (k);
+    if (h.fromSource && h.source) return h.source (k);
     return h.codes.count (heldCode (k.code())) > 0 && h.mods == (k.modifiers().flags & Modifiers::allKeys);
 }
 

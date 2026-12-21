@@ -60,7 +60,7 @@ namespace
 {
 using U = std::u32string;
 
-// The text up to a 0 byte, as JUCE's ends there.
+// The text up to a 0 byte: a String ends there.
 std::string_view bytesOf (const std::string& s)
 {
     const auto z = s.find ('\0');
@@ -75,7 +75,7 @@ bool asciiOnly (std::string_view v)
 
 char32_t up (char32_t c) { return text::toUpper (c); }
 
-// JUCE's compareUpTo and compareIgnoreCaseUpTo, from position `at`.
+// The needle found at `at` in the haystack, character for character (or case ignored).
 bool matchesAt (const U& hay, std::size_t at, const U& needle, bool ignoreCase)
 {
     if (at + needle.size() > hay.size()) return false;
@@ -128,97 +128,74 @@ int compareChars (const U& a, const U& b, bool ignoreCase)
         if (c1 != c2)
         {
             const auto x = ignoreCase ? up (c1) : c1, y = ignoreCase ? up (c2) : c2;
-            if (x != y) return x < y ? -1 : 1;   // JUCE: the difference's sign
+            if (x != y) return x < y ? -1 : 1;   // only the difference's sign
         }
         if (c1 == 0) return 0;
     }
 }
 
-// JUCE's readDoubleValue's rules: spaces, a sign, "nan" or "inf", up to 18
-// significant digits (more before the point raise the exponent), a point, an
-// exponent; read in the C locale.
+// A number read from text as Kalibre has always read it: spaces skipped, a sign, "nan" or
+// "inf" (any case), then digits with one point and an exponent. At most 18 significant
+// digits are kept (more before the point raise the exponent, more after it are dropped),
+// and the C library reads what's kept, in the C locale, so a comma never counts as the
+// point. Zeros before the first significant digit are skipped before the point only:
+// after it they're kept, and counted.
 double readDouble (const U& t)
 {
+    const auto at = [&t] (std::size_t k) -> char32_t { return k < t.size() ? t[k] : 0; };
+    const auto digitAt = [&] (std::size_t k) { return at (k) >= '0' && at (k) <= '9'; };
+    const auto lowerAt = [&] (std::size_t k) { const auto c = at (k); return c >= 'A' && c <= 'Z' ? c + 32 : c; };
+    constexpr auto inf = std::numeric_limits<double>::infinity();
+
     std::size_t i = 0;
     while (i < t.size() && text::isWhitespace (t[i])) ++i;
-    auto at = [&] (std::size_t k) -> char32_t { return k < t.size() ? t[k] : 0; };
-    std::string buffer;
-    bool negative = false;
-    if (at (i) == '-') { negative = true; buffer += '-'; ++i; }
-    else if (at (i) == '+') ++i;
-    const auto lower = [] (char32_t c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; };
-    if (lower (at (i)) == 'n') return lower (at (i + 1)) == 'a' && lower (at (i + 2)) == 'n' ? std::numeric_limits<double>::quiet_NaN() : 0.0;
-    if (lower (at (i)) == 'i')
-    {
-        if (lower (at (i + 1)) == 'n' && lower (at (i + 2)) == 'f') return negative ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::infinity();
-        return 0.0;
-    }
-    constexpr int maxSig = 18;
-    int sig = 0, extraExponent = 0;
-    bool point = false, leadingZeros = false;
+    const bool negative = at (i) == '-';
+    if (negative || at (i) == '+') ++i;
+    if (lowerAt (i) == 'n') return lowerAt (i + 1) == 'a' && lowerAt (i + 2) == 'n' ? std::numeric_limits<double>::quiet_NaN() : 0.0;
+    if (lowerAt (i) == 'i') return lowerAt (i + 1) == 'n' && lowerAt (i + 2) == 'f' ? (negative ? -inf : inf) : 0.0;
+
+    std::string kept = negative ? "-" : "";   // what the C library is given
+    int significant = 0, dropped = 0;         // digits kept; whole-number digits past the 18
+    bool sawZero = false, sawPoint = false;
     for (;; ++i)
     {
-        const auto c = at (i);
-        if (c >= '0' && c <= '9')
-        {
-            const int d = (int) (c - '0');
-            if (point) { if (sig >= maxSig) continue; }
-            else
-            {
-                if (sig >= maxSig) { ++extraExponent; continue; }
-                if (sig == 0 && d == 0) { leadingZeros = true; continue; }
-            }
-            buffer += (char) ('0' + d);
-            ++sig;
-        }
-        else if (! point && c == '.') { buffer += '.'; point = true; }
-        else break;
+        if (at (i) == '.' && ! sawPoint) { sawPoint = true; kept += '.'; continue; }
+        if (! digitAt (i)) break;
+        const char d = (char) at (i);
+        if (significant == 18) { if (! sawPoint) ++dropped; continue; }
+        if (! sawPoint && significant == 0 && d == '0') { sawZero = true; continue; }
+        kept += d;
+        ++significant;
     }
-    if (! leadingZeros && sig == 0) return 0.0;
-    auto exponentDigits = [] (int e) { char s[4] { (char) ('0' + e / 100), (char) ('0' + (e / 10) % 10), (char) ('0' + e % 10), 0 }; return std::string (s); };
-    if (at (i) == 'e' || at (i) == 'E')
+    if (significant == 0 && ! sawZero) return 0.0;   // no number at all
+
+    // The exponent, always given as three digits: the one written, plus the digits dropped.
+    const auto threeDigits = [] (int e) { return std::string { (char) ('0' + e / 100), (char) ('0' + e / 10 % 10), (char) ('0' + e % 10) }; };
+    if (lowerAt (i) == 'e')
     {
-        buffer += 'e';
-        std::size_t k = i + 1;
-        bool positive = true;
-        if (at (k) == '-') { positive = false; ++k; }
-        else if (at (k) == '+') ++k;
-        // JUCE gathers these in an int and lets it overflow, which wraps
-        // round in practice; here the wrapping is done on purpose, in
-        // unsigned arithmetic, so every compiler gives the same.
-        std::uint32_t digits = 0;
-        while (at (k) >= '0' && at (k) <= '9')
-        {
-            const auto d = (std::uint32_t) (at (k) - '0');
-            if (d != 0 || digits != 0) digits = digits * 10u + d;
-            ++k;
-        }
-        int e = (int) ((std::uint32_t) extraExponent + (positive ? digits : 0u - digits));
-        if (e < 0)
-        {
-            if (e < std::numeric_limits<double>::min_exponent10 - 1) return negative ? -0.0 : 0.0;
-            buffer += '-';
-            e = -e;
-        }
-        else if (e > std::numeric_limits<double>::max_exponent10 + 1)
-            return negative ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::infinity();
-        buffer += exponentDigits (e);
+        ++i;
+        const bool down = at (i) == '-';
+        if (down || at (i) == '+') ++i;
+        // Gathered modulo 2^32, so even the longest gives the same with every compiler.
+        std::uint32_t written = 0;
+        for (; digitAt (i); ++i) written = written * 10u + (std::uint32_t) (at (i) - '0');
+        const int e = (int) ((std::uint32_t) dropped + (down ? 0u - written : written));
+        if (e < std::numeric_limits<double>::min_exponent10 - 1) return negative ? -0.0 : 0.0;   // too small to be anything
+        if (e > std::numeric_limits<double>::max_exponent10 + 1) return negative ? -inf : inf;   // too large
+        kept += e < 0 ? "e-" + threeDigits (-e) : "e" + threeDigits (e);
     }
-    else if (extraExponent > 0)
-    {
-        buffer += 'e';
-        buffer += exponentDigits (extraExponent);
-    }
+    else if (dropped > 0)
+        kept += "e" + threeDigits (dropped);
    #if defined(_WIN32)
     static _locale_t c = _create_locale (LC_ALL, "C");
-    return _strtod_l (buffer.c_str(), nullptr, c);
+    return _strtod_l (kept.c_str(), nullptr, c);
    #else
     static locale_t c = newlocale (LC_ALL_MASK, "C", nullptr);
-    return strtod_l (buffer.c_str(), nullptr, c);
+    return strtod_l (kept.c_str(), nullptr, c);
    #endif
 }
 
-// snprintf in the C locale, as JUCE's stream (imbued with the classic locale) writes.
+// snprintf in the C locale: a point, never a comma, whatever the Mac's or PC's language.
 std::string printC (const char* format, double n, int places)
 {
     char buffer[400];
@@ -244,8 +221,8 @@ String::String (unsigned long long n) : text (std::to_string (n)) {}
 
 String::String (double n) : text (printC ("%g", n, -1)) {}
 
-// JUCE writes a number through a stream into 48 characters of room (its charsNeededForDouble):
-// what doesn't fit is left off, as here.
+// A number written with places has 48 characters of room: what doesn't fit is left off (only
+// a huge number with many places is that long), as songs and settings have always held them.
 String::String (double n, int places, bool scientific)
     : text (places > 0 ? printC (scientific ? "%.*e" : "%.*f", n, places).substr (0, 48) : printC ("%g", n, -1)) {}
 
@@ -344,7 +321,7 @@ std::size_t String::copyToUTF8 (char* buffer, std::size_t maxBufferSizeBytes) co
 
 std::size_t String::copyToUTF16 (char16_t* buffer, std::size_t maxBufferSizeBytes) const noexcept
 {
-    // As JUCE's StringCopier: a character past U+FFFF takes two halves, the closing 0 one unit.
+    // UTF-16's room: a character past U+FFFF takes two halves, the closing 0 one unit.
     const auto v = bytesOf (text);
     const char* p = v.data(), *end = v.data() + v.size();
     auto bytesFor = [] (char32_t c) -> std::size_t { return c >= 0x10000 ? 4 : 2; };
@@ -805,7 +782,7 @@ String String::replaceCharacters (const String& what, const String& with) const
     {
         const auto k = w.find (c);
         if (k != U::npos) c = k < n.size() ? n[k] : 0;
-        if (c == 0) break;   // JUCE's ends the text where a character has none to take its place
+        if (c == 0) break;   // the text ends where a character has none to take its place
         out += c;
     }
     return make (out);
@@ -870,7 +847,7 @@ String String::paddedRight (char32_t pad, int minimumLength) const
     return String (std::move (out));
 }
 
-// The C library's, on the bytes, as JUCE's: spaces, a sign, digits.
+// The C library's, on the bytes: spaces, a sign, digits.
 int String::getIntValue() const { return std::atoi (text.c_str()); }
 
 long long String::getLargeIntValue() const
@@ -916,7 +893,7 @@ int String::getHexValue32() const
     return (int) v;
 }
 
-// As JUCE's: every hex digit in it, the rest skipped, the last 16 kept.
+// Every hex digit in it, the rest skipped, the last 16 kept.
 long long String::getHexValue64() const
 {
     std::uint64_t v = 0;
@@ -939,7 +916,7 @@ String& String::operator+= (char32_t c)
 
 namespace
 {
-// Text ending in half a character is tidied (the half read as U+FFFD, as JUCE holds it)
+// Text ending in half a character is tidied (the half read as U+FFFD)
 // before more is joined on, so the halves of two texts never join into a character
 // neither had.
 std::string joinable (std::string_view v)
@@ -966,7 +943,7 @@ String& String::operator+= (const char* other) { text = joinable (bytesOf (text)
 String operator+ (String a, char32_t c) { a += c; return a; }
 String operator+ (String a, char c) { a += c; return a; }
 
-// By characters, as JUCE's: the same bytes are the same text, and so are two broken
+// By characters: the same bytes are the same text, and so are two broken
 // sequences that both read as U+FFFD.
 namespace
 {
@@ -993,7 +970,7 @@ String join (const std::vector<String>& parts, const String& separator)
 
 namespace
 {
-// JUCE's CharacterFunctions::findEndOfToken: the first break character outside quotes.
+// The first break character outside quotes (a quote closed only by the same character).
 std::size_t endOfToken (const U& t, std::size_t i, const U& breaks, const U& quotes)
 {
     char32_t quote = 0;
@@ -1115,56 +1092,38 @@ bool operator< (const String& a, const String& b) { return a.compare (b) < 0; }
 //==============================================================================
 namespace
 {
-// JUCE's reduceLengthOfFloatString: trailing zeros after the point (keeping one),
-// and an exponent's "+" and leading zeros (or the whole exponent, if it's 0).
-std::string reduceLengthOfFloatString (const std::string& input)
+// A number the C library wrote, shortened: the zeros that end its fraction go (one is kept
+// just after the point), and so do its exponent's "+" and leading zeros, or the whole
+// exponent when it's 0 ("1.500000e+00" is "1.5", "2.0e-05" is "2.0e-5"). The first
+// character is never looked at, nor anything before the last point.
+std::string shortened (const std::string& s)
 {
-    const size_t start = 0, end = input.size();
-    size_t trimStart = end, trimEnd = trimStart, exponentTrimStart = end, exponentTrimEnd = exponentTrimStart;
-    char currentChar = '\0';
-    for (size_t c = end - 1; c > start; --c)
+    const std::size_t n = s.size();
+    if (n < 2) return s;
+    const auto point = s.find_last_of ('.');
+    const bool hasPoint = point != std::string::npos && point > 0;
+    const std::size_t from = hasPoint ? point + 1 : 1;
+
+    std::size_t e = from;   // the exponent's letter, or the end
+    while (e < n && s[e] != 'e' && s[e] != 'E') ++e;
+
+    std::size_t zeros = e;   // where the zeros just before it start
+    while (zeros > from && s[zeros - 1] == '0') --zeros;
+    if (hasPoint && zeros == from && zeros < e) ++zeros;
+
+    std::size_t cutFrom = n, cutTo = n;   // the part of the exponent that goes
+    if (e < n)
     {
-        currentChar = input[c];
-        if (currentChar == '0' && c + 1 == trimStart)
-        {
-            --trimStart;
-        }
-        else if (currentChar == '.')
-        {
-            if (trimStart == c + 1 && trimStart != end && input[trimStart] == '0')
-                ++trimStart;
-            break;
-        }
-        else if (currentChar == 'e' || currentChar == 'E')
-        {
-            auto cNext = c + 1;
-            if (cNext != end)
-            {
-                if (input[cNext] == '-') ++cNext;
-                exponentTrimStart = cNext;
-                if (cNext != end && input[cNext] == '+') ++cNext;
-                exponentTrimEnd = cNext;
-            }
-            while (cNext != end && input[cNext++] == '0')
-                exponentTrimEnd = cNext;
-            if (exponentTrimEnd == end)
-                exponentTrimStart = c;
-            trimStart = c;
-            trimEnd = trimStart;
-        }
+        std::size_t p = e + 1;
+        if (p < n && s[p] == '-') ++p;
+        cutFrom = p;
+        if (p < n && s[p] == '+') ++p;
+        while (p < n && s[p] == '0') ++p;
+        cutTo = p;
+        if (cutTo == n) cutFrom = e;   // nothing of it is left: the letter goes too
     }
-    auto part = [&] (size_t a, size_t b) { return input.substr (a, b - a); };
-    if ((trimStart != trimEnd && currentChar == '.') || exponentTrimStart != exponentTrimEnd)
-    {
-        if (trimStart == trimEnd)
-            return part (start, exponentTrimStart) + part (exponentTrimEnd, end);
-        if (exponentTrimStart == exponentTrimEnd)
-            return part (start, trimStart) + part (trimEnd, end);
-        if (trimEnd == exponentTrimStart)
-            return part (start, trimStart) + part (exponentTrimEnd, end);
-        return part (start, trimStart) + part (trimEnd, exponentTrimStart) + part (exponentTrimEnd, end);
-    }
-    return input;
+    if ((zeros == e || ! hasPoint) && cutFrom == cutTo) return s;
+    return s.substr (0, zeros) + s.substr (e, cutFrom - e) + s.substr (cutTo);
 }
 } // namespace
 
@@ -1172,35 +1131,20 @@ String text::serialiseDouble (double input, int maxDecimalPlaces)
 {
     const auto absInput = std::abs (input);
     if (absInput >= 1.0e6 || absInput <= 1.0e-5)
-        return String (reduceLengthOfFloatString (String (input, maxDecimalPlaces > 0 ? maxDecimalPlaces : 15, true).toStdString()));
+        return String (shortened (String (input, maxDecimalPlaces > 0 ? maxDecimalPlaces : 15, true).toStdString()));
     const int intInput = (int) input;
     if ((double) intInput == input)
         return String (input, 1);
-    const int places = [absInput, maxDecimalPlaces]
+    // Places for 16 significant digits wherever the first one falls: 15 between 1 and
+    // 10, one fewer for each power of ten above, one more for each below.
+    int places = maxDecimalPlaces;
+    if (places <= 0)
     {
-        if (maxDecimalPlaces > 0) return maxDecimalPlaces;
-        if (absInput < 1.0)
-        {
-            if (absInput >= 1.0e-3)
-            {
-                if (absInput >= 1.0e-1) return 16;
-                if (absInput >= 1.0e-2) return 17;
-                return 18;
-            }
-            if (absInput >= 1.0e-4) return 19;
-            return 20;
-        }
-        if (absInput < 1.0e3)
-        {
-            if (absInput < 1.0e1) return 15;
-            if (absInput < 1.0e2) return 14;
-            return 13;
-        }
-        if (absInput < 1.0e4) return 12;
-        if (absInput < 1.0e5) return 11;
-        return 10;
-    }();
-    return String (reduceLengthOfFloatString (String (input, places).toStdString()));
+        places = 20;
+        for (const double decade : { 1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1, 1.0, 1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5 })
+            if (absInput >= decade) --places;
+    }
+    return String (shortened (String (input, places).toStdString()));
 }
 
 } // namespace kf

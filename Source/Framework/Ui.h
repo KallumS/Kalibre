@@ -609,26 +609,25 @@ public:
     virtual void cutTo (draw::Rect shown, float scale) { (void) shown; (void) scale; }
 };
 
-// The modifier keys and mouse buttons held now (JUCE's
-// ModifierKeys::currentModifiers): what a window of Kalibre's own was last
-// told with an event, or the app's source (it asks JUCE) when a view JUCE
-// carries was told last (0199 layer 7, piece 6, step 11: JUCE knows only of
-// its own windows' events, so the app's Shift-clicks in Kalibre's had read
-// JUCE's stale answer).
+// The modifier keys and mouse buttons held now: what a window of Kalibre's
+// own was last told with an event, or a source set from outside when it was
+// the one told last (0199 layer 7, piece 6, step 11: a window knows only its
+// own events, so a Shift-click had read another's stale answer). Kalibre sets
+// no source now; the tests do.
 Modifiers modifiersNow();
-void setModifiersSource (std::function<Modifiers()>);   // the app's; none: Kalibre's own
+void setModifiersSource (std::function<Modifiers()>);   // none: Kalibre's own windows'
 void noteModifiers (Modifiers);   // from a window of Kalibre's own
-void modifiersToldBy (bool juce);   // a view JUCE carries was told of the mouse or a key
+void modifiersToldBy (bool source);   // true: the source's view was told of the mouse or a key
 
-// Whether a key is held now with just its modifiers (JUCE's KeyPress::isCurrentlyDown,
-// 0199 layer 4), as the window that last told of a key knows it: one of Kalibre's
-// own (its system's key events, as JUCE's windows kept them: a letter whatever its
-// case; every key forgotten when a modifier changes on the Mac or the window
-// gives up the keys), or JUCE's (its own answer, through the app's source).
+// Whether a key is held now with just its modifiers (0199 layer 4), as the
+// window that last told of a key knows it: one of Kalibre's own (its system's
+// key events: a letter whatever its case; every key forgotten when a modifier
+// changes on the Mac or the window gives up the keys), or a source set from
+// outside (its own answer).
 bool isHeldNow (const Key&);
-void setKeysHeldSource (std::function<bool (const Key&)>);   // the app's, for JUCE's windows
+void setKeysHeldSource (std::function<bool (const Key&)>);   // for windows not Kalibre's own
 void noteKeyHeld (int code, bool down, Modifiers);   // from a window of Kalibre's own (a code of 0: modifiers only)
 void forgetKeysHeld (Modifiers);
-void keysToldBy (bool juce);
+void keysToldBy (bool source);
 
 } // namespace kf::ui
