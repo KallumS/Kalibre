@@ -1,24 +1,19 @@
 /*
     kal::DeviceInstance - a device as Kalibre holds it: one of Kalibre's own processors
     (kf::audio::Processor: a built-in device, or a plug-in Kalibre hosts, apart
-    or not) with what JUCE's plug-in instance gave Kalibre around it (stage 6,
-    decision 0199, layer 7, piece 5c, step 4): its description, its sets of
-    channels on and off, latency, bypass, programs, state, play head, offline,
-    its parameters (Kalibre's own), and who listens to it.
+    or not) with what Kalibre keeps around it (stage 6, decision 0199, layer 7,
+    piece 5c, step 4): its description, its sets of channels on and off,
+    latency, bypass, programs, state, play head, offline, its parameters, and
+    who listens to it. The graph holds devices.
 
-    By JUCE's names (AudioProcessor's), so callers change type more than words.
-    Nothing of JUCE in it: the graph holds devices, and JUCE's view of one (OwnProcessor)
-    is the tests' only, until piece 8 (0199 layer 7, piece 5c, step 5, part 4d).
-
-    - Sets of channels: each set's channels now (0: off), as JUCE's buses, set by
-      whoever plays it, checked with the processor (supportsBuses, canApplyBuses)
-      and told to it (setBuses). Its holder is told when they change.
-    - Listeners: JUCE's AudioProcessorListener's calls, with the device: a
-      parameter's change and gestures (told after the parameter's own
-      listeners, as JUCE's), and the device's changes (latency, programs,
-      parameters' names, its own settings).
-    - Playing: suspended, it's silent; each block is played under its callback
-      lock, as JUCE's graph plays a processor.
+    - Sets of channels: each set's channels now (0: off), set by whoever plays
+      it, checked with the processor (supportsBuses, canApplyBuses) and told
+      to it (setBuses). Its holder is told when they change.
+    - Listeners: a parameter's change and gestures (told after the
+      parameter's own listeners), and the device's changes (latency,
+      programs, parameters' names, its own settings).
+    - Playing: suspended, it's silent; each block is played under its
+      callback lock.
 */
 
 #pragma once
@@ -53,13 +48,13 @@ public:
 
     // Its window, of Kalibre's own (0199 layer 7, piece 5c, step 5): whether it has one (a
     // plug-in's own, or the panel Kalibre gives its kind), the one open, if any, and making
-    // one, as JUCE's processor makes its editor: none while one's open. Opened with
+    // one: none while one's open. Opened with
     // editors::open (DeviceInstance&).
     bool hasEditor() const;
     DevicePanel* getActiveEditor() const noexcept { return activePanel; }
     DevicePanel* createEditorAndMakeActive();
-    DevicePanel* createEditor();   // one made, not made active (JUCE's createEditor)
-    void panelGone (DevicePanel*) noexcept;   // a panel says it's going (JUCE's editorBeingDeleted)
+    DevicePanel* createEditor();   // one made, not made active
+    void panelGone (DevicePanel*) noexcept;   // a panel says it's going
 
     // The panel each kind of device of Kalibre's own shows, given by the app (null: none).
     template <typename T>
@@ -82,7 +77,7 @@ public:
     double getTailLengthSeconds() const { return own->getTailLengthSeconds(); }
 
     //==========================================================================
-    // Its sets of channels (JUCE's buses): each with its name, the channels it was made
+    // Its sets of channels: each with its name, the channels it was made
     // with, and its channels now (0: off).
     class Bus
     {
@@ -92,7 +87,7 @@ public:
         bool isEnabledByDefault() const noexcept { return onByDefault; }
         int getNumberOfChannels() const noexcept { return channels; }
         int getDefaultChannels() const noexcept { return made; }
-        int getLastEnabledChannels() const noexcept { return lastOn; }   // JUCE's getLastEnabledLayout().size()
+        int getLastEnabledChannels() const noexcept { return lastOn; }   // what it had when last on
         // On with the channels it last had (or was made with), or off: if the device takes it.
         bool enable (bool on = true);
 
@@ -116,11 +111,11 @@ public:
     Bus* getBus (bool input, int index) noexcept;
     const Bus* getBus (bool input, int index) const noexcept;
     Layout getBusesLayout() const;
-    // As JUCE's: the same number of sets, and the device says it can play them.
+    // The same number of sets, and the device says it can play them.
     bool checkBusesLayoutSupported (const Layout&) const;
     // Set, if the device takes them now (canApplyBuses); its holder told.
     bool setBusesLayout (const Layout&);
-    // Set as its holder settled them (JUCE's side, while the graph is JUCE's): not asked again.
+    // Set as its holder settled them: not asked again.
     void takeLayout (const Layout& l)
     {
         if (l.inputs.size() == ins.size() && l.outputs.size() == outs.size()) applyLayout (l);
@@ -131,9 +126,9 @@ public:
     int getMainBusNumOutputChannels() const noexcept { return outs.empty() ? 0 : outs[0].channels; }
     // Where a set's channel is in a block's buffer: each direction's sets follow one another from 0.
     int getChannelIndexInProcessBlockBuffer (bool input, int bus, int channel) const noexcept;
-    // JUCE's setPlayConfigDetails: the main sets this many channels, the others off, and this rate.
+    // The main sets this many channels, the others off, and this rate.
     void setPlayConfigDetails (int inputs, int outputs, double sampleRate, int blockSize);
-    std::function<void()> busesChanged;   // its holder, if one shows it elsewhere (the tests' JUCE view, until piece 8)
+    std::function<void()> busesChanged;   // its holder, if one shows it elsewhere
 
     //==========================================================================
     int getLatencySamples() const noexcept { return own->getLatencySamples(); }
@@ -143,7 +138,7 @@ public:
     std::function<void()> parametersReplaced;   // a plug-in gave its list anew: its holder told
 
     //==========================================================================
-    // Who listens (JUCE's AudioProcessorListener, by its names).
+    // Who listens.
     struct ChangeDetails
     {
         bool latencyChanged = false, parameterInfoChanged = false, programChanged = false, nonParameterStateChanged = false;
@@ -158,7 +153,7 @@ public:
     };
     void addListener (Listener*);
     void removeListener (Listener*);
-    // Its own settings changed (not a parameter's), as JUCE's updateHostDisplay: every listener told.
+    // Its own settings changed (not a parameter's): every listener told.
     void updateHostDisplay (const ChangeDetails&);
 
     //==========================================================================
@@ -171,8 +166,8 @@ public:
     void reset() { own->reset(); }
     // A block, played in place: silent while suspended; under its callback lock.
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&);
-    // Bypassed: a plug-in's own way, if it has one; else as any JUCE processor (the outputs
-    // past the main input's channels silent, the rest passed through).
+    // Bypassed: a plug-in's own way, if it has one; else the outputs past the main input's
+    // channels silent, the rest passed through.
     void processBlockBypassed (kf::audio::Buffer<float>&, kf::midi::Buffer&);
     void setNonRealtime (bool offline) noexcept;
     bool isNonRealtime() const noexcept { return offline.load(); }

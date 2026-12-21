@@ -303,3 +303,7 @@ None yet: KalibreBench's graph measures once more devices have moved.
   across from it stayed); the list's rows one control kind each, following
   their parameter by one timer, each set in one gesture. Their tests pass
   unchanged.
+- 21 December 2026 (0201, step 10): a device's sets of channels written
+  again: the nearest layout it can play found by tries in a stated order,
+  each kept by one small check; its notes in its own words. All 2,316 kept
+  answers the same.

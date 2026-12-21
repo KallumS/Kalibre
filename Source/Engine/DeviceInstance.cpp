@@ -11,8 +11,7 @@ namespace kal
 DeviceInstance::DeviceInstance (std::unique_ptr<kf::audio::Processor> p) : own (std::move (p))
 {
     plugin = dynamic_cast<kf::plugins::Plugin*> (own.get());
-    // Its sets as it makes them (JUCE's BusesProperties): each with the channels it's made
-    // with, on if it's on at first.
+    // Its sets as it makes them: each with the channels it's made with, on if it's on at first.
     const auto l = own->layout();
     auto add = [this] (bool input, const kf::String& name, int channels, bool on)
     {
@@ -39,7 +38,7 @@ DeviceInstance::DeviceInstance (std::unique_ptr<kf::audio::Processor> p) : own (
         d.latencyChanged = true;
         updateHostDisplay (d);
     };
-    // Its main sets set from inside it (JUCE's setPlayConfigDetails, as a LADSPA plug-in's hosting does).
+    // Its main sets set from inside it (setPlayConfigDetails, as a LADSPA plug-in's hosting does).
     own->channelsAsked = [this] (int i, int o, double r, int b) { setPlayConfigDetails (i, o, r, b); };
     own->stateChanged = [this] (kf::audio::Processor::Changed c)
     {
@@ -88,7 +87,7 @@ DevicePanel* DeviceInstance::createEditor()
 
 DevicePanel* DeviceInstance::createEditorAndMakeActive()
 {
-    // As JUCE's AudioProcessor::createEditorAndMakeActive: none while one's open.
+    // None while one's open.
     if (activePanel != nullptr) return nullptr;
     activePanel = createEditor();
     return activePanel;
@@ -167,61 +166,77 @@ bool DeviceInstance::setBusesLayout (const Layout& l)
     return true;
 }
 
-// JUCE's getNextBestLayout, each set compared by its channels: the layout asked for if the
-// device can play it; else, set by set (outputs first), the nearest it can.
+// The layout asked for, if the device can play it. Else the nearest it can: set by set
+// (the outputs, then the inputs), each set the layout asked for gives another number of
+// channels tries, keeping the first the device takes, in this order: that set changed
+// alone; with the set across from it (the same place on the other side) changed the same;
+// with that one at what it was made with; every set on both sides at that number; and, if
+// what this set was made with is nearer what was asked than the best so far, this set at
+// that (the set across from it as the tries before it left it).
 DeviceInstance::Layout DeviceInstance::nextBestLayout (const Layout& desired) const
 {
     if (checkBusesLayoutSupported (desired)) return desired;
     const Layout original = getBusesLayout();
     Layout best = original;
-    for (int dir = 0; dir < 2; ++dir)
+    const auto takes = [&] (const Layout& l)
     {
-        const bool isInput = dir > 0;
-        const auto& requested = isInput ? desired.inputs : desired.outputs;
-        const auto& was = isInput ? original.inputs : original.outputs;
-        for (size_t b = 0; b < requested.size(); ++b)
+        if (! checkBusesLayoutSupported (l)) return false;
+        best = l;
+        return true;
+    };
+    for (const bool input : { false, true })
+    {
+        const auto side = [input] (Layout& l) -> std::vector<int>& { return input ? l.inputs : l.outputs; };
+        const auto across = [input] (Layout& l) -> std::vector<int>& { return input ? l.outputs : l.inputs; };
+        const auto& asked = input ? desired.inputs : desired.outputs;
+        const auto& was = input ? original.inputs : original.outputs;
+        for (size_t b = 0; b < asked.size(); ++b)
         {
-            if (was[b] == requested[b]) continue;
-            Layout current = best;
-            auto here = [&] () -> int& { return (isInput ? current.inputs : current.outputs)[b]; };
-            here() = requested[b];
-            if (checkBusesLayoutSupported (current)) { best = current; continue; }
-            const bool opposite = ! isInput;
-            if (getBusCount (opposite) > (int) b)
+            const int want = asked[b];
+            if (was[b] == want) continue;
+            Layout trying = best;
+            side (trying)[b] = want;
+            if (takes (trying)) continue;
+            if (getBusCount (! input) > (int) b)
             {
-                auto& other = (opposite ? current.inputs : current.outputs)[b];
-                other = requested[b];
-                if (checkBusesLayoutSupported (current)) { best = current; continue; }
-                other = getBus (opposite, (int) b)->made;
-                if (checkBusesLayoutSupported (current)) { best = current; continue; }
+                across (trying)[b] = want;
+                if (takes (trying)) continue;
+                across (trying)[b] = getBus (! input, (int) b)->made;
+                if (takes (trying)) continue;
             }
-            Layout same;
-            same.inputs.assign (ins.size(), requested[b]);
-            same.outputs.assign (outs.size(), requested[b]);
-            if (checkBusesLayoutSupported (same)) { best = same; continue; }
-            const int distance = std::abs ((isInput ? best.inputs : best.outputs)[b] - requested[b]);
-            const int made = getBus (isInput, (int) b)->made;
-            if (std::abs (made - requested[b]) < distance)
+            const Layout allAlike { std::vector<int> (ins.size(), want), std::vector<int> (outs.size(), want) };
+            if (takes (allAlike)) continue;
+            const int made = getBus (input, (int) b)->made;
+            if (std::abs (made - want) < std::abs (side (best)[b] - want))
             {
-                here() = made;   // JUCE's: the state tried last (the other side's set as left), with its own
-                if (checkBusesLayoutSupported (current)) best = current;
+                side (trying)[b] = made;
+                takes (trying);
             }
         }
     }
     return best;
 }
 
-// JUCE's applyBusLayouts: each set's channels, the last ones it had on kept; told if it changed.
+// Each set's channels as the layout says; a set left on remembers them (Bus::enable turns
+// it on again with them). Told, if anything changed.
 void DeviceInstance::applyLayout (const Layout& l)
 {
     if (l == getBusesLayout()) return;
-    for (size_t i = 0; i < ins.size(); ++i) { ins[i].channels = l.inputs[i]; if (l.inputs[i] > 0) ins[i].lastOn = l.inputs[i]; }
-    for (size_t i = 0; i < outs.size(); ++i) { outs[i].channels = l.outputs[i]; if (l.outputs[i] > 0) outs[i].lastOn = l.outputs[i]; }
+    const auto set = [] (std::vector<Bus>& buses, const std::vector<int>& channels)
+    {
+        for (size_t i = 0; i < buses.size(); ++i)
+        {
+            buses[i].channels = channels[i];
+            if (channels[i] > 0) buses[i].lastOn = channels[i];
+        }
+    };
+    set (ins, l.inputs);
+    set (outs, l.outputs);
     tellBuses();
 }
 
-// JUCE's setChannelLayoutOfBus: the next best layout for the change, applied if it gives the
-// set what was asked (not asked about again).
+// One set's channels changed: the nearest layout the device can play with that, taken
+// only if it gives the set what was asked.
 bool DeviceInstance::setChannelsOfBus (bool input, int index, int channels)
 {
     if (getBus (input, index) == nullptr) return false;
@@ -261,8 +276,7 @@ int DeviceInstance::getChannelIndexInProcessBlockBuffer (bool input, int bus, in
     return at + channel;
 }
 
-// JUCE's setPlayConfigDetails: the main sets' channels (each as setChannelLayoutOfBus),
-// every other set off (disableNonMainBuses), and the rate.
+// The main sets' channels (each as setChannelsOfBus sets one), every other set off, and the rate.
 void DeviceInstance::setPlayConfigDetails (int inputs, int outputs, double sampleRate, int blockSize)
 {
     if (getTotalNumInputChannels() != inputs) setChannelsOfBus (true, 0, inputs);
@@ -294,7 +308,7 @@ void DeviceInstance::removeListener (Listener* l)
     listeners.erase (std::remove (listeners.begin(), listeners.end(), l), listeners.end());
 }
 
-// Last added first, as JUCE's; a listener removed during the calls isn't called after.
+// Last added first; a listener removed during the calls isn't called after.
 template <typename Call>
 void DeviceInstance::tellListeners (Call&& call)
 {
@@ -333,9 +347,9 @@ void DeviceInstance::parameterGestureChanged (int index, bool starting)
 //==============================================================================
 void DeviceInstance::prepareToPlay (double sampleRate, int blockSize)
 {
-    // Its rate isn't set by this, as JUCE's processor's isn't: whoever plays it sets it first
-    // (the graph's node, TimedPlugin, as JUCE's graph did), and a plug-in's window told the
-    // rate hears that (0199 layer 7, piece 5c, step 5).
+    // Its rate isn't set by this: whoever plays it sets it first (the graph's node,
+    // TimedPlugin), and a plug-in's window told the rate hears that (0199 layer 7, piece 5c,
+    // step 5).
     tellBuses();
     own->prepareToPlay (sampleRate, blockSize);
 }
