@@ -159,6 +159,7 @@ every row passes on all three systems and by hand with real plug-ins.
 | A latency the plug-in changes while it plays, told to Kalibre, in its helper or not | "own hosting (0199, layer 4): a latency the plug-in changes while it plays…" | passes; an AU's in a helper a second late (the Mac's notice waits for the helper's messages to wake) | passes, within a block (an AU's heard straight from it, `kAudioUnitProperty_Latency`'s own listener) |
 | States: the same bytes, each opening in the other | "a state kept by either hosting" | passes | passes (Mac: VST3 and AU) |
 | Its window: size, resizing, the picture pixel for pixel, opened again | "its own window" | passes | passes (Mac: VST3 and AU) |
+| Its window keeps its size (Apple's views ask to stretch with what holds them: not let to) | "own hosting, AU (UAT 21 December)…" (AUDelay, AUReverb2) | passes | passes; before 21 December each grew for ever |
 | Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3 and AU; the test program makes the test AU known in its helpers too) |
 | Windows and Linux | CI runs the VST3 tests | passes | to see on CI |
 | AUv3 units (made out of Kalibre's process, their view controller) | — | passes | built as JUCE's; not yet tested (the test plug-in is an AUv2) |

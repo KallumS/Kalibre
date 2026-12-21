@@ -119,8 +119,8 @@ float narrowestLetter (const std::vector<WrappedText::Piece>& pieces)
 {
     float narrowest = 1.0e9f;
     for (auto& p : pieces)
-        for (char c : p.text.toStdString())
-            if (c != ' ' && c != '\n') narrowest = std::min (narrowest, std::max (1.0f, widthOf (String (std::string (1, c)), p.font)));
+        for (char32_t c : p.text.characters())   // whole letters: a byte of one ("\xe2") is no text at all
+            if (c != ' ' && c != '\n') narrowest = std::min (narrowest, std::max (1.0f, widthOf (String::charToString (c), p.font)));
     return narrowest > 1.0e8f ? 1.0f : narrowest;
 }
 } // namespace
@@ -496,6 +496,14 @@ void QuestionView::mouseDrag (const Mouse& m)
         b.y = std::clamp (b.y, 0.0f, std::max (0.0f, p->bounds().h - b.h));
     }
     setBounds (b);
+}
+
+Button* QuestionView::readyButton() const
+{
+    const auto& asks = asked.buttons();
+    for (size_t i = 0; i < asks.size() && i < buttons.size(); ++i)
+        if (asks[i].key == Question::Key::returnKey && buttons[i]->isEnabled()) return buttons[i].get();
+    return ! buttons.empty() && buttons.front()->isEnabled() ? buttons.front().get() : nullptr;
 }
 
 void QuestionView::answer (int result)

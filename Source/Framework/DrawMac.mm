@@ -51,7 +51,9 @@ CTFontRef makeFont (Font f, float horizontalScale = 1.0f)
 CFStringRef cfString (const String& s)
 {
     const auto& u = s.toStdString();
-    return CFStringCreateWithBytes (nullptr, (const UInt8*) u.data(), (CFIndex) u.size(), kCFStringEncodingUTF8, false);
+    if (CFStringRef t = CFStringCreateWithBytes (nullptr, (const UInt8*) u.data(), (CFIndex) u.size(), kCFStringEncodingUTF8, false)) return t;
+    // Bytes that aren't UTF-8 (a plug-in's own name): each a letter of its own, never no string, which Core Text crashes on.
+    return CFStringCreateWithBytes (nullptr, (const UInt8*) u.data(), (CFIndex) u.size(), kCFStringEncodingISOLatin1, false);
 }
 
 // One line of text in a font, its colour the context's own fill.

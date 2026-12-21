@@ -1469,6 +1469,9 @@ private:
         if (view == nil) return;
         shown = [view retain];
         auto* home = (NSView*) area().handle();
+        // Sized by resize() and by itself, never by stretching with what holds it, which is made
+        // its size: Apple's own views ask to, and each made the other bigger for ever (UAT 21 December).
+        [shown setAutoresizingMask: NSViewNotSizable];
         [shown setFrameOrigin: NSMakePoint (0, 0)];
         [home addSubview: shown];
         fit();

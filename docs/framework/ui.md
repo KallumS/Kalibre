@@ -404,7 +404,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   calls `uikf::setUpSystem()`, Kalibre's own: the system's clipboard, the
   modal gate for the system's Open and Save panels (and JUCE's modal parts
   through the carriers), and the windows' menus. The app's own start
-  calls it in piece 7.
+  calls it in piece 7. **The main window makes the look** when there is none
+  (`MainWindow::look`, 21 December): piece 7 had left it out of the app's
+  start, and Builds 905 to 933 drew the framework's plain controls. With no
+  look, controls are plain and words are measured roughly
+  (`PlainMeasurer`): if Kalibre ever looks like that, no look was made.
+  Tests and tools make their own (`testing::TheLook`), so only "window (UAT
+  21 December)…" opens the window as the app does.
 - A view's own look (`View::setLook`, JUCE's `Component::setLookAndFeel`):
   it and what it holds are drawn with it in place of the app's; a control
   asks `kf::ui::lookFor`, which finds the nearest view up from it that has
@@ -592,7 +598,11 @@ Layer 2 gives the views their own kind (`kf::ui`):
   colours and JUCE's alert fonts (`Look::questionStyle`). Its fields are
   Kalibre's own text boxes, lists, ticks and scrolled lists. A button's key
   clicks it, Escape answers 0 when no button takes it, Return clicks the
-  only button; dragged by its background, kept inside its parent.
+  only button; dragged by its background, kept inside its parent. With
+  nothing to type in, the keys go to `readyButton()`, ringed: Return's
+  button, else the first. Lines are balanced a letter's width at a time,
+  each letter measured whole (a byte of one is no text: About Kalibre
+  crashed, 21 December).
   `answered()` is the question as it's left. `uikf::ask` shows it over the
   main window as it showed JUCE's (`ui::present`: plug-ins step aside, the
   rest waits for the answer, the first box to type in ready with its words

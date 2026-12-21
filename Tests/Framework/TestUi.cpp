@@ -731,6 +731,46 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers once, wi
     CHECK_EQ (got, 7);
 }
 
+// Found in the UAT of 21 December: a question's narrowest letter was sought a byte at a
+// time, so "Licences\xe2\x80\xa6" in About Kalibre asked for the width of a third of a letter,
+// which Core Text has none of, and Kalibre crashed. Every letter is measured whole.
+TEST ("ui (UAT 21 December): a question whose words have letters of more than a byte (an ellipsis, an accent, an emoji) is measured in whole letters")
+{
+    struct Spy : kf::draw::Measurer
+    {
+        kf::draw::Measurer& plain;
+        std::vector<std::string> broken;
+        int asked = 0;
+        Spy (kf::draw::Measurer& m) : plain (m) {}
+        static bool whole (const std::string& t)
+        {
+            for (size_t i = 0; i < t.size();)
+            {
+                const auto c = (unsigned char) t[i];
+                const size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
+                if (n == 0 || i + n > t.size()) return false;
+                for (size_t k = 1; k < n; ++k) if (((unsigned char) t[i + k] >> 6) != 2) return false;
+                i += n;
+            }
+            return true;
+        }
+        kf::draw::LineLayout layOut (const kf::String& t, kf::draw::Font f) override
+        {
+            ++asked;
+            if (! whole (t.toStdString())) broken.push_back (t.toStdString());
+            return plain.layOut (t, f);
+        }
+    };
+    Spy spy (kf::draw::measurer());
+    kf::draw::setMeasurer (&spy);
+    kf::ui::Question q ("Caf\xc3\xa9", "Its own licence: Licences\xe2\x80\xa6 shows them all, \xf0\x9f\x8e\xb9 included, whatever the song\xe2\x80\x99s name is.");
+    q.addText ("name", "Cor anglais \xe2\x80\x93 t\xc3\xaante", "Nom\xc2\xa0:").addButton ("Licences\xe2\x80\xa6", 2).addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+    { kf::ui::QuestionView w (q, 1440, 900); CHECK_EQ (w.buttonCount(), 2); }
+    kf::draw::setMeasurer (nullptr);
+    CHECK (spy.asked > 0);
+    CHECK_EQ ((int) spy.broken.size(), 0);
+}
+
 // A knob's angles as JUCE's Slider has them (pi * 1.2f in floats): worked out in
 // doubles they differed in the last bit, and on Windows and Linux a pan knob at
 // its centre drew no dot where JUCE's drew one (CI, 13 December).

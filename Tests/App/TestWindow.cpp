@@ -1120,6 +1120,50 @@ TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, an
     }
 }
 
+TEST ("window (UAT 21 December): Kalibre's main window opens in Kalibre's own look, whatever made it: the theme's buttons, knobs, lists and words, not the framework's plain ones")
+{
+    // Builds 905 to 933: the app's start stopped making the look (JUCE's was switched on there), and
+    // every test and picture makes its own, so only the real app showed the plain controls: words cut
+    // to dots, black names, white lists, knobs without a pointer. Here the window is opened as the
+    // app opens it, with none made for it.
+    struct NoLook
+    {
+        NoLook() { kf::ui::setLook (nullptr); kf::draw::setMeasurer (nullptr); }
+        ~NoLook() { kf::ui::setLook (look); kf::draw::setMeasurer (&measurer); }
+        kf::ui::Look* look = kf::ui::look();
+        kf::draw::Measurer& measurer = kf::draw::measurer();
+    };
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = demo::song();
+    c.refresh();
+    if (! c.project.tracks.empty()) c.selectedTracks = { c.project.tracks.front().id };
+    auto drawn = [&]
+    {
+        MainWindow window (c, false);
+        window.view().setSize (1440, 860);
+        kf::messages::runDispatchLoopUntil (100);
+        CHECK (dynamic_cast<theme::LookAndFeel*> (kf::ui::look()) != nullptr);
+        return kf::draw::Image::drawn (1440, 860, 1.0f, [&] (kf::draw::Canvas& g) { window.ownWindow()->paint (g, window.view().localBounds()); });
+    };
+    NoLook none;
+    const auto asTheAppOpensIt = drawn();
+    CHECK (kf::ui::look() == nullptr);   // the window's own went with it
+    kf::draw::Image asThePicturesShowIt;
+    {
+        theme::LookAndFeel look;
+        asThePicturesShowIt = drawn();
+        CHECK (kf::ui::look() == &look);   // one made already is left in place
+    }
+    int apart = 0;
+    for (int y = 0; y < 860; ++y)
+        for (int x = 0; x < 1440; ++x)
+            if (asTheAppOpensIt.pixel (x, y) != asThePicturesShowIt.pixel (x, y)) ++apart;
+    std::printf ("  %d of %d points apart\n", apart, 1440 * 860);
+    CHECK_EQ (apart, 0);
+}
+
 TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straight in it, the song's name its title, a key with nothing focused Kalibre's, a question asked over it under the top bar while it waits")
 {
     theme::LookAndFeel look;

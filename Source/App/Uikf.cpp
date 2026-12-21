@@ -398,6 +398,8 @@ struct OwnQuestion
             t->grabKeyboardFocus();
             t->selectAll();
         }
+        else if (auto* b = view.readyButton())
+            b->grabKeyboardFocus();   // ringed, so it's seen what Return does; other keys go on to the view
         else
         {
             view.setWantsKeyboardFocus (true);

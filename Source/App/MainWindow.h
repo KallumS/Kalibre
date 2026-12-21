@@ -20,6 +20,7 @@ namespace kf::ui { class Window; }
 
 namespace kal
 {
+namespace theme { class LookAndFeel; }
 
 class MainWindow
 {
@@ -47,6 +48,10 @@ public:
     struct Shown;   // the window it's in
 
 private:
+    // Kalibre's own look (theme::LookAndFeel), made before anything is drawn in it, unless
+    // one is there already (the tests' and tools' own). The window brings it, so Kalibre
+    // can't open without it (Builds 905 to 933 did: the UAT of 21 December).
+    std::unique_ptr<theme::LookAndFeel> look;
     std::unique_ptr<Shown> shown;
 };
 

@@ -11,6 +11,28 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 21 December 2026
 
+- **Kalibre looks like Kalibre again** (found on trying Build 933, the UAT's
+  start). Since Build 905 (19 December, when the app's own start replaced
+  JUCE's) nothing switched Kalibre's own look on in the real app: words cut
+  to "…", black track names, a white browser list, blue for on, grey knobs
+  with no pointer, on all three systems. The tests and pictures each switch
+  it on themselves, so none of them showed it. The main window now brings
+  the look with it, and a test opens it as the app does and compares every
+  point. No JUCE in it
+  ([before and after](uat/2026-12-21/01-look-before-and-after.jpg)).
+- About Kalibre no longer closes Kalibre: with the look back, the question
+  window's words were measured a byte at a time (new in the GPL v3
+  rewrite), and part of a "…" is no letter. Any long question with an
+  accent, a curly quote or an ellipsis in it could have done the same.
+  Words that aren't whole text at all (a plug-in's odd name) can't crash
+  the Mac's drawing either.
+- A question's main button has its white ring again, as in JUCE's day: the
+  one Return presses, or the first when none is Return's (Return did
+  nothing in the Export Queue).
+- Apple's own Audio Units (AUDelay, AUReverb2 and the like) show in the
+  rack: their windows stretched with what held them, and Kalibre grew that
+  to fit, each making the other bigger for ever, until the rack shrank them
+  to a line ("0% to fit") and Kalibre used a whole core doing nothing.
 - The test that Licences.txt names Kalibre's licence reads Windows' line
   ends too (Build 932 failed there: the file was right, the test, new that
   day, looked for the Mac's line ends only). Nothing in Kalibre changed.

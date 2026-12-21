@@ -226,8 +226,13 @@ Kalibre's); the test plug-in's Audio Unit on Apple's SDK 1.4.0; then
 repositories that were AGPL (Audio Drawer, Waveshape Drawer, Audio Gen,
 Good Idea, Filter Drawer, EQ Drawer) moved to it. The musician merged
 #65 into `main` on 21 December; work goes on on `claude/uat-gpl-v3`, begun
-with a test's fix for Windows (Build 932). Next: the UAT of this
-build (the prompt below). The session record's "Left, in order" says
+with a test's fix for Windows (Build 932). The UAT, begun on Build 933,
+found Kalibre's own look missing from the real app since Build 905 (piece 7
+took it out of the app's start; tests and pictures make their own, so
+nothing showed it): the main window makes it now, and with it About
+Kalibre's crash, the ring on a question's main button and Apple's Audio
+Units' windows were mended. Next: a CI build with these, then the UAT of it
+(the prompt below). The session record's "Left, in order" says
 the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

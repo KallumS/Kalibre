@@ -5,6 +5,7 @@
 
 #include "OwnTypes.h"
 #include "SettingsWindow.h"
+#include "Theme.h"
 #include "Uikf.h"
 #include "Window.h"
 #if KF_MAC
@@ -84,6 +85,7 @@ struct MainWindow::Shown
 
 MainWindow::MainWindow (Controller& c, bool askFirstRun)
 {
+    if (kf::ui::look() == nullptr) look = std::make_unique<theme::LookAndFeel>();
     shown = std::make_unique<Shown> (c);
     // The song's name, and Edited, in its title bar.
     view().onTitle = [s = shown.get()] (const kf::String& t) { s->setTitle (t); };

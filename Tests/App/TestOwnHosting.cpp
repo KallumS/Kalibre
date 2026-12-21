@@ -1200,6 +1200,45 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
 
 #endif
 
+#if KF_MAC
+// The UAT of 21 December: Apple's own Audio Units' windows stretch with what they're put in
+// (their view's autoresizing), and Kalibre made what holds them the size they became: each
+// made the other bigger for ever, the rack shrunk AUReverb2 to a line ("0% to fit"), and
+// Kalibre used a whole core doing nothing. A window left alone keeps its size.
+TEST ("own hosting, AU (UAT 21 December): an Audio Unit whose window stretches with what holds it (Apple's AUDelay, AUReverb2) keeps its size in Kalibre's window, and is as big as it says")
+{
+    for (auto* id : { "AudioUnit:Effects/aufx,dely,appl", "AudioUnit:Effects/aufx,rvb2,appl" })
+    {
+        const auto found = kal::au::describe (id);
+        CHECK (! found.empty());
+        if (found.empty()) continue;
+        auto own = byKalibre (found.front());
+        if (own == nullptr) { CHECK (false); continue; }
+        PluginWindow b ("Kalibre's hosting", editors::open (*own), {});
+        auto* shown = b.panel();
+        CHECK (shown != nullptr && ! testing::generic (shown));
+        if (shown == nullptr) continue;
+        const int w0 = shown->getWidth(), h0 = shown->getHeight();
+        b.setTopLeftPosition ({ 120, 140 });
+        b.setVisible (true);
+        std::vector<std::pair<int, int>> sizes;
+        for (int i = 0; i < 12; ++i)
+        {
+            kf::messages::runDispatchLoopUntil (100);
+            const std::pair<int, int> now { shown->getWidth(), shown->getHeight() };
+            if (sizes.empty() || sizes.back() != now) sizes.push_back (now);
+        }
+        std::printf ("  %s: opened at %dx%d, then", found.front().name.toRawUTF8(), w0, h0);
+        for (auto& z : sizes) std::printf (" %dx%d", z.first, z.second);
+        std::printf ("\n");
+        CHECK_EQ ((int) sizes.size(), 1);   // the one size, all along
+        CHECK ((sizes.back() == std::pair<int, int> { w0, h0 }));
+        CHECK ((w0 > 100 && w0 < 1200 && h0 > 50 && h0 < 1000));
+        b.empty();
+    }
+}
+#endif
+
 TEST ("stage 6 (0199, layer 7): VST3 and Audio Unit plug-ins open in Kalibre's own hosting; KALIBRE_JUCE_HOSTING=on no longer brings JUCE's back, only a test asking for it does")
 {
     const char* had = std::getenv ("KALIBRE_JUCE_HOSTING");

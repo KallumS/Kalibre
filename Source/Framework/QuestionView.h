@@ -51,6 +51,9 @@ public:
     int buttonCount() const { return (int) buttons.size(); }
     // The first box to type in (given the keys, its words chosen, when shown).
     TextBox* firstTextBox() const;
+    // With nothing to type in, the button given the keys, ringed: the one Return clicks, else
+    // the first (nullptr with none that can be clicked).
+    Button* readyButton() const;
     // The title and words as laid out: one line each, and the area they're drawn in.
     struct Line { String text; bool title = false; float width = 0, height = 0; };
     const std::vector<Line>& lines() const { return textLines; }
