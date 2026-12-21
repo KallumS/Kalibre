@@ -1444,7 +1444,24 @@ public:
     int width() const override { return w; }
     int height() const override { return h; }
     bool resizable() const override { return false; }
-    std::uint32_t background() const override { return 0xffffffff; }   // white around it
+    // Behind it: an AU's view draws its words for the Mac's light or dark mode, and may leave what's
+    // behind them to its window. White in light mode, as JUCE's; the Mac's own dark window in dark
+    // mode (AUReverb2's words were white on white, UAT 21 December). Asked each time it's drawn.
+    std::uint32_t background() const override
+    {
+        NSAppearance* a = shown != nil ? [shown effectiveAppearance] : [NSApp effectiveAppearance];
+        if (! [[a bestMatchFromAppearancesWithNames: @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString: NSAppearanceNameDarkAqua])
+            return 0xffffffff;
+        __block std::uint32_t argb = 0xff1e1e1e;
+        [a performAsCurrentDrawingAppearance: ^{
+            if (NSColor* c = [[NSColor windowBackgroundColor] colorUsingColorSpace: [NSColorSpace sRGBColorSpace]])
+            {
+                const auto part = [] (CGFloat v) { return (std::uint32_t) std::lround (std::min (1.0, std::max (0.0, (double) v)) * 255.0); };
+                argb = 0xff000000u | part ([c redComponent]) << 16 | part ([c greenComponent]) << 8 | part ([c blueComponent]);
+            }
+        }];
+        return argb;
+    }
     void allowed (int&, int&) override {}
     void resize (int width, int height) override
     {

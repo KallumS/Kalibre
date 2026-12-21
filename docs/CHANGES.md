@@ -33,6 +33,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   rack: their windows stretched with what held them, and Kalibre grew that
   to fit, each making the other bigger for ever, until the rack shrank them
   to a line ("0% to fit") and Kalibre used a whole core doing nothing.
+- Behind an Audio Unit's window is the Mac's own dark window colour in dark
+  mode, not white (the musician's choice): AUReverb2's words were white on
+  white, as they were with JUCE. Light mode is as it was, and it changes
+  over as the Mac does.
 - The test that Licences.txt names Kalibre's licence reads Windows' line
   ends too (Build 932 failed there: the file was right, the test, new that
   day, looked for the Mac's line ends only). Nothing in Kalibre changed.

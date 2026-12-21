@@ -10,6 +10,13 @@
 #include "Edit.h"
 #include "Engine.h"
 #include "MainWindow.h"
+#include "AuHost.h"
+#include "PluginViewEditor.h"
+#include "PluginWindow.h"
+#include "MadeDevice.h"
+#include "WindowMac.h"
+#include "Editors.h"
+#include <cmath>
 #include "SettingsWindow.h"
 #include "SwipeWatch.h"
 #include "PluginManager.h"
@@ -186,4 +193,76 @@ TEST ("UAT 16 December: a plug-in's own view on the Mac (kf::ui::NativeChild) sa
     child.hostIn ((__bridge void*) holder, { 10, 10, 300, 200 }, true);
     CHECK_EQ (told, 1);
     [holder removeFromSuperview];
+}
+
+// The UAT of 21 December: AUReverb2's words were white on white. An Audio Unit's own view draws
+// its words for the Mac's light or dark mode and leaves what's behind them to the window it's
+// in, and Kalibre put white there in both, as JUCE did. Now the Mac's own window colour in dark
+// mode, white still in light; changed over while the window is open (the Mac's Auto at sunset).
+TEST ("UAT 21 December: behind an Audio Unit's own window is what its words are drawn for, white in the Mac's light mode and the Mac's dark window in its dark mode, 7:1 or more, and it changes over while open")
+{
+    struct AsItWas
+    {
+        NSAppearance* was = [NSApp appearance];
+        ~AsItWas() { [NSApp setAppearance: was]; }
+    } asItWas;
+    const auto mode = [] (bool dark) { [NSApp setAppearance: [NSAppearance appearanceNamed: dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]]; };
+    const auto light = [] (double r, double g, double b)
+    {
+        const auto one = [] (double v) { return v <= 0.03928 ? v / 12.92 : std::pow ((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * one (r) + 0.7152 * one (g) + 0.0722 * one (b);
+    };
+    // The Mac's colour for words, over what's behind them: their contrast.
+    const auto contrast = [&light] (kf::draw::Colour back, bool dark)
+    {
+        double parts[4] = { 0, 0, 0, 1 };
+        double* word = parts;
+        [[NSAppearance appearanceNamed: dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] performAsCurrentDrawingAppearance: ^{
+            NSColor* c = [[NSColor labelColor] colorUsingColorSpace: [NSColorSpace sRGBColorSpace]];
+            word[0] = [c redComponent]; word[1] = [c greenComponent]; word[2] = [c blueComponent]; word[3] = [c alphaComponent];
+        }];
+        const double b[] = { back.getRed() / 255.0, back.getGreen() / 255.0, back.getBlue() / 255.0 };
+        const double w = light (word[0] * word[3] + b[0] * (1 - word[3]), word[1] * word[3] + b[1] * (1 - word[3]), word[2] * word[3] + b[2] * (1 - word[3]));
+        const double k = light (b[0], b[1], b[2]);
+        return (std::max (w, k) + 0.05) / (std::min (w, k) + 0.05);
+    };
+    const auto found = kal::au::describe ("AudioUnit:Effects/aufx,rvb2,appl");
+    CHECK (! found.empty());
+    if (found.empty()) return;
+    kf::String error;
+    kal::testing::Made own = kal::au::create (found.front(), 48000.0, 256, error);
+    CHECK (own != nullptr);
+    if (own == nullptr) return;
+    mode (true);
+    PluginWindow w ("AUReverb2", editors::open (*own), {});
+    auto* panel = dynamic_cast<PluginViewEditor*> (w.panel());
+    CHECK (panel != nullptr);
+    if (panel == nullptr) return;
+    w.setTopLeftPosition ({ 120, 140 });
+    w.setVisible (true);
+    // Another window of Kalibre's: every one is drawn again as the Mac changes over.
+    Probe probe;
+    probe.setSize (80, 60);
+    kf::ui::MacWindow::Options o;
+    o.frame = { 700, 140, 80, 60 };
+    kf::ui::MacWindow system (probe, o);
+    system.show (false);
+    kf::messages::runDispatchLoopUntil (300);
+    for (const bool dark : { true, false, true })
+    {
+        const int before = probe.painted;
+        if (dark != ([[[NSApp effectiveAppearance] bestMatchFromAppearancesWithNames: @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqualToString: NSAppearanceNameDarkAqua]))
+        {
+            mode (dark);
+            for (int i = 0; i < 40 && probe.painted == before; ++i) kf::messages::runDispatchLoopUntil (50);
+            CHECK (probe.painted > before);
+        }
+        const auto drawn = kf::draw::Image::drawn (40, 40, 1.0f, [&] (kf::draw::Canvas& g) { panel->paint (g); });
+        const auto back = kf::draw::Colour (drawn.pixel (20, 20));
+        const auto c = contrast (back, dark);
+        std::printf ("  %s: behind it %02x%02x%02x, its words at %.1f:1\n", dark ? "dark" : "light", back.getRed(), back.getGreen(), back.getBlue(), c);
+        CHECK (c >= 7.0);
+        if (! dark) CHECK_EQ (drawn.pixel (20, 20), 0xffffffffu);   // as it always was
+    }
+    w.empty();
 }

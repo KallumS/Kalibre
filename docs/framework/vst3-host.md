@@ -160,6 +160,7 @@ every row passes on all three systems and by hand with real plug-ins.
 | States: the same bytes, each opening in the other | "a state kept by either hosting" | passes | passes (Mac: VST3 and AU) |
 | Its window: size, resizing, the picture pixel for pixel, opened again | "its own window" | passes | passes (Mac: VST3 and AU) |
 | Its window keeps its size (Apple's views ask to stretch with what holds them: not let to) | "own hosting, AU (UAT 21 December)…" (AUDelay, AUReverb2) | passes | passes; before 21 December each grew for ever |
+| Behind an AU's window: white in light mode, the Mac's window colour in dark (its words are drawn for either) | "UAT 21 December: behind an Audio Unit's own window…" (7:1 or more, changed over while open) | white in both | passes (a difference kept, the musician's choice) |
 | Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3 and AU; the test program makes the test AU known in its helpers too) |
 | Windows and Linux | CI runs the VST3 tests | passes | to see on CI |
 | AUv3 units (made out of Kalibre's process, their view controller) | — | passes | built as JUCE's; not yet tested (the test plug-in is an AUv2) |
