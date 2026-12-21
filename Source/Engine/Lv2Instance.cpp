@@ -1,42 +1,36 @@
 /*
     Lv2Instance - Kalibre's own LV2 hosting, its second part (stage 6,
     decision 0199 layer 4; docs/framework/lv2-host.md): an LV2 plug-in opened
-    and played, straight on lilv (LV2's own library, the copy that comes with
-    JUCE), not through JUCE's hosting. The plug-in is one of Kalibre's own
-    (kf::plugins::Plugin), held by its DeviceInstance as the CLAP and LADSPA hosts'
-    are.
-    Every choice JUCE's LV2 hosting makes, this makes the same, step for step:
-    the features it offers (and a plug-in refused for one it needs and isn't
-    offered), its ports (control, CV, audio, atom; any other kind refused), its
-    parameters (each input control port by its symbol, then each patch:writable
-    property, sorted by its URI; the lv2:enabled port as a bypass, turned the
-    other way up; the latency and free-wheeling ports hidden) in their port
-    groups, its buses from its port groups and channel designations, its
-    presets as programs, its state kept by lilv as text (the same bytes),
-    its default state given when it asks, the plug-in made again at each
-    prepareToPlay (the rate can't change otherwise) with its state carried
-    over, the song's position and MIDI into its atom sequences, MIDI and
-    parameter changes out of them, its latency read after each block, free
-    wheeling while it renders offline, and its worker (work it asks for done
-    on a thread of its own, the answers given back after its next block).
-    A song saved with either opens with the other, and sounds the same, bit
-    for bit (Tests/App/TestOwnLv2.cpp).
-    Better than JUCE's, where nothing it hears or saves changes: what the
-    plug-in changes itself (a knob turned in its window, a state changed) is
-    told to Kalibre on the message thread, not from the audio thread, and each
-    plug-in's worker answers only it (JUCE's shared one could hand one
-    plug-in's answers to another's audio thread).
-    Its window too (Lv2View), as JUCE's LV2 hosting shows it, choice for
-    choice: the one of the system's own kind chosen as JUCE's chooses it (a
-    Cocoa view on the Mac, an X11 window on Linux), its library opened with
-    the plug-in, made with what JUCE's gives it, in a view of Kalibre's own;
-    its size, resizing either side, its scale, its knobs both ways (and their
-    gestures), what the plug-in sends it, made again with the plug-in at
-    prepareToPlay. Where JUCE's asked for memory or waited on the audio
-    thread for what the plug-in sends its window, this doesn't
-    (ProcessorToUi). JUCE's quirks kept are said where they are.
+    and played, straight on lilv (LV2's own library, ThirdParty/lv2). The
+    plug-in is one of Kalibre's own (kf::plugins::Plugin), held by its
+    DeviceInstance as the CLAP and LADSPA hosts' are.
+    What it does, step for step: the features it offers (and a plug-in
+    refused for one it needs and isn't offered), its ports (control, CV,
+    audio, atom; any other kind refused), its parameters (each input control
+    port by its symbol, then each patch:writable property, sorted by its URI;
+    the lv2:enabled port as a bypass, turned the other way up; the latency
+    and free-wheeling ports hidden) in their port groups, its buses from its
+    port groups and channel designations, its presets as programs, its state
+    kept by lilv as text, its default state given when it asks, the plug-in
+    made again at each prepareToPlay (the rate can't change otherwise) with
+    its state carried over, the song's position and MIDI into its atom
+    sequences, MIDI and parameter changes out of them, its latency read after
+    each block, free wheeling while it renders offline, and its worker (work
+    it asks for done on a thread of its own, the answers given back after its
+    next block). Songs saved before open and sound the same, bit for bit
+    (Tests/App/TestOwnLv2.cpp).
+    What the plug-in changes itself (a knob turned in its window, a state
+    changed) is told to Kalibre on the message thread, not from the audio
+    thread, and each plug-in's worker answers only it.
+    Its window too (Lv2View): the one of the system's own kind (a Cocoa view
+    on the Mac, an X11 window on Linux), its library opened with the
+    plug-in, shown in a view of Kalibre's own; its size, resizing either
+    side, its scale, its knobs both ways (and their gestures), what the
+    plug-in sends it, made again with the plug-in at prepareToPlay. The
+    audio thread neither waits nor asks for memory for what the plug-in
+    sends its window (ToWindow). The quirks kept, so that songs and windows
+    stay as they were, are said where they are.
     Built on the Mac and Linux; Kalibre lists LV2 plug-ins on Linux only.
-    No JUCE.
 */
 #include "Lv2Host.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
@@ -144,7 +138,7 @@ void forEach (const LilvNodes* nodes, Fn&& fn)
     LILV_FOREACH (nodes, i, nodes) fn (lilv_nodes_get (nodes, i));
 }
 
-// A node's words: a URI's, or anything's (JUCE's lilvNodeToUriString and lilvNodeToString).
+// A node's words: a URI's, or anything's.
 std::string uriOf (const LilvNode* n)
 {
     const char* s = n != nullptr ? lilv_node_as_uri (n) : nullptr;
@@ -156,7 +150,7 @@ std::string stringOf (const LilvNode* n)
     return s != nullptr ? s : "";
 }
 
-// A number, from a float or a whole number; else the fallback (JUCE's Port::getFloatValue).
+// A number, from a float or a whole number; else the fallback.
 float floatOf (const LilvNode* n, float fallback)
 {
     if (lilv_node_is_float (n) || lilv_node_is_int (n)) return lilv_node_as_float (n);
@@ -164,9 +158,9 @@ float floatOf (const LilvNode* n, float fallback)
 }
 
 //==============================================================================
-// Each URI the plug-in names, numbered from 1 in the order first asked for (jalv's symap,
-// as JUCE's SymbolMap): the same numbers JUCE's gives it, asked for in the same order.
-class SymbolMap
+// Each URI the plug-in names, numbered from 1 in the order first asked for (as jalv's
+// symap numbers them): the same numbers each time it's asked in the same order.
+class UriNumbers
 {
 public:
     LV2_URID map (const char* u)
@@ -185,10 +179,10 @@ public:
         const auto index = (std::size_t) (LV2_URID) (urid - 1);
         return index < strings.size() ? strings[index].c_str() : nullptr;
     }
-    LV2_URID_Map mapFeature() { return { this, [] (LV2_URID_Map_Handle h, const char* u) { return static_cast<SymbolMap*> (h)->map (u); } }; }
+    LV2_URID_Map mapFeature() { return { this, [] (LV2_URID_Map_Handle h, const char* u) { return static_cast<UriNumbers*> (h)->map (u); } }; }
     LV2_URID_Unmap unmapFeature()
     {
-        return { this, [] (LV2_URID_Unmap_Handle h, LV2_URID u) { return static_cast<const SymbolMap*> (h)->unmap (u); } };
+        return { this, [] (LV2_URID_Unmap_Handle h, LV2_URID u) { return static_cast<const UriNumbers*> (h)->unmap (u); } };
     }
 
 private:
@@ -196,10 +190,10 @@ private:
     std::vector<std::size_t> indices;
 };
 
-struct UsefulUrids
+struct KnownUris
 {
-    explicit UsefulUrids (SymbolMap& m) : symap (m) {}
-    SymbolMap& symap;
+    explicit KnownUris (UriNumbers& m) : symap (m) {}
+    UriNumbers& symap;
    #define X(token) const LV2_URID m##token = symap.map (token);
     X (LV2_ATOM__Bool)
     X (LV2_ATOM__Double)
@@ -236,7 +230,7 @@ struct UsefulUrids
    #undef X
 };
 
-// What the plug-in says on stderr, as JUCE's (which stops a debug build on an error or warning).
+// What the plug-in says, written to stderr.
 class Log
 {
 public:
@@ -267,11 +261,11 @@ struct Features
     std::vector<const LV2_Feature*> pointers;
 };
 
-// An atom forge for a URI map (JUCE's lv2_shared::AtomForge).
-class AtomForge
+// An atom forge for a URI map: atoms written into room it's given.
+class Forge
 {
 public:
-    explicit AtomForge (LV2_URID_Map m) : map (m), chunk (map.map (map.handle, LV2_ATOM__Chunk)) { lv2_atom_forge_init (&forge, &map); }
+    explicit Forge (LV2_URID_Map m) : map (m), chunk (map.map (map.handle, LV2_ATOM__Chunk)) { lv2_atom_forge_init (&forge, &map); }
     void setBuffer (void* buf, std::size_t size) { lv2_atom_forge_set_buffer (&forge, static_cast<uint8_t*> (buf), size); }
     LV2_Atom_Forge* get() { return &forge; }
     const LV2_Atom_Forge* get() const { return &forge; }
@@ -294,10 +288,10 @@ struct ObjectFrame
     ObjectFrame& operator= (const ObjectFrame&) = delete;
 };
 
-// A number from an atom of any numeric kind (JUCE's NumericAtomParser).
-struct NumericAtomParser
+// A number from an atom of any numeric kind.
+struct NumberReader
 {
-    explicit NumericAtomParser (LV2_URID_Map m) : mapFeature (m) {}
+    explicit NumberReader (LV2_URID_Map m) : mapFeature (m) {}
     LV2_URID map (const char* s) const { return mapFeature.map (mapFeature.handle, s); }
 
     std::optional<float> parse (const LV2_Atom* atom) const
@@ -328,10 +322,10 @@ struct NumericAtomParser
    #undef X
 };
 
-// A patch:Set the plug-in sends (or a window): the property it sets, if it's the plug-in's own (JUCE's PatchSetHelper).
-struct PatchSetHelper
+// A patch:Set the plug-in sends (or a window): the property it sets, if it's the plug-in's own.
+struct PatchSetReader
 {
-    PatchSetHelper (LV2_URID_Map m, const char* pluginUri) : parser (m), pluginUrid (parser.map (pluginUri)) {}
+    PatchSetReader (LV2_URID_Map m, const char* pluginUri) : parser (m), pluginUrid (parser.map (pluginUri)) {}
 
     template <typename Callback>
     void processPatchSet (const LV2_Atom_Object* object, Callback&& callback) const
@@ -360,7 +354,7 @@ struct PatchSetHelper
             processPatchSet (reinterpret_cast<const LV2_Atom_Object*> (&event->body), std::forward<Callback> (callback));
     }
 
-    NumericAtomParser parser;
+    NumberReader parser;
     LV2_URID pluginUrid;
    #define X(str) const LV2_URID m##str = parser.map (str);
     X (LV2_ATOM__Bool)
@@ -375,15 +369,15 @@ struct PatchSetHelper
 
 //==============================================================================
 // The worker (LV2's worker extension): work a plug-in asks for in its block, done on a
-// thread of its own, the answers given back to it after its next block. As JUCE's, with
-// one queue each way for each plug-in: what the audio thread does is lock-free.
+// thread of its own, the answers given back to it after its next block, with one queue
+// each way for each plug-in: what the audio thread does is lock-free.
 enum class Realtime { no, yes };
 
-// Messages of any size one way: its size, then its bytes (JUCE's WorkQueue). One writer, one reader.
-class WorkQueue
+// Messages of any size one way: its size, then its bytes. One writer, one reader.
+class MessageRing
 {
 public:
-    explicit WorkQueue (int size) : fifo (size), data ((std::size_t) size) {}
+    explicit MessageRing (int size) : fifo (size), data ((std::size_t) size) {}
 
     LV2_Worker_Status push (std::size_t size, const void* contents)
     {
@@ -422,41 +416,41 @@ private:
     std::vector<char> data;
 };
 
-struct HandleHolder
+struct HandleSource
 {
-    virtual ~HandleHolder() = default;
+    virtual ~HandleSource() = default;
     virtual LV2_Handle getHandle() const = 0;
     virtual const LV2_Worker_Interface* getWorkerInterface() const = 0;
 };
 
-class WorkScheduler;
+class PluginWork;
 
-// The one thread every plug-in's work is done on (JUCE's SharedThreadedWorker): made while any
-// plug-in is open; a millisecond's rest when there's nothing to do.
-class SharedWorker final : private kf::Thread
+// The one thread every plug-in's work is done on: made while any plug-in is open; a
+// millisecond's rest when there's nothing to do.
+class WorkThread final : private kf::Thread
 {
 public:
-    SharedWorker() : Thread ("LV2 Worker") { startThread(); }
-    ~SharedWorker() override { stopThread (-1); }
+    WorkThread() : Thread ("LV2 Worker") { startThread(); }
+    ~WorkThread() override { stopThread (-1); }
 
-    static std::shared_ptr<SharedWorker> shared()
+    static std::shared_ptr<WorkThread> shared()
     {
         static std::mutex lock;
-        static std::weak_ptr<SharedWorker> made;
+        static std::weak_ptr<WorkThread> made;
         const std::lock_guard<std::mutex> l (lock);
         if (auto w = made.lock()) return w;
-        auto w = std::make_shared<SharedWorker>();
+        auto w = std::make_shared<WorkThread>();
         made = w;
         return w;
     }
 
-    void add (WorkScheduler* s)
+    void add (PluginWork* s)
     {
         const kf::ScopedLock l (lock);
         schedulers.push_back (s);
     }
     // Once this returns, its plug-in's work isn't being done, and won't be.
-    void remove (WorkScheduler* s)
+    void remove (PluginWork* s)
     {
         const kf::ScopedLock l (lock);
         schedulers.erase (std::remove (schedulers.begin(), schedulers.end(), s), schedulers.end());
@@ -465,13 +459,13 @@ public:
 private:
     void run() override;
     kf::CriticalSection lock;
-    std::vector<WorkScheduler*> schedulers;
+    std::vector<PluginWork*> schedulers;
 };
 
-class WorkScheduler
+class PluginWork
 {
 public:
-    explicit WorkScheduler (HandleHolder& h) : holder (h) {}
+    explicit PluginWork (HandleSource& h) : holder (h) {}
 
     LV2_Worker_Schedule& getWorkerSchedule() { return schedule; }
 
@@ -507,14 +501,14 @@ public:
         return true;
     }
 
-    // JUCE's never reaches here (its plug-in's setNonRealtime stops at FeaturesData), so work is
-    // always done on the thread, offline too: kept so.
+    // Nothing calls this with true (the plug-in's own setNonRealtime stops at what it's
+    // offered), so work is always done on the thread, offline too: kept so.
     void setNonRealtime (bool nonRealtime) { realtime = ! nonRealtime; }
 
 private:
-    struct RespondHandle
+    struct AnswerTo
     {
-        WorkScheduler& scheduler;
+        PluginWork& scheduler;
         Realtime realtime;
     };
 
@@ -522,13 +516,13 @@ private:
     {
         // The plug-in's work is never done on two threads at once (the worker spec's words).
         const kf::ScopedLock lock (workMutex);
-        RespondHandle respondHandle { *this, rt };
+        AnswerTo respondHandle { *this, rt };
         return holder.getWorkerInterface()->work (holder.getHandle(), respond, &respondHandle, size, data);
     }
 
     static LV2_Worker_Status respond (LV2_Worker_Respond_Handle h, uint32_t size, const void* data)
     {
-        auto& r = *static_cast<RespondHandle*> (h);
+        auto& r = *static_cast<AnswerTo*> (h);
         if (r.realtime == Realtime::yes)
             return r.scheduler.registered ? r.scheduler.outgoing.push (size, data) : LV2_WORKER_ERR_UNKNOWN;
         return r.scheduler.holder.getWorkerInterface()->work_response (r.scheduler.holder.getHandle(), size, data);
@@ -545,18 +539,18 @@ private:
     }
 
     static constexpr int queueSize = 8192;
-    std::shared_ptr<SharedWorker> worker = SharedWorker::shared();
-    HandleHolder& holder;
+    std::shared_ptr<WorkThread> worker = WorkThread::shared();
+    HandleSource& holder;
     LV2_Worker_Schedule schedule { this, [] (LV2_Worker_Schedule_Handle h, uint32_t size, const void* data)
-                                         { return static_cast<WorkScheduler*> (h)->scheduleWork (size, data); } };
+                                         { return static_cast<PluginWork*> (h)->scheduleWork (size, data); } };
     kf::CriticalSection workMutex;
-    WorkQueue incoming { queueSize }, outgoing { queueSize };
+    MessageRing incoming { queueSize }, outgoing { queueSize };
     std::vector<char> message = std::vector<char> (queueSize), buffer = std::vector<char> (queueSize);
     std::atomic<bool> registered { false };
     bool realtime = true;
 };
 
-void SharedWorker::run()
+void WorkThread::run()
 {
     while (! threadShouldExit())
     {
@@ -570,24 +564,24 @@ void SharedWorker::run()
 }
 
 //==============================================================================
-struct FeaturesDataListener
+struct OfferedListener
 {
-    virtual ~FeaturesDataListener() = default;
+    virtual ~OfferedListener() = default;
     virtual LV2_Resize_Port_Status resizeCallback (uint32_t index, std::size_t size) = 0;
 };
 
-// What a plug-in is offered (JUCE's FeaturesData): its block sizes, the URI map, the worker,
-// resizing its ports, the log (a debug build's), and states it may restore on any thread.
-class FeaturesData
+// What a plug-in is offered: its block sizes, the URI map, the worker, resizing its ports,
+// the log (a debug build's), and states it may restore on any thread.
+class Offered
 {
 public:
-    FeaturesData (HandleHolder& h, FeaturesDataListener& l, int32_t maxBlockSizeIn, int32_t sequenceSizeIn, const UsefulUrids* u)
+    Offered (HandleSource& h, OfferedListener& l, int32_t maxBlockSizeIn, int32_t sequenceSizeIn, const KnownUris* u)
         : urids (u), listener (l), maxBlockSize (maxBlockSizeIn), sequenceSize (sequenceSizeIn), workScheduler (h)
     {
     }
 
     int32_t getMaxBlockSize() const noexcept { return maxBlockSize; }
-    void setNonRealtime (bool newValue) { realtime = ! newValue; }   // as JUCE's: kept here, read nowhere
+    void setNonRealtime (bool newValue) { realtime = ! newValue; }   // kept here, read nowhere
     const LV2_Feature* const* getFeatureArray() const noexcept { return features.pointers.data(); }
 
     static std::vector<std::string> getFeatureUris()
@@ -624,17 +618,17 @@ private:
         return { LV2_OPTIONS_INSTANCE, 0, urids->symap.map (uid), sizeof (int32_t), urids->symap.map (LV2_ATOM__Int), ptr };
     }
 
-    const UsefulUrids* urids;
-    FeaturesDataListener& listener;
+    const KnownUris* urids;
+    OfferedListener& listener;
     LV2_Resize_Port_Resize resize { this, [] (LV2_Resize_Port_Feature_Data d, uint32_t index, std::size_t size)
-                                          { return static_cast<FeaturesData*> (d)->listener.resizeCallback (index, size); } };
+                                          { return static_cast<Offered*> (d)->listener.resizeCallback (index, size); } };
     Log log;
     const int32_t minBlockSize = 0, maxBlockSize = 0, sequenceSize = 0;
     std::vector<LV2_Options_Option> options { makeOption (LV2_BUF_SIZE__minBlockLength, &minBlockSize),
                                               makeOption (LV2_BUF_SIZE__maxBlockLength, &maxBlockSize),
                                               makeOption (LV2_BUF_SIZE__sequenceSize, &sequenceSize),
                                               { LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr } };   // the last nulled out
-    WorkScheduler workScheduler;
+    PluginWork workScheduler;
     LV2_URID_Map map = urids->symap.mapFeature();
     LV2_URID_Unmap unmap = urids->symap.unmapFeature();
     Features features { makeFeatures (&map, &unmap, options.data(), &workScheduler.getWorkerSchedule(), &resize, log.feature()) };
@@ -643,17 +637,17 @@ private:
 
 //==============================================================================
 // What its window sends the plug-in for its next block: a port, its kind, its bytes. The
-// block only tries for it, as JUCE's (never waits).
+// block only tries for it (never waits).
 struct MessageHeader
 {
     uint32_t portIndex;
     uint32_t protocol;
 };
 
-class UiMessages
+class WindowMessages
 {
 public:
-    UiMessages() { data.reserve (8192); }
+    WindowMessages() { data.reserve (8192); }
 
     void pushMessage (MessageHeader header, uint32_t size, const void* buffer)
     {
@@ -691,19 +685,15 @@ private:
     std::vector<char> data;
 };
 
-// What the plug-in sends its window, given it on the message thread 60 times a second
-// (JUCE's ProcessorToUi): its parameters' values and its output control ports' (from the
-// message thread), and what it writes in its output atom ports (from the audio thread). Each
-// message for one window (its number: JUCE's listener's pointer), given only to that one, in
-// the order they were sent.
-// Better than JUCE's, where the plug-in hears nothing different: the audio thread never
-// waits or asks for memory. JUCE's put the audio thread's messages in a growing list under a
-// spin lock (memory asked for, a wait on the message thread's turn); here they go in room
-// made when the plug-in's first window opens (the message thread), handed over without a
-// lock, and a message that doesn't fit is dropped (JUCE's dropped none, nor waited for room).
-// None is kept for no window (JUCE's kept them and dropped them when read). One for each
-// plug-in, not shared by all (JUCE's: one plug-in's window busy kept every window waiting).
-class ProcessorToUi
+// What the plug-in sends its window, given it on the message thread 60 times a second:
+// its parameters' values and its output control ports' (from the message thread), and what
+// it writes in its output atom ports (from the audio thread). Each message is for one
+// window (by its number), given only to that one, in the order they were sent.
+// The audio thread never waits or asks for memory: its messages go in room made when the
+// plug-in's first window opens (on the message thread), handed over without a lock, and a
+// message that doesn't fit is dropped. None is kept while no window is open. One for each
+// plug-in, so one plug-in's busy window keeps no other waiting.
+class ToWindow
 {
 public:
     static constexpr int capacity = 1 << 17;   // the audio thread's room: 128 KiB
@@ -819,23 +809,23 @@ private:
 };
 
 //==============================================================================
-// A port's choices, as JUCE's StoredScalePoint: kept in order of value, one for each value.
-struct ScalePoint
+// A port's choices: kept in order of value, one for each value.
+struct PortChoice
 {
     kf::String label;
     float value;
 };
 
-struct ParameterInfo
+struct ParameterFacts
 {
-    std::vector<ScalePoint> scalePoints;   // in order of value
+    std::vector<PortChoice> scalePoints;   // in order of value
     kf::String identifier;                     // "sym:" and a port's symbol, or "des:" and a property's URI
     float defaultValue = 0.0f, min = 0.0f, max = 1.0f;
     bool isToggle = false, isInteger = false, isEnum = false;
 
-    static void insert (std::vector<ScalePoint>& points, ScalePoint p)
+    static void insert (std::vector<PortChoice>& points, PortChoice p)
     {
-        const auto it = std::lower_bound (points.begin(), points.end(), p.value, [] (const ScalePoint& a, float b) { return a.value < b; });
+        const auto it = std::lower_bound (points.begin(), points.end(), p.value, [] (const PortChoice& a, float b) { return a.value < b; });
         if (it == points.end() || p.value < it->value) points.insert (it, std::move (p));
     }
 };
@@ -843,7 +833,7 @@ struct ParameterInfo
 enum class Direction { input, output, unknown };
 enum class Kind { control, audio, cv, atom, unknown };
 
-struct PortHeader
+struct PortBasics
 {
     kf::String name;
     std::string symbol;
@@ -853,21 +843,21 @@ struct PortHeader
 
 struct ControlPort
 {
-    ControlPort (const PortHeader& h, const ParameterInfo& i) : header (h), info (i) {}
-    PortHeader header;
-    ParameterInfo info;
+    ControlPort (const PortBasics& h, const ParameterFacts& i) : header (h), info (i) {}
+    PortBasics header;
+    ParameterFacts info;
     float currentValue = info.defaultValue;
 };
 
-struct CvPort { PortHeader header; };
-struct AudioPort { PortHeader header; };
+struct CvPort { PortBasics header; };
+struct AudioPort { PortBasics header; };
 
-// Room aligned to 8 bytes, as JUCE's SingleSizeAlignedStorage (its size the same sum).
-class AlignedStorage
+// Room aligned to 8 bytes (its size rounded up to them).
+class Room8
 {
 public:
-    AlignedStorage() = default;
-    explicit AlignedStorage (std::size_t bytes) : storage (new char[bytes + 8]), aligned (storage.get()), space (bytes + 8)
+    Room8() = default;
+    explicit Room8 (std::size_t bytes) : storage (new char[bytes + 8]), aligned (storage.get()), space (bytes + 8)
     {
         aligned = std::align (8, bytes, aligned, space);
     }
@@ -880,10 +870,10 @@ private:
     std::size_t space = 0;
 };
 
-AlignedStorage grow (AlignedStorage storage, std::size_t size)
+Room8 grow (Room8 storage, std::size_t size)
 {
     if (size <= storage.size()) return storage;
-    AlignedStorage bigger { std::max (size, (storage.size() * 3) / 2) };
+    Room8 bigger { std::max (size, (storage.size() * 3) / 2) };
     std::memcpy (bigger.data(), storage.data(), storage.size());
     return bigger;
 }
@@ -892,10 +882,10 @@ AlignedStorage grow (AlignedStorage storage, std::size_t size)
 class AtomPort
 {
 public:
-    AtomPort (PortHeader h, std::size_t bytes, SymbolMap& map, bool supportsTime)
+    AtomPort (PortBasics h, std::size_t bytes, UriNumbers& map, bool supportsTime)
         : header (std::move (h)), contents (bytes), forge (map.mapFeature()), time (supportsTime) {}
 
-    PortHeader header;
+    PortBasics header;
 
     void replaceWithChunk()
     {
@@ -929,13 +919,13 @@ public:
     char* data() noexcept { return static_cast<char*> (contents.data()); }
     const char* data() const noexcept { return static_cast<const char*> (contents.data()); }
     std::size_t size() const noexcept { return contents.size(); }
-    AtomForge& getForge() { return forge; }
-    const AtomForge& getForge() const { return forge; }
+    Forge& getForge() { return forge; }
+    const Forge& getForge() const { return forge; }
     bool getSupportsTime() const { return time; }
 
 private:
-    AlignedStorage contents;
-    AtomForge forge;
+    Room8 contents;
+    Forge forge;
     LV2_Atom_Forge_Frame frame {};
     bool time = false;
 };
@@ -956,9 +946,9 @@ Kind kindOf (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port)
     return Kind::unknown;
 }
 
-ParameterInfo infoForPort (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port)
+ParameterFacts infoForPort (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port)
 {
-    ParameterInfo info;
+    ParameterFacts info;
     LilvNode* def = nullptr;
     LilvNode* min = nullptr;
     LilvNode* max = nullptr;
@@ -971,7 +961,7 @@ ParameterInfo infoForPort (LilvWorld* w, const LilvPlugin* plugin, const LilvPor
             const auto* p = lilv_scale_points_get (points, i);
             const auto* value = lilv_scale_point_get_value (p);
             if (lilv_node_is_float (value) || lilv_node_is_int (value))
-                ParameterInfo::insert (info.scalePoints, { kf::String (stringOf (lilv_scale_point_get_label (p))), lilv_node_as_float (value) });
+                ParameterFacts::insert (info.scalePoints, { kf::String (stringOf (lilv_scale_point_get_label (p))), lilv_node_as_float (value) });
         }
         lilv_scale_points_free (points);
     }
@@ -985,7 +975,7 @@ ParameterInfo infoForPort (LilvWorld* w, const LilvPlugin* plugin, const LilvPor
     return info;
 }
 
-// Every port, by kind (JUCE's Ports): none of a kind it doesn't know, or it isn't opened.
+// Every port, by kind: none of a kind it doesn't know, or it isn't opened.
 struct Ports
 {
     static constexpr int sequenceSize = 8192;
@@ -995,7 +985,7 @@ struct Ports
     std::vector<AudioPort> audioPorts;
     std::vector<AtomPort> atomPorts;
 
-    static std::optional<Ports> getPorts (LilvWorld* w, const LilvPlugin* plugin, SymbolMap& symap)
+    static std::optional<Ports> getPorts (LilvWorld* w, const LilvPlugin* plugin, UriNumbers& symap)
     {
         Ports value;
         bool successful = true;
@@ -1004,7 +994,7 @@ struct Ports
         {
             const auto* port = lilv_plugin_get_port_by_index (plugin, i);
             LilvNode* name = lilv_port_get_name (plugin, port);
-            const PortHeader header { kf::String (stringOf (name)), stringOf (lilv_port_get_symbol (plugin, port)), i, directionOf (w, plugin, port) };
+            const PortBasics header { kf::String (stringOf (name)), stringOf (lilv_port_get_symbol (plugin, port)), i, directionOf (w, plugin, port) };
             lilv_node_free (name);
             switch (kindOf (w, plugin, port))
             {
@@ -1030,16 +1020,16 @@ struct Ports
 
 //==============================================================================
 // The plug-in made (lilv's instance), with what it's given: its URI map, its ports, its
-// features (JUCE's InstanceWithSupports).
-class InstanceWithSupports final : private FeaturesDataListener, private HandleHolder
+// features.
+class OfferedInstance final : private OfferedListener, private HandleSource
 {
 public:
-    InstanceWithSupports (LilvWorld* w, const LilvPlugin* plugin, std::unique_ptr<SymbolMap>&& symapIn, Ports portsIn, int32_t initialBufferSize, double sampleRate)
+    OfferedInstance (LilvWorld* w, const LilvPlugin* plugin, std::unique_ptr<UriNumbers>&& symapIn, Ports portsIn, int32_t initialBufferSize, double sampleRate)
         : symap (std::move (symapIn)), ports (std::move (portsIn)),
           features (*this, *this, initialBufferSize, Ports::sequenceSize, &urids),
           instance (lilv_plugin_instantiate (plugin, sampleRate, features.getFeatureArray()))
     {
-        // Its worker, if it says it has one (a copy of what it gives, as JUCE's).
+        // Its worker, if it says it has one (a copy of what it gives).
         if (instance != nullptr && lilv_plugin_has_extension_data (plugin, uri (w, LV2_WORKER__interface).get()))
             if (const auto* w = static_cast<const LV2_Worker_Interface*> (lilv_instance_get_extension_data (instance, LV2_WORKER__interface)))
             {
@@ -1055,18 +1045,18 @@ public:
         features.registerHandle();
     }
 
-    ~InstanceWithSupports() override
+    ~OfferedInstance() override
     {
         if (instance != nullptr) features.deregisterHandle();
         if (instance != nullptr) lilv_instance_free (instance);
     }
 
-    std::unique_ptr<SymbolMap> symap;
-    const UsefulUrids urids { *symap };
+    std::unique_ptr<UriNumbers> symap;
+    const KnownUris urids { *symap };
     Ports ports;
-    FeaturesData features;
+    Offered features;
     LilvInstance* instance = nullptr;
-    UiMessages uiToProcessor;
+    WindowMessages uiToProcessor;
 
 private:
     LV2_Handle handle = nullptr;
@@ -1076,8 +1066,8 @@ private:
     LV2_Handle getHandle() const override { return handle; }
     const LV2_Worker_Interface* getWorkerInterface() const override { return hasWorker ? &workerInterface : nullptr; }
 
-    // The plug-in asks for more room in one of its atom ports. As JUCE's: the number it gives
-    // read as a place among the atom ports (not the port's own number), outputs only.
+    // The plug-in asks for more room in one of its atom ports: the number it gives read as
+    // a place among the atom ports (not the port's own number), outputs only.
     LV2_Resize_Port_Status resizeCallback (uint32_t index, std::size_t size) override
     {
         if (ports.atomPorts.size() <= index) return LV2_RESIZE_PORT_ERR_UNKNOWN;
@@ -1088,39 +1078,39 @@ private:
         return LV2_RESIZE_PORT_SUCCESS;
     }
 
-    InstanceWithSupports (const InstanceWithSupports&) = delete;
-    InstanceWithSupports& operator= (const InstanceWithSupports&) = delete;
+    OfferedInstance (const OfferedInstance&) = delete;
+    OfferedInstance& operator= (const OfferedInstance&) = delete;
 };
 
 //==============================================================================
 // Its state, as lilv keeps one: saved from the plug-in and its control ports, given back to them.
-struct StatefulPortUrids
+struct StateUris
 {
-    explicit StatefulPortUrids (SymbolMap& map)
+    explicit StateUris (UriNumbers& map)
         : Float (map.map (LV2_ATOM__Float)), Double (map.map (LV2_ATOM__Double)), Int (map.map (LV2_ATOM__Int)), Long (map.map (LV2_ATOM__Long)) {}
     const LV2_URID Float, Double, Int, Long;
 };
 
-class PortMap
+class PortValues
 {
 public:
-    explicit PortMap (Ports& ports)
+    explicit PortValues (Ports& ports)
     {
         for (auto& port : ports.controlPorts) symbolToControlPort.emplace (port.header.symbol, &port);
     }
 
     struct PortState { const void* data; uint32_t size; uint32_t kind; };
 
-    PortState getState (const std::string& symbol, const StatefulPortUrids& urids) const
+    PortState getState (const std::string& symbol, const StateUris& urids) const
     {
         if (auto* port = find (symbol)) return { &port->currentValue, sizeof (float), urids.Float };
         return { nullptr, 0, 0 };
     }
 
-    void restoreState (const std::string& symbol, const StatefulPortUrids& urids, PortState ps) const
+    void restoreState (const std::string& symbol, const StateUris& urids, PortState ps) const
     {
         auto* port = find (symbol);
-        if (port == nullptr) return;   // not a control port: not given back, as JUCE's
+        if (port == nullptr) return;   // not a control port: not given back
         if (ps.kind == urids.Float) port->currentValue = valueFrom<float> (ps);
         else if (ps.kind == urids.Double) port->currentValue = valueFrom<double> (ps);
         else if (ps.kind == urids.Int) port->currentValue = valueFrom<int32_t> (ps);
@@ -1144,17 +1134,17 @@ private:
     std::map<std::string, ControlPort*> symbolToControlPort;
 };
 
-class PluginState
+class SavedState
 {
 public:
-    PluginState() = default;
-    explicit PluginState (LilvState* s) : state (s) {}
+    SavedState() = default;
+    explicit SavedState (LilvState* s) : state (s) {}
 
     const LilvState* get() const noexcept { return state.get(); }
 
-    void restore (InstanceWithSupports& instance, PortMap& portMap) const
+    void restore (OfferedInstance& instance, PortValues& portMap) const
     {
-        if (state != nullptr) SaveRestoreHandle { instance, portMap }.restore (state.get());
+        if (state != nullptr) StateHandle { instance, portMap }.restore (state.get());
     }
 
     std::string toString (LilvWorld* w, LV2_URID_Map* map, LV2_URID_Unmap* unmap, const char* u) const
@@ -1162,8 +1152,8 @@ public:
         char* text = lilv_state_to_string (w, map, unmap, state.get(), u, nullptr);
         std::string out = text != nullptr ? text : "";
         lilv_free (text);
-        // serd 0.30 (the copy JUCE carried) ended the text with a blank line, serd 0.32
-        // without: put it back, so a song saved now is the same file as before (21 December).
+        // serd 0.30 (the copy Kalibre carried until 21 December) ended the text with a blank
+        // line, serd 0.32 without: put it back, so a song saved now is the same file as before.
         if (! out.empty() && out.back() == '\n' && (out.size() < 2 || out[out.size() - 2] != '\n'))
             out += '\n';
         return out;
@@ -1175,15 +1165,15 @@ public:
         return l != nullptr ? kf::String (l) : kf::String();
     }
 
-    class SaveRestoreHandle
+    class StateHandle
     {
     public:
-        SaveRestoreHandle (InstanceWithSupports& i, PortMap& portMap)
+        StateHandle (OfferedInstance& i, PortValues& portMap)
             : instance (i.instance), features (i.features.getFeatureArray()), urids (*i.symap), map (portMap) {}
 
-        PluginState save (const LilvPlugin* plugin, LV2_URID_Map* mapFeature)
+        SavedState save (const LilvPlugin* plugin, LV2_URID_Map* mapFeature)
         {
-            return PluginState { lilv_state_new_from_instance (plugin, instance, mapFeature, nullptr, nullptr, nullptr, nullptr,
+            return SavedState { lilv_state_new_from_instance (plugin, instance, mapFeature, nullptr, nullptr, nullptr, nullptr,
                                                                getPortValue, this, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, features) };
         }
         void restore (const LilvState* s) { lilv_state_restore (s, instance, setPortValue, this, 0, features); }
@@ -1191,7 +1181,7 @@ public:
     private:
         static const void* getPortValue (const char* symbol, void* userData, uint32_t* size, uint32_t* type)
         {
-            auto& h = *static_cast<SaveRestoreHandle*> (userData);
+            auto& h = *static_cast<StateHandle*> (userData);
             const auto st = h.map.getState (symbol, h.urids);
             *size = st.size;
             *type = st.kind;
@@ -1199,14 +1189,14 @@ public:
         }
         static void setPortValue (const char* symbol, void* userData, const void* value, uint32_t size, uint32_t type)
         {
-            const auto& h = *static_cast<const SaveRestoreHandle*> (userData);
+            const auto& h = *static_cast<const StateHandle*> (userData);
             h.map.restoreState (symbol, h.urids, { value, size, type });
         }
 
         LilvInstance* instance = nullptr;
         const LV2_Feature* const* features = nullptr;
-        const StatefulPortUrids urids;
-        PortMap& map;
+        const StateUris urids;
+        PortValues& map;
     };
 
 private:
@@ -1215,11 +1205,11 @@ private:
 
 //==============================================================================
 // Its parameters' values, each with two "changed" flags: one for the plug-in, one for a
-// window (JUCE's ParameterValuesAndFlags and FlagCache, one bit an item).
-class FlagCache
+// window (one bit an item).
+class ChangedBits
 {
 public:
-    explicit FlagCache (std::size_t items) : flags ((items + 31) / 32) { for (auto& f : flags) f = 0; }
+    explicit ChangedBits (std::size_t items) : flags ((items + 31) / 32) { for (auto& f : flags) f = 0; }
     void set (std::size_t index, uint32_t bits) { flags[index / 32].fetch_or ((bits & 1u) << (index % 32), std::memory_order_acq_rel); }
     template <typename Callback>
     void ifSet (Callback&& callback)
@@ -1239,10 +1229,10 @@ private:
 
 enum class Update { no, yes };
 
-class ParameterValuesAndFlags
+class ValuesAndChanges
 {
 public:
-    explicit ParameterValuesAndFlags (std::size_t n) : values (n), needsUiUpdate (n), needsProcessorUpdate (n)
+    explicit ValuesAndChanges (std::size_t n) : values (n), needsUiUpdate (n), needsProcessorUpdate (n)
     {
         for (auto& v : values) v = 0.0f;
     }
@@ -1268,14 +1258,14 @@ public:
 
 private:
     std::vector<std::atomic<float>> values;
-    FlagCache needsUiUpdate, needsProcessorUpdate;
+    ChangedBits needsUiUpdate, needsProcessorUpdate;
 };
 
-// A control port or a patch property as a parameter, with JUCE's LV2Parameter's answers.
+// A control port or a patch property as a parameter.
 class Lv2Parameter : public kf::plugins::PluginParameter
 {
 public:
-    Lv2Parameter (const kf::String& nameIn, const ParameterInfo& infoIn, ParameterValuesAndFlags& floatCache)
+    Lv2Parameter (const kf::String& nameIn, const ParameterFacts& infoIn, ValuesAndChanges& floatCache)
         : PluginParameter (infoIn.identifier, 0, nameIn), cache (floatCache), info (infoIn), range (info.min, info.max),
           wholeName (nameIn), normalisedDefault (range.convertTo0to1 (infoIn.defaultValue))
     {
@@ -1299,8 +1289,8 @@ public:
         if (tellNow) sendValueChangedMessageToListeners (range.convertTo0to1 (denormalised));
         else changed = true;
     }
-    // What the audio thread changed, told (the message thread). As JUCE's tells it: the
-    // value's 0..1 in its own range (a bypass's too, not turned over).
+    // What the audio thread changed, told (the message thread): the value's 0..1 in its own
+    // range (a bypass's too, not turned over).
     void tellIfChanged()
     {
         if (changed.exchange (false)) sendValueChangedMessageToListeners (range.convertTo0to1 (getDenormalisedValue()));
@@ -1339,7 +1329,7 @@ public:
         const auto denormalised = range.convertFrom0to1 (normalisedValue);
         if (info.isEnum && ! info.scalePoints.empty())
         {
-            // The nearest choice: found between the midpoints of their values (JUCE's words).
+            // The nearest choice: found between the midpoints of their values.
             const auto index = std::distance (midPoints.begin(), std::lower_bound (midPoints.begin(), midPoints.end(), denormalised));
             return info.scalePoints[(std::size_t) index].label;
         }
@@ -1351,8 +1341,8 @@ public:
     kf::String getName (int maxLength) const override { return wholeName.substring (0, maxLength); }
 
 protected:
-    ParameterValuesAndFlags& cache;
-    const ParameterInfo info;
+    ValuesAndChanges& cache;
+    const ParameterFacts info;
     std::vector<float> midPoints;
     const kf::audio::Range<float> range;
     const kf::String wholeName;
@@ -1360,10 +1350,10 @@ protected:
     std::atomic<bool> changed { false };
 };
 
-// The lv2:enabled port as a bypass: on when it's off (JUCE's BypassParameter).
-struct BypassParameter final : public Lv2Parameter
+// The lv2:enabled port as a bypass: on when it's off.
+struct EnabledAsBypass final : public Lv2Parameter
 {
-    BypassParameter (const ParameterInfo& info, ParameterValuesAndFlags& cache) : Lv2Parameter ("Bypass", info, cache) {}
+    EnabledAsBypass (const ParameterFacts& info, ValuesAndChanges& cache) : Lv2Parameter ("Bypass", info, cache) {}
     float getValue() const override { return Lv2Parameter::getValue() > 0.0f ? 0.0f : 1.0f; }
     void setValue (float v) override { Lv2Parameter::setValue (v > 0.0f ? 0.0f : 1.0f); }
     float getDefaultValue() const override { return 0.0f; }
@@ -1375,22 +1365,22 @@ struct BypassParameter final : public Lv2Parameter
 
 //==============================================================================
 // Where a parameter's value goes to the plug-in: its control port, or a patch:Set in its
-// control atom port (JUCE's ParameterWriter).
+// control atom port.
 using FloatWriter = void (*) (LV2_Atom_Forge*, float);
 
-struct ParameterWriterUrids
+struct WriterUris
 {
     LV2_URID mLV2_PATCH__Set, mLV2_PATCH__property, mLV2_PATCH__value, mLV2_ATOM__eventTransfer;
 };
 
-struct ParameterWriter
+struct ToPlugin
 {
     ControlPort* port = nullptr;         // a port's
     FloatWriter write = nullptr;         // a property's
     LV2_URID urid = 0;
     uint32_t controlPortIndex = 0;
 
-    void writeToProcessor (const ParameterWriterUrids& urids, LV2_Atom_Forge* forge, float value) const
+    void writeToProcessor (const WriterUris& urids, LV2_Atom_Forge* forge, float value) const
     {
         if (port != nullptr) { port->currentValue = value; return; }
         if (forge == nullptr) return;
@@ -1398,8 +1388,8 @@ struct ParameterWriter
         writeSetToForge (urids, forge, value);
     }
     // Its value as its window is told it: a port's float, or a property's patch:Set (with no
-    // time) for the control atom port; the header, and how many bytes (JUCE's writeToUi).
-    std::pair<MessageHeader, uint32_t> writeToUi (const ParameterWriterUrids& urids, LV2_Atom_Forge& forge, float value) const
+    // time) for the control atom port; the header, and how many bytes.
+    std::pair<MessageHeader, uint32_t> writeToUi (const WriterUris& urids, LV2_Atom_Forge& forge, float value) const
     {
         if (port != nullptr)
         {
@@ -1411,7 +1401,7 @@ struct ParameterWriter
         const auto written = forge.buf != nullptr && forge.size >= sizeof (LV2_Atom) ? (uint32_t) (atom->size + sizeof (LV2_Atom)) : 0u;
         return { { controlPortIndex, urids.mLV2_ATOM__eventTransfer }, written };
     }
-    void writeSetToForge (const ParameterWriterUrids& urids, LV2_Atom_Forge* forge, float value) const
+    void writeSetToForge (const WriterUris& urids, LV2_Atom_Forge* forge, float value) const
     {
         ObjectFrame object { forge, 0, urids.mLV2_PATCH__Set };
         lv2_atom_forge_key (forge, urids.mLV2_PATCH__property);
@@ -1429,19 +1419,19 @@ void writeIntToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_int (f, (int3
 void writeLongToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_long (f, (int64_t) v); }
 void writeBoolToForge (LV2_Atom_Forge* f, float v) { lv2_atom_forge_bool (f, v > 0.5f); }
 
-struct ParameterData
+struct ParameterMade
 {
-    ParameterInfo info;
-    ParameterWriter writer;
+    ParameterFacts info;
+    ToPlugin writer;
     std::string group;
     kf::String name;
 };
 
-// Its port groups, each a group of parameters, nested as they say (JUCE's IntermediateParameterTree).
-class IntermediateParameterTree
+// Its port groups, each a group of parameters, nested as they say.
+class GroupTree
 {
 public:
-    explicit IntermediateParameterTree (LilvWorld* worldIn) : w (worldIn)
+    explicit GroupTree (LilvWorld* worldIn) : w (worldIn)
     {
         const auto symbolNode = uri (w, LV2_CORE__symbol), nameNode = uri (w, LV2_CORE__name);
         for (const auto& group : getGroups (w))
@@ -1463,7 +1453,7 @@ public:
         (it != owning.end() ? *it->second : topLevel).add (std::move (param));
     }
 
-    static kf::plugins::ParameterGroup getTree (IntermediateParameterTree tree)
+    static kf::plugins::ParameterGroup getTree (GroupTree tree)
     {
         auto* w = tree.w;
         std::map<std::string, kf::plugins::ParameterGroup*> nonowning;
@@ -1516,7 +1506,7 @@ private:
     std::map<std::string, std::unique_ptr<kf::plugins::ParameterGroup>> owning;
 };
 
-// Its control ports by their port numbers, and its output ones (JUCE's ControlPortAccelerationStructure).
+// Its control ports by their port numbers, and its output ones.
 class ControlPortIndex
 {
 public:
@@ -1531,9 +1521,9 @@ public:
     }
     ControlPort* byIndex (uint32_t index) const { return index < indexed.size() ? indexed[index] : nullptr; }
 
-    // Each output control port's value, for a window (none open: nothing). As JUCE's: every
-    // one, each time, changed or not.
-    void writeOutputPorts (uint32_t target, ProcessorToUi& uiMessages) const
+    // Each output control port's value, for a window (none open: nothing): every one, each
+    // time, changed or not.
+    void writeOutputPorts (uint32_t target, ToWindow& uiMessages) const
     {
         if (target == 0) return;
         for (const auto* port : outputPorts)
@@ -1545,22 +1535,22 @@ private:
     std::vector<const ControlPort*> outputPorts;
 };
 
-// Its parameters made, given to the plug-in in their groups, and their values kept (JUCE's ParameterValueCache).
-class ParameterValueCache
+// Its parameters made, given to the plug-in in their groups, and their values kept.
+class ParameterSet
 {
 public:
-    ParameterValueCache (LilvWorld* w, kf::plugins::Plugin& processor, LV2_URID_Map mapFeature, const std::vector<ParameterData>& data, ControlPort* enabledPort)
+    ParameterSet (LilvWorld* w, kf::plugins::Plugin& processor, LV2_URID_Map mapFeature, const std::vector<ParameterMade>& data, ControlPort* enabledPort)
         : uiForge (mapFeature), cache (data.size())
     {
-        std::map<kf::audio::Parameter*, ParameterWriter> writerForParameter;
-        IntermediateParameterTree tree (w);
+        std::map<kf::audio::Parameter*, ToPlugin> writerForParameter;
+        GroupTree tree (w);
         const auto* enabledPortIndex = enabledPort != nullptr ? &enabledPort->header.index : nullptr;
         for (const auto& item : data)
         {
-            // The bypass is the plug-in's "enabled" turned over (JUCE's words).
+            // The bypass is the plug-in's "enabled" turned over.
             std::unique_ptr<Lv2Parameter> param;
             if (enabledPortIndex != nullptr && item.writer.getPortIndex() != nullptr && *item.writer.getPortIndex() == *enabledPortIndex)
-                param = std::make_unique<BypassParameter> (item.info, cache);
+                param = std::make_unique<EnabledAsBypass> (item.info, cache);
             else
                 param = std::make_unique<Lv2Parameter> (item.name, item.info, cache);
             if (auto* u = item.writer.getUrid()) urids.emplace (*u, param.get());
@@ -1568,7 +1558,7 @@ public:
             writerForParameter.emplace (param.get(), item.writer);
             tree.addParameter (item.group, std::move (param));
         }
-        processor.setParameterTree (IntermediateParameterTree::getTree (std::move (tree)));
+        processor.setParameterTree (GroupTree::getTree (std::move (tree)));
         for (auto* param : processor.getParameters())
         {
             writers.push_back (writerForParameter.at (param));   // each writer at its parameter's place
@@ -1578,7 +1568,7 @@ public:
         for (auto& item : portIndices) item.second->setDenormalisedValueWithoutTriggeringUpdate (item.second->getDenormalisedDefaultValue(), true);
     }
 
-    void postChangedParametersToProcessor (const ParameterWriterUrids& helperUrids, LV2_Atom_Forge* forge)
+    void postChangedParametersToProcessor (const WriterUris& helperUrids, LV2_Atom_Forge* forge)
     {
         cache.ifProcessorValuesChanged ([&] (std::size_t index, float value) { writers[index].writeToProcessor (helperUrids, forge, value); });
     }
@@ -1606,14 +1596,14 @@ public:
     void tellChanged() const { for (auto* p : all) p->tellIfChanged(); }
 
     // The values changed since a window was last told, told it (none open: nothing, and
-    // they're kept for when one is, as JUCE's).
-    void postChangedParametersToUi (uint32_t target, const ParameterWriterUrids& helperUrids, ProcessorToUi& uiMessages)
+    // they're kept for when one is).
+    void postChangedParametersToUi (uint32_t target, const WriterUris& helperUrids, ToWindow& uiMessages)
     {
         if (target == 0) return;
         cache.ifUiValuesChanged ([&] (std::size_t index, float value) { writeParameterToUi (target, writers[index], value, helperUrids, uiMessages); });
     }
     // Every value, told a window.
-    void postAllParametersToUi (uint32_t target, const ParameterWriterUrids& helperUrids, ProcessorToUi& uiMessages)
+    void postAllParametersToUi (uint32_t target, const WriterUris& helperUrids, ToWindow& uiMessages)
     {
         if (target == 0) return;
         for (std::size_t i = 0; i < writers.size(); ++i) writeParameterToUi (target, writers[i], cache.get (i), helperUrids, uiMessages);
@@ -1621,31 +1611,31 @@ public:
     }
 
 private:
-    void writeParameterToUi (uint32_t target, const ParameterWriter& writer, float value, const ParameterWriterUrids& helperUrids,
-                             ProcessorToUi& uiMessages)
+    void writeParameterToUi (uint32_t target, const ToPlugin& writer, float value, const WriterUris& helperUrids,
+                             ToWindow& uiMessages)
     {
         uiForge.setBuffer (forgeStorage.data(), forgeStorage.size());
         const auto [header, size] = writer.writeToUi (helperUrids, *uiForge.get(), value);
         uiMessages.push (target, header, size, forgeStorage.data());
     }
 
-    AlignedStorage forgeStorage { 256 };   // as JUCE's: room for one message, 8 bytes aligned
-    AtomForge uiForge;   // made with the cache, as JUCE's, so the plug-in's URIs are numbered as there
-    ParameterValuesAndFlags cache;
-    std::vector<ParameterWriter> writers;
+    Room8 forgeStorage { 256 };   // room for one message, 8 bytes aligned
+    Forge uiForge;   // made with the cache, so the plug-in's URIs are numbered as there
+    ValuesAndChanges cache;
+    std::vector<ToPlugin> writers;
     std::vector<Lv2Parameter*> all;
     std::map<LV2_URID, Lv2Parameter*> urids;
     std::map<uint32_t, Lv2Parameter*> portIndices;
 };
 
-struct SupportedParameter
+struct PatchProperty
 {
-    ParameterInfo info;
+    ParameterFacts info;
     bool supported = false;
     LV2_URID type = 0;
 };
 
-SupportedParameter infoForPatchParameter (LilvWorld* w, const UsefulUrids& urids, const LilvNode* property)
+PatchProperty infoForPatchParameter (LilvWorld* w, const KnownUris& urids, const LilvNode* property)
 {
         const Node type (lilv_world_get (w, property, uri (w, LILV_NS_RDFS "range").get(), nullptr));
     if (type == nullptr) return {};
@@ -1659,14 +1649,14 @@ SupportedParameter infoForPatchParameter (LilvWorld* w, const UsefulUrids& urids
     };
     const auto hasPortProperty = [&] (const char* u) { return lilv_world_ask (w, property, uri (w, LV2_CORE__portProperty).get(), uri (w, u).get()); };
 
-    SupportedParameter result;
+    PatchProperty result;
     const Nodes points (lilv_world_find_nodes (w, property, uri (w, LV2_CORE__scalePoint).get(), nullptr));
     forEach (points.get(), [&] (const LilvNode* point)
     {
         const Node label (lilv_world_get (w, point, uri (w, LILV_NS_RDFS "label").get(), nullptr));
         const Node value (lilv_world_get (w, point, uri (w, LILV_NS_RDF "value").get(), nullptr));
-        if (label != nullptr && value != nullptr)   // a scale point must have both (JUCE's words)
-            ParameterInfo::insert (result.info.scalePoints, { kf::String (stringOf (label.get())), lilv_node_as_float (value.get()) });
+        if (label != nullptr && value != nullptr)   // a scale point must have both
+            ParameterFacts::insert (result.info.scalePoints, { kf::String (stringOf (label.get())), lilv_node_as_float (value.get()) });
     });
     const auto minimum = getValue (LV2_CORE__minimum, 0.0f);
     const auto maximum = getValue (LV2_CORE__maximum, 1.0f);
@@ -1682,28 +1672,28 @@ SupportedParameter infoForPatchParameter (LilvWorld* w, const UsefulUrids& urids
     return result;
 }
 
-std::vector<ParameterData> getPortBasedParameters (LilvWorld* w, const LilvPlugin* plugin, std::initializer_list<const ControlPort*> hidden,
+std::vector<ParameterMade> getPortBasedParameters (LilvWorld* w, const LilvPlugin* plugin, std::initializer_list<const ControlPort*> hidden,
                                                    std::vector<ControlPort>& controlPorts)
 {
-    std::vector<ParameterData> result;
+    std::vector<ParameterMade> result;
     const auto groupNode = uri (w, LV2_PORT_GROUPS__group);
     for (auto& port : controlPorts)
     {
         if (port.header.direction != Direction::input) continue;
         if (std::find (hidden.begin(), hidden.end(), &port) != hidden.end()) continue;
         const Node group (lilv_port_get (plugin, lilv_plugin_get_port_by_index (plugin, port.header.index), groupNode.get()));
-        ParameterWriter writer;
+        ToPlugin writer;
         writer.port = &port;
         result.push_back ({ port.info, writer, uriOf (group.get()), port.header.name });
     }
     return result;
 }
 
-// Its patch:writable properties, in order of their URIs: lilv gives them in no order of its own (JUCE's words).
-std::vector<ParameterData> getPatchBasedParameters (LilvWorld* w, const LilvPlugin* plugin, const UsefulUrids& urids, uint32_t controlPortIndex)
+// Its patch:writable properties, in order of their URIs (lilv gives them in no order of its own).
+std::vector<ParameterMade> getPatchBasedParameters (LilvWorld* w, const LilvPlugin* plugin, const KnownUris& urids, uint32_t controlPortIndex)
 {
         const Nodes writable (lilv_world_find_nodes (w, lilv_plugin_get_uri (plugin), uri (w, LV2_PATCH__writable).get(), nullptr));
-    struct DataAndUri { ParameterData data; std::string uri; };
+    struct DataAndUri { ParameterMade data; std::string uri; };
     std::vector<DataAndUri> withUris;
     const auto groupNode = uri (w, LV2_PORT_GROUPS__group);
     forEach (writable.get(), [&] (const LilvNode* ctrl)
@@ -1714,7 +1704,7 @@ std::vector<ParameterData> getPatchBasedParameters (LilvWorld* w, const LilvPlug
         const auto property = uri (w, u.c_str());
         const auto info = infoForPatchParameter (w, urids, property.get());
         if (! info.supported) return;
-        ParameterWriter writer;
+        ToPlugin writer;
         writer.write = info.type == urids.mLV2_ATOM__Int ? writeIntToForge
                      : info.type == urids.mLV2_ATOM__Long ? writeLongToForge
                      : info.type == urids.mLV2_ATOM__Double ? writeDoubleToForge
@@ -1726,35 +1716,35 @@ std::vector<ParameterData> getPatchBasedParameters (LilvWorld* w, const LilvPlug
         withUris.push_back ({ { info.info, writer, uriOf (group.get()), labelString }, u });
     });
     std::sort (withUris.begin(), withUris.end(), [] (const DataAndUri& a, const DataAndUri& b) { return a.uri < b.uri; });
-    std::vector<ParameterData> result;
+    std::vector<ParameterMade> result;
     for (const auto& item : withUris) result.push_back (item.data);
     return result;
 }
 
 //==============================================================================
-// Its buses, from its port groups and the channels they name (JUCE's lv2_shared::ParsedBuses).
-// A channel's kind is JUCE's AudioChannelSet number for it (left 1, right 2, ... a
-// numbered channel 128 on), so a bus's channels come in JUCE's order.
+// Its buses, from its port groups and the channels they name. A channel's kind is
+// Kalibre's channel set's number for it (kf::audio::ChannelSet: left 1, right 2, ... a
+// numbered channel 128 on), so a bus's channels come in that order.
 constexpr int discreteChannel0 = 128;
 
-struct SinglePortInfo
+struct PortPlace
 {
     uint32_t index;
     int designation;
     bool optional;
-    bool operator< (const SinglePortInfo& o) const { return index < o.index; }
+    bool operator< (const PortPlace& o) const { return index < o.index; }
 };
 
-struct ParsedGroup
+struct GroupRead
 {
     std::string uid;
-    std::set<SinglePortInfo> info;
+    std::set<PortPlace> info;
 
-    // Its channels' kinds, in JUCE's order (an AudioChannelSet's): numbered ones if any is unknown.
-    static std::vector<int> kindsOf (const std::set<SinglePortInfo>& info)
+    // Its channels' kinds, in a channel set's order: numbered ones if any is unknown.
+    static std::vector<int> kindsOf (const std::set<PortPlace>& info)
     {
         std::vector<int> kinds;
-        const bool unknown = std::any_of (info.begin(), info.end(), [] (const SinglePortInfo& i) { return i.designation == 0; });
+        const bool unknown = std::any_of (info.begin(), info.end(), [] (const PortPlace& i) { return i.designation == 0; });
         for (int i = 0; unknown && i < (int) info.size(); ++i) kinds.push_back (discreteChannel0 + i);
         if (! unknown)
             for (const auto& p : info) kinds.push_back (p.designation);
@@ -1763,12 +1753,12 @@ struct ParsedGroup
         return kinds;
     }
     int channels() const { return (int) kindsOf (info).size(); }
-    bool isRequired() const { return std::any_of (info.begin(), info.end(), [] (const SinglePortInfo& i) { return ! i.optional; }); }
+    bool isRequired() const { return std::any_of (info.begin(), info.end(), [] (const PortPlace& i) { return ! i.optional; }); }
 };
 
-struct ParsedBuses
+struct BusesRead
 {
-    std::vector<ParsedGroup> inputs, outputs;
+    std::vector<GroupRead> inputs, outputs;
 };
 
 int designationOf (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port, std::size_t indexInGroup)
@@ -1785,11 +1775,11 @@ int designationOf (LilvWorld* w, const LilvPlugin* plugin, const LilvPort* port,
     return it != designations.end() ? it->second : fallback;
 }
 
-// A group naming a channel twice: its channels numbered instead (JUCE's validateAndRedesignatePorts).
-std::set<SinglePortInfo> redesignated (std::set<SinglePortInfo> info)
+// A group naming a channel twice: its channels numbered instead.
+std::set<PortPlace> redesignated (std::set<PortPlace> info)
 {
-    if ((int) info.size() == (int) ParsedGroup::kindsOf (info).size()) return info;
-    std::set<SinglePortInfo> result;
+    if ((int) info.size() == (int) GroupRead::kindsOf (info).size()) return info;
+    std::set<PortPlace> result;
     int designation = discreteChannel0;
     for (auto item : info)
     {
@@ -1800,14 +1790,14 @@ std::set<SinglePortInfo> redesignated (std::set<SinglePortInfo> info)
 }
 
 // Its groups in an order that stays: the main one first, the rest by their ports; with
-// none, its required ports one bus and each optional one a bus of its own (JUCE's findStableBusOrder).
-std::vector<ParsedGroup> stableBusOrder (const std::string& mainGroup, const std::map<std::string, std::set<SinglePortInfo>>& grouped,
-                                         const std::set<SinglePortInfo>& ungrouped)
+// none, its required ports one bus and each optional one a bus of its own.
+std::vector<GroupRead> stableBusOrder (const std::string& mainGroup, const std::map<std::string, std::set<PortPlace>>& grouped,
+                                         const std::set<PortPlace>& ungrouped)
 {
-    std::vector<ParsedGroup> result;
+    std::vector<GroupRead> result;
     if (grouped.empty())
     {
-        ParsedGroup mandatory;
+        GroupRead mandatory;
         for (const auto& port : ungrouped)
             if (! port.optional) mandatory.info.insert (port);
         if (! mandatory.info.empty()) result.push_back (std::move (mandatory));
@@ -1821,16 +1811,16 @@ std::vector<ParsedGroup> stableBusOrder (const std::string& mainGroup, const std
         if (it != mainIt) result.push_back ({ it->first, it->second });
     for (const auto& port : ungrouped) result.push_back ({ {}, { port } });
     if (! result.empty())
-        std::sort (std::next (result.begin()), result.end(), [] (const ParsedGroup& a, const ParsedGroup& b) { return a.info < b.info; });
+        std::sort (std::next (result.begin()), result.end(), [] (const GroupRead& a, const GroupRead& b) { return a.info < b.info; });
     return result;
 }
 
-ParsedBuses parsedBuses (LilvWorld* w, const LilvPlugin* plugin)
+BusesRead parsedBuses (LilvWorld* w, const LilvPlugin* plugin)
 {
     const auto groupProperty = uri (w, LV2_PORT_GROUPS__group);
     const auto optional = uri (w, LV2_CORE__connectionOptional);
-    std::map<std::string, std::set<SinglePortInfo>> inputGroups, outputGroups;
-    std::set<SinglePortInfo> ungroupedInputs, ungroupedOutputs;
+    std::map<std::string, std::set<PortPlace>> inputGroups, outputGroups;
+    std::set<PortPlace> ungroupedInputs, ungroupedOutputs;
     for (uint32_t i = 0, n = lilv_plugin_get_num_ports (plugin); i < n; ++i)
     {
         const auto* port = lilv_plugin_get_port_by_index (plugin, i);
@@ -1863,10 +1853,10 @@ kf::String nameForUri (LilvWorld* w, const std::string& u)
 }
 
 //==============================================================================
-// Its presets, its programs. JUCE's takes them in the order lilv gives them, which is the
-// order of where in memory lilv happened to put each (a set kept by address): not the same
-// from one run to the next. Here in order of their URIs, the order lilv finds them in, and
-// the one JUCE's gives whenever memory comes out in order (as in a program just started).
+// Its presets, its programs, in order of their URIs: the order lilv finds them in. (lilv
+// keeps them in a set by where they are in memory, which changes from one run to the
+// next; by URI they're in the order that gives when memory comes out in order, as in a
+// program just started.)
 std::vector<std::string> presetUrisFor (LilvWorld* w, const LilvPlugin* plugin)
 {
     std::vector<std::string> out;
@@ -1877,13 +1867,11 @@ std::vector<std::string> presetUrisFor (LilvWorld* w, const LilvPlugin* plugin)
 }
 
 //==============================================================================
-// Its window (JUCE's LV2 hosting's UI parts, juce_LV2PluginFormat.cpp and its headless
-// half): the one it offers that this system can show, its library opened with the plug-in,
-// made in a view of Kalibre's own (kf::plugins::PluginView), as JUCE's made it in its
-// editor, choice for choice.
+// Its window: the one it offers that this system can show, its library opened with the
+// plug-in, made in a view of Kalibre's own (kf::plugins::PluginView).
 
-// A window's library, open while anything holds it (JUCE's UiDescriptorLibrary, a
-// DynamicLibrary: RTLD_LOCAL | RTLD_NOW, an empty path the program itself).
+// A window's library, open while anything holds it (RTLD_LOCAL | RTLD_NOW; an empty path
+// is the program itself).
 struct UiLibrary
 {
     explicit UiLibrary (const std::string& path) { library.open (kf::String (path)); }
@@ -1892,13 +1880,13 @@ struct UiLibrary
     UiLibrary& operator= (const UiLibrary&) = delete;
 };
 
-// The window's descriptor, from its library (JUCE's UiDescriptor): lv2ui_descriptor asked
-// for each in turn, from 0, until one has its URI.
-class UiDescriptor
+// The window's descriptor, from its library: lv2ui_descriptor asked for each in turn,
+// from 0, until one has its URI.
+class UiEntry
 {
 public:
-    UiDescriptor() = default;
-    UiDescriptor (LilvWorld* worldIn, const std::string& libraryPath, const std::string& uiUri)
+    UiEntry() = default;
+    UiEntry (LilvWorld* worldIn, const std::string& libraryPath, const std::string& uiUri)
         : w (worldIn), library (std::make_shared<UiLibrary> (libraryPath))
     {
         using GetDescriptor = const LV2UI_Descriptor* (*) (uint32_t);
@@ -1919,14 +1907,13 @@ public:
         if (descriptor != nullptr && descriptor->port_event != nullptr) descriptor->port_event (ui, portIndex, bufferSize, format, buffer);
     }
 
-    // As JUCE's: what its description says it has (the world asked), not what it gives.
+    // What its description says it has (the world asked), not what it gives.
     bool hasExtensionData (const char* uid) const
     {
         if (descriptor == nullptr) return false;
         return lilv_world_ask (w, uri (w, descriptor->URI).get(), uri (w, LV2_CORE__extensionData).get(), uri (w, uid).get());
     }
-    // A copy of what it gives, if its description says it has it. (JUCE's copied from
-    // whatever it gave, null too: none, here.)
+    // A copy of what it gives, if its description says it has it (none if it gives null).
     template <typename Extension>
     std::optional<Extension> getExtensionData (const char* uid) const
     {
@@ -1947,7 +1934,7 @@ private:
     const LV2UI_Descriptor* descriptor = nullptr;
 };
 
-// What a window is offered (JUCE's UiFeatureUris), in JUCE's order.
+// What a window is offered, in this order.
 std::vector<LV2_Feature> makeUiFeatures (LV2UI_Resize* resize, LV2UI_Widget parent, LV2_Handle handle, LV2_Extension_Data_Feature* data,
                                          LV2_URID_Map* map, LV2_URID_Unmap* unmap, LV2UI_Port_Map* portMap, LV2UI_Touch* touch,
                                          LV2_Options_Option* options, LV2_Log_Log* log)
@@ -1971,16 +1958,15 @@ std::vector<std::string> uiFeatureUris()
     return out;
 }
 
-// The window it offers that Kalibre can show (JUCE's findEmbeddableUi, then what its
-// createPluginInstance does with it): every window the plug-in names, the system's own kind
-// best (a Cocoa view on the Mac, an X11 window on Linux; lilv says which kind each is),
-// sorted by that (std::sort, as JUCE's: of two as good, the one it leaves last), the last
-// taken if it's of that kind; its description read into the world; none if it needs a
-// feature a window isn't offered. Its library opened now (as JUCE's: with the plug-in, so
-// even if its window is never opened).
+// The window it offers that Kalibre can show: every window the plug-in names, the system's
+// own kind best (a Cocoa view on the Mac, an X11 window on Linux; lilv says which kind each
+// is), sorted by that (std::sort: of two as good, the one it leaves last), the last taken
+// if it's of that kind; its description read into the world; none if it needs a feature a
+// window isn't offered. Its library opened now, with the plug-in, so even if its window
+// is never opened.
 struct UiChoice
 {
-    UiDescriptor descriptor;
+    UiEntry descriptor;
     std::string bundleUri;
 };
 
@@ -2001,19 +1987,19 @@ UiChoice chooseUi (LilvWorld* w, const LilvPlugin* plugin)
     LILV_FOREACH (uis, i, uis.get()) all.push_back (lilv_uis_get (uis.get(), i));
     if (all.empty()) return {};
 
-    struct UiWithSuitability
+    struct RatedUi
     {
         const LilvUI* ui;
         unsigned suitability;
-        bool operator< (const UiWithSuitability& other) const noexcept { return suitability < other.suitability; }
+        bool operator< (const RatedUi& other) const noexcept { return suitability < other.suitability; }
         static unsigned uiIsSupported (const char* hostUri, const char* pluginUri) { return std::strcmp (hostUri, pluginUri) == 0 ? 1 : 0; }
     };
     const auto native = uri (w, nativeKind);
-    std::vector<UiWithSuitability> withSuitability;
+    std::vector<RatedUi> withSuitability;
     for (const auto* ui : all)
     {
         const LilvNode* type = nullptr;
-        withSuitability.push_back ({ ui, lilv_ui_is_supported (ui, UiWithSuitability::uiIsSupported, native.get(), &type) });
+        withSuitability.push_back ({ ui, lilv_ui_is_supported (ui, RatedUi::uiIsSupported, native.get(), &type) });
     }
     std::sort (withSuitability.begin(), withSuitability.end());
     if (withSuitability.back().suitability == 0) return {};
@@ -2039,14 +2025,15 @@ UiChoice chooseUi (LilvWorld* w, const LilvPlugin* plugin)
             libraryPath = path;
             lilv_free (path);
         }
-    choice.descriptor = UiDescriptor (w, libraryPath, uriOf (uiUri));
+    choice.descriptor = UiEntry (w, libraryPath, uriOf (uiUri));
     return choice;
 }
 
-// The plug-in's URI as JUCE's window was given it: read as a URL and written again
-// (juce::URL, toString (true)): an anchor after '#' and parameters after '?' unescaped,
-// then escaped again in JUCE's way. A URI with neither (most) is given as it is.
-std::string unescapedAsJuce (std::string s)
+// The plug-in's URI as its window is given it, as Kalibre has always given it: read as a
+// URL and written again: an anchor after '#' and parameters after '?' unescaped (%xx read,
+// '+' a space), then escaped again (%XX for all but letters, digits and "_-.~()"). A URI
+// with neither (most) is given as it is.
+std::string unescaped (std::string s)
 {
     std::replace (s.begin(), s.end(), '+', ' ');
     if (s.find ('%') == std::string::npos) return s;
@@ -2067,7 +2054,7 @@ std::string unescapedAsJuce (std::string s)
     }
     return out;
 }
-std::string escapedAsJuce (const std::string& s)   // a parameter's, round brackets kept (JUCE's addEscapeChars (s, true))
+std::string escaped (const std::string& s)   // a parameter's, round brackets kept
 {
     static const char* digits = "0123456789ABCDEF";
     std::string out;
@@ -2080,12 +2067,12 @@ std::string escapedAsJuce (const std::string& s)   // a parameter's, round brack
     }
     return out;
 }
-std::string pluginUriAsJuce (std::string u)
+std::string uriForWindow (std::string u)
 {
     std::string anchor;
     if (const auto i = u.find ('#'); i != std::string::npos)
     {
-        anchor = unescapedAsJuce (u.substr (i + 1));
+        anchor = unescaped (u.substr (i + 1));
         u = u.substr (0, i);
     }
     std::vector<std::pair<std::string, std::string>> parameters;
@@ -2103,11 +2090,11 @@ std::string pluginUriAsJuce (std::string u)
             const auto equalsPos = find ((std::size_t) at + 1, '=');
             const auto part = [&] (long from, long to) { return u.substr ((std::size_t) from, to < 0 ? std::string::npos : (std::size_t) (to - from)); };
             if (nextAmp < 0)
-                parameters.push_back ({ unescapedAsJuce (equalsPos < 0 ? part (at + 1, -1) : part (at + 1, equalsPos)),
-                                        equalsPos < 0 ? std::string() : unescapedAsJuce (part (equalsPos + 1, -1)) });
-            else if (nextAmp > 0 && equalsPos < nextAmp)   // as JUCE's: one with no '=' before one with is dropped
-                parameters.push_back ({ unescapedAsJuce (equalsPos < 0 ? part (at + 1, nextAmp) : part (at + 1, equalsPos)),
-                                        equalsPos < 0 ? std::string() : unescapedAsJuce (part (equalsPos + 1, nextAmp)) });
+                parameters.push_back ({ unescaped (equalsPos < 0 ? part (at + 1, -1) : part (at + 1, equalsPos)),
+                                        equalsPos < 0 ? std::string() : unescaped (part (equalsPos + 1, -1)) });
+            else if (nextAmp > 0 && equalsPos < nextAmp)   // one with no '=' before one with is dropped
+                parameters.push_back ({ unescaped (equalsPos < 0 ? part (at + 1, nextAmp) : part (at + 1, equalsPos)),
+                                        equalsPos < 0 ? std::string() : unescaped (part (equalsPos + 1, nextAmp)) });
             at = nextAmp;
         }
         while (at >= 0);
@@ -2119,39 +2106,39 @@ std::string pluginUriAsJuce (std::string u)
         for (std::size_t p = 0; p < parameters.size(); ++p)
         {
             if (p > 0) u += '&';
-            u += escapedAsJuce (parameters[p].first);
-            if (! parameters[p].second.empty()) u += '=' + escapedAsJuce (parameters[p].second);
+            u += escaped (parameters[p].first);
+            if (! parameters[p].second.empty()) u += '=' + escaped (parameters[p].second);
         }
     }
-    if (! anchor.empty()) u += '#' + escapedAsJuce (anchor);
+    if (! anchor.empty()) u += '#' + escaped (anchor);
     return u;
 }
 
-// What a window says to its host (JUCE's PhysicalResizeListener, LogicalResizeListener and TouchListener).
-struct PhysicalResizeListener
+// What a window says to its host: its size in pixels or in points, and a knob touched.
+struct PixelsResized
 {
-    virtual ~PhysicalResizeListener() = default;
+    virtual ~PixelsResized() = default;
     virtual void viewRequestedResizeInPhysicalPixels (int width, int height) = 0;
 };
-struct LogicalResizeListener
+struct PointsResized
 {
-    virtual ~LogicalResizeListener() = default;
+    virtual ~PointsResized() = default;
     virtual void viewRequestedResizeInLogicalPixels (int width, int height) = 0;
 };
-struct TouchListener
+struct GestureListener
 {
-    virtual ~TouchListener() = default;
+    virtual ~GestureListener() = default;
     virtual void controlGrabbed (uint32_t port, bool grabbed) = 0;
 };
 
-// What a window is given (JUCE's UiFeaturesData): resizing itself, the window it's in, the
-// plug-in itself and its extension data, the URI map, each port's number by its symbol,
-// knobs touched, its scale and the rate, the log.
-class UiFeaturesData
+// What a window is given: resizing itself, the window it's in, the plug-in itself and its
+// extension data, the URI map, each port's number by its symbol, knobs touched, its scale
+// and the rate, the log.
+class UiOffered
 {
 public:
-    UiFeaturesData (PhysicalResizeListener& rl, TouchListener& tl, LV2_Handle instanceIn, LV2UI_Widget parentIn,
-                    const void* (*getExtensionData) (const char*), const Ports& ports, SymbolMap& symapIn,
+    UiOffered (PixelsResized& rl, GestureListener& tl, LV2_Handle instanceIn, LV2UI_Widget parentIn,
+                    const void* (*getExtensionData) (const char*), const Ports& ports, UriNumbers& symapIn,
                     float initialScaleFactor, float sampleRate)
         : scaleFactor (initialScaleFactor), rate (sampleRate), resizeListener (rl), touchListener (tl), instance (instanceIn),
           parent (parentIn), symap (symapIn), dataAccess { getExtensionData }, portIndices (makePortIndices (ports))
@@ -2165,7 +2152,7 @@ public:
 private:
     static int resizeCallback (LV2UI_Feature_Handle handle, int width, int height)
     {
-        auto& self = *static_cast<UiFeaturesData*> (handle);
+        auto& self = *static_cast<UiOffered*> (handle);
         self.requestedWidth = width;
         self.requestedHeight = height;
         self.resizeListener.viewRequestedResizeInPhysicalPixels (width, height);
@@ -2173,13 +2160,13 @@ private:
     }
     static uint32_t portIndexCallback (LV2UI_Feature_Handle handle, const char* symbol)
     {
-        const auto& map = static_cast<const UiFeaturesData*> (handle)->portIndices;
+        const auto& map = static_cast<const UiOffered*> (handle)->portIndices;
         const auto it = map.find (symbol != nullptr ? symbol : "");
         return it != map.cend() ? it->second : LV2UI_INVALID_PORT_INDEX;
     }
     static void touchCallback (LV2UI_Feature_Handle handle, uint32_t index, bool grabbed)
     {
-        static_cast<const UiFeaturesData*> (handle)->touchListener.controlGrabbed (index, grabbed);
+        static_cast<const UiOffered*> (handle)->touchListener.controlGrabbed (index, grabbed);
     }
     // Each port by its symbol: control, CV, audio, then atom ports (the first of a symbol kept).
     static std::map<std::string, uint32_t> makePortIndices (const Ports& ports)
@@ -2193,12 +2180,12 @@ private:
     }
 
     const float scaleFactor, rate;
-    PhysicalResizeListener& resizeListener;
-    TouchListener& touchListener;
+    PixelsResized& resizeListener;
+    GestureListener& touchListener;
     LV2_Handle instance {};
     LV2UI_Widget parent {};
-    SymbolMap& symap;
-    const UsefulUrids urids { symap };   // as JUCE's: its own, so nothing new is numbered before the options
+    UriNumbers& symap;
+    const KnownUris urids { symap };   // its own, so nothing new is numbered before the options
     Log log;
     int requestedWidth = 0, requestedHeight = 0;
     std::vector<LV2_Options_Option> options { { LV2_OPTIONS_INSTANCE, 0, symap.map (LV2_UI__scaleFactor), sizeof (float), symap.map (LV2_ATOM__Float), &scaleFactor },
@@ -2213,19 +2200,19 @@ private:
     std::map<std::string, uint32_t> portIndices;
     Features features { makeUiFeatures (&resize, parent, instance, &dataAccess, &map, &unmap, &portMap, &touch, options.data(), log.feature()) };
 
-    UiFeaturesData (const UiFeaturesData&) = delete;
-    UiFeaturesData& operator= (const UiFeaturesData&) = delete;
+    UiOffered (const UiOffered&) = delete;
+    UiOffered& operator= (const UiOffered&) = delete;
 };
 
-// The window made (JUCE's UiInstance): instantiated with the plug-in's URI and its bundle's
-// folder, what it writes to the plug-in's ports passed on (a float, or an atom, in any of the
-// four ways JUCE's took), its idle interface, its size as its view says it, and (on the Mac)
+// The window made: instantiated with the plug-in's URI and its bundle's folder, what it
+// writes to the plug-in's ports passed on (a float, or an atom, in any of the four ways
+// the standard gives), its idle interface, its size as its view says it, and (on the Mac)
 // its view watched, so its own resizing is followed. Cleaned up when it goes.
-class UiInstance
+class UiMade
 {
 public:
-    UiInstance (const UiDescriptor& descriptorIn, const std::string& pluginUri, const std::string& bundlePath,
-                const LV2_Feature* const* features, UiMessages& messagesIn, SymbolMap& map, PhysicalResizeListener& rl)
+    UiMade (const UiEntry& descriptorIn, const std::string& pluginUri, const std::string& bundlePath,
+                const LV2_Feature* const* features, WindowMessages& messagesIn, UriNumbers& map, PixelsResized& rl)
         : descriptor (descriptorIn), resizeListener (rl), uiToProcessor (messagesIn),
           mLV2_UI__floatProtocol (map.map (LV2_UI__floatProtocol)),
           mLV2_ATOM__atomTransfer (map.map (LV2_ATOM__atomTransfer)),
@@ -2238,10 +2225,10 @@ public:
         watch();
     }
 
-    ~UiInstance()
+    ~UiMade()
     {
        #if defined (__APPLE__)
-        frameWatcher.reset();   // as JUCE's: the watch goes before the window
+        frameWatcher.reset();   // the watch goes before the window
        #endif
         if (handle != nullptr && descriptor.get()->cleanup != nullptr) descriptor.get()->cleanup (handle);
     }
@@ -2249,7 +2236,7 @@ public:
     LV2UI_Handle getHandle() const noexcept { return handle; }
     LV2UI_Widget getWidget() const noexcept { return widget; }
 
-    // A message from the plug-in. (JUCE's gave it a window that couldn't be made too: not here.)
+    // A message from the plug-in, if its window was made.
     void pushMessage (MessageHeader header, uint32_t size, const void* buffer)
     {
         if (handle != nullptr) descriptor.portEvent (handle, header.portIndex, size, header.protocol, buffer);
@@ -2277,7 +2264,7 @@ public:
     }
 
 private:
-    // Watched from now (the Mac; JUCE's watch was made with it, after it was instantiated).
+    // Watched from now (the Mac), once it's instantiated.
     void watch()
     {
        #if defined (__APPLE__)
@@ -2298,12 +2285,12 @@ private:
     }
     static void writeFunction (LV2UI_Controller controller, uint32_t portIndex, uint32_t bufferSize, uint32_t portProtocol, const void* buffer)
     {
-        if (controller != nullptr) static_cast<UiInstance*> (controller)->write (portIndex, bufferSize, portProtocol, buffer);
+        if (controller != nullptr) static_cast<UiMade*> (controller)->write (portIndex, bufferSize, portProtocol, buffer);
     }
 
-    const UiDescriptor& descriptor;
-    PhysicalResizeListener& resizeListener;
-    UiMessages& uiToProcessor;
+    const UiEntry& descriptor;
+    PixelsResized& resizeListener;
+    WindowMessages& uiToProcessor;
     LV2UI_Widget widget = nullptr;
     const LV2_URID mLV2_UI__floatProtocol, mLV2_ATOM__atomTransfer, mLV2_ATOM__eventTransfer;
     LV2UI_Handle handle = nullptr;
@@ -2312,16 +2299,16 @@ private:
     std::unique_ptr<native::FrameWatcher> frameWatcher;
    #endif
 
-    UiInstance (const UiInstance&) = delete;
-    UiInstance& operator= (const UiInstance&) = delete;
+    UiMade (const UiMade&) = delete;
+    UiMade& operator= (const UiMade&) = delete;
 };
 
-// What it's given, then the window (JUCE's UiInstanceWithSupports).
-struct UiInstanceWithSupports
+// What it's given, then the window.
+struct UiWithOffers
 {
-    UiInstanceWithSupports (PhysicalResizeListener& resizeListener, TouchListener& touchListener, const UiDescriptor& descriptor,
+    UiWithOffers (PixelsResized& resizeListener, GestureListener& touchListener, const UiEntry& descriptor,
                             const std::string& pluginUri, const std::string& bundlePath, LV2UI_Widget parent,
-                            InstanceWithSupports& engineInstance, float initialScaleFactor, float sampleRate)
+                            OfferedInstance& engineInstance, float initialScaleFactor, float sampleRate)
         : features (resizeListener, touchListener, lilv_instance_get_handle (engineInstance.instance), parent,
                     lilv_instance_get_descriptor (engineInstance.instance)->extension_data, engineInstance.ports, *engineInstance.symap,
                     initialScaleFactor, sampleRate),
@@ -2329,11 +2316,11 @@ struct UiInstanceWithSupports
     {
     }
 
-    UiFeaturesData features;
-    UiInstance instance;
+    UiOffered features;
+    UiMade instance;
 };
 
-// A function on the message thread, now and then or once soon (JUCE's TimedCallback and AsyncFn).
+// A function on the message thread, now and then or once soon.
 struct CallbackTimer final : public kf::Timer
 {
     explicit CallbackTimer (std::function<void()> f) : fn (std::move (f)) {}
@@ -2352,13 +2339,12 @@ struct CallbackUpdater final : public kf::AsyncUpdater
 class Lv2View;
 
 //==============================================================================
-// An LV2 plug-in as Kalibre's own (JUCE's LV2AudioPluginInstanceHeadless, and its app's
-// LV2AudioPluginInstance with its window).
-class Lv2Instance final : public kf::plugins::Plugin, private kf::Timer, private TouchListener
+// An LV2 plug-in as Kalibre's own, with its window.
+class Lv2Instance final : public kf::plugins::Plugin, private kf::Timer, private GestureListener
 {
 public:
-    Lv2Instance (std::shared_ptr<World> worldIn, const LilvPlugin* p, std::unique_ptr<InstanceWithSupports>&& in, kf::plugins::Description desc,
-                 std::vector<std::string> knownPresetUris, PluginState stateToApply, UiChoice ui)
+    Lv2Instance (std::shared_ptr<World> worldIn, const LilvPlugin* p, std::unique_ptr<OfferedInstance>&& in, kf::plugins::Description desc,
+                 std::vector<std::string> knownPresetUris, SavedState stateToApply, UiChoice ui)
         : world (std::move (worldIn)), w (world->get()), plugin (p), declaredBusLayout (parsedBuses (w, p)), description (std::move (desc)),
           presetUris (std::move (knownPresetUris)), instance (std::move (in)),
           uiDescriptor (std::move (ui.descriptor)), uiBundleUri (std::move (ui.bundleUri))
@@ -2378,21 +2364,21 @@ public:
         if (lilv_plugin_has_latency (plugin)) latencyPort = findControlPortWithIndex (lilv_plugin_get_latency_port_index (plugin));
         if (const auto* port = designated (LV2_CORE__freeWheeling)) freeWheelingPort = findControlPortWithIndex (lilv_port_get_index (plugin, port));
         if (const auto* port = designated (LV2_CORE_PREFIX "enabled")) enabledPort = findControlPortWithIndex (lilv_port_get_index (plugin, port));
-        patchSetHelper = std::make_unique<PatchSetHelper> (instance->symap->mapFeature(), lilv_node_as_uri (lilv_plugin_get_uri (plugin)));
+        patchSetHelper = std::make_unique<PatchSetReader> (instance->symap->mapFeature(), lilv_node_as_uri (lilv_plugin_get_uri (plugin)));
         controlPortStructure.build (instance->ports.controlPorts);
         auto data = getPortBasedParameters (w, plugin, { latencyPort, freeWheelingPort }, instance->ports.controlPorts);
         auto patch = getPatchBasedParameters (w, plugin, instance->urids, controlPort != nullptr ? controlPort->header.index : 0);
         data.insert (data.end(), patch.begin(), patch.end());
-        parameterValues = std::make_unique<ParameterValueCache> (w, *this, instance->symap->mapFeature(), data, enabledPort);
+        parameterValues = std::make_unique<ParameterSet> (w, *this, instance->symap->mapFeature(), data, enabledPort);
         bypassParam = enabledPort != nullptr ? parameterValues->getParamByPortIndex (enabledPort->header.index) : nullptr;
-        // Asked of its extension data, as JUCE's asks (a feature, so never there): restored under the lock.
+        // Asked of its extension data (a feature, so never there): restored under the lock.
         hasThreadSafeRestore = lilv_plugin_has_extension_data (plugin, uri (w, LV2_STATE__threadSafeRestore).get());
         for (const auto& g : declaredBusLayout.inputs) seenIn.push_back (-1 - g.channels());
         for (const auto& g : declaredBusLayout.outputs) seenOut.push_back (-1 - g.channels());
         channelOfPort.assign ((std::size_t) lilv_plugin_get_num_ports (plugin), -1);
         applyStateWithAppropriateLocking (std::move (stateToApply), Concurrent::no);
         startTimerHz (30);
-        asyncFullUiParameterUpdate.triggerAsyncUpdate();   // as JUCE's: every value, soon, to a window (none yet: nothing)
+        everyValueSoon.triggerAsyncUpdate();   // every value, soon, to a window (none yet: nothing)
     }
 
     ~Lv2Instance() override;
@@ -2405,7 +2391,7 @@ public:
     Layout layout() const override
     {
         Layout l;
-        auto fill = [this] (const std::vector<ParsedGroup>& groups, int& main, kf::String& name, bool& on, std::vector<Bus>& more)
+        auto fill = [this] (const std::vector<GroupRead>& groups, int& main, kf::String& name, bool& on, std::vector<Bus>& more)
         {
             main = 0;
             for (std::size_t i = 0; i < groups.size(); ++i)
@@ -2420,7 +2406,7 @@ public:
         return l;
     }
 
-    // Each bus as it declares it, or off if it may be (JUCE's isBusesLayoutSupported).
+    // Each bus as it declares it, or off if it may be.
     bool supportsBuses (const std::vector<int>& in, const std::vector<int>& out) const override
     {
         for (const auto& [requested, allowed] : { std::pair (&in, &declaredBusLayout.inputs), std::pair (&out, &declaredBusLayout.outputs) })
@@ -2462,7 +2448,7 @@ public:
             lastAppliedPreset = newProgram;
             applyStateWithAppropriateLocking (loadStateWithUri (presetUris[(std::size_t) newProgram]), Concurrent::yes);
         }
-        asyncFullUiParameterUpdate.triggerAsyncUpdate();   // as JUCE's: a program it hasn't too
+        everyValueSoon.triggerAsyncUpdate();   // a program it hasn't too
     }
     kf::String getProgramName (int program) const override
     {
@@ -2472,21 +2458,21 @@ public:
 
     std::vector<std::uint8_t> getState() const override
     {
-        PortMap portStateManager (instance->ports);
+        PortValues portStateManager (instance->ports);
         const auto stateUri = std::string (lilv_instance_get_uri (instance->instance)) + "/savedState";
         auto mapFeature = instance->symap->mapFeature();
         auto unmapFeature = instance->symap->unmapFeature();
-        const auto state = PluginState::SaveRestoreHandle (*instance, portStateManager).save (plugin, &mapFeature);
+        const auto state = SavedState::StateHandle (*instance, portStateManager).save (plugin, &mapFeature);
         const auto text = state.toString (w, &mapFeature, &unmapFeature, stateUri.c_str());
         return std::vector<std::uint8_t> (text.begin(), text.end());
     }
     void setState (const std::uint8_t* data, std::size_t size) override
     {
         setStateInformationImpl (data, size, Concurrent::yes);
-        asyncFullUiParameterUpdate.triggerAsyncUpdate();
+        everyValueSoon.triggerAsyncUpdate();
     }
 
-    // Its window: the one chosen when it was opened, if there was one (JUCE's hasEditor).
+    // Its window: the one chosen when it was opened, if there was one.
     bool hasWindow() const override { return uiDescriptor.get() != nullptr; }
     std::unique_ptr<kf::plugins::PluginView> openView() override;
 
@@ -2504,67 +2490,67 @@ private:
     const std::shared_ptr<World> world;
     LilvWorld* const w;
     const LilvPlugin* plugin;
-    const ParsedBuses declaredBusLayout;
+    const BusesRead declaredBusLayout;
     kf::plugins::Description description;
     std::vector<std::string> presetUris;
-    std::unique_ptr<InstanceWithSupports> instance;
+    std::unique_ptr<OfferedInstance> instance;
     std::vector<AtomPort*> atomPorts;   // by port number
     AtomPort* controlPort = nullptr;
     ControlPort* latencyPort = nullptr;
     ControlPort* freeWheelingPort = nullptr;
     ControlPort* enabledPort = nullptr;
-    std::unique_ptr<PatchSetHelper> patchSetHelper;
+    std::unique_ptr<PatchSetReader> patchSetHelper;
     ControlPortIndex controlPortStructure;
-    std::unique_ptr<ParameterValueCache> parameterValues;
+    std::unique_ptr<ParameterSet> parameterValues;
     Lv2Parameter* bypassParam = nullptr;
     int lastAppliedPreset = 0;
     bool hasThreadSafeRestore = false;
     bool active = false;
     std::atomic<bool> stateChanged { false };
     // Each audio port's channel in the block's buffer (-1: none), worked out again when its
-    // buses change (JUCE's PortToAudioBufferMap), with no memory asked for while it plays.
+    // buses change, with no memory asked for while it plays.
     std::vector<int> channelOfPort, seenIn, seenOut;
 
-    // Its window's side (JUCE's LV2AudioPluginInstance and its OptionalEditor).
-    UiDescriptor uiDescriptor;
+    // Its window's side.
+    UiEntry uiDescriptor;
     std::string uiBundleUri;
-    ProcessorToUi processorToUi;
-    std::atomic<uint32_t> uiListener { 0 };   // the open window's number (JUCE's uiEventListener); 0: none
+    ToWindow processorToUi;
+    std::atomic<uint32_t> windowListening { 0 };   // the open window's number; 0: none
     uint32_t windowsOpened = 0;
     Lv2View* activeView = nullptr;
     // 60 times a second while a window is open: what the plug-in sent given it, then what's
-    // changed sent (JUCE's ProcessorToUi's timer, and its changedParameterFlusher's).
+    // changed sent.
     CallbackTimer uiTimer { [this] { uiTick(); } };
-    CallbackUpdater asyncFullUiParameterUpdate { [this] { postAllParametersToUi(); } };
+    CallbackUpdater everyValueSoon { [this] { postAllParametersToUi(); } };
 
     float uiSampleRate() const { return (float) (holder != nullptr ? holder->getSampleRate() : getSampleRate()); }
     void uiTick();
     void postAllParametersToUi()
     {
-        const auto target = uiListener.load();
+        const auto target = windowListening.load();
         parameterValues->postAllParametersToUi (target, parameterWriterUrids(), processorToUi);
         controlPortStructure.writeOutputPorts (target, processorToUi);
     }
     void postChangedParametersToUi()
     {
-        const auto target = uiListener.load();
+        const auto target = windowListening.load();
         parameterValues->postChangedParametersToUi (target, parameterWriterUrids(), processorToUi);
         controlPortStructure.writeOutputPorts (target, processorToUi);
     }
-    // JUCE's EditorListener: a window's plug-in side made (again, after prepareToPlay), or going.
+    // A window's plug-in side made (again, after prepareToPlay), or going.
     void viewCreated (uint32_t listener)
     {
-        uiListener = listener;
+        windowListening = listener;
         postAllParametersToUi();
     }
     void viewClosing (Lv2View* view)
     {
         if (activeView != view) return;
         uiTimer.stopTimer();
-        uiListener = 0;
+        windowListening = 0;
         activeView = nullptr;
     }
-    // A knob held in its window, or let go: a port's parameter's gesture (JUCE's controlGrabbed).
+    // A knob held in its window, or let go: a port's parameter's gesture.
     void controlGrabbed (uint32_t port, bool grabbed) override
     {
         if (auto* param = parameterValues->getParamByPortIndex (port))
@@ -2611,7 +2597,7 @@ private:
         std::vector<char> copy (begin, begin + size);
         copy.push_back (0);
         auto mapFeature = instance->symap->mapFeature();
-        applyStateWithAppropriateLocking (PluginState { lilv_state_new_from_string (w, &mapFeature, copy.data()) }, concurrent);
+        applyStateWithAppropriateLocking (SavedState { lilv_state_new_from_string (w, &mapFeature, copy.data()) }, concurrent);
     }
 
     void activate()
@@ -2627,9 +2613,9 @@ private:
 
     // A state given to it: while a block plays only if it says it can take one then (it never
     // does, as asked), else under its holder's lock, which the graph holds while it plays.
-    void applyStateWithAppropriateLocking (PluginState&& state, Concurrent concurrent)
+    void applyStateWithAppropriateLocking (SavedState&& state, Concurrent concurrent)
     {
-        PortMap portStateManager (instance->ports);
+        PortValues portStateManager (instance->ports);
         if (hasThreadSafeRestore || concurrent == Concurrent::no || holder == nullptr) state.restore (*instance, portStateManager);
         else
         {
@@ -2639,15 +2625,15 @@ private:
         parameterValues->updateFromControlPorts (controlPortStructure);
     }
 
-    PluginState loadStateWithUri (const std::string& u) const
+    SavedState loadStateWithUri (const std::string& u) const
     {
         auto mapFeature = instance->symap->mapFeature();
         const auto presetUri = uri (w, u.c_str());
         lilv_world_load_resource (w, presetUri.get());
-        return PluginState { lilv_state_new_from_world (w, &mapFeature, presetUri.get()) };
+        return SavedState { lilv_state_new_from_world (w, &mapFeature, presetUri.get()) };
     }
 
-    ParameterWriterUrids parameterWriterUrids() const
+    WriterUris parameterWriterUrids() const
     {
         const auto& u = instance->urids;
         return { u.mLV2_PATCH__Set, u.mLV2_PATCH__property, u.mLV2_PATCH__value, u.mLV2_ATOM__eventTransfer };
@@ -2663,8 +2649,8 @@ private:
         processPortsAfterRun (midi);
     }
 
-    // Each audio port's channel: a bus's channels in JUCE's order of their kinds, a bus that's
-    // off none; none at all if the buses aren't as declared (JUCE's getPortLayout).
+    // Each audio port's channel: a bus's channels in the order of their kinds, a bus that's
+    // off none; none at all if the buses aren't as declared.
     void mapChannelsIfBusesChanged()
     {
         const auto& in = inputBuses();
@@ -2676,7 +2662,7 @@ private:
         const bool inOk = mapDirection (in, declaredBusLayout.inputs), outOk = mapDirection (out, declaredBusLayout.outputs);
         if (! inOk || ! outOk)
         {
-            // Wrong in one direction: that direction's ports none, as JUCE's.
+            // Wrong in one direction: that direction's ports none.
             if (! inOk) unmap (declaredBusLayout.inputs);
             if (! outOk) unmap (declaredBusLayout.outputs);
         }
@@ -2684,10 +2670,10 @@ private:
         if (out.size() == seenOut.size()) std::copy (out.begin(), out.end(), seenOut.begin());
     }
 
-    // JUCE's getPortLayout for one direction: each port at its kind's place in its bus (a
-    // channel set's channels come in order of their kinds), a bus that's off none; false
-    // (and so none at all) unless every channel has a port.
-    bool mapDirection (const std::vector<int>& buses, const std::vector<ParsedGroup>& groups)
+    // One direction's: each port at its kind's place in its bus (a channel set's channels
+    // come in order of their kinds), a bus that's off none; false (and so none at all)
+    // unless every channel has a port.
+    bool mapDirection (const std::vector<int>& buses, const std::vector<GroupRead>& groups)
     {
         if (buses.size() != groups.size()) return false;
         int offset = 0, mapped = 0;
@@ -2712,7 +2698,7 @@ private:
         return mapped == offset;
     }
 
-    void unmap (const std::vector<ParsedGroup>& groups)
+    void unmap (const std::vector<GroupRead>& groups)
     {
         for (const auto& g : groups)
             for (const auto& port : g.info)
@@ -2722,7 +2708,7 @@ private:
     void connectPorts (kf::audio::Buffer<float>& audio)
     {
         // A plug-in that can't play in place says inPlaceBroken, which isn't offered: so this
-        // one can (JUCE's words).
+        // one can.
         for (const auto& port : instance->ports.audioPorts)
         {
             const auto channel = port.header.index < channelOfPort.size() ? channelOfPort[port.header.index] : -1;
@@ -2793,7 +2779,7 @@ private:
         auto* controlPortForge = controlPort != nullptr ? controlPort->getForge().get() : nullptr;
         parameterValues->postChangedParametersToProcessor (parameterWriterUrids(), controlPortForge);
         instance->uiToProcessor.readAllAndClear ([this] (MessageHeader header, uint32_t size, const void* buffer) { pushMessage (header, size, buffer); });
-        // Every input atom port gets the block's MIDI (as JUCE's: whether it takes MIDI or not).
+        // Every input atom port gets the block's MIDI, whether it takes MIDI or not.
         for (auto& port : instance->ports.atomPorts)
         {
             if (port.header.direction != Direction::input) continue;
@@ -2858,8 +2844,8 @@ private:
         const auto* sequence = reinterpret_cast<const LV2_Atom_Sequence*> (port.data());
         LV2_ATOM_SEQUENCE_FOREACH (sequence, event)
         {
-            // Each event to the window too (if one's open: JUCE's sent them to none too).
-            if (const auto listener = uiListener.load (std::memory_order_acquire); listener != 0)
+            // Each event to the window too, if one's open.
+            if (const auto listener = windowListening.load (std::memory_order_acquire); listener != 0)
                 processorToUi.pushFromAudioThread (listener, { port.header.index, instance->urids.mLV2_ATOM__eventTransfer },
                                                    (uint32_t) (event->body.size + sizeof (LV2_Atom)), &event->body);
             if (event->body.type == instance->urids.mLV2_MIDI__MidiEvent)
@@ -2869,7 +2855,7 @@ private:
                     stateChanged = true;
             patchSetHelper->processPatchSet (event, [this] (LV2_URID property, float value)
             {
-                // The plug-in's own value (a window will show itself so, JUCE's words).
+                // The plug-in's own value (a window will show itself so).
                 if (auto* param = parameterValues->getParamByUrid (property)) param->setDenormalisedValueWithoutTriggeringUpdate (value, false);
             });
         }
@@ -2877,13 +2863,12 @@ private:
 };
 
 //==============================================================================
-// The plug-in's window in a view of Kalibre's own (JUCE's LV2 Editor, with its
-// ConfiguredEditorComponent and the view it hosted the window in), choice for choice:
+// The plug-in's window in a view of Kalibre's own:
 // - Made 10 by 10, then the window made in it and the view made its size: the size it
 //   asked for while it was made, if more than 10 by 10 each way, else its view's own; told
-//   that size back (its ui:resize, if it has it: JUCE's sends its own size back at once).
+//   that size back at once (its ui:resize, if it has it).
 // - Resizable if it says it can resize itself (ui:resize in its description's extension
-//   data) and doesn't say ui:noUserResize; any size, as JUCE's editor's constrainer allows.
+//   data) and doesn't say ui:noUserResize; to any size.
 // - Resized by Kalibre: the window told its new size (ui:resize), and anything it asks
 //   for meanwhile not followed. Resizing itself (asking with ui:resize, or, on the Mac, its
 //   view's frame changed): followed, and not told back.
@@ -2892,20 +2877,18 @@ private:
 // - Once it's first in a window, the size it last asked for (or was made) applied, and then,
 //   soon, its scale given (the options interface's set, if it has it: the window's scale
 //   times Kalibre's zoom). Zoomed by Kalibre: its scale given at once; not drawn bigger.
+//   Only the first time it's put in a window counts (not each window after, nor each change
+//   of the screen's scale), and the desktop's own scale is taken as 1 (Kalibre's is).
 // - Its scale given when made: Kalibre's zoom times the window's scale (1 if it's in none
-//   yet); the rate as the holder knows it (JUCE's processor's getSampleRate: 0 until a graph
-//   gives it one).
+//   yet); the rate as the holder knows it (0 until a graph gives it one).
 // - Made again into the same view when the plug-in is (prepareToPlay): the old one cleaned
-//   up first; its zoom then forgotten by what it's told later (JUCE's quirk: the editor's
-//   inner part kept its own, from 1 again), though it's made with it.
+//   up first; its zoom then forgotten by what it's told later (a quirk kept: it's zoomed
+//   from 1 again), though it's made with it.
 // - Black where it doesn't cover.
-// Not as JUCE's: only the first time it's put in a window counts as its window changing
-// (JUCE's counted each window, and each change of the screen's scale), and the desktop's
-// own scale is taken as 1 (Kalibre's is).
-class Lv2View final : public kf::plugins::PluginView, private LogicalResizeListener
+class Lv2View final : public kf::plugins::PluginView, private PointsResized
 {
 public:
-    Lv2View (Lv2Instance& o, uint32_t number) : owner (&o), generation (number), canResize (resizableAsJuce())
+    Lv2View (Lv2Instance& o, uint32_t number) : owner (&o), generation (number), canResize (mayResize())
     {
         owner->activeView = this;
         area().onFirstPlaced = [this] { peerChanged(); };
@@ -2914,7 +2897,7 @@ public:
 
     ~Lv2View() override
     {
-        if (owner != nullptr) owner->viewClosing (this);   // as JUCE's: the plug-in told first, then the window cleaned up
+        if (owner != nullptr) owner->viewClosing (this);   // the plug-in told first, then the window cleaned up
         configured.reset();
     }
 
@@ -2936,13 +2919,13 @@ public:
 
     uint32_t number() const { return generation; }
 
-    void createView (InstanceWithSupports& in)
+    void createView (OfferedInstance& in)
     {
         const auto initialScale = userScale * (area().inWindow() ? platformScale() : 1.0f);
         const auto sampleRate = owner->uiSampleRate();
         configured.reset();
         configured = std::make_unique<Configured> (*this, in, initialScale, sampleRate);
-        if (area().inWindow()) peerChanged();   // JUCE's parentHierarchyChanged: shown already, so in its window now
+        if (area().inWindow()) peerChanged();   // shown already, so in its window now
         setEditorSize (configured->width, configured->height, true);
         owner->viewCreated (generation);
     }
@@ -2968,15 +2951,15 @@ public:
     }
 
 private:
-    // JUCE's ConfiguredEditorComponent: the window made in its view, at the size it asks.
-    struct Configured final : public PhysicalResizeListener
+    // The window made in its view, at the size it asks.
+    struct Configured final : public PixelsResized
     {
-        Configured (Lv2View& v, InstanceWithSupports& in, float initialScale, float sampleRate)
+        Configured (Lv2View& v, OfferedInstance& in, float initialScale, float sampleRate)
             : view (v),
               floatUrid (in.symap->map (LV2_ATOM__Float)),
               scaleFactorUrid (in.symap->map (LV2_UI__scaleFactor)),
-              ui (std::make_unique<UiInstanceWithSupports> (*this, static_cast<TouchListener&> (*v.owner), v.owner->uiDescriptor,
-                                                            pluginUriAsJuce (lilv_instance_get_uri (in.instance)),
+              ui (std::make_unique<UiWithOffers> (*this, static_cast<GestureListener&> (*v.owner), v.owner->uiDescriptor,
+                                                            uriForWindow (lilv_instance_get_uri (in.instance)),
                                                             bundlePathOf (v.owner->uiBundleUri), widgetParent(), in, initialScale, sampleRate)),
               resizeClient (ui->instance.getExtensionData<LV2UI_Resize> (LV2_UI__resize)),
               optionsInterface (ui->instance.getExtensionData<LV2_Options_Interface> (LV2_OPTIONS__interface))
@@ -2994,7 +2977,7 @@ private:
         ~Configured() override
         {
            #if defined (__linux__)
-            host.removeClient();   // JUCE's prepareForDestruction: its window out of the host's, before it's deleted
+            host.removeClient();   // its window out of the host's, before it's deleted
            #endif
         }
 
@@ -3003,7 +2986,7 @@ private:
             if (nw == width && nh == height) return;
             width = nw;
             height = nh;
-            const Scoped scope (resizingSelf);   // JUCE's resized: its view made this size
+            const Scoped scope (resizingSelf);   // its view made this size
            #if defined (__linux__)
             int pw = 0, ph = 0;
             view.toPhysical (width, height, pw, ph);
@@ -3045,7 +3028,7 @@ private:
                 optionsInterface->set (ui->instance.getHandle(), options);
         }
 
-        // Its bundle's folder, as JUCE's File gave it (parsed from its URI, with a slash after).
+        // Its bundle's folder, parsed from its URI, with a slash after.
         static std::string bundlePathOf (const std::string& bundleUri)
         {
             std::string parsed;
@@ -3078,11 +3061,10 @@ private:
         int lastPhysicalWidth = 0, lastPhysicalHeight = 0;
         float userScale = 1.0f;
         int width = 0, height = 0;
-        // Set before the window's made (declared before `ui`, which makes it). JUCE's
-        // ConfiguredEditorComponent declares its flag after the window, so it's read there
-        // before it's set; these are what it reads in practice on each system. On Linux, set:
-        // what the window asks for while it's instantiated isn't followed, and it's told its
-        // size back at once in createView. On the Mac, clear: followed, and not told back.
+        // Set before the window's made (declared before `ui`, which makes it), as Kalibre
+        // has always had them on each system. On Linux, set: what the window asks for while
+        // it's instantiated isn't followed, and it's told its size back at once in
+        // createView. On the Mac, clear: followed, and not told back.
        #if defined (__linux__)
         bool resizingSelf = true, resizeFromClient = false;
        #else
@@ -3092,7 +3074,7 @@ private:
         native::HostWindow host;   // made before the window, which is made in it
        #endif
         const LV2_URID floatUrid, scaleFactorUrid;
-        std::unique_ptr<UiInstanceWithSupports> ui;
+        std::unique_ptr<UiWithOffers> ui;
         const std::optional<LV2UI_Resize> resizeClient;
         const std::optional<LV2_Options_Interface> optionsInterface;
         KF_DECLARE_WEAK_REFERENCEABLE (Configured)
@@ -3101,12 +3083,12 @@ private:
     Lv2Instance* owner;
     const uint32_t generation;
     const bool canResize;
-    int w = 10, h = 10;   // as JUCE's editor was made, before its window
+    int w = 10, h = 10;   // as the view is made, before its window
     float userScale = 1.0f;
     bool resizeFromHost = false;
     std::unique_ptr<Configured> configured;
 
-    bool resizableAsJuce() const
+    bool mayResize() const
     {
         const auto& d = owner->uiDescriptor;
         auto* w = owner->w;
@@ -3121,7 +3103,7 @@ private:
         return true;
     }
 
-    // The system's pixels for each point: 1 on the Mac, the window's on Linux once it's in one (JUCE's peer's scale).
+    // The system's pixels for each point: 1 on the Mac, the window's on Linux once it's in one.
     float platformScale() const
     {
        #if defined (__linux__)
@@ -3167,8 +3149,8 @@ private:
         if (! resizeFromHost) setEditorSize (lw, lh, true);
     }
 
-    // In a window (JUCE's peer changed): the window put in it (Linux), the size it last asked
-    // for applied, and its scale given soon.
+    // In a window (or another): the window put in it (Linux), the size it last asked for
+    // applied, and its scale given soon.
     void peerChanged()
     {
         if (configured == nullptr) return;
@@ -3204,29 +3186,28 @@ std::unique_ptr<kf::plugins::PluginView> Lv2Instance::openView()
 
 void Lv2Instance::prepareToPlay (double sampleRate, int numSamples)
 {
-    // As JUCE's: the window's plug-in side cleaned up first (it may point into the plug-in),
-    // then made again into the same view once the plug-in is.
+    // The window's plug-in side cleaned up first (it may point into the plug-in), then made
+    // again into the same view once the plug-in is.
     if (activeView != nullptr) activeView->destroyView();
     // The plug-in made again: its rate can't be changed any other way. Its state is
-    // carried over (as REAPER does it, JUCE's words); not too often, it's slow.
+    // carried over, as other hosts do it; not too often, it's slow.
     setRateAndBlockSize (sampleRate, numSamples);
     deactivate();
     const auto mb = getState();
-    instance = std::make_unique<InstanceWithSupports> (w, plugin, std::move (instance->symap), std::move (instance->ports), numSamples, sampleRate);
+    instance = std::make_unique<OfferedInstance> (w, plugin, std::move (instance->symap), std::move (instance->ports), numSamples, sampleRate);
     setStateInformationImpl (mb.data(), mb.size(), Concurrent::no);
     activate();
     if (activeView != nullptr && instance->instance != nullptr) activeView->createView (*instance);
 }
 
-// What's changed sent, then everything sent given the window. (JUCE's did each on a timer of
-// its own, so which came first in each sixtieth of a second was chance; here, sent then given
-// at once, nothing waits a turn.)
+// What's changed sent, then everything sent given the window, one after the other, so
+// nothing waits a turn.
 void Lv2Instance::uiTick()
 {
     postChangedParametersToUi();
     if (activeView == nullptr) return;
     activeView->poll();
-    // As JUCE's: none given while the window's idle says it's busy (not 0).
+    // None given while the window's idle says it's busy (not 0).
     if (activeView->idle() != 0) return;
     processorToUi.readAllAndClear ([this] (uint32_t listener, MessageHeader header, uint32_t size, const char* data)
     {
@@ -3235,8 +3216,8 @@ void Lv2Instance::uiTick()
 }
 
 //==============================================================================
-// JUCE's createPluginInstance: the plug-in its URI names, refused for a feature it needs and
-// isn't offered or a port of a kind not known; its default state, if it asks for one; made.
+// The plug-in its URI names, refused for a feature it needs and isn't offered or a port of
+// a kind not known; its default state, if it asks for one; made.
 std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf::plugins::Description& desc, double sampleRate, int blockSize, kf::String& error)
 {
     if (world == nullptr)
@@ -3251,9 +3232,9 @@ std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf
         error = "Unable to locate plugin with the requested URI";
         return nullptr;
     }
-    auto symap = std::make_unique<SymbolMap>();
+    auto symap = std::make_unique<UriNumbers>();
     {
-        const auto available = FeaturesData::getFeatureUris();
+        const auto available = Offered::getFeatureUris();
         std::vector<kf::String> missing;
         const Nodes required (lilv_plugin_get_required_features (plugin));
         forEach (required.get(), [&] (const LilvNode* n)
@@ -3267,11 +3248,11 @@ std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf
             return nullptr;
         }
     }
-    PluginState stateToApply;
+    SavedState stateToApply;
     if (lilv_plugin_has_feature (plugin, uri (w, LV2_STATE__loadDefaultState).get()))
     {
         auto map = symap->mapFeature();
-        stateToApply = PluginState { lilv_state_new_from_world (w, &map, lilv_plugin_get_uri (plugin)) };
+        stateToApply = SavedState { lilv_state_new_from_world (w, &map, lilv_plugin_get_uri (plugin)) };
     }
     auto ports = Ports::getPorts (w, plugin, *symap);
     if (! ports.has_value())
@@ -3279,7 +3260,7 @@ std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf
         error = "Plugin has ports of an unsupported type";
         return nullptr;
     }
-    auto instance = std::make_unique<InstanceWithSupports> (w, plugin, std::move (symap), std::move (*ports), (int32_t) blockSize, sampleRate);
+    auto instance = std::make_unique<OfferedInstance> (w, plugin, std::move (symap), std::move (*ports), (int32_t) blockSize, sampleRate);
     if (instance->instance == nullptr)
     {
         error = "Plugin was located, but could not be opened";
@@ -3294,7 +3275,7 @@ std::unique_ptr<Lv2Instance> open (const std::shared_ptr<World>& world, const kf
 //==============================================================================
 bool chosen()
 {
-    // Kalibre's own; JUCE's only when a test asks (KALIBRE_JUCE_HOSTING gone, 0199 layer 7, piece 5c).
+    // Kalibre's own, unless a test says otherwise.
     if (const auto c = choice().load(); c >= 0) return c == 1;
     return true;
 }

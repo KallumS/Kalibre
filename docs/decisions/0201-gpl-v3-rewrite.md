@@ -203,6 +203,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 10: finding and describing LV2 plug-ins written again (`Lv2Host.cpp`, `Lv2World.h`).
   Step 10: the VST3 scan written again (`Vst3Host.cpp`'s finding and describing).
   Step 10: the engine's read of a sound file into its buffers written again (`AudioFiles.cpp`).
+  Step 10: the LV2 plug-in opened and played (`Lv2Instance.cpp`) and its window's helpers given Kalibre's own names and notes (its code the same, step for step).
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's

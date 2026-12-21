@@ -1,5 +1,5 @@
 // Lv2Ui on the Mac (0199 layer 4): an LV2 plug-in's view, its size and a
-// watch on it, as JUCE's LV2 hosting had them (NSViewFrameWatcher).
+// watch on it.
 #include "Lv2Ui.h"
 
 #import <AppKit/AppKit.h>
@@ -28,7 +28,7 @@ struct FrameWatcher::Impl
 FrameWatcher::FrameWatcher (void* view, std::function<void()> changed) : impl (std::make_unique<Impl>())
 {
     if (view == nullptr) return;
-    // Told at once, on the thread that changed it (the message thread), as JUCE's observer was.
+    // Told at once, on the thread that changed it (the message thread).
     impl->token = [[[NSNotificationCenter defaultCenter] addObserverForName: NSViewFrameDidChangeNotification
                                                                       object: (NSView*) view
                                                                        queue: nil

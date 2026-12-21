@@ -202,3 +202,9 @@ None yet.
   (`Lv2Host.cpp`, `Lv2World.h`) written again in Kalibre's own words: the
   folders read by one helper, LV2_PATH at each ':' or ';'. The same folders
   in the same order; its tests pass unchanged.
+- 21 December 2026 (0201, step 10): the plug-in opened and played
+  (`Lv2Instance.cpp`) and its window's helpers (`Lv2Ui.h`, `Lv2UiMac.mm`,
+  `Lv2UiLinux.cpp`): every part Kalibre's own name (`UriNumbers`,
+  `PluginWork`, `ToWindow`, `ParameterSet`, `BusesRead`, `UiMade` and the
+  rest) and every note in Kalibre's own words; the code, name for name,
+  the same, step for step. Its tests pass unchanged.

@@ -1,12 +1,11 @@
 // Lv2Ui on Linux (0199 layer 4): the window of the host's own that an LV2
-// plug-in's window is made in, as JUCE's XEmbedComponent made and kept it
-// (JUCE's LV2 editor used one, wanting the keys' focus, a plug-in's own
-// resizing undone). Its own connection to the X server: a window's id is the
-// server's, any connection can use it, so it's put in the window Kalibre's
-// view gives (NativeChild's, on a connection of its own) by its id.
-// Not ported from JUCE's: the keys' focus through XEmbed (JUCE's shared key
-// window, its focus messages), which Kalibre's own window doesn't do for any
-// plug-in yet.
+// plug-in's window is made in (XEmbed's way, not wanting the keys' focus, a
+// plug-in's own resizing undone). Its own connection to the X server: a
+// window's id is the server's, any connection can use it, so it's put in the
+// window Kalibre's view gives (NativeChild's, on a connection of its own) by
+// its id. Not done: the keys' focus through XEmbed (a shared key window and
+// its focus messages), which Kalibre's own window doesn't do for any plug-in
+// yet.
 #include "Lv2Ui.h"
 
 #include <X11/Xatom.h>
@@ -28,7 +27,7 @@ Display* display()
 }
 int quiet (Display*, XErrorEvent*) { return 0; }   // a window gone first (the plug-in's, its parent): no exit
 
-// XEmbed's words, as JUCE's.
+// XEmbed's words.
 constexpr long embeddedNotify = 0;
 constexpr long mappedFlag = 1 << 0;
 constexpr int maxVersion = 0;
@@ -84,7 +83,7 @@ struct HostWindow::Impl
 
     ::Window root() const { return XRootWindow (dpy, XDefaultScreen (dpy)); }
 
-    // Whether the plug-in's window says it wants to be seen (no XEmbed: yes), as JUCE's getXEmbedMappedFlag.
+    // Whether the plug-in's window says it wants to be seen (no XEmbed: yes).
     bool xembedMapped()
     {
         if (client == 0) return false;
@@ -109,7 +108,7 @@ struct HostWindow::Impl
         return mapped;
     }
 
-    // JUCE's WindowMappers: both seen once the host's in a window (and the plug-in's wants to be).
+    // Both seen once the host's in a window (and the plug-in's wants to be).
     void updateMapping()
     {
         const bool placed = parent != 0;
@@ -144,7 +143,7 @@ struct HostWindow::Impl
         XSync (dpy, False);
     }
 
-    // The plug-in's window found in the host's (JUCE's setClient, not reparented: it made it there).
+    // The plug-in's window found in the host's (not reparented: it made it there).
     void setClient (::Window w)
     {
         removeClient();
@@ -173,7 +172,7 @@ struct HostWindow::Impl
         XSync (dpy, False);
     }
 
-    // The host this size, the plug-in's window with it (JUCE's componentMovedOrResized).
+    // The host this size, the plug-in's window with it.
     void fitNow()
     {
         if (host == 0 || parent == 0) return;
@@ -260,7 +259,7 @@ void HostWindow::poll()
         if (e.xany.window == i.client && i.client != 0)
         {
             if (e.type == PropertyNotify && e.xproperty.atom == i.infoAtom) i.updateMapping();
-            else if (e.type == ConfigureNotify) refit = true;   // its own resizing undone (JUCE's, later too)
+            else if (e.type == ConfigureNotify) refit = true;   // its own resizing undone, later too
             else if (e.type == DestroyNotify) { i.client = 0; i.clientMapped = false; }
         }
         else if (e.xany.window == i.host)
