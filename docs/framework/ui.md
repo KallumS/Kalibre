@@ -1368,3 +1368,7 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   parts by Kalibre's own names (`RowView`, `Rows`, `Scroller`), the root's
   reopening one function, the choice's moves and the keys written plainly
   (the keys a table), its notes in its own words. Its tests pass unchanged.
+- 21 December 2026 (0201, step 9): the theme's look (`Source/App/Theme.cpp`)
+  written again: a menu item's size and font fitted by one helper, every
+  note saying what's drawn in its own words, the app's control template
+  `AppControl` (it was `JuceNamed`). Its tests pass unchanged.

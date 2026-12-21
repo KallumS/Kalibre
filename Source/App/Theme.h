@@ -44,8 +44,8 @@ inline kf::String commandKey (const char* what) { return kf::String (platform::c
 // Text beyond ASCII (the ellipsis, dashes, key symbols) goes through here, read
 // as UTF-8.
 inline kf::String u8 (const char* utf8) { return kf::String::fromUTF8 (utf8); }
-// A number with so many decimals; none is rounded to a whole number. (JUCE's
-// String took 0 to mean every decimal there is: the UAT read "502.246 Hz" and "27.9536%".)
+// A number with so many decimals; none is rounded to a whole number (0 never means every
+// decimal there is: the UAT once read "502.246 Hz" and "27.9536%").
 inline kf::String number (double v, int places)
 {
     return places <= 0 ? kf::String (kf::roundToInt (v)) : kf::String (v, places);
@@ -57,7 +57,7 @@ namespace kal::uikf { struct Event; }
 
 namespace kal::theme
 {
-// Kalibre's own colours (0199, layer 5): a JUCE part (the tests') takes one through juceColour (DrawJuce.h).
+// Kalibre's own colours (0199, layer 5).
 using kf::draw::Colour;
 
 // The four that carry it.
@@ -135,8 +135,7 @@ Colour fade (Colour, float depth);
 // hue, light or dark enough to read on the theme's ground; their yellow, Kalibre's
 // first accent, is the theme's accent. In Midnight Yellow, very nearly as they were.
 Colour deviceColour (Colour);
-// One opaque colour (0xffRRGGBB) as deviceColours turns it (its cache, this thread's;
-// JuceLook's deviceColours for a JUCE picture asks it).
+// One opaque colour (0xffRRGGBB) as deviceColours turns it (its cache, this thread's).
 uint32_t deviceColourOpaque (uint32_t argb);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
 void deviceColours (kf::draw::Image&);
@@ -180,12 +179,12 @@ inline const std::vector<int>& textSizes() { static const std::vector<int> s { 5
 void setScale (float);
 inline int px (int points) { return kf::roundToInt ((float) points * scale()); }
 
-// The theme's font, at the Text Size: Kalibre's own (0199 layer 7, piece 6, step 11; JUCE's
-// FontOptions().withPointHeight before), what it's measured and drawn in.
+// The theme's font, at the Text Size (0199 layer 7, piece 6, step 11): what it's measured
+// and drawn in.
 kf::draw::Font font (float points = bodyPoints, bool bold = false);
-// Called when the palette changes (JuceLook's: what JUCE draws, drawn again).
+// Called when the palette changes.
 void setPaletteWatcher (void (*)());
-// JUCE's tick (LookAndFeel_V4::getTickShape), a menu item's when it's chosen.
+// The tick before a menu item that's ticked, `height` high and twice as wide.
 kf::draw::Shape tickShape (float height);
 inline kf::draw::Font drawFont (float points = bodyPoints, bool bold = false) { return font (points, bold); }
 
@@ -195,10 +194,8 @@ void drawFocusRing (Pen&, kf::draw::Rect, float radius = cornerRadius);   // the
 // Tooltips broken into lines of about 64 characters.
 kf::String wrapTip (const kf::String&);
 
-// JUCE's look for what JUCE still draws, and Kalibre's own controls' (kf::ui::Look,
-// 0197 layer 4): made, it's the look of Kalibre's own controls until it goes.
-// A tip's lines as JUCE's TextLayout laid them out: each line's words and where they
-// go (from the top left), and the size of the whole.
+// A tip's lines as laid out: each line's words and where they go (from the top left),
+// and the size of the whole.
 struct TipLayout
 {
     struct Line { kf::String words; kf::draw::Rect area; };
@@ -207,8 +204,8 @@ struct TipLayout
 };
 TipLayout layOutTip (const kf::String&);
 
-// The theme's look for Kalibre's own controls, menus, tips and questions (kf::ui::Look).
-// What JUCE still draws is given it by JuceLook (JuceLook.h).
+// The theme's look for Kalibre's own controls, menus, tips and questions (kf::ui::Look,
+// 0197 layer 4): made, it's the look of Kalibre's own controls until it goes.
 class LookAndFeel : public kf::ui::Look
 {
 public:
@@ -227,10 +224,10 @@ public:
     void drawComboBoxText (kf::draw::Canvas&, const kf::ui::ComboBox&, kf::draw::Rect, const kf::String&, bool nothingChosen) override;
     void drawLabel (kf::draw::Canvas&, const kf::ui::Label&) override;
     void drawScrollbar (kf::draw::Canvas&, const kf::ui::ScrollBar&, kf::draw::Rect, bool vertical, int thumbStart, int thumbSize, bool over, bool down) override;
-    int defaultScrollbarWidth() override { return 8; }   // JUCE's LookAndFeel_V4's
+    int defaultScrollbarWidth() override { return 8; }
     kf::draw::Colour listBackground() override;
     kf::draw::Colour listOutline() override;
-    TreeColours treeColours() override;   // JUCE's TreeView colours in this look
+    TreeColours treeColours() override;
     void drawTextBoxBackground (kf::draw::Canvas&, const kf::ui::TextBox&) override;
     void drawTextBoxOutline (kf::draw::Canvas&, const kf::ui::TextBox&) override;
     kf::draw::Font textBoxFont() override;
@@ -243,13 +240,12 @@ public:
     int menuBorder() override;
     int menuColumnGap() override;
     void drawMenuBackground (kf::draw::Canvas&, float width, float height) override;
-    // Kalibre's own menu bar (Windows and Linux, 0199 layer 7), as JUCE's MenuBarComponent asked this look.
+    // Kalibre's own menu bar (Windows and Linux, 0199 layer 7).
     int menuBarItemWidth (const kf::String&, int barHeight) override;
     void drawMenuBarBackground (kf::draw::Canvas&, float width, float height, bool overBar) override;
     void drawMenuBarItem (kf::draw::Canvas&, float width, float height, int index, const kf::String&, bool over, bool open, bool overBar) override;
     // Kalibre's drawn Open and Save panel (Linux with neither kdialog nor zenity, 0199
-    // layer 7): JUCE's rows with Kalibre's colours, the size and date readable
-    // (JUCE drew them dark grey on its dark panel).
+    // layer 7): the plain rows in Kalibre's colours, the size and date readable.
     void drawFileBrowserRow (kf::draw::Canvas&, float width, float height, const kf::String& filename, const kf::String& size,
                              const kf::String& time, bool isDirectory, bool chosen) override;
     kf::draw::Colour fileBrowserArrow() override;
@@ -260,15 +256,15 @@ public:
 };
 
 //==============================================================================
-// One of Kalibre's own controls (0197 layer 4) with JUCE's names for what the
-// views call (its place in whole numbers, its words, its tip). A child like any
-// other (add (it), or jucePart.add (it)). Like JUCE's, it's hidden until added.
+// One of Kalibre's own controls (0197 layer 4) with the names the app's views call (its
+// place in whole numbers, its words, its tip). A child like any other (add (it), or
+// jucePart.add (it)); hidden until added.
 template <typename Control>
-class JuceNamed : public Control
+class AppControl : public Control
 {
 public:
     template <typename... Args>
-    explicit JuceNamed (Args&&... args) : Control (std::forward<Args> (args)...) { this->setVisible (false); }
+    explicit AppControl (Args&&... args) : Control (std::forward<Args> (args)...) { this->setVisible (false); }
 
     void setButtonText (const kf::String& t) { Control::setButtonText (t); }
     kf::String getButtonText() const { return Control::getButtonText(); }
@@ -276,7 +272,7 @@ public:
     void setTooltip (const kf::String& t)
     {
         kf::ui::View::setTooltip (t);
-        this->setHelp (t);   // a screen reader's help is the tip, as JUCE's buttons'
+        this->setHelp (t);   // a screen reader's help is the tip
     }
     template <typename C = Control> void setToggleState (bool on, bool notify) { C::setToggleState (on, notify); }
     using kf::ui::View::setBounds;
@@ -297,7 +293,7 @@ public:
 // keyboard navigation): a button that was just given the focus back by the
 // window lets Space play (the musician's report: Space pressed Devices).
 // Kalibre's own (kf::ui::Button, 0197 layer 4), drawn by the theme.
-class HouseButton : public JuceNamed<kf::ui::Button>
+class HouseButton : public AppControl<kf::ui::Button>
 {
 public:
     HouseButton (const kf::String& label, const kf::String& tip = {}, bool toggles = false);
@@ -318,12 +314,12 @@ private:
     bool byKeyboard = false;   // the focus came by Tab
 };
 
-// A tick and its words (JUCE's ToggleButton's place): Kalibre's own, drawn by the theme.
-using TickBox = JuceNamed<kf::ui::TickBox>;
+// A tick and its words: Kalibre's own, drawn by the theme.
+using TickBox = AppControl<kf::ui::TickBox>;
 
-// A slider or a knob (JUCE's Slider's place): Kalibre's own, drawn by the
-// theme, with JUCE's names for its kinds and its box.
-class Slider : public JuceNamed<kf::ui::Slider>
+// A slider or a knob: Kalibre's own, drawn by the theme, with the app's names for its
+// kinds and its box.
+class Slider : public AppControl<kf::ui::Slider>
 {
 public:
     using Style = kf::ui::Slider::Style;
@@ -334,30 +330,30 @@ public:
     static constexpr Box NoTextBox = Box::none, TextBoxLeft = Box::left, TextBoxRight = Box::right,
                          TextBoxAbove = Box::above, TextBoxBelow = Box::below;
 
-    explicit Slider (Style s = LinearHorizontal, Box b = TextBoxLeft) : JuceNamed (s, b) {}
+    explicit Slider (Style s = LinearHorizontal, Box b = TextBoxLeft) : AppControl (s, b) {}
 
     void setTitle (const kf::String& t) { kf::ui::Slider::setTitle (t); }
     void setTextValueSuffix (const kf::String& s) { kf::ui::Slider::setTextValueSuffix (s); }
 };
 
-// Words in a box, Kalibre's own (kf::ui::Label, 0197 layer 4), with JUCE's
-// Label's font (15 high) and names.
-class Label : public JuceNamed<kf::ui::Label>
+// Words in a box, Kalibre's own (kf::ui::Label, 0197 layer 4), in a label's font (15
+// high) and with the app's names.
+class Label : public AppControl<kf::ui::Label>
 {
 public:
-    explicit Label (const kf::String& name = {}, const kf::String& text = {}) : JuceNamed (text)
+    explicit Label (const kf::String& name = {}, const kf::String& text = {}) : AppControl (text)
     {
         (void) name;
-        setFont (kf::draw::ofHeight (15.0f));   // JUCE's Label's own: 15 high, not 15 points
+        setFont (kf::draw::ofHeight (15.0f));   // 15 high, not 15 points
     }
     kf::String getText() const { return kf::ui::Label::getText(); }
     void setFont (const kf::draw::Font& f) { kf::ui::Label::setFont (f); }
     void setJustificationType (int justify) { kf::ui::Label::setJustificationType (justify); }   // kf::draw::Justify
 };
 
-// A box to type a line into, Kalibre's own (kf::ui::TextBox, 0197 layer 5),
-// with JUCE's TextEditor's names.
-class TextBox : public JuceNamed<kf::ui::TextBox>
+// A box to type a line into, Kalibre's own (kf::ui::TextBox, 0197 layer 5), with the
+// app's names.
+class TextBox : public AppControl<kf::ui::TextBox>
 {
 public:
     TextBox() = default;
@@ -371,20 +367,20 @@ public:
     void setTitle (const kf::String& t) { describe (isReadOnly() ? kf::ui::Role::text : kf::ui::Role::textBox, t, description()); }
     void insertTextAtCaret (const kf::String& t) { kf::ui::TextBox::insertTextAtCaret (t); }
     bool hasKeyboardFocus (bool) const { return kf::ui::View::hasKeyboardFocus(); }
-    // A tip: shown when the pointer rests on it, and a screen reader's help (JUCE's editor's).
+    // A tip: shown when the pointer rests on it, and a screen reader's help.
     void setTooltip (const kf::String& t) { kf::ui::View::setTooltip (t); }
 };
 
 // A scroll bar and a scroll view, Kalibre's own (kf::ui::ScrollBar and
-// kf::ui::Viewport, 0197 layer 4), with JUCE's names.
-class ScrollBar : public JuceNamed<kf::ui::ScrollBar>
+// kf::ui::Viewport, 0197 layer 4), with the app's names.
+class ScrollBar : public AppControl<kf::ui::ScrollBar>
 {
 public:
-    explicit ScrollBar (bool vertical) : JuceNamed (vertical) {}
+    explicit ScrollBar (bool vertical) : AppControl (vertical) {}
 };
 
-// A list, Kalibre's own (kf::ui::ListBox, 0197 layer 4), with JUCE's names:
-// its model draws with a Pen and hears clicks as JUCE's MouseEvent's names; a
+// A list, Kalibre's own (kf::ui::ListBox, 0197 layer 4), with the app's names:
+// its model draws with a Pen and hears clicks as the app's events; a
 // drag is described as Kalibre's list's are (its words, from the rows chosen).
 class ListBoxModel : public kf::ui::ListBoxModel
 {
@@ -398,20 +394,20 @@ public:
     void listBoxItemDoubleClicked (int, const kf::ui::Mouse&) final;
 };
 
-class ListBox : public JuceNamed<kf::ui::ListBox>
+class ListBox : public AppControl<kf::ui::ListBox>
 {
 public:
-    explicit ListBox (const kf::String& name = {}, ListBoxModel* m = nullptr) : JuceNamed (name, m) {}
+    explicit ListBox (const kf::String& name = {}, ListBoxModel* m = nullptr) : AppControl (name, m) {}
     using kf::ui::ListBox::selectRangeOfRows;
     void setTitle (const kf::String& t) { describe (kf::ui::Role::list, t); }
     ListBoxModel* getListBoxModel() const { return dynamic_cast<ListBoxModel*> (kf::ui::ListBox::getListBoxModel()); }
 };
 
-class Viewport : public JuceNamed<kf::ui::Viewport>
+class Viewport : public AppControl<kf::ui::Viewport>
 {
 public:
     Viewport() = default;
-    // Not owned: Kalibre never handed JUCE's its content to delete.
+    // Not owned: what it shows is never its to delete.
     void setViewedComponent (kf::ui::View* v, bool owned = false) { assert (! owned); (void) owned; kf::ui::Viewport::setViewedComponent (v); }
     kf::draw::IntRect getViewArea() const
     {
@@ -423,12 +419,11 @@ public:
     void setViewPosition (kf::draw::IntPoint p) { setViewPosition (p.x, p.y); }
 };
 
-// One of a list, Kalibre's own (kf::ui::ComboBox, 0197 layer 4), with JUCE's
-// names so a view's code moves across unchanged.
-class ComboBox : public JuceNamed<kf::ui::ComboBox>
+// One of a list, Kalibre's own (kf::ui::ComboBox, 0197 layer 4), with the app's names.
+class ComboBox : public AppControl<kf::ui::ComboBox>
 {
 public:
-    explicit ComboBox (const kf::String& title = {}) : JuceNamed (title) {}
+    explicit ComboBox (const kf::String& title = {}) : AppControl (title) {}
 
     using kf::ui::ComboBox::addItem;
     void addItem (const kf::String& t, int id) { kf::ui::ComboBox::addItem (t, id); }
@@ -449,7 +444,7 @@ namespace kal::ui
 // Kalibre's own (0197 layer 7): its view, and the view questions sit below. A
 // question is a small window of its own over it, near the top, just under the
 // top bar, across the middle, and Kalibre's own windows wait while it's asked
-// (their gate). JUCE's main window in the tests: JuceLook.h's setHost.
+// (their gate).
 void setHostView (kf::ui::View* host, kf::ui::View* questionsBelow);
 kf::ui::View* hostView();
 kf::ui::View* questionsBelowView();
