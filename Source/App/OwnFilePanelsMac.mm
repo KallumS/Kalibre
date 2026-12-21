@@ -1,15 +1,14 @@
 /*
     OwnFilePanelsMac.mm: the Mac's own Open and Save panels, made by Kalibre
-    (stage 6, 0199 layer 5), set as JUCE's FileChooser set them
-    (juce_FileChooser_mac.mm): its title (and, opening, its message), the
+    (stage 6, 0199 layer 5): its title (and, opening, its message), the
     kinds of file it shows, files or folders, several, aliases resolved, new
     folders when saving or choosing a folder, where it starts and the name
     suggested, at the modal panels' level; a file of another kind greyed, a
     folder (not a package) still opened into. Shown with
-    beginWithCompletionHandler, after the call that asked for it, as JUCE's
-    launchAsync. FilePanelsMac.mm still places it near the top of the screen.
+    beginWithCompletionHandler, after the call that asked for it.
+    FilePanelsMac.mm still places it near the top of the screen.
 
-    No JUCE. The message thread only. ARC.
+    The message thread only. ARC.
 */
 
 #include "FilePanel.h"
@@ -21,7 +20,7 @@
 #include <string>
 #include <vector>
 
-// Declared for Kalibre in UiJuce.h (uikf); here without it, so no JUCE.
+// Declared for Kalibre in Uikf.h; again here, so this file needs nothing else of Kalibre.
 namespace kal::uikf
 {
 std::vector<kf::String> describeMacPanel (const kf::ui::FilePanel&);
@@ -32,7 +31,7 @@ void frontMacPanel();
 
 namespace
 {
-// "*.wav;*.aif" (or with , and :) as JUCE reads it: each pattern, trimmed.
+// "*.wav;*.aif" (or with , and :): each pattern, trimmed.
 std::vector<kf::String> patternsOf (const kf::ui::FilePanel& p)
 {
     std::vector<kf::String> out;
@@ -167,7 +166,7 @@ bool macPanelEnables (const kf::ui::FilePanel& p, const kf::File& f)
 
 void showMacPanel (const kf::ui::FilePanel& p, std::function<void (const kf::ui::FilePanel::Chosen&)> answer)
 {
-    // After the call that asked for it, as JUCE's launchAsync.
+    // After the call that asked for it, not inside it.
     kf::messages::post ([p, answer = std::move (answer)]
     {
         KalibrePanelDelegate* delegate = [[KalibrePanelDelegate alloc] init];

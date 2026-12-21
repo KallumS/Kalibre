@@ -213,6 +213,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 11: Text.cpp's number reader and number shortener written afresh (each the same as before on 4,000,000 texts made by chance), its places table as a rule; Ui's notes in its own words.
   Step 11: the Linux and Windows MIDI files and the sound player in their own words (notes only; the code was already Kalibre's).
   Step 11: the parallel graph in its own words (notes only).
+  Step 11: the Open and Save panels: Linux's kdialog and zenity command written afresh (the same arguments in every kept case), the notes of all four files in their own words.
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's

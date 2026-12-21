@@ -1,27 +1,21 @@
 /*
     OwnFilePanelsLinux.cpp: Linux's own Open and Save panels, made by Kalibre
-    (stage 6, 0199 layer 5), run as JUCE's FileChooser ran them
-    (juce_FileChooser_linux.cpp): kdialog in a KDE session, or when zenity
-    isn't there; zenity otherwise; neither there, JUCE's own drawn browser
-    (UiJuce.cpp). The same arguments, in the same order: the title, the
-    window it's over, several, saving, folders, the kinds of file, the
-    overwrite warning for a zenity before 3.91, and where it starts (zenity
-    before 4.1.2 run in the folder to start in, as JUCE's moved there).
-    What it prints read as JUCE read it: trimmed, cut at its separator when
-    several, each a file; nothing printed, cancelled.
+    (stage 6, 0199 layer 5): kdialog in a KDE session, or when zenity isn't
+    there; zenity otherwise; neither there, Kalibre's own drawn panel. The
+    arguments: the title, the window it's over, several, saving, folders,
+    the kinds of file, the overwrite warning for a zenity before 3.91, and
+    where it starts (a zenity before 4.1.2 is run in the folder to start in).
+    What it prints is trimmed, cut at its separator when several, each a
+    file; nothing printed, cancelled.
 
-    Run on a thread of its own (JUCE's checked every 100 ms on the message
-    thread), as JUCE's ChildProcess ran it: forked, its output in a pipe,
-    its errors to /dev/null. Unlike JUCE's, the folder it runs in and the
-    window it's over (WINDOWID) are the program's alone: Kalibre's own
-    working folder and environment aren't changed. Stopped, it's killed, as
-    JUCE's.
+    Run on a thread of its own: forked, its output in a pipe, its errors to
+    /dev/null. The folder it runs in and the window it's over (WINDOWID) are
+    the program's alone: Kalibre's own working folder and environment
+    aren't changed. Stopped, it's killed.
 
     What's run is worked out on every system (linuxPanelCommand), so the
-    tests hold it against JUCE's rules on the Mac too; running a program
+    tests hold it to the answers kept on the Mac too; running a program
     works on the Mac and Linux, and a panel is shown on Linux.
-
-    No JUCE.
 */
 
 #include "OwnFilePanels.h"
@@ -54,96 +48,82 @@ using Version = std::array<int, 3>;
 LinuxPanelCommand linuxPanelCommand (const kf::ui::FilePanel& p, const LinuxPanelFacts& facts)
 {
     using Kind = kf::ui::FilePanel::Kind;
-    // What FilePanels asks JUCE's FileChooser for (flagsFor), read as JUCE's read it:
-    // kdialog and zenity open files or folders, files first.
-    const bool isDirectory = p.kind == Kind::folder;
-    const bool isSave = p.kind == Kind::save;
-    const bool several = p.kind != Kind::save && p.several;
-    const bool warnAboutOverwrite = isSave;
-    // FileChooser's kinds of file: every file ("*") when none are asked for.
-    const kf::String filters = p.patterns.containsNonWhitespaceChars() ? p.patterns : kf::String ("*");
+    const bool saving = p.kind == Kind::save, folders = p.kind == Kind::folder;
     const auto& start = p.start;
     const auto home = kf::File::getSpecialLocation (kf::File::userHomeDirectory);
+    // The kinds of file asked for, as given; every file when none are.
+    const kf::String kinds = p.patterns.containsNonWhitespaceChars() ? p.patterns : kf::String ("*");
 
     LinuxPanelCommand c;
-    c.several = several;
-    auto& args = c.args;
+    c.several = ! saving && p.several;   // a save is always of one
+    const auto add = [&c] (const kf::String& arg) { c.args.push_back (arg); };
+    const auto addTitle = [&] { if (p.title.isNotEmpty()) add ("--title=" + p.title); };
+
+    // kdialog in a KDE session, or wherever zenity isn't.
     if (facts.kdialog && (facts.kdeSession || ! facts.zenity))
     {
-        args.push_back ("kdialog");
-        if (p.title.isNotEmpty()) args.push_back ("--title=" + p.title);
+        add ("kdialog");
+        addTitle();
         if (facts.window != 0)
         {
-            args.push_back ("--attach");
-            args.push_back (kf::String ((unsigned long long) facts.window));
+            add ("--attach");
+            add (kf::String ((unsigned long long) facts.window));
         }
-        if (several)
+        if (c.several)
         {
-            c.separator = "\n";
-            args.push_back ("--multiple");
-            args.push_back ("--separate-output");
-            args.push_back ("--getopenfilename");
+            c.separator = "\n";   // one file a line
+            add ("--multiple");
+            add ("--separate-output");
         }
-        else if (isSave) args.push_back ("--getsavefilename");
-        else if (isDirectory) args.push_back ("--getexistingdirectory");
-        else args.push_back ("--getopenfilename");
-
-        kf::File startPath;
-        if (start.exists()) startPath = start;
-        else if (start.getParentDirectory().exists()) startPath = start.getParentDirectory();
-        else
-        {
-            startPath = home;
-            if (isSave) startPath = startPath.getChildFile (start.getFileName());
-        }
-        args.push_back (startPath.getFullPathName());
-        args.push_back ("(" + filters.replaceCharacter (';', ' ').trim() + ")");
+        add (c.several || ! (saving || folders) ? "--getopenfilename" : saving ? "--getsavefilename" : "--getexistingdirectory");
+        // Where it was asked to start, if that's there; else that place's folder; else the
+        // home folder (with the name asked for, when saving).
+        if (start.exists()) add (start.getFullPathName());
+        else if (start.getParentDirectory().exists()) add (start.getParentDirectory().getFullPathName());
+        else add ((saving ? home.getChildFile (start.getFileName()) : home).getFullPathName());
+        // The kinds of file in brackets, a space between each.
+        add ("(" + kinds.replaceCharacter (';', ' ').trim() + ")");
         return c;
     }
 
-    args.push_back ("zenity");
-    args.push_back ("--file-selection");
+    // zenity otherwise.
     const auto& version = facts.zenityVersion;
-    // --confirm-overwrite went in zenity 3.91; one whose version wasn't read isn't given it.
-    if (warnAboutOverwrite && version != Version {} && version < Version { 3, 91, 0 })
-        args.push_back ("--confirm-overwrite");
-    if (p.title.isNotEmpty()) args.push_back ("--title=" + p.title);
-    if (several)
+    add ("zenity");
+    add ("--file-selection");
+    // Before 3.91 zenity warns of writing over a file only when asked (from 3.91 it always
+    // does, and the switch is gone); one whose version couldn't be read isn't asked.
+    if (saving && version != Version {} && version < Version { 3, 91, 0 }) add ("--confirm-overwrite");
+    addTitle();
+    if (c.several)
     {
         c.separator = ":";
-        args.push_back ("--multiple");
-        args.push_back ("--separator=" + c.separator);
+        add ("--multiple");
+        add ("--separator=" + c.separator);
     }
-    else if (isSave)
-        args.push_back ("--save");
-    if (isDirectory) args.push_back ("--directory");
-    if (filters.isNotEmpty() && filters != "*" && filters != "*.*")
+    else if (saving) add ("--save");
+    if (folders) add ("--directory");
+    if (kinds != "*" && kinds != "*.*")
     {
-        std::vector<kf::String> kinds;
-        for (auto& t : tokensOf (filters, ";,|", "\""))
-            if (t.containsNonWhitespaceChars()) kinds.push_back (t);   // JUCE's removeEmptyStrings: blank ones too
-        args.push_back ("--file-filter=" + kf::join (kinds, " "));
+        // Each kind, cut at ';', ',' or '|' (not inside quotes), the blank ones left out.
+        std::vector<kf::String> each;
+        for (auto& kind : tokensOf (kinds, ";,|", "\""))
+            if (kind.containsNonWhitespaceChars()) each.push_back (kind);
+        add ("--file-filter=" + kf::join (each, " "));
     }
 
-    // Where it starts. Before 4.1.2 zenity shows a folder given as --filename
-    // chosen in its parent rather than going into it, so (as JUCE's) it's run in
-    // the folder to start in and given the name alone; from 4.1.2 the path itself,
-    // a folder's with a separator at its end.
-    kf::String filename;
+    // Where it starts. Before 4.1.2 a folder given by --filename is shown chosen in its
+    // parent, not opened, so zenity is run in the folder to start in and given only the
+    // name; from 4.1.2 it's given the path (a folder's ending in a separator).
+    const auto addName = [&] (const kf::String& name) { if (name.isNotEmpty()) add ("--filename=" + name); };
     if (version < Version { 4, 1, 2 })
     {
-        if (start.isDirectory()) c.folder = start.getFullPathName();
-        else if (start.getParentDirectory().exists()) c.folder = start.getParentDirectory().getFullPathName();
-        else c.folder = home.getFullPathName();
-        filename = start.getFileName();
+        const auto in = start.isDirectory() ? start : start.getParentDirectory().exists() ? start.getParentDirectory() : home;
+        c.folder = in.getFullPathName();
+        addName (start.getFileName());
     }
-    else if (start.isDirectory())
-        filename = kf::File::addTrailingSeparator (start.getFullPathName());
-    else if (start.getParentDirectory().exists())
-        filename = start.getFullPathName();
-    if (filename.isNotEmpty()) args.push_back ("--filename=" + filename);
-    // The window it's over, so zenity comes up in front of it.
-    c.windowId = facts.window;
+    else if (start.isDirectory()) addName (kf::File::addTrailingSeparator (start.getFullPathName()));
+    else if (start.getParentDirectory().exists()) addName (start.getFullPathName());
+    c.windowId = facts.window;   // in its environment, so it comes up in front of the window
     return c;
 }
 
@@ -197,7 +177,7 @@ kf::String onPath (const kf::String& name)
     return {};
 }
 
-// A program running, as JUCE's ChildProcess started it: its output (and, if
+// A program running: its output (and, if
 // asked, its errors) into a pipe, its errors otherwise to /dev/null.
 struct Child
 {
@@ -213,7 +193,7 @@ Child start (const LinuxPanelCommand& c, bool errorsToo)
     // Everything the new program is given is made before it's forked: after,
     // only what's safe there (no allocating).
     std::vector<std::string> argText, envText;
-    for (auto& a : c.args) if (a.isNotEmpty()) argText.push_back (a.toStdString());   // JUCE's left empty ones out
+    for (auto& a : c.args) if (a.isNotEmpty()) argText.push_back (a.toStdString());   // empty ones left out
     for (char** e = environ; e != nullptr && *e != nullptr; ++e)
         if (c.windowId == 0 || std::string (*e).rfind ("WINDOWID=", 0) != 0) envText.push_back (*e);
     if (c.windowId != 0) envText.push_back ("WINDOWID=" + std::to_string (c.windowId));
@@ -234,7 +214,7 @@ Child start (const LinuxPanelCommand& c, bool errorsToo)
         if (errorsToo) ::dup2 (pipeEnds[1], STDERR_FILENO);
         else ::dup2 (::open ("/dev/null", O_WRONLY), STDERR_FILENO);
         ::close (pipeEnds[1]);
-        if (! folder.empty() && ::chdir (folder.c_str()) != 0) {}   // as JUCE's: run anyway
+        if (! folder.empty() && ::chdir (folder.c_str()) != 0) {}   // run anyway, in Kalibre's
         ::execve (path.c_str(), argv.data(), envp.data());
         ::_exit (-1);
     }
@@ -308,7 +288,7 @@ std::function<void()> launch (std::function<LinuxPanelCommand()> command, PanelA
             child = start (c, false);
             shown->pid = child.pid;
         }
-        if (child.pid < 0) { answered ({}); return; }   // not there: nothing chosen, as JUCE's
+        if (child.pid < 0) { answered ({}); return; }   // not there: nothing chosen
         const auto output = readAll (child.output);
         waitToEnd (child.pid);
         {
@@ -340,8 +320,8 @@ LinuxPanelFacts linuxPanelFacts (std::uint64_t window)
     f.zenity = onPath ("zenity").isNotEmpty();
     f.kdeSession = kf::system::environment ("KDE_FULL_SESSION").equalsIgnoreCase ("true");
     f.window = window;
-    // zenity's version, asked only when zenity's the one (as JUCE's): what it
-    // prints, its errors too, as JUCE read it.
+    // zenity's version, asked only when zenity's the one: what it prints, its
+    // errors too.
     if (! (f.kdialog && (f.kdeSession || ! f.zenity)) && f.zenity)
     {
         LinuxPanelCommand ask;

@@ -1,22 +1,19 @@
 /*
     OwnFilePanelsWin.cpp: Windows' own Open and Save panels, made by Kalibre
-    (stage 6, 0199 layer 5), set as JUCE's FileChooser set them
-    (juce_FileChooser_windows.cpp, Win32NativeFileChooser without a preview):
-    an IFileSaveDialog to save, an IFileOpenDialog otherwise; folders picked,
-    the overwrite warning and several set or cleared by the same rules; its
+    (stage 6, 0199 layer 5), with no preview: an IFileSaveDialog to save,
+    an IFileOpenDialog otherwise; folders picked, the overwrite warning and
+    several set or cleared by what's asked for; its
     title; the folder it starts in (the Desktop if that can't be read) and
     the file name suggested; the default extension from the name, else from
     the one kind of file asked for; and one filter, the kinds of file asked
     for (commas as semicolons), both its name and its patterns. Shown on a
-    thread of its own, as JUCE's was, so the message thread goes on; over
-    Kalibre's active window, which waits meanwhile (JUCE asked for the active
-    window on its own thread, where there's none). Cancelled, it's closed as
-    JUCE's was: WM_CLOSE to its window, or closed as soon as it tells of one.
+    thread of its own, so the message thread goes on; over Kalibre's active
+    window, asked for on the message thread (the panel's own thread has
+    none), which waits meanwhile. Cancelled, it's closed: WM_CLOSE to its
+    window, or closed as soon as it tells of one.
 
     What it sets is worked out on every system (winPanelFor), so the tests
-    hold it against JUCE's rules on the Mac too; only the showing is Windows'.
-
-    No JUCE.
+    hold it to the answers kept on the Mac too; only the showing is Windows'.
 */
 
 #include "OwnFilePanels.h"
@@ -74,7 +71,7 @@ std::vector<kf::String> tokensOf (const kf::String& text, const kf::String& brea
 
 namespace
 {
-// JUCE's getDefaultFileExtension: the suggested name's own, else the one kind of
+// The default extension: the suggested name's own, else the one kind of
 // file asked for, if it is one ("*.wav": wav; "*" or two kinds: none).
 kf::String defaultExtension (const kf::String& fileName, const kf::String& filters)
 {
@@ -92,8 +89,7 @@ kf::String defaultExtension (const kf::String& fileName, const kf::String& filte
 WinPanel winPanelFor (const kf::ui::FilePanel& p)
 {
     using Kind = kf::ui::FilePanel::Kind;
-    // What FilePanels asks JUCE's FileChooser for (flagsFor), read as JUCE's read it:
-    // a folder is picked, not saved; the overwrite warning with saving; several, opening.
+    // A folder is picked, not saved; the overwrite warning with saving; several, opening.
     WinPanel w;
     w.pickFolders = p.kind == Kind::folder;
     w.save = p.kind == Kind::save;
@@ -173,7 +169,7 @@ struct WinShown
 
 std::weak_ptr<WinShown>& shownNow() { static std::weak_ptr<WinShown> s; return s; }   // the message thread's
 
-// Told what the dialog does, as JUCE's Events were: its window noted (to close it
+// Told what the dialog does: its window noted (to close it
 // or bring it forward), and the dialog closed at once if it was cancelled meanwhile.
 struct Events final : IFileDialogEvents
 {
@@ -215,7 +211,7 @@ struct Events final : IFileDialogEvents
         return S_OK;
     }
 
-    // JUCE's: Windows shows the start of a long suggested name cut short until the
+    // Windows shows the start of a long suggested name cut short until the
     // caret has been along it, so it's moved to the end and back once.
     void caretAlong()
     {
@@ -238,7 +234,7 @@ struct Events final : IFileDialogEvents
     bool caretMoved = false;
 };
 
-// Set as JUCE's showDialog set it, in its order; false if Windows refused a step.
+// Options, title, folder, name, extension, filter, in that order; false if Windows refused a step.
 bool setUp (IFileDialog& d, const WinPanel& w)
 {
     FILEOPENDIALOGOPTIONS options = 0;
@@ -262,7 +258,7 @@ bool setUp (IFileDialog& d, const WinPanel& w)
     }
     ComPtr<IShellItem> item;
     SHCreateShellItem (nullptr, nullptr, pidl, item.GetAddressOf());
-    CoTaskMemFree (pidl);   // the item keeps its own copy (JUCE's let this one go unfreed)
+    CoTaskMemFree (pidl);   // the item keeps its own copy
     if (item != nullptr)
     {
         d.SetDefaultFolder (item.Get());
@@ -361,7 +357,7 @@ std::function<void()> showWinPanel (const kf::ui::FilePanel& p, void* otherOwner
     };
     const bool started = kf::Thread::launch ([w, owner, shown, answered]
     {
-        // COM single-threaded on this thread, as JUCE's: the dialog asks it of its thread.
+        // COM single-threaded on this thread: the dialog asks it of its thread.
         const bool com = SUCCEEDED (CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE));
         auto files = shownHere (w, owner, *shown);
         if (com) CoUninitialize();
