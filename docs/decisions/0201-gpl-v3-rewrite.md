@@ -146,3 +146,4 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 5: `Sockets` written again.
   Step 5: `Osc` written again. Step 5 done.
   Step 6: `Files` written again (the plain listing now the walk that follows links, collected).
+  Step 6: `Messages` written again (the timer queue's two shuffles one `settle`).

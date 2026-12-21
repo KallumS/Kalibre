@@ -1,6 +1,6 @@
-// kf::messages, Timer, AsyncUpdater and ChangeBroadcaster (decision 0194, layer 4):
-// JUCE's ways, kept step for step where order and timing depend on them.
-// docs/framework/threads.md.
+// kf::messages, Timer, AsyncUpdater and ChangeBroadcaster (decision 0194, layer 4;
+// written again for Kalibre, 0201): where messages go, the message thread held, updates,
+// change messages and timers, by the rules in Messages.h and docs/framework/threads.md.
 #include "Messages.h"
 
 #include <algorithm>
@@ -17,28 +17,29 @@ namespace kf
 {
 
 //==============================================================================
+// Where messages go: the app's loop if it gave one, else kf's own.
+
 namespace
 {
 std::atomic<messages::Loop*> appLoop { nullptr };
 
-// kf's own loop, for when the app gives none. Never deleted: a thread may post
-// to it while the program ends.
 struct OwnLoop
 {
     std::mutex mutex;
     std::condition_variable arrived;
-    std::deque<std::function<void()>> queue;
+    std::deque<std::function<void()>> waiting;
     std::atomic<Thread::ThreadID> thread { nullptr };
 };
 
-OwnLoop& own()
+// Never deleted: a thread may post while the program ends.
+OwnLoop& ownLoop()
 {
-    static auto* loop = new OwnLoop();
+    static auto* const loop = new OwnLoop();
     return *loop;
 }
 
-// As JUCE's Time::getMillisecondCounter: milliseconds, wrapping at 2^32.
-uint32_t millisecondCounter()
+// Milliseconds on the steady clock, wrapping at 2^32.
+uint32_t nowMs()
 {
     using namespace std::chrono;
     return (uint32_t) duration_cast<milliseconds> (steady_clock::now().time_since_epoch()).count();
@@ -51,19 +52,19 @@ messages::Loop* messages::getLoop() { return appLoop; }
 bool messages::post (std::function<void()> f)
 {
     if (auto* loop = appLoop.load()) return loop->post (std::move (f));
-    auto& l = own();
+    auto& own = ownLoop();
     {
-        std::lock_guard<std::mutex> lock (l.mutex);
-        l.queue.push_back (std::move (f));
+        const std::lock_guard<std::mutex> l (own.mutex);
+        own.waiting.push_back (std::move (f));
     }
-    l.arrived.notify_one();
+    own.arrived.notify_one();
     return true;
 }
 
 bool messages::watchFile (int descriptor, std::function<void (int)> ready)
 {
-    if (auto* loop = appLoop.load()) return loop->watch (descriptor, std::move (ready));
-    return false;
+    auto* loop = appLoop.load();
+    return loop != nullptr && loop->watch (descriptor, std::move (ready));
 }
 
 void messages::unwatchFile (int descriptor)
@@ -74,72 +75,97 @@ void messages::unwatchFile (int descriptor)
 bool messages::isThisTheMessageThread()
 {
     if (auto* loop = appLoop.load()) return loop->isMessageThread();
-    const auto id = own().thread.load();
-    return id != nullptr && id == Thread::getCurrentThreadId();
+    const auto thread = ownLoop().thread.load();
+    return thread != nullptr && thread == Thread::getCurrentThreadId();
 }
 
-void messages::becomeMessageThread() { own().thread = Thread::getCurrentThreadId(); }
+void messages::becomeMessageThread() { ownLoop().thread = Thread::getCurrentThreadId(); }
+
+void messages::runDispatchLoopUntil (int milliseconds)
+{
+    if (auto* loop = appLoop.load())
+    {
+        loop->runDispatchLoopUntil (milliseconds);
+        return;
+    }
+    becomeMessageThread();
+    auto& own = ownLoop();
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (milliseconds);
+    for (;;)
+    {
+        std::function<void()> next;
+        {
+            std::unique_lock<std::mutex> l (own.mutex);
+            if (! own.arrived.wait_until (l, until, [&own] { return ! own.waiting.empty(); })) return;
+            next = std::move (own.waiting.front());
+            own.waiting.pop_front();
+        }
+        if (next) next();
+        if (std::chrono::steady_clock::now() >= until) return;   // (after one message at least)
+    }
+}
 
 //==============================================================================
-// The message thread held (0199 layer 7, piece 5c), as JUCE's MessageManager::Lock:
-// a message posted that, when the message thread reaches it, says so and waits
-// there until it's let go.
+// The message thread held: a message posted to it that, when the message thread comes to
+// it, says so and keeps it there until it's let go.
+
 namespace
 {
-struct LockingMessage
+struct Stop
 {
-    enum class State { pending, locked, aborted, unlocked };
+    enum class State { waiting, holding, missed, letGo };
 
-    void run()
+    // On the message thread.
+    void reached()
     {
-        std::unique_lock l (mutex);
-        if (state == State::aborted) return;
-        state = State::locked;
-        condition.notify_all();
-        condition.wait (l, [&] { return state != State::locked; });
+        std::unique_lock<std::mutex> l (mutex);
+        if (state == State::missed) return;
+        state = State::holding;
+        changed.notify_all();
+        changed.wait (l, [this] { return state != State::holding; });
     }
-    State waitUntilLockedOrAborted()
+
+    State waitUntilHeld()
     {
-        std::unique_lock l (mutex);
-        condition.wait (l, [&] { return state == State::locked || state == State::aborted; });
+        std::unique_lock<std::mutex> l (mutex);
+        changed.wait (l, [this] { return state == State::holding || state == State::missed; });
         return state;
     }
-    void unlock()
+
+    void letGo()
     {
-        const std::scoped_lock l (mutex);
-        state = State::unlocked;
-        condition.notify_all();
+        const std::lock_guard<std::mutex> l (mutex);
+        state = State::letGo;
+        changed.notify_all();
     }
 
-    State state = State::pending;
+    State state = State::waiting;
     std::mutex mutex;
-    std::condition_variable condition;
+    std::condition_variable changed;
 };
 
-// JUCE's MessageManager's own: how many locks the holding thread has, which
-// thread, and the message the message thread waits in. Touched only by the
-// thread holding it (each hand-over goes through the messages' own locks).
-struct Held
+// Which thread holds the message thread, how many locks it has, and where the message
+// thread waits. Changed only by the thread holding it.
+struct Holder
 {
     std::atomic<Thread::ThreadID> thread { nullptr };
-    int count = 0;
-    std::shared_ptr<LockingMessage> message;
+    int locks = 0;
+    std::shared_ptr<Stop> stop;
 };
 
-Held& held()
+Holder& holder()
 {
-    static auto* h = new Held();   // never deleted, as the loop isn't
+    static auto* const h = new Holder();   // never deleted, as the loop isn't
     return *h;
 }
 } // namespace
 
 bool messages::currentThreadHoldsMessageThread()
 {
-    return isThisTheMessageThread() || held().thread.load() == Thread::getCurrentThreadId();
+    return isThisTheMessageThread() || holder().thread.load() == Thread::getCurrentThreadId();
 }
 
-// As JUCE's MessageManagerLock with no thread: tried until it holds (a try fails
-// only when the message couldn't be posted, and is tried again at once).
+// Tried until it holds: a try fails only when the stop couldn't be posted.
 messages::MessageThreadLock::MessageThreadLock()
 {
     while (! tryEnter()) {}
@@ -153,79 +179,60 @@ messages::MessageThreadLock::~MessageThreadLock()
 
 bool messages::MessageThreadLock::tryEnter()
 {
-    std::unique_lock l (mutex);
-    auto& h = held();
-    if (currentThreadHoldsMessageThread())
+    std::unique_lock<std::mutex> l (mutex);
+    auto& h = holder();
+    if (currentThreadHoldsMessageThread())   // held already: one lock more
     {
         ++depth;
-        ++h.count;
+        ++h.locks;
         return true;
     }
-    auto message = std::make_shared<LockingMessage>();
+    auto stop = std::make_shared<Stop>();
     l.unlock();
-    const bool isLocked = post ([message] { message->run(); })
-                       && message->waitUntilLockedOrAborted() == LockingMessage::State::locked;
+    const bool held = post ([stop] { stop->reached(); }) && stop->waitUntilHeld() == Stop::State::holding;
     l.lock();
-    if (! isLocked) return false;
+    if (! held) return false;
     depth = 1;
-    h.count = 1;
-    h.message = message;
+    h.locks = 1;
+    h.stop = stop;
     h.thread = Thread::getCurrentThreadId();
     return true;
 }
 
 void messages::MessageThreadLock::exit()
 {
-    std::shared_ptr<LockingMessage> toUnlock;
+    std::shared_ptr<Stop> last;
     {
-        const std::scoped_lock l (mutex);
+        const std::lock_guard<std::mutex> l (mutex);
         if (depth <= 0) return;
         --depth;
-        auto& h = held();
-        if (--h.count == 0)
+        auto& h = holder();
+        if (--h.locks == 0)
         {
             h.thread = nullptr;
-            toUnlock = std::exchange (h.message, nullptr);
+            last = std::exchange (h.stop, nullptr);
         }
     }
-    if (toUnlock != nullptr) toUnlock->unlock();
-}
-
-void messages::runDispatchLoopUntil (int milliseconds)
-{
-    if (auto* loop = appLoop.load()) { loop->runDispatchLoopUntil (milliseconds); return; }
-    becomeMessageThread();
-    auto& l = own();
-    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (milliseconds);
-    for (;;)
-    {
-        std::function<void()> next;
-        {
-            std::unique_lock<std::mutex> lock (l.mutex);
-            if (! l.arrived.wait_until (lock, end, [&] { return ! l.queue.empty(); })) return;
-            next = std::move (l.queue.front());
-            l.queue.pop_front();
-        }
-        if (next) next();
-        if (std::chrono::steady_clock::now() >= end) return;
-    }
+    if (last != nullptr) last->letGo();
 }
 
 //==============================================================================
+// Updates: a flag set once however many times it's asked, and one message that clears it
+// and calls the update.
+
 struct AsyncUpdater::Pending
 {
-    explicit Pending (AsyncUpdater& o) : owner (o) {}
-    AsyncUpdater& owner;
-    std::atomic<int> shouldDeliver { 0 };
-    // Its message, made once where the app's loop can (JUCE's, as JUCE's own
-    // AsyncUpdater makes one): posting it again makes nothing.
+    explicit Pending (AsyncUpdater& u) : updater (u) {}
+    AsyncUpdater& updater;
+    std::atomic<bool> asked { false };
+    // Made once where the app's loop can, so asking again makes nothing (the audio
+    // thread may ask).
     std::unique_ptr<messages::Prepared> message;
 
-    static void deliver (Pending& p)
+    void arrive()
     {
-        int one = 1;
-        if (p.shouldDeliver.compare_exchange_strong (one, 0))
-            p.owner.handleAsyncUpdate();
+        bool was = true;
+        if (asked.compare_exchange_strong (was, false)) updater.handleAsyncUpdate();
     }
 };
 
@@ -233,38 +240,41 @@ AsyncUpdater::AsyncUpdater() : pending (std::make_shared<Pending> (*this))
 {
     if (auto* loop = appLoop.load())
     {
-        // Held weakly: the message may outlive this, waiting in the queue.
+        // Held weakly: the message may still be queued after this has gone.
         std::weak_ptr<Pending> weak = pending;
-        pending->message = loop->prepare ([weak] { if (auto p = weak.lock()) Pending::deliver (*p); });
+        pending->message = loop->prepare ([weak]
+        {
+            if (const auto p = weak.lock()) p->arrive();
+        });
     }
 }
 
-AsyncUpdater::~AsyncUpdater() { pending->shouldDeliver = 0; }
+AsyncUpdater::~AsyncUpdater() { pending->asked = false; }
 
 void AsyncUpdater::triggerAsyncUpdate()
 {
-    int expected = 0;
-    if (! pending->shouldDeliver.compare_exchange_strong (expected, 1)) return;
-    bool posted = false;
+    bool was = false;
+    if (! pending->asked.compare_exchange_strong (was, true)) return;   // already asked
+    bool posted;
     if (pending->message != nullptr) posted = pending->message->post();
-    else
-    {
-        auto p = pending;
-        posted = messages::post ([p] { Pending::deliver (*p); });
-    }
-    if (! posted) cancelPendingUpdate();   // as JUCE's: no queue, nothing waiting
+    else posted = messages::post ([p = pending] { p->arrive(); });
+    if (! posted) cancelPendingUpdate();   // nowhere to go: nothing waits
 }
 
-void AsyncUpdater::cancelPendingUpdate() noexcept { pending->shouldDeliver = 0; }
+void AsyncUpdater::cancelPendingUpdate() noexcept { pending->asked = false; }
 
 void AsyncUpdater::handleUpdateNowIfNeeded()
 {
-    if (pending->shouldDeliver.exchange (0) != 0) handleAsyncUpdate();
+    if (pending->asked.exchange (false)) handleAsyncUpdate();
 }
 
-bool AsyncUpdater::isUpdatePending() const noexcept { return pending->shouldDeliver != 0; }
+bool AsyncUpdater::isUpdatePending() const noexcept { return pending->asked; }
 
 //==============================================================================
+// Change messages: each listener called in the order it was added. A call under way
+// keeps its place in the list by index, moved when one before it is taken out, so a
+// listener removed isn't called after and one added isn't called in it.
+
 ChangeBroadcaster::ChangeBroadcaster() noexcept { callback.owner = this; }
 ChangeBroadcaster::~ChangeBroadcaster() = default;
 
@@ -278,16 +288,14 @@ void ChangeBroadcaster::addChangeListener (ChangeListener* l)
 void ChangeBroadcaster::removeChangeListener (ChangeListener* l)
 {
     auto& list = listeners->list;
-    const auto found = std::find (list.begin(), list.end(), l);
-    if (found != list.end())
+    if (const auto found = std::find (list.begin(), list.end(), l); found != list.end())
     {
-        const auto index = (size_t) (found - list.begin());
+        const auto at = (size_t) (found - list.begin());
         list.erase (found);
-        // As JUCE's ListenerList: a call under way skips it if it hadn't come to it.
-        for (auto* it : listeners->iterators)
+        for (auto* call : listeners->iterators)
         {
-            if (index < it->end) --it->end;
-            if (index <= it->index) --it->index;   // may wrap below 0: the loop's ++ brings it back
+            if (at < call->end) --call->end;
+            if (at <= call->index) --call->index;   // may go below 0: the call's next step brings it back
         }
     }
     anyListeners = ! list.empty();
@@ -296,7 +304,7 @@ void ChangeBroadcaster::removeChangeListener (ChangeListener* l)
 void ChangeBroadcaster::removeAllChangeListeners()
 {
     listeners->list.clear();
-    for (auto* it : listeners->iterators) it->end = 0;
+    for (auto* call : listeners->iterators) call->end = 0;
     anyListeners = false;
 }
 
@@ -315,42 +323,45 @@ void ChangeBroadcaster::dispatchPendingMessages() { callback.handleUpdateNowIfNe
 
 void ChangeBroadcaster::callListeners()
 {
-    // Kept alive even if this broadcaster is deleted by a listener.
-    auto d = listeners;
-    Iterator it;
-    it.end = d->list.size();
-    d->iterators.push_back (&it);
-    struct Done
+    const auto keep = listeners;   // alive even if a listener deletes this broadcaster
+    Iterator call;
+    call.end = keep->list.size();
+    keep->iterators.push_back (&call);
+    struct Finished
     {
-        Listeners& d; Iterator* it;
-        ~Done() { d.iterators.erase (std::remove (d.iterators.begin(), d.iterators.end(), it), d.iterators.end()); }
-    } done { *d, &it };
-    for (; it.index < it.end; ++it.index)
-        d->list[it.index]->changeListenerCallback (this);
+        Listeners& l;
+        Iterator* call;
+        ~Finished() { l.iterators.erase (std::remove (l.iterators.begin(), l.iterators.end(), call), l.iterators.end()); }
+    } finished { *keep, &call };
+    for (; call.index < call.end; ++call.index)
+        keep->list[call.index]->changeListenerCallback (this);
 }
 
 void ChangeBroadcaster::Callback::handleAsyncUpdate() { owner->callListeners(); }
 
 //==============================================================================
-// JUCE's timer thread, step for step: the timers in a queue by how long until each
-// is due; a thread that counts them down and, when the first is due, posts one
-// message that calls every due timer (for up to 100 ms), then waits for it (posting
-// again if it hasn't come in 300 ms).
+// Timers. One thread keeps every running timer in a queue, soonest first, each with how
+// long until it's due. It counts them all down together; when the first is due it posts
+// one message, which calls every timer that's due (for up to 100 ms, each put back in the
+// queue by its interval), and waits for that message to come, posting it again if it
+// hasn't in 300 ms. A timer that comes due goes before any others due at the same moment;
+// one started, or brought nearer, goes after them.
+
 class Timer::TimerThread final : private Thread,
                                  private Thread::Listener
 {
 public:
     TimerThread() : Thread ("Kalibre: Timer")
     {
-        timers.reserve (32);
+        queue.reserve (32);
         addListener (this);
     }
 
     ~TimerThread() override
     {
         {
-            std::lock_guard<std::recursive_mutex> sl (lock);
-            isShuttingDown = true;
+            const std::lock_guard<std::recursive_mutex> l (lock);
+            closing = true;
         }
         stopThread (-1);
         removeListener (this);
@@ -358,197 +369,153 @@ public:
 
     void startTimer (Timer* t, int interval)
     {
-        std::lock_guard<std::recursive_mutex> sl (lock);
-        if (t->timerPeriodMs.exchange (interval) > 0) resetTimerCounter (t);
-        else addTimer (t);
+        const std::lock_guard<std::recursive_mutex> l (lock);
+        if (t->timerPeriodMs.exchange (interval) > 0) restart (t);
+        else add (t);
     }
 
     void stopTimer (Timer* t)
     {
         if (! t->isTimerRunning()) return;
-        std::lock_guard<std::recursive_mutex> sl (lock);
-        if (t->timerPeriodMs.exchange (0) > 0) removeTimer (t);
+        const std::lock_guard<std::recursive_mutex> l (lock);
+        if (t->timerPeriodMs.exchange (0) > 0) remove (t);
     }
 
+    // On the message thread: every timer that's due.
     void callTimers()
     {
-        const auto timeout = millisecondCounter() + 100;
-        std::unique_lock<std::recursive_mutex> sl (lock);
-
-        while (! isShuttingDown && ! timers.empty())
+        const auto giveUpAt = nowMs() + 100;
+        std::unique_lock<std::recursive_mutex> l (lock);
+        while (! closing && ! queue.empty() && queue.front().countdownMs <= 0)
         {
-            auto& first = timers.front();
-            if (first.countdownMs > 0) break;
-
-            auto* timer = first.timer;
-            first.countdownMs = timer->getTimerInterval();
-            shuffleTimerBackInQueue (0);
-
-            sl.unlock();
+            auto* timer = queue.front().timer;
+            queue.front().countdownMs = timer->getTimerInterval();
+            settle (0);
+            l.unlock();
             try { timer->timerCallback(); }
             catch (...) {}
-            sl.lock();
-
-            if (millisecondCounter() > timeout) break;
+            l.lock();
+            if (nowMs() > giveUpAt) break;
         }
-
-        callbackArrived.signal();
+        messageCame.signal();
         notify();
     }
 
-    static std::shared_ptr<TimerThread> get (bool create)
+    static std::shared_ptr<TimerThread> get (bool make)
     {
-        static std::mutex* m = new std::mutex();
-        static auto* instance = new std::weak_ptr<TimerThread>();
-        std::lock_guard<std::mutex> l (*m);
-        auto p = instance->lock();
-        if (! p && create)
+        static auto* const m = new std::mutex();
+        static auto* const theOne = new std::weak_ptr<TimerThread>();
+        const std::lock_guard<std::mutex> l (*m);
+        auto thread = theOne->lock();
+        if (thread == nullptr && make)
         {
-            p = std::make_shared<TimerThread>();
-            *instance = p;
+            thread = std::make_shared<TimerThread>();
+            *theOne = thread;
         }
-        return p;
+        return thread;
     }
 
 private:
-    struct TimerCountdown
+    struct Waiting
     {
         Timer* timer;
         int countdownMs;
     };
 
     std::recursive_mutex lock;
-    std::vector<TimerCountdown> timers;
-    bool isShuttingDown = false;
-    WaitableEvent callbackArrived;
-    // When the thread last counted every timer down (under the lock). A timer started
-    // or restarted since is given that time back, so it's never early: JUCE's isn't, and
-    // comes early when its thread was held back (Build 897, CI's Mac; 0199 layer 7).
-    uint32_t lastCount = millisecondCounter();
+    std::vector<Waiting> queue;
+    bool closing = false;
+    WaitableEvent messageCame;
+    // When the queue was last counted down (under the lock). A timer started since is
+    // given that time back, so it's never early, even when this thread was held back
+    // (Build 897, CI's Mac; 0199 layer 7).
+    uint32_t countedAt = nowMs();
 
-    static int since (uint32_t then, uint32_t now)
+    // Milliseconds from one reading of the clock to a later one, across its wrap.
+    static int between (uint32_t then, uint32_t now)
     {
-        return (int) (now >= then ? (now - then) : (std::numeric_limits<uint32_t>::max() - (then - now)));
+        return (int) (now >= then ? now - then : std::numeric_limits<uint32_t>::max() - (then - now));
     }
-    int sinceLastCount() const { return std::max (0, since (lastCount, millisecondCounter())); }
+    int sinceCounted() const { return std::max (0, between (countedAt, nowMs())); }
 
     void run() override
     {
-        auto postCall = [] { return messages::post ([] { Timer::callPendingTimersSynchronously(); }); };
-
+        const auto postCall = [] { return messages::post ([] { Timer::callPendingTimersSynchronously(); }); };
         while (! threadShouldExit())
         {
-            const auto timeUntilFirstTimer = countDown();
-
-            if (timeUntilFirstTimer <= 0)
+            const int untilFirst = countDown();
+            if (untilFirst <= 0 && ! messageCame.wait (0))
             {
-                if (! callbackArrived.wait (0))
-                {
-                    postCall();
-                    if (callbackArrived.wait (300) || threadShouldExit()) continue;
-                    postCall();
-                }
+                postCall();
+                if (messageCame.wait (300) || threadShouldExit()) continue;
+                postCall();
             }
-
-            wait (std::clamp (timeUntilFirstTimer, 1, 100));
+            wait (std::clamp (untilFirst, 1, 100));
         }
     }
 
-    void exitSignalSent() override { callbackArrived.signal(); }
+    void exitSignalSent() override { messageCame.signal(); }
 
-    void addTimer (Timer* t)
+    // Every timer counted down by the time since the last count; how long until the first.
+    int countDown()
     {
-        const auto pos = timers.size();
-        // Not counting yet (the thread not started, or started but not yet run): it counts
-        // from now, its first count taking off only what passed since.
-        if (! isThreadRunning()) lastCount = millisecondCounter();
-        timers.push_back ({ t, t->getTimerInterval() + sinceLastCount() });
-        t->positionInQueue = pos;
-        shuffleTimerForwardInQueue (pos);
-        tryStartThread();
+        const std::lock_guard<std::recursive_mutex> l (lock);
+        const auto now = nowMs();
+        const int passed = between (countedAt, now);
+        countedAt = now;
+        if (queue.empty()) return 1000;
+        for (auto& w : queue) w.countdownMs -= passed;
+        return queue.front().countdownMs;
+    }
+
+    void put (size_t at, const Waiting& w)
+    {
+        queue[at] = w;
+        w.timer->positionInQueue = at;
+    }
+
+    // The one at `at` moved to its place: in front of later ones, behind others as soon.
+    // (The rest are in order: all are counted down together.)
+    void settle (size_t at)
+    {
+        const auto moving = queue[at];
+        while (at > 0 && queue[at - 1].countdownMs > moving.countdownMs)
+        {
+            put (at, queue[at - 1]);
+            --at;
+        }
+        while (at + 1 < queue.size() && queue[at + 1].countdownMs < moving.countdownMs)
+        {
+            put (at, queue[at + 1]);
+            ++at;
+        }
+        put (at, moving);
+    }
+
+    void add (Timer* t)
+    {
+        // The thread not counting yet: this one counts from now.
+        if (! isThreadRunning()) countedAt = nowMs();
+        queue.push_back ({ t, t->getTimerInterval() + sinceCounted() });
+        settle (queue.size() - 1);
+        if (! isThreadRunning() && ! closing) startThread (Priority::high);
         notify();
     }
 
-    void removeTimer (Timer* t)
+    void remove (Timer* t)
     {
-        const auto pos = t->positionInQueue;
-        const auto lastIndex = timers.size() - 1;
-        for (auto i = pos; i < lastIndex; ++i)
-        {
-            timers[i] = timers[i + 1];
-            timers[i].timer->positionInQueue = i;
-        }
-        timers.pop_back();
+        queue.erase (queue.begin() + (std::ptrdiff_t) t->positionInQueue);
+        for (auto i = t->positionInQueue; i < queue.size(); ++i) queue[i].timer->positionInQueue = i;
     }
 
-    void resetTimerCounter (Timer* t) noexcept
+    void restart (Timer* t)
     {
-        const auto pos = t->positionInQueue;
-        const auto lastCountdown = timers[pos].countdownMs;
-        const auto newCountdown = t->getTimerInterval() + sinceLastCount();
-        if (newCountdown != lastCountdown)
-        {
-            timers[pos].countdownMs = newCountdown;
-            if (newCountdown > lastCountdown) shuffleTimerBackInQueue (pos);
-            else shuffleTimerForwardInQueue (pos);
-            notify();
-        }
-    }
-
-    void shuffleTimerBackInQueue (size_t pos)
-    {
-        const auto numTimers = timers.size();
-        if (pos < numTimers - 1)
-        {
-            auto t = timers[pos];
-            for (;;)
-            {
-                const auto next = pos + 1;
-                if (next == numTimers || timers[next].countdownMs >= t.countdownMs) break;
-                timers[pos] = timers[next];
-                timers[pos].timer->positionInQueue = pos;
-                ++pos;
-            }
-            timers[pos] = t;
-            t.timer->positionInQueue = pos;
-        }
-    }
-
-    void shuffleTimerForwardInQueue (size_t pos)
-    {
-        if (pos > 0)
-        {
-            auto t = timers[pos];
-            while (pos > 0)
-            {
-                auto& prev = timers[pos - 1];
-                if (prev.countdownMs <= t.countdownMs) break;
-                timers[pos] = prev;
-                timers[pos].timer->positionInQueue = pos;
-                --pos;
-            }
-            timers[pos] = t;
-            t.timer->positionInQueue = pos;
-        }
-    }
-
-    // Every timer counted down by the time since the last count, and how long until the
-    // first is due (JUCE's getTimeUntilFirstTimer, the time taken under the lock).
-    int countDown()
-    {
-        std::lock_guard<std::recursive_mutex> sl (lock);
-        const auto now = millisecondCounter();
-        const int elapsed = since (lastCount, now);
-        lastCount = now;
-        if (timers.empty()) return 1000;
-        for (auto& t : timers) t.countdownMs -= elapsed;
-        return timers.front().countdownMs;
-    }
-
-    void tryStartThread()
-    {
-        if (isThreadRunning() || timers.empty() || isShuttingDown) return;
-        startThread (Priority::high);
+        auto& w = queue[t->positionInQueue];
+        const int countdown = t->getTimerInterval() + sinceCounted();
+        if (countdown == w.countdownMs) return;
+        w.countdownMs = countdown;
+        settle (t->positionInQueue);
+        notify();
     }
 };
 
@@ -569,18 +536,19 @@ void Timer::stopTimer() noexcept { timerThread->stopTimer (this); }
 
 void Timer::callPendingTimersSynchronously()
 {
-    if (auto t = TimerThread::get (false)) t->callTimers();
+    if (const auto thread = TimerThread::get (false)) thread->callTimers();
 }
 
 namespace
 {
-struct LambdaInvoker final : private Timer
+// A function called once, after a while, and then gone.
+struct Later final : private Timer
 {
-    LambdaInvoker (int milliseconds, std::function<void()> f) : function (std::move (f)) { startTimer (milliseconds); }
-    ~LambdaInvoker() override { stopTimer(); }
+    Later (int milliseconds, std::function<void()> f) : function (std::move (f)) { startTimer (milliseconds); }
+    ~Later() override { stopTimer(); }
     void timerCallback() override
     {
-        if (function) function();   // as JUCE's: called, then deleted
+        if (function) function();
         delete this;
     }
     std::function<void()> function;
@@ -589,7 +557,7 @@ struct LambdaInvoker final : private Timer
 
 void Timer::callAfterDelay (int milliseconds, std::function<void()> f)
 {
-    new LambdaInvoker (milliseconds, std::move (f));
+    new Later (milliseconds, std::move (f));
 }
 
 } // namespace kf

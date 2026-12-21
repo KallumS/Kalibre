@@ -1,28 +1,25 @@
 /*
     kf::messages, kf::Timer, kf::AsyncUpdater and kf::ChangeBroadcaster - Kalibre's own
-    messages and timers (decision 0194, layer 4 of stage 3).
-    docs/framework/threads.md explains them in full.
+    messages and timers (decision 0194, layer 4 of stage 3; written again for Kalibre,
+    0201). docs/framework/threads.md explains them in full.
 
-    The message thread is the window's thread: everything the window draws or
-    is clicked runs there, one message at a time. kf::messages::post puts a
-    function on its queue, as JUCE's MessageManager::callAsync does; a Timer
-    calls back there every so many milliseconds, an AsyncUpdater once however
-    many times it was asked, a ChangeBroadcaster each of its listeners: each the
-    way JUCE's does it (JUCE's timer thread's algorithm, kept step for step, so
-    timers come in the same order, as often, catching up the same way).
+    The message thread is the window's thread: everything the window draws, or
+    that is clicked, runs there, one message at a time. kf::messages::post puts a
+    function at the end of its queue. A Timer is called there every so many
+    milliseconds, an AsyncUpdater once however many times it was asked, and a
+    ChangeBroadcaster calls each of its listeners. The timers keep the order
+    and catching up that Kalibre has always had: those due together come in a
+    fixed order, and after a hold-up each comes once, not in a burst.
 
-    Until Kalibre has a window of its own (a later stage), the message loop is
-    JUCE's: the app hands it to kf at start (kf::messages::setLoop, in
-    Source/App/MessageLoop.cpp), so this code has no JUCE. Where no loop has
-    been given (the core tests, tools), kf runs its own: the thread that calls
-    runDispatchLoopUntil is then the message thread.
+    The app gives kf its loop at start (kf::messages::setLoop: kf::app's, on
+    each system). Where none has been given (the core tests, tools), kf runs its
+    own, and the thread that calls runDispatchLoopUntil is the message thread.
 
-    Not for the audio thread: posting makes a function, which allocates (as
-    JUCE's did). An async update (and so a change message) asked for there
-    makes nothing on JUCE's loop: its message is made once, as JUCE's is
-    (Loop::prepare, 0199 layer 6).
+    Not for the audio thread: posting makes a function, which allocates. An
+    async update (and so a change message) asked for there makes nothing where
+    the loop can prepare its message once (Loop::prepare, 0199 layer 6).
 
-    No JUCE. Proved against JUCE's in an app test (Tests/App/TestOwnThreads.cpp)
+    Proved against the kept answers in app tests (Tests/App/TestOwnThreads.cpp)
     and on its own (Tests/Framework/TestThreads.cpp).
 */
 
@@ -42,15 +39,15 @@ namespace kf
 namespace messages
 {
     // A message made once and posted again and again, making nothing each time
-    // (an async update's, as JUCE's own: 0199 layer 6, so one asked for on the
-    // audio thread doesn't allocate).
+    // (an async update's: 0199 layer 6, so one asked for on the audio thread
+    // doesn't allocate).
     struct Prepared
     {
         virtual ~Prepared() = default;
         virtual bool post() = 0;
     };
 
-    // The app's message loop (JUCE's, for now).
+    // The app's message loop.
     struct Loop
     {
         virtual ~Loop() = default;
@@ -60,8 +57,7 @@ namespace messages
         // The message to post for an async update; nullptr: each post a function.
         virtual std::unique_ptr<Prepared> prepare (std::function<void()>) { return nullptr; }
         // A file (a socket) read on the message thread when it has something
-        // (Linux's, as JUCE's LinuxEventLoop::registerFdCallback); false where
-        // the loop can't.
+        // (Linux's); false where the loop can't.
         virtual bool watch (int /*descriptor*/, std::function<void (int)>) { return false; }
         virtual void unwatch (int /*descriptor*/) {}
     };
@@ -86,13 +82,12 @@ namespace messages
     void becomeMessageThread();
 
     // The message thread held still while another thread works on what's its
-    // (0199 layer 7, piece 5c), as JUCE's MessageManagerLock with no thread to
-    // watch: made on the message thread, or on a thread already holding it, it
-    // holds at once; made on another, it posts a message and waits until the
-    // message thread reaches it (after what was queued before) and stops there,
+    // (0199 layer 7, piece 5c): made on the message thread, or on a thread
+    // already holding it, it holds at once; made on another, it posts a message
+    // and waits until the message thread reaches it (after what was queued before) and stops there,
     // running nothing more until the last lock on that thread goes. Two threads
     // asking take turns. Never on the audio thread; never while the message
-    // thread waits for this one (it would wait for ever, as JUCE's would).
+    // thread waits for this one (it would wait for ever).
     class MessageThreadLock
     {
     public:
@@ -111,7 +106,7 @@ namespace messages
     };
 
     // True on the message thread, or on the thread holding it with a
-    // MessageThreadLock (JUCE's currentThreadHasLockedMessageManager).
+    // MessageThreadLock.
     bool currentThreadHoldsMessageThread();
 }
 

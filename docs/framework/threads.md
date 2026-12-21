@@ -230,3 +230,8 @@ comparison above is its own measure of how on time they are.
 - 16 December 2026: a timer started while the thread is held back is never
   early (0199 layer 7), from a test that holds the message thread 120 ms
   and starts a 40 ms timer 100 ms in: it failed first (21 ms, as JUCE's 20).
+- 21 December 2026 (0201): `Messages.cpp` written again for Kalibre, not
+  after JUCE's code: the same queue, held thread, updates, change messages
+  and timers. The timer queue's two shuffles are now one `settle` (the
+  queue is always in order, so it moves only one way); every message, timer
+  and lock test passes unchanged.
