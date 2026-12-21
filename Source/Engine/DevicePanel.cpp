@@ -1,12 +1,23 @@
+// DevicePanel: see DevicePanel.h.
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 
 namespace kal
 {
+namespace
+{
+constexpr int cornerSize = 18;
+
+// Limits that leave more than one size.
+bool resizesBetween (const kf::ui::BoundsConstrainer& c)
+{
+    return c.getMinimumWidth() != c.getMaximumWidth() || c.getMinimumHeight() != c.getMaximumHeight();
+}
+} // namespace
 
 DevicePanel::DevicePanel (DeviceInstance& d) : device (d)
 {
-    attachConstrainer (&defaultConstrainer);
+    useLimits (&ownLimits);
     addWatcher (&watch);
 }
 
@@ -14,93 +25,89 @@ DevicePanel::~DevicePanel()
 {
     device.panelGone (this);
     removeWatcher (&watch);
-    if (resizableCorner != nullptr) remove (*resizableCorner);
+    if (cornerView != nullptr) remove (*cornerView);
 }
 
 void DevicePanel::setResizable (bool allowHostToResize, bool useBottomRightCornerResizer)
 {
-    resizableByHost = allowHostToResize;
-    const auto hasResizableCorner = resizableCorner != nullptr;
-    if (useBottomRightCornerResizer != hasResizableCorner)
+    hostResizes = allowHostToResize;
+    if (useBottomRightCornerResizer == (cornerView != nullptr)) return;
+    if (useBottomRightCornerResizer)
+        newCorner();
+    else
     {
-        if (useBottomRightCornerResizer) attachResizableCornerComponent();
-        else { remove (*resizableCorner); resizableCorner = nullptr; }
+        remove (*cornerView);
+        cornerView = nullptr;
     }
 }
 
+// Its own limits (ignored while it uses another's): resizable unless they're one size;
+// its corner made again on them, and its bounds kept to them.
 void DevicePanel::setResizeLimits (int newMinimumWidth, int newMinimumHeight, int newMaximumWidth, int newMaximumHeight) noexcept
 {
-    // One of its own: these are ignored (JUCE asserts).
-    if (constrainer != nullptr && constrainer != &defaultConstrainer) return;
-    resizableByHost = (newMinimumWidth != newMaximumWidth || newMinimumHeight != newMaximumHeight);
-    defaultConstrainer.setSizeLimits (newMinimumWidth, newMinimumHeight, newMaximumWidth, newMaximumHeight);
-    if (constrainer == nullptr) setConstrainer (&defaultConstrainer);
-    if (resizableCorner != nullptr) attachResizableCornerComponent();
+    if (limitsNow != nullptr && limitsNow != &ownLimits) return;
+    hostResizes = newMinimumWidth != newMaximumWidth || newMinimumHeight != newMaximumHeight;
+    ownLimits.setSizeLimits (newMinimumWidth, newMinimumHeight, newMaximumWidth, newMaximumHeight);
+    if (limitsNow == nullptr) setConstrainer (&ownLimits);
+    if (cornerView != nullptr) newCorner();
     setBoundsConstrained (getBounds());
 }
 
 void DevicePanel::setConstrainer (kf::ui::BoundsConstrainer* newConstrainer)
 {
-    if (constrainer != newConstrainer)
-    {
-        attachConstrainer (newConstrainer);
-        if (constrainer != nullptr)
-            resizableByHost = (newConstrainer->getMinimumWidth() != newConstrainer->getMaximumWidth()
-                               || newConstrainer->getMinimumHeight() != newConstrainer->getMaximumHeight());
-        if (resizableCorner != nullptr) attachResizableCornerComponent();
-    }
+    if (limitsNow == newConstrainer) return;
+    useLimits (newConstrainer);
+    if (limitsNow != nullptr) hostResizes = resizesBetween (*newConstrainer);
+    if (cornerView != nullptr) newCorner();
 }
 
-void DevicePanel::attachConstrainer (kf::ui::BoundsConstrainer* newConstrainer)
+void DevicePanel::useLimits (kf::ui::BoundsConstrainer* newLimits)
 {
-    if (constrainer != newConstrainer)
-    {
-        constrainer = newConstrainer;
-        if (onLimitsChanged) onLimitsChanged (constrainer);
-    }
+    if (limitsNow == newLimits) return;
+    limitsNow = newLimits;
+    if (onLimitsChanged) onLimitsChanged (limitsNow);
 }
 
-void DevicePanel::attachResizableCornerComponent()
+// A corner on the limits now, in front of everything, placed at once.
+void DevicePanel::newCorner()
 {
-    if (resizableCorner != nullptr) remove (*resizableCorner);
-    resizableCorner = std::make_unique<kf::ui::ResizableCorner> (this, constrainer);
-    resizableCorner->setVisible (false);   // JUCE's addChildComponent
-    add (*resizableCorner);
-    resizableCorner->setAlwaysOnTop (true);
-    editorResized (true);
+    if (cornerView != nullptr) remove (*cornerView);
+    cornerView = std::make_unique<kf::ui::ResizableCorner> (this, limitsNow);
+    cornerView->setVisible (false);
+    add (*cornerView);
+    cornerView->setAlwaysOnTop (true);
+    placeCorner();
 }
 
 void DevicePanel::setBoundsConstrained (kf::draw::IntRect newBounds)
 {
-    if (constrainer == nullptr)
+    if (limitsNow == nullptr)
     {
         setBounds (newBounds);
         return;
     }
-    auto currentBounds = getBounds();
-    constrainer->setBoundsForView (*this, newBounds,
-                                   newBounds.getY() != currentBounds.getY() && newBounds.getBottom() == currentBounds.getBottom(),
-                                   newBounds.getX() != currentBounds.getX() && newBounds.getRight() == currentBounds.getRight(),
-                                   newBounds.getY() == currentBounds.getY() && newBounds.getBottom() != currentBounds.getBottom(),
-                                   newBounds.getX() == currentBounds.getX() && newBounds.getRight() != currentBounds.getRight());
+    const auto now = getBounds();
+    // One side moved and the one across from it kept: that side is dragged.
+    const auto dragged = [] (int side, int nowSide, int across, int nowAcross) { return side != nowSide && across == nowAcross; };
+    limitsNow->setBoundsForView (*this, newBounds,
+                                 dragged (newBounds.getY(), now.getY(), newBounds.getBottom(), now.getBottom()),
+                                 dragged (newBounds.getX(), now.getX(), newBounds.getRight(), now.getRight()),
+                                 dragged (newBounds.getBottom(), now.getBottom(), newBounds.getY(), now.getY()),
+                                 dragged (newBounds.getRight(), now.getRight(), newBounds.getX(), now.getX()));
 }
 
-void DevicePanel::editorResized (bool wasResized)
+// The corner, if it has one, shown in its bottom right.
+void DevicePanel::placeCorner()
 {
-    if (! wasResized) return;
-    // JUCE hid it when its window was full screen; a panel is never its own window here.
-    if (resizableCorner != nullptr)
-    {
-        resizableCorner->setVisible (true);
-        const int resizerSize = 18;
-        resizableCorner->setBounds ((float) (getWidth() - resizerSize), (float) (getHeight() - resizerSize), (float) resizerSize, (float) resizerSize);
-    }
+    if (cornerView == nullptr) return;
+    cornerView->setVisible (true);
+    cornerView->setBounds ((float) (getWidth() - cornerSize), (float) (getHeight() - cornerSize), (float) cornerSize, (float) cornerSize);
 }
 
 void DevicePanel::setScaleFactor (float newScale)
 {
     hostScale = newScale;
-    editorResized (true);
+    placeCorner();
 }
 
 } // namespace kal

@@ -47,8 +47,8 @@ names, so callers change type more than words. Since part 3 (17 December)
 it's what every maker gives (`PluginManager::create`, every format's
 `create`, `makeBuiltIn` and the rest) and what owns the device. Nothing in
 the app sees it through JUCE any more (part 4d): its window is its own
-(`DevicePanel`, or `editors::GenericPanel`, JUCE's generic list of controls
-ported onto its parameters), a plug-in apart's helper plays it, and ARA
+(`DevicePanel`, or `editors::GenericPanel`, a list of its controls), a
+plug-in apart's helper plays it, and ARA
 starts from it. The tests' `testing::Made` (`Tests/App/MadeDevice.h`) still
 drives one through JUCE's view (`OwnProcessor`, borrowing it), which lets go
 of it first as it goes (`OwnProcessor::letGo`: its stand-ins, while the
@@ -297,3 +297,9 @@ None yet: KalibreBench's graph measures once more devices have moved.
   of channels by JUCE's rules…" (2,316 answers under eight kinds of rule,
   none differ; with the "next best" search broken it fails at once), "…tells
   its listeners what JUCE's tells…" and "…plays as JUCE's processor does…".
+- 21 December 2026 (0201, step 10): the device's panel and the list of its
+  controls written again, from what they must do: the panel's corner and
+  limits in plain functions (a dragged side is one that moved while the one
+  across from it stayed); the list's rows one control kind each, following
+  their parameter by one timer, each set in one gesture. Their tests pass
+  unchanged.
