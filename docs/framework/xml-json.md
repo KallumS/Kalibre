@@ -201,3 +201,7 @@ before and after.
 - 21 December 2026 (0201): `Base64.cpp` written again for Kalibre, from
   the two forms it reads and writes, not after JUCE's code; its test and
   the container's and JSFX's state tests pass unchanged.
+- 21 December 2026 (0201): `Json.cpp` written again for Kalibre (a writer
+  and a reader of its own shape, not after JUCE's code); the same bytes and
+  answers (its tests and the presets, keys, workspace and state tests pass
+  unchanged).
