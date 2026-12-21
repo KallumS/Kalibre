@@ -114,7 +114,17 @@ jobs:
       - name: Core tests
         run: ./build/KalibreTests
       - name: App tests
+        # Answers apart from every set kept are saved, to keep a second set CI's other
+        # machines give (0201: Opus on another maker's processor).
+        env:
+          KALIBRE_DIFFERING_ANSWERS: ${{ github.workspace }}/differing-answers
         run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreAppTests_artefacts/Release/KalibreAppTests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: differing-answers-Linux
+          path: differing-answers
+          if-no-files-found: ignore
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
         # plug-ins apart (Kalibre's own graph, devices and hosting are the default since 0199). Recorded, not yet blocking: the switches
@@ -347,12 +357,21 @@ jobs:
       - name: App tests
         timeout-minutes: 25
         shell: pwsh
-        # The own-hosting tests keep the plug-in windows' pictures they compare.
+        # The own-hosting tests keep the plug-in windows' pictures they compare. Answers apart
+        # from every set kept are saved, to keep a second set CI's other machines give (0201:
+        # Opus on an Intel processor, Build 926).
         run: |
           New-Item -ItemType Directory -Force -Path own-pictures | Out-Null
           $env:KALIBRE_OWN_PICTURES = "$PWD\own-pictures"
+          $env:KALIBRE_DIFFERING_ANSWERS = "$PWD\differing-answers"
           .\build\KalibreAppTests_artefacts\Release\KalibreAppTests.exe
           exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: differing-answers-Windows
+          path: differing-answers
+          if-no-files-found: ignore
       - name: App tests, Kalibre's own way
         # The parity aim (0191): every app test again with Kalibre's own way switched on,
         # plug-ins apart (Kalibre's own graph, devices and hosting are the default since 0199). Recorded, not yet blocking: the switches

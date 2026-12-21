@@ -423,3 +423,13 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
 - 21 December 2026 (0201): `AudioCodecs.cpp` written again for Kalibre, not after JUCE's code: FLAC's, Ogg Vorbis's and Opus's readers share one buffered read, Ogg's and Opus's one way to fill it, their tags one list (the writers' too), and an Ogg tag's UTF-8 check is the WAV reader's (`isUtf8`, `AudioSource.h`). Every audio files test passes unchanged.
 - 21 December 2026 (0201): `AudioMp3.cpp` written again for Kalibre, not after JUCE's code: the stream's steps each a function of their own (the header, the side information, the data, the frame's end), each in the order it always was, so every frame lands where it did; and `codecs/KfMp3.c`'s changes to minimp3 written again (how many subbands are heard, where a frame stops part way), with one copy of its Huffman tables where there were two. Every MP3 test passes unchanged: 98 files and 504 made up, none differing.
 - 21 December 2026 (0201): `AudioSystem.cpp` written again for Kalibre, not after JUCE's code: Core Audio's reader in steps of its own (open, the channel order, floats asked for, the channels' places, each block decoded and put out), and Windows Media's (its details, each buffer fetched, the samples put out); a CAF file's tempo map now read by Kalibre's own MIDI file reader (`kf::midi::MidiFile`) where there was a second, smaller copy of one; the speakers `ChannelSet`'s own types. Every test passes unchanged: 62 files and 2500 made-up CAF files (821 with a tempo map), none differing.
+- 21 December 2026 (0201, Build 926): Opus written on an Intel processor
+  isn't byte for byte what an AMD one writes: libopus's search for a
+  band's shape (`celt/x86/vq_sse2.c`) uses the processor's approximate
+  reciprocal and square root (`_mm_rcp_ps`, `_mm_rsqrt_ps`), which the two
+  makers round differently. Not heard; every Windows run before Build 926
+  had an AMD machine, as JUCE's recordings did. The musician's choice: keep
+  both makers' answers, Intel's as `*-windows-other.txt` beside AMD's,
+  either held to. CI saves a machine's answers where they're apart from
+  every set kept (`KALIBRE_DIFFERING_ANSWERS`, the `differing-answers-*`
+  uploads), for them to be kept from its first Intel run.

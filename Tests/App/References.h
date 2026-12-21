@@ -206,6 +206,22 @@ inline kf::String onThisScreen (const kf::String& name)
     return screen.has_value() && screen->scale >= 1.5 ? name + "-2x" : name;
 }
 
+// This machine's answers where they differ from every set kept (0201, Build 926: Windows'
+// Opus on an Intel processor, where CI's AMD ones gave the kept set), written as the second
+// set's file would be into the folder KALIBRE_DIFFERING_ANSWERS names, which CI uploads, so
+// a set CI's other machines give can be looked at and kept beside the first.
+inline void saveDiffering (const kf::String& keptName, const std::vector<std::string>& ours)
+{
+    const char* folder = std::getenv ("KALIBRE_DIFFERING_ANSWERS");
+    if (folder == nullptr || *folder == 0) return;
+    const auto to = kf::File (kf::String (folder)).getChildFile (keptName);
+    to.getParentDirectory().createDirectory();
+    std::string lines;
+    for (auto& line : ours) lines += fingerprint (line) + "\n";
+    if (to.replaceWithText (kf::String (lines), false, false, nullptr))
+        std::printf ("  this machine's answers saved as %s\n", to.getFullPathName().toRawUTF8());
+}
+
 // How many of Kalibre's cases differ from JUCE's for this system: its kept file if there is
 // one, else JUCE's live lines (empty once JUCE has gone: then every case counts).
 inline int differingOnThisSystem (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
@@ -221,7 +237,9 @@ inline int differingOnThisSystem (const kf::String& name, const std::vector<std:
             std::printf ("  the same as JUCE's other kept answers (%s)\n", other.toRawUTF8());
             return 0;
         }
-        return differingLines (perSystem (name), ours);
+        const int apart = differingLines (perSystem (name), ours);
+        if (apart > 0) saveDiffering (other, ours);
+        return apart;
     }
     std::printf ("  no answers of JUCE's kept for this system (%s): checked against JUCE's live\n", perSystem (name).toRawUTF8());
     int apart = 0;
