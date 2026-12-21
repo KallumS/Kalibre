@@ -1115,19 +1115,19 @@ void Slider::setNumberText (const String& t) { setNumber (getValueFromText (t));
 } // namespace kf::ui
 
 
-// ---- ComboBox: JUCE's ComboBox's rules (juce_ComboBox.cpp) ----
+// ---- ComboBox: a choice from a list, shown in a menu of its own ----
 
 namespace kf::ui
 {
 
 draw::Rect Look::comboBoxTextAreaPlain (const ComboBox& b)
 {
-    // JUCE's LookAndFeel_V2::positionComboBoxText.
+    // Inside its edge, short of the arrow at its right (as wide as it's high, less 3).
     return { 1.0f, 1.0f, (float) (b.getWidth() + 3 - b.getHeight()), (float) (b.getHeight() - 2) };
 }
 
-// Its words when they can be typed into (JUCE's editable Label in the box): drawn
-// as the box draws them, a box to type in on a click or a double-click.
+// Its words when they can be typed into: a label in the box, drawn as the box draws its
+// words, typed into after a click or a double-click.
 class ComboBox::Typed : public Label
 {
 public:
@@ -1184,26 +1184,26 @@ void ComboBox::setTitle (const String& t)
 void ComboBox::addItem (const String& text, int id)
 {
     if (! text.isEmpty() && id != 0)
-        entries.push_back ({ id, text, true, 0 });
+        entries.push_back ({ id, text, true, Kind::item });
 }
 
 void ComboBox::addItemList (const std::vector<String>& texts, int firstId)
 {
-    for (auto& t : texts) entries.push_back ({ firstId++, t, true, 0 });
+    for (auto& t : texts) entries.push_back ({ firstId++, t, true, Kind::item });
 }
 
-void ComboBox::addSeparator() { entries.push_back ({ 0, {}, true, 1 }); }
+void ComboBox::addSeparator() { entries.push_back ({ 0, {}, true, Kind::separator }); }
 
 void ComboBox::addSectionHeading (const String& t)
 {
-    if (! t.isEmpty()) entries.push_back ({ 0, t, true, 2 });
+    if (! t.isEmpty()) entries.push_back ({ 0, t, true, Kind::heading });
 }
 
 ComboBox::Entry* ComboBox::entryFor (int id)
 {
     if (id != 0)
         for (auto& e : entries)
-            if (e.kind == 0 && e.id == id) return &e;
+            if (e.kind == Kind::item && e.id == id) return &e;
     return nullptr;
 }
 
@@ -1213,7 +1213,7 @@ const ComboBox::Entry* ComboBox::entryAt (int index) const
 {
     int n = 0;
     for (auto& e : entries)
-        if (e.kind == 0 && n++ == index) return &e;
+        if (e.kind == Kind::item && n++ == index) return &e;
     return nullptr;
 }
 
@@ -1242,7 +1242,7 @@ void ComboBox::clear (Notify n)
 int ComboBox::getNumItems() const
 {
     int n = 0;
-    for (auto& e : entries) n += e.kind == 0 ? 1 : 0;
+    for (auto& e : entries) n += e.kind == Kind::item ? 1 : 0;
     return n;
 }
 
@@ -1264,7 +1264,7 @@ int ComboBox::indexOfItemId (int id) const
     int n = 0;
     for (auto& e : entries)
     {
-        if (e.kind != 0) continue;
+        if (e.kind != Kind::item) continue;
         if (e.id == id) return n;
         ++n;
     }
@@ -1320,7 +1320,7 @@ bool ComboBox::nudge (int delta)
 void ComboBox::setText (const String& t, Notify n)
 {
     for (auto& e : entries)
-        if (e.kind == 0 && e.text == t) { setSelectedId (e.id, n); return; }
+        if (e.kind == Kind::item && e.text == t) { setSelectedId (e.id, n); return; }
     currentId = 0;
     repaint();
     if (words != t)
@@ -1341,9 +1341,12 @@ Menu ComboBox::popupMenu() const
     const auto chosen = getSelectedId();
     for (auto& e : entries)
     {
-        if (e.kind == 1) m.addSeparator();
-        else if (e.kind == 2) m.addSectionHeader (e.text);
-        else m.addItem (e.id, e.text, e.enabled, e.id == chosen);
+        switch (e.kind)
+        {
+            case Kind::separator: m.addSeparator(); break;
+            case Kind::heading:   m.addSectionHeader (e.text); break;
+            case Kind::item:      m.addItem (e.id, e.text, e.enabled, e.id == chosen); break;
+        }
     }
     if (m.getNumItems() == 0) m.addItem (1, noChoicesWords, false, false);
     return m;
@@ -1353,8 +1356,8 @@ void ComboBox::showPopupIfNotActive()
 {
     if (menuActive) return;
     menuActive = true;
-    // A moment later, as JUCE's: the click that asked may be closing another menu.
-    messages::post ([watch = alive, this] { if (*watch) showPopup(); });
+    // A moment later: the click that asked may be closing another menu.
+    messages::post ([stillHere = alive, this] { if (*stillHere) showPopup(); });
     repaint();
 }
 
@@ -1366,15 +1369,15 @@ void ComboBox::showPopup()
     if (p == nullptr) { menuActive = false; return; }
     MenuShape shape;
     shape.minimumWidth = getWidth();
-    shape.itemHeight = (int) (lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this)).h;
+    shape.itemHeight = (int) textArea().h;   // each item as high as its words' place
     shape.chosen = getSelectedId();
     shape.oneColumn = true;
-    p->showMenu (popupMenu(), shape, [watch = alive, this] (int result)
+    p->showMenu (popupMenu(), shape, [stillHere = alive, this] (int result)
     {
-        if (! *watch) return;
+        if (! *stillHere) return;
         hidePopup();
         if (result != 0) setSelectedId (result);
-        if (*watch && getWantsKeyboardFocus() && ! hasKeyboardFocus()) grabKeyboardFocus();
+        if (*stillHere && getWantsKeyboardFocus() && ! hasKeyboardFocus()) grabKeyboardFocus();
     });
 }
 
@@ -1386,6 +1389,7 @@ void ComboBox::hidePopup()
     repaint();
 }
 
+// Its change told once however many come before it's sent: now, or a moment later.
 void ComboBox::sendChange (Notify n)
 {
     if (n != Notify::none) triggerAsyncUpdate();
@@ -1394,9 +1398,9 @@ void ComboBox::sendChange (Notify n)
 
 void ComboBox::handleAsyncUpdate()
 {
-    auto watch = alive;
+    const auto stillHere = alive;
     if (onChange) onChange();
-    if (! *watch) return;
+    if (! *stillHere) return;
     if (auto* p = peer()) p->valueSaid();
 }
 
@@ -1417,15 +1421,21 @@ void ComboBox::setEditableText (bool on)
     repaint();
 }
 
+// Where its words go: the look's place, or the plain one.
+draw::Rect ComboBox::textArea()
+{
+    auto* l = lookFor (*this);
+    return l != nullptr ? l->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this);
+}
+
 void ComboBox::resized()
 {
-    if (typed == nullptr) return;
-    typed->setBounds (lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this));
+    if (typed != nullptr) typed->setBounds (textArea());
 }
 
 void ComboBox::paint (draw::Canvas& c)
 {
-    const auto area = lookFor (*this) != nullptr ? lookFor (*this)->comboBoxTextArea (*this) : Look::comboBoxTextAreaPlain (*this);
+    const auto area = textArea();
     if (auto* l = lookFor (*this))
     {
         l->drawComboBox (c, *this, buttonDown);
@@ -1463,6 +1473,7 @@ void ComboBox::mouseUp (const Mouse& m)
     if (hitTest (m.position)) showPopupIfNotActive();
 }
 
+// The wheel steps through the choices, a fifth of a notch at a time (enabled ones only).
 void ComboBox::mouseWheel (const Mouse&, const Wheel& w)
 {
     if (menuActive || ! wheelEnabled || w.deltaY == 0.0f) { passWheelOn(); return; }
@@ -1473,7 +1484,7 @@ void ComboBox::mouseWheel (const Mouse&, const Wheel& w)
 
 bool ComboBox::keyPressed (const Key& k)
 {
-    // JUCE's KeyPress == keyCode: no modifier held.
+    // The arrows step through the choices and Return opens them, with no modifier held.
     if (k.modifiers().isAnyKeyDown()) return false;
     if (k.code() == Key::up || k.code() == Key::left) { nudge (-1); return true; }
     if (k.code() == Key::down || k.code() == Key::right) { nudge (1); return true; }
@@ -1490,7 +1501,7 @@ void ComboBox::enablementChanged()
 } // namespace kf::ui
 
 
-// ---- Label: JUCE's Label, its words only (juce_Label.cpp) ----
+// ---- Label: words in a box, typed into when it's editable ----
 
 namespace kf::ui
 {
@@ -1500,20 +1511,22 @@ Label::Label (const String& text) : words (text)
     describe (Role::label, words);
 }
 
+// A screen reader hears an editable label as a text box, any other as a label, by its words.
+void Label::describeAgain() { describe (isEditable() ? Role::textBox : Role::label, words, description()); }
+
 void Label::setText (const String& t)
 {
     if (t == words) return;
     words = t;
-    describe (isEditable() ? Role::textBox : Role::label, words, description());
+    describeAgain();
     repaint();
 }
 
-// JUCE's LabelAccessibilityHandler: editableText when editable, else label.
 void Label::setEditable (bool onSingleClick, bool onDoubleClick)
 {
     editSingle = onSingleClick;
     editDouble = onDoubleClick;
-    describe (isEditable() ? Role::textBox : Role::label, words, description());
+    describeAgain();
 }
 
 bool Label::activate()
@@ -1536,9 +1549,9 @@ void Label::showEditor()
     if (peer() == nullptr || isBeingEdited()) return;
     TextEditStyle style;
     style.font = font;
-    peer()->startTyping (words, style, [watch = alive, this] (const String& t)
+    peer()->startTyping (words, style, [stillHere = alive, this] (const String& t)
     {
-        if (! *watch) return;
+        if (! *stillHere) return;
         setText (t);
         if (onTextChange) onTextChange();
     });
@@ -1553,7 +1566,7 @@ void Label::hideEditor (bool discard)
 
 void Label::mouseUp (const Mouse& m)
 {
-    // JUCE's: a click (not a drag, not held long) on it, when editable by a click.
+    // Typed into after a click on it (not a drag, not a right-click), when a click edits it.
     if (editSingle && isEnabled() && hitTest (m.position) && ! (m.movedSinceDown || m.isPopupMenu()))
         showEditor();
 }
@@ -1571,27 +1584,44 @@ void Label::paint (draw::Canvas& c)
     c.setColour (textColour.value_or (draw::Colour (0xff000000u)).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
     c.setFont (font);
     const auto area = textArea();
-    c.drawFittedText (words, area, justify, std::max (1, (int) (area.h / font.height)), minScale);
+    c.drawFittedText (words, area, justify, std::max (1, (int) (area.h / font.height)), minScale);   // as many lines as fit
 }
 
 } // namespace kf::ui
 
-// ---- ScrollBar and Viewport: JUCE's (juce_ScrollBar.cpp, juce_Viewport.cpp) ----
+// ---- ScrollBar and Viewport: a range seen a part at a time, and a view scrolled by two ----
 
 namespace kf::ui
 {
 
 int Look::minimumScrollbarThumbSize (const ScrollBar& s) { return std::min (s.getWidth(), s.getHeight()) * 2; }
 
-static int minimumThumb (const ScrollBar& s)
+namespace
 {
-    return lookFor (s) != nullptr ? lookFor (s)->minimumScrollbarThumbSize (s) : std::min (s.getWidth(), s.getHeight()) * 2;
+int minimumThumb (const ScrollBar& s)
+{
+    auto* l = lookFor (s);
+    return l != nullptr ? l->minimumScrollbarThumbSize (s) : std::min (s.getWidth(), s.getHeight()) * 2;
 }
+
+// A stretch `length` long kept inside the whole: moved in at whichever end it's past; the
+// whole itself if it's shorter than the stretch.
+std::pair<double, double> keptInside (double start, double length, double wholeStart, double wholeEnd)
+{
+    if (wholeEnd - wholeStart <= length) return { wholeStart, wholeEnd };
+    const double latest = wholeEnd - length;
+    const double kept = start < wholeStart ? wholeStart : (latest < start ? latest : start);
+    return { kept, kept + length };
+}
+
+// Whether the pointer's button is held on it: as the window says, else as it was last told.
+bool buttonHeld (const ScrollBar& s, bool held) { return s.peer() != nullptr ? s.peer()->mouseHeld() : held; }
+} // namespace
 
 ScrollBar::ScrollBar (bool v) : vertical (v)
 {
     describe (Role::scrollBar, {});
-    View::setVisible (false);   // JUCE's: shown once asked for
+    View::setVisible (false);   // shown once asked for
 }
 
 ScrollBar::~ScrollBar() = default;
@@ -1620,20 +1650,14 @@ void ScrollBar::setRangeLimits (double mn, double mx, Notify n)
     }
 }
 
+// The part seen, kept inside the range; told as asked when it moves.
 bool ScrollBar::setRange (double start, double end, Notify n)
 {
     end = std::max (start, end);
-    const double len = end - start;
-    double cs = totalStart, ce = totalEnd;   // JUCE's Range::constrainRange
-    if (totalEnd - totalStart > len)
-    {
-        const double lo = totalStart, hi = totalEnd - len;
-        cs = start < lo ? lo : (hi < start ? hi : start);
-        ce = cs + len;
-    }
-    if (seenStart == cs && seenEnd == ce) return false;
-    seenStart = cs;
-    seenEnd = ce;
+    const auto [from, to] = keptInside (start, end - start, totalStart, totalEnd);
+    if (seenStart == from && seenEnd == to) return false;
+    seenStart = from;
+    seenEnd = to;
     updateThumbPosition();
     if (n != Notify::none) triggerAsyncUpdate();
     if (n == Notify::sync) handleUpdateNowIfNeeded();
@@ -1673,6 +1697,8 @@ bool ScrollBar::shouldShow() const
     return ! autohides || (totalEnd - totalStart > seenLen && seenLen > 0.0);
 }
 
+// The thumb as long as the part seen is of the range (at least the look's least, short of
+// the whole track), placed along it as the part is.
 void ScrollBar::updateThumbPosition()
 {
     const int minThumb = minimumThumb (*this);
@@ -1694,7 +1720,7 @@ void ScrollBar::updateThumbPosition()
 
 void ScrollBar::resized()
 {
-    // Kalibre's look shows no arrow buttons (JUCE's LookAndFeel_V3 and V4).
+    // No arrow buttons; a track too short for 32 and a thumb has none.
     const int length = vertical ? getHeight() : getWidth();
     if (length < 32 + minimumThumb (*this)) { thumbAreaStart = length / 2; thumbAreaSize = 0; }
     else { thumbAreaStart = 0; thumbAreaSize = length; }
@@ -1707,7 +1733,7 @@ void ScrollBar::paint (draw::Canvas& c)
     const int thumb = thumbAreaSize > minimumThumb (*this) ? thumbSize : 0;
     const draw::Rect area = vertical ? draw::Rect { 0.0f, (float) thumbAreaStart, (float) getWidth(), (float) thumbAreaSize }
                                      : draw::Rect { (float) thumbAreaStart, 0.0f, (float) thumbAreaSize, (float) getHeight() };
-    const bool down = peer() != nullptr ? peer()->mouseHeld() : held;   // JUCE's isMouseButtonDown
+    const bool down = buttonHeld (*this, held);
     if (auto* l = lookFor (*this)) { l->drawScrollbar (c, *this, area, vertical, thumbStart, thumb, over, down); return; }
     c.setColour (draw::Colour (0xff202020u));
     c.fillRect (area);
@@ -1717,12 +1743,13 @@ void ScrollBar::paint (draw::Canvas& c)
                              : draw::Rect { (float) thumbStart, 0.0f, (float) thumb, (float) getHeight() });
 }
 
+// A press on the thumb drags it; beside it, a page that way, and again while it's held.
 void ScrollBar::mouseDown (const Mouse& m)
 {
     held = true;
     repaint();
     isDraggingThumb = false;
-    lastMousePos = kf::roundToInt (vertical ? m.position.y : m.position.x);   // JUCE's MouseEvent's whole x and y
+    lastMousePos = kf::roundToInt (vertical ? m.position.y : m.position.x);   // in whole points
     dragStartMousePos = lastMousePos;
     dragStartRange = seenStart;
     if (dragStartMousePos < thumbStart) { moveScrollbarInPages (-1); startTimer (400); }
@@ -1749,6 +1776,7 @@ void ScrollBar::mouseUp (const Mouse&)
     repaint();
 }
 
+// Ten steps a notch, at least one.
 void ScrollBar::mouseWheel (const Mouse&, const Wheel& w)
 {
     float increment = 10.0f * (vertical ? w.deltaY : w.deltaX);
@@ -1759,8 +1787,8 @@ void ScrollBar::mouseWheel (const Mouse&, const Wheel& w)
 
 void ScrollBar::timerCallback()
 {
-    // JUCE's isMouseButtonDown: the pointer's button really held on it.
-    if (! (peer() != nullptr ? peer()->mouseHeld() : held)) { stopTimer(); return; }
+    // Held beside the thumb: a page that way every 40 ms, once the first 400 have gone.
+    if (! buttonHeld (*this, held)) { stopTimer(); return; }
     startTimer (40);
     const double len = seenEnd - seenStart;
     if (lastMousePos < thumbStart) setRange (seenStart - len, seenEnd - len, Notify::async);
@@ -1793,6 +1821,7 @@ std::optional<View::Number> ScrollBar::number() const
     return n;
 }
 
+// Its listeners told where it starts, each still listening when its turn comes.
 void ScrollBar::handleAsyncUpdate()
 {
     const double start = seenStart;
@@ -1801,6 +1830,55 @@ void ScrollBar::handleAsyncUpdate()
 }
 
 // ---- Viewport ----
+
+namespace
+{
+bool inside (draw::Rect outer, draw::Rect inner)
+{
+    return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+}
+
+// Which scroll bars show, and the area left for what's scrolled: a bar shows where it's
+// always to, or where the content goes past the area; the other bar's room taken may
+// make one needed that wasn't.
+struct BarsFit
+{
+    draw::Rect area;
+    bool across = false, down = false;
+};
+
+BarsFit barsFor (const View* content, int w, int h, int bar, bool canAcross, bool canDown, bool acrossAlways, bool downAlways)
+{
+    BarsFit f;
+    f.across = canAcross && acrossAlways;
+    f.down = canDown && downAlways;
+    f.area = { 0.0f, 0.0f, (float) w, (float) h };
+    if (content != nullptr && ! inside (f.area, content->bounds()))
+    {
+        const auto c = content->bounds();
+        f.across = canAcross && (f.across || c.x < 0 || c.x + c.w > f.area.w);
+        f.down = canDown && (f.down || c.y < 0 || c.y + c.h > f.area.h);
+        if (f.down) f.area.w = (float) (w - bar);
+        if (f.across) f.area.h = (float) (h - bar);
+        if (! inside (f.area, c))
+        {
+            f.across = canAcross && (f.across || c.x + c.w > f.area.w);
+            f.down = canDown && (f.down || c.y + c.h > f.area.h);
+        }
+    }
+    if (f.down) f.area.w = (float) (w - bar);
+    if (f.across) f.area.h = (float) (h - bar);
+    return f;
+}
+
+// A wheel's move in points: 14 a notch times the step, at least one.
+int wheelPoints (float distance, int step)
+{
+    if (std::abs (distance) <= std::numeric_limits<float>::min()) return 0;
+    distance *= 14.0f * (float) step;
+    return kf::roundToInt ((double) (distance < 0 ? std::min (distance, -1.0f) : std::max (distance, 1.0f)));
+}
+} // namespace
 
 Viewport::Viewport() : holder (*this)
 {
@@ -1849,6 +1927,8 @@ void Viewport::setScrollBarThickness (int t)
 int Viewport::getViewPositionX() const { return (int) seen.x; }
 int Viewport::getViewPositionY() const { return (int) seen.y; }
 
+// Where the content goes for the view to start at x, y: never past its start, nor so far
+// that space shows past its end.
 draw::Point Viewport::toContentPosition (int x, int y) const
 {
     const auto cb = content->bounds();
@@ -1886,43 +1966,26 @@ void Viewport::setSingleStepSizes (int x, int y)
     }
 }
 
+// The bars and the content's area worked out (again, up to three times, while the content
+// changes its size on being given the area), the bars set to what's seen, and the view
+// moved back inside the content if it's now past it.
 void Viewport::updateVisibleArea()
 {
     const int bar = getScrollBarThickness();
     const int w = getWidth(), h = getHeight();
     const bool canShowAny = w > bar && h > bar;
     const bool canShowH = showH && canShowAny, canShowV = showV && canShowAny;
-    bool hVisible = false, vVisible = false;
-    draw::Rect area;
-    auto contains = [] (draw::Rect outer, draw::Rect inner)
+    BarsFit fit;
+    for (int tries = 3; --tries >= 0;)
     {
-        return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
-    };
-    for (int i = 3; --i >= 0;)
-    {
-        hVisible = canShowH && ! hbar.autoHides();
-        vVisible = canShowV && ! vbar.autoHides();
-        area = { 0.0f, 0.0f, (float) w, (float) h };
-        if (content != nullptr && ! contains (area, content->bounds()))
-        {
-            const auto cb = content->bounds();
-            hVisible = canShowH && (hVisible || cb.x < 0 || cb.x + cb.w > area.w);
-            vVisible = canShowV && (vVisible || cb.y < 0 || cb.y + cb.h > area.h);
-            if (vVisible) area.w = (float) (w - bar);
-            if (hVisible) area.h = (float) (h - bar);
-            if (! contains (area, cb))
-            {
-                hVisible = canShowH && (hVisible || cb.x + cb.w > area.w);
-                vVisible = canShowV && (vVisible || cb.y + cb.h > area.h);
-            }
-        }
-        if (vVisible) area.w = (float) (w - bar);
-        if (hVisible) area.h = (float) (h - bar);
-        if (content == nullptr) { holder.setBounds (area); break; }
+        fit = barsFor (content, w, h, bar, canShowH, canShowV, ! hbar.autoHides(), ! vbar.autoHides());
+        if (content == nullptr) { holder.setBounds (fit.area); break; }
         const auto before = content->bounds();
-        holder.setBounds (area);
-        if (before == content->bounds()) break;   // the content changed its size: again
+        holder.setBounds (fit.area);
+        if (before == content->bounds()) break;
     }
+    const auto area = fit.area;
+    const bool hVisible = fit.across, vVisible = fit.down;
     const auto cb = content != nullptr ? content->bounds() : draw::Rect {};
     int originX = -(int) cb.x, originY = -(int) cb.y;
     hbar.setBounds ({ area.x, area.h, area.w, (float) bar });
@@ -1935,7 +1998,7 @@ void Viewport::updateVisibleArea()
     vbar.setCurrentRange (originY, area.h);
     vbar.setSingleStepSize (stepY);
     if (canShowV && ! vVisible) originY = 0;
-    // Shown after the ranges are set, as JUCE's (no flicker at the edges).
+    // Shown after their ranges are set, so a bar never shows a moment at the wrong place.
     hbar.setVisible (hVisible);
     vbar.setVisible (vVisible);
     if (content != nullptr)
@@ -1974,19 +2037,14 @@ void Viewport::scrollBarMoved (ScrollBar* moved, double start)
     }
 }
 
-static int rescaleWheel (float distance, int step)
-{
-    if (std::abs (distance) <= std::numeric_limits<float>::min()) return 0;
-    distance *= 14.0f * (float) step;
-    return kf::roundToInt ((double) (distance < 0 ? std::min (distance, -1.0f) : std::max (distance, 1.0f)));
-}
-
+// The wheel scrolls both ways at once where both can; else across (with Shift, or when
+// that's the only way), else down; never with Alt, Ctrl or Command held.
 bool Viewport::useWheel (const Mouse& m, const Wheel& w)
 {
     if (m.mods.isAltDown() || m.mods.isCtrlDown() || m.mods.isCommandDown()) return false;
     const bool canV = allowV || vbar.isVisible(), canH = allowH || hbar.isVisible();
     if (! canH && ! canV) return false;
-    const int dx = rescaleWheel (w.deltaX, stepX), dy = rescaleWheel (w.deltaY, stepY);
+    const int dx = wheelPoints (w.deltaX, stepX), dy = wheelPoints (w.deltaY, stepY);
     int x = getViewPositionX(), y = getViewPositionY();
     if (dx != 0 && dy != 0 && canH && canV) { x -= dx; y -= dy; }
     else if (canH && (dx != 0 || m.mods.isShiftDown() || ! canV)) x -= dx != 0 ? dx : dy;
@@ -2001,6 +2059,7 @@ void Viewport::mouseWheel (const Mouse& m, const Wheel& w)
     if (! useWheel (m, w)) passWheelOn();
 }
 
+// The keys go to the bar down the side, else (the arrows across too) to the one along the bottom.
 bool Viewport::keyPressed (const Key& k)
 {
     if (k.modifiers().isAnyKeyDown()) return false;

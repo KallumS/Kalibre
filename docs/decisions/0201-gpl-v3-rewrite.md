@@ -184,6 +184,7 @@ code; then the C list looked at; then Kalibre's licence the GPL v3.**
   Step 8: `Heard.h` written again (a word's boundary one function for either direction).
   Step 8 done.
   Step 9: the button, tick box, value range and slider written again (`Controls.cpp`).
+  Step 9: the combo box, label, scroll bar and scroll view written again.
 - Build 926 (step 7's end) failed on Windows alone: its machine was the first Intel one
   (every other run AMD), and libopus's approximate sums round apart on the two makers, so
   its Opus bytes weren't the kept ones (Build 927, on AMD, had them all). The musician's

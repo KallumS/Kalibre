@@ -340,6 +340,7 @@ public:
     std::optional<String> spokenValue() const override { return words; }
 
 private:
+    void describeAgain();
     String words;
     bool editSingle = false, editDouble = false;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
@@ -561,7 +562,9 @@ public:
     bool activate() override { showPopup(); return true; }
 
 private:
-    struct Entry { int id = 0; String text; bool enabled = true; int kind = 0; };   // kind: 0 item, 1 separator, 2 heading
+    enum class Kind { item, separator, heading };
+    struct Entry { int id = 0; String text; bool enabled = true; Kind kind = Kind::item; };
+    draw::Rect textArea();
     std::vector<Entry> entries;
     class Typed;
     std::unique_ptr<Typed> typed;

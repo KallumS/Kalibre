@@ -1344,3 +1344,9 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   (`keptAlong`), its decimal places and key step each a function of their
   own, the notes saying what each rule is without JUCE. The button, tick
   box, slider, wheel and parameter tests pass unchanged.
+- 21 December 2026 (0201, step 9): the combo box, label, scroll bar and
+  scroll view written again: a combo box's entries by their kind (an item,
+  a separator, a heading) and its words' place one function; the label
+  heard by one rule; the scroll bar's part seen kept inside its range by
+  one function (`keptInside`); which of a scroll view's bars show worked
+  out by `barsFor`. Their tests pass unchanged.
