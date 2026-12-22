@@ -252,9 +252,9 @@ public:
             dropEditor();
             editorFor = inst;
             editor.reset (editors::open (*inst));
-            natural = editor->getBounds().withZeroOrigin();   // the device's window says
-            fittedBox = {};
             clip.add (*editor);   // shrunk and cut by the clip, a plug-in's own window too (0199 layer 7, piece 6)
+            natural = editor->getBounds().withZeroOrigin();   // the device's window says; some (Kontakt 8) only once it's in this one (UAT 22 December)
+            fittedBox = {};
             editor->addWatcher (this);
             rack.relayout();
         }
@@ -342,7 +342,12 @@ public:
             editor->setBounds (want);
             size = editor->getBounds().withZeroOrigin();   // what it took: some keep to sizes of their own
         }
-        else if (editor->getBounds().withZeroOrigin() != natural) editor->setBounds (natural);
+        else if (editor->getBounds().withZeroOrigin() != natural)
+        {
+            editor->setBounds (natural);
+            // One that can't be resized and says another size: that's its size (UAT 22 December).
+            if (! editor->isResizable() && ! editor->getBounds().isEmpty()) size = natural = editor->getBounds().withZeroOrigin();
+        }
        #if KF_WINDOWS
         // Windows can't shrink another program's window as the Mac does (0129): a VST3 that
         // can draw itself smaller is asked to, as Windows hosts do; one that can't is clipped.

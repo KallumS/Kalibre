@@ -12,6 +12,7 @@
 #include "PluginPictures.h"
 #include "McpServer.h"
 #include "PluginApart.h"
+#include "Vst3Host.h"
 #include <iostream>
 
 #include <chrono>
@@ -105,6 +106,7 @@ public:
         controller.reset();
         engine.reset();
         plugins.reset();
+        vst3::endFiles();   // Kontakt 8 crashed as Kalibre ended, never told it was (UAT 22 December)
     }
 
     void systemRequestedQuit() override

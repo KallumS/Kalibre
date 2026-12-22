@@ -58,4 +58,11 @@ std::vector<kf::plugins::Description> describe (const kf::String& file, bool rea
 std::vector<kf::plugins::Description> describeFromInfoFile (const kf::String& file);
 bool needsRescanning (const kf::plugins::Description&);   // its file changed since
 bool stillExists (const kf::plugins::Description&);
+
+// As the program ends, once every plug-in's gone: each file loaded told so (the
+// standard's bundleExit, ExitDll, ModuleExit), as it was told it was loaded. Never told,
+// Kontakt 8 cleaned up after everything else had, and crashed Kalibre as it quit (UAT 22
+// December). The files stay loaded (0199); one asked for again starts again. Nothing is
+// done while a plug-in of any of them is still open (false). Message thread.
+bool endFiles();
 } // namespace kal::vst3

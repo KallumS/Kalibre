@@ -6,11 +6,24 @@
 // what's in it smaller, the same both ways, and hands it the mouse in its own
 // points, and the handle inside keeps the view's own size, so a plug-in's view
 // is never resized by being shrunk.
+//
+// A plug-in drawn with OpenGL has a surface as big as its view in the screen's
+// pixels, the shrinking left out of it, while some (JUCE's older OpenGL views: XO)
+// draw at the size their window's view has shrunk: a tiny picture in the corner of
+// a black box. So while it's shrunk, what each OpenGL view draws is looked at, and
+// where it's that size its surface is made it too: the Mac then shows it filling
+// the view, each pixel one of the screen's (UAT 22 December). From then on its
+// surface changes with how much it's shrunk, at once: the plug-in draws again only
+// then, so later would be too late.
+#define GL_SILENCE_DEPRECATION
 #include "NativeChild.h"
 
 #import <AppKit/AppKit.h>
+#import <OpenGL/OpenGL.h>
+#import <OpenGL/gl.h>
 
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 
 @interface KFNativeChildView : NSView
@@ -38,6 +51,90 @@
 - (BOOL) isOpaque { return NO; }
 @end
 
+namespace
+{
+struct Pixels
+{
+    int w = 0, h = 0;
+    bool about (Pixels o) const { return std::abs (w - o.w) <= 2 && std::abs (h - o.h) <= 2; }
+};
+Pixels pixelsOf (NSView* inUnitsOf, NSSize size)
+{
+    const NSSize z = [inUnitsOf convertSizeToBacking: size];
+    return { (int) std::lround (std::abs (z.width)), (int) std::lround (std::abs (z.height)) };
+}
+
+// Each OpenGL view in `v`: its surface the size it's drawn at where that's its shrunk
+// size, its own otherwise. Whether there are any.
+bool fitSurfaces (NSView* v)
+{
+    bool any = false;
+    if ([v isKindOfClass: [NSOpenGLView class]] && [v superview] != nil)
+    {
+        any = true;
+        CGLContextObj ctx = [[(NSOpenGLView*) v openGLContext] CGLContextObj];
+        if (ctx != nullptr)
+        {
+            // Locked as it's drawn (on a thread of the plug-in's own, often).
+            CGLLockContext (ctx);
+            GLint on = 0, now[2] {}, drawn[4] {};
+            CGLIsEnabled (ctx, kCGLCESurfaceBackingSize, &on);
+            CGLGetParameter (ctx, kCGLCPSurfaceBackingSize, now);
+            CGLContextObj was = CGLGetCurrentContext();
+            CGLSetCurrentContext (ctx);
+            glGetIntegerv (GL_VIEWPORT, drawn);
+            CGLSetCurrentContext (was);
+            const Pixels is { drawn[2], drawn[3] };
+            const auto whole = pixelsOf (v, [v bounds].size), shrunk = pixelsOf ([v superview], [v frame].size);
+            const bool atShrunk = drawn[0] == 0 && drawn[1] == 0 && ! shrunk.about (whole) && is.about (shrunk);
+            bool changed = false;
+            if (atShrunk && (! on || ! is.about ({ now[0], now[1] })))
+            {
+                const GLint size[2] { is.w, is.h };
+                CGLSetParameter (ctx, kCGLCPSurfaceBackingSize, size);
+                CGLEnable (ctx, kCGLCESurfaceBackingSize);
+                changed = true;
+            }
+            else if (on && ! atShrunk && (is.about (whole) || shrunk.about (whole)))
+            {
+                CGLDisable (ctx, kCGLCESurfaceBackingSize);
+                changed = true;
+            }
+            CGLUnlockContext (ctx);
+            if (changed)
+            {
+                [[(NSOpenGLView*) v openGLContext] update];
+                [v setNeedsDisplay: YES];
+            }
+        }
+    }
+    for (NSView* k in [[v subviews] copy]) any = fitSurfaces (k) || any;
+    return any;
+}
+
+// The surfaces already made a shrunk size made the one it's shrunk to now, before the
+// plug-in sees it and draws again.
+void followShrinking (NSView* v)
+{
+    if ([v isKindOfClass: [NSOpenGLView class]] && [v superview] != nil)
+        if (CGLContextObj ctx = [[(NSOpenGLView*) v openGLContext] CGLContextObj]; ctx != nullptr)
+        {
+            GLint on = 0;
+            CGLIsEnabled (ctx, kCGLCESurfaceBackingSize, &on);
+            const auto shrunk = pixelsOf ([v superview], [v frame].size);
+            if (on && shrunk.w > 0 && shrunk.h > 0)
+            {
+                CGLLockContext (ctx);
+                const GLint size[2] { shrunk.w, shrunk.h };
+                CGLSetParameter (ctx, kCGLCPSurfaceBackingSize, size);
+                CGLUnlockContext (ctx);
+                [[(NSOpenGLView*) v openGLContext] update];
+            }
+        }
+    for (NSView* k in [[v subviews] copy]) followShrinking (k);
+}
+} // namespace
+
 namespace kf::ui
 {
 struct NativeChild::Native
@@ -54,6 +151,34 @@ struct NativeChild::Native
     bool partTold = false;
     float shrunk = 1.0f;
     bool showing = false;
+
+    // Its OpenGL views looked at: often just after it's placed (a plug-in makes and
+    // draws them in its own time), then once a second while it has any.
+    NSTimer* watching = nil;
+    int looks = 0;
+    void watchSurfaces()
+    {
+        looks = 0;
+        if (watching != nil && [watching timeInterval] < 0.5) return;
+        lookEvery (0.1);
+    }
+    void lookEvery (double seconds)
+    {
+        stopWatching();
+        watching = [NSTimer timerWithTimeInterval: seconds repeats: YES block: ^(NSTimer*) { look(); }];
+        [watching setTolerance: seconds * 0.3];
+        [[NSRunLoop mainRunLoop] addTimer: watching forMode: NSRunLoopCommonModes];
+    }
+    void stopWatching() { [watching invalidate]; watching = nil; }
+    void look()
+    {
+        if (! showing || [view window] == nil) return;
+        const bool any = fitSurfaces (view);
+        if (++looks < 50) return;
+        if (! any || shrunk == 1.0f) stopWatching();
+        else if ([watching timeInterval] < 0.5) lookEvery (1.0);
+    }
+
     void tellIfInWindow (NativeChild& c)
     {
         if (toldInWindow || placing || ! placedBefore || [view window] == nil) return;
@@ -66,6 +191,8 @@ struct NativeChild::Native
         NSView* p = [clip superview];
         if (p == nil) return;
         const float s = shrunk > 0.0f ? shrunk : 1.0f;
+        const bool another = s != laidOut;
+        if (another) laidOut = s;
         const auto v = partTold ? part : at;
         NSRect f = NSMakeRect (v.x, v.y, v.w, v.h);
         if (! [p isFlipped]) f.origin.y = [p bounds].size.height - v.y - v.h;
@@ -78,7 +205,12 @@ struct NativeChild::Native
         if (! NSEqualRects ([view frame], h)) [view setFrame: h];
         [clip setHidden: ! showing || v.w <= 0 || v.h <= 0];
         [clip setNeedsDisplay: YES];
+        if (another) followShrinking (view);
+        if (another || (s != 1.0f && watching == nil && showing && ! wasShowing)) watchSurfaces();
+        wasShowing = showing;
     }
+    float laidOut = 1.0f;
+    bool wasShowing = false;
 };
 
 // onFirstPlaced once it's first in a window: put in a view that isn't in one
@@ -99,6 +231,7 @@ NativeChild::NativeChild() : native (std::make_unique<Native>())
 
 NativeChild::~NativeChild()
 {
+    native->stopWatching();
     native->view->inWindowNow = nullptr;
     if (auto* p = parent()) p->remove (*this);   // its window told while it's still whole
     [native->view removeFromSuperview];

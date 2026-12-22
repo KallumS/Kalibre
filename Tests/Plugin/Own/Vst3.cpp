@@ -702,7 +702,7 @@ void Controller::askForMenu()
 class View final : public Com<IPlugView, IPlugViewContentScaleSupport>
 {
 public:
-    explicit View (Controller& c) : controller (c) { controller.addRef(); controller.view = this; }
+    explicit View (Controller& c) : controller (c), late (c.shared != nullptr && c.shared->plugin.sizeLate) { controller.addRef(); controller.view = this; }
     ~View() override { native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
 
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
@@ -727,6 +727,12 @@ public:
         if (parent == nullptr || isPlatformTypeSupported (type) != kResultTrue || controller.shared == nullptr) return kResultFalse;
         frameLoop.emplace (frame);   // the run loop from the frame
         native = makeNativeView (parent, width, height, controller.shared->plugin);
+        if (late && frame != nullptr)   // its size told while it's being attached, as Kontakt 8 does
+        {
+            known = true;
+            ViewRect r (0, 0, width, height);
+            frame->resizeView (this, &r);
+        }
         return native != nullptr ? kResultTrue : kResultFalse;
     }
     tresult PLUGIN_API removed() override { native.reset(); frameLoop.reset(); return kResultTrue; }
@@ -736,6 +742,7 @@ public:
     tresult PLUGIN_API getSize (ViewRect* r) override
     {
         if (r == nullptr) return kInvalidArgument;
+        if (late && ! known) return kResultFalse;   // nothing said of it, as Kontakt 8
         *r = ViewRect (0, 0, width, height);
         return kResultTrue;
     }
@@ -749,7 +756,7 @@ public:
     }
     tresult PLUGIN_API onFocus (TBool) override { return kResultTrue; }
     tresult PLUGIN_API setFrame (IPlugFrame* f) override { frame = f; return kResultTrue; }
-    tresult PLUGIN_API canResize() override { return kResultTrue; }
+    tresult PLUGIN_API canResize() override { return late ? kResultFalse : kResultTrue; }
     tresult PLUGIN_API checkSizeConstraint (ViewRect* r) override
     {
         if (r == nullptr) return kInvalidArgument;
@@ -772,6 +779,8 @@ private:
     IPlugFrame* frame = nullptr;
     std::optional<HostLoopUse> frameLoop;
     int width = 400, height = 300;
+    const bool late;       // note 125
+    bool known = false;    // late, and told
 };
 
 IPlugView* PLUGIN_API Controller::createView (FIDString name)
@@ -1288,13 +1297,17 @@ KT_EXPORT IPluginFactory* PLUGIN_API GetPluginFactory()
     return factory;
 }
 
+// How many times its file has been started and not ended, for the tests.
+static int started = 0;
+KT_EXPORT int kalibreTestStarted() { return started; }
+
 #if defined (__APPLE__)
-KT_EXPORT bool bundleEntry (void*) { return true; }
-KT_EXPORT bool bundleExit() { return true; }
+KT_EXPORT bool bundleEntry (void*) { ++started; return true; }
+KT_EXPORT bool bundleExit() { --started; return true; }
 #elif defined (_WIN32)
-KT_EXPORT bool InitDll() { return true; }
-KT_EXPORT bool ExitDll() { return true; }
+KT_EXPORT bool InitDll() { ++started; return true; }
+KT_EXPORT bool ExitDll() { --started; return true; }
 #else
-KT_EXPORT bool ModuleEntry (void*) { return true; }
-KT_EXPORT bool ModuleExit() { return true; }
+KT_EXPORT bool ModuleEntry (void*) { ++started; return true; }
+KT_EXPORT bool ModuleExit() { --started; return true; }
 #endif

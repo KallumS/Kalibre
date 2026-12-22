@@ -319,13 +319,22 @@ struct Module
 {
     IPtr<IPluginFactory> factory;
     kf::String error;
+    std::function<void()> end;   // its exit, once it's been started (endFiles)
 };
+
+// Kept to the program's end, never destroyed by it: what's told then is endFiles' to say.
+struct Modules
+{
+    std::mutex lock;
+    std::map<kf::String, Module> loaded;
+    std::atomic<int> open { 0 };   // plug-ins made from them, still there
+};
+Modules& modules() { static auto& m = *new Modules(); return m; }
 
 Module& moduleFor (const kf::String& path)
 {
-    static std::mutex lock;
-    static std::map<kf::String, Module> loaded;
-    std::lock_guard<std::mutex> l (lock);
+    auto& loaded = modules().loaded;
+    std::lock_guard<std::mutex> l (modules().lock);
     auto [it, fresh] = loaded.try_emplace (path);
     auto& m = it->second;
     if (! fresh) return m;
@@ -339,6 +348,10 @@ Module& moduleFor (const kf::String& path)
     auto entry = (Entry) CFBundleGetFunctionPointerForName (bundle, CFSTR ("bundleEntry"));
     if (entry == nullptr) entry = (Entry) CFBundleGetFunctionPointerForName (bundle, CFSTR ("BundleEntry"));
     if (entry != nullptr && ! entry (bundle)) { m.error = "it wouldn't start (bundleEntry)"; return m; }
+    using Exit = bool (*)();
+    auto exit = (Exit) CFBundleGetFunctionPointerForName (bundle, CFSTR ("bundleExit"));
+    if (exit == nullptr) exit = (Exit) CFBundleGetFunctionPointerForName (bundle, CFSTR ("BundleExit"));
+    if (exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) CFBundleGetFunctionPointerForName (bundle, CFSTR ("GetPluginFactory"));
    #elif KF_WINDOWS
     kf::File f (path);
@@ -358,6 +371,7 @@ Module& moduleFor (const kf::String& path)
     if (dll == nullptr) { m.error = "its file couldn't be loaded"; return m; }
     using Entry = bool (PLUGIN_API*)();
     if (auto entry = (Entry) GetProcAddress (dll, "InitDll"); entry != nullptr && ! entry()) { m.error = "it wouldn't start (InitDll)"; return m; }
+    if (auto exit = (Entry) GetProcAddress (dll, "ExitDll"); exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) GetProcAddress (dll, "GetPluginFactory");
    #else
     kf::File f (path);
@@ -371,6 +385,8 @@ Module& moduleFor (const kf::String& path)
     if (so == nullptr) { m.error = kf::String ("its file couldn't be loaded: ") + dlerror(); return m; }
     using Entry = bool (*) (void*);
     if (auto entry = (Entry) dlsym (so, "ModuleEntry"); entry != nullptr && ! entry (so)) { m.error = "it wouldn't start (ModuleEntry)"; return m; }
+    using Exit = bool (*)();
+    if (auto exit = (Exit) dlsym (so, "ModuleExit"); exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) dlsym (so, "GetPluginFactory");
    #endif
     if (get == nullptr) { m.error = "it isn't a VST3 (no GetPluginFactory)"; return m; }
@@ -555,6 +571,7 @@ public:
         controller->setComponentHandler (nullptr);
         if (! single) controller->terminate();
         component->terminate();
+        --modules().open;   // its last parts let go as this ends, on this thread
        #if KALIBRE_HOSTS_ARA
         if (araMain != nullptr) araMain->release();
        #endif
@@ -919,6 +936,7 @@ private:
         : description (d), host (std::move (h)), component (std::move (c)),
           controller (std::move (e)), processor (std::move (p)), single (isSingle)
     {
+        ++modules().open;
         busLayout = layoutOf (component, processor);
         for (const bool in : { true, false })
         {
@@ -1488,7 +1506,12 @@ public:
     void resize (int width, int height) override
     {
         if (inResize) return;
-        if (! canResize) { fitToPlugin (false); return; }
+        if (! canResize)   // it keeps its own: whoever asked for another is told
+        {
+            fitToPlugin (false);
+            if (w != width || h != height) tell();
+            return;
+        }
         w = width;
         h = height;
         const auto wanted = toPlugin (w, h);
@@ -1554,7 +1577,7 @@ private:
     void fitToPlugin (bool tellIt)
     {
         ViewRect v {};
-        view->getSize (&v);
+        if (view->getSize (&v) != kResultOk || v.right <= v.left || v.bottom <= v.top) return;   // not known yet (Kontakt 8, till it's attached): the size it had
         const int was = w, wasH = h;
         toPoints (v, w, h);
         if (tellIt && (w != was || h != wasH)) tell();
@@ -2019,5 +2042,22 @@ std::vector<kf::String> findFiles()
     std::vector<kf::String> out;
     for (auto& folder : folders) gather (out, kf::File (folder));
     return out;
+}
+
+bool endFiles()
+{
+    auto& all = modules();
+    if (all.open > 0) return false;
+    std::map<kf::String, Module> ending;
+    {
+        std::lock_guard<std::mutex> l (all.lock);
+        ending.swap (all.loaded);
+    }
+    for (auto& [path, m] : ending)
+    {
+        m.factory = nullptr;   // before its file's told, as the standard asks
+        if (m.end) m.end();
+    }
+    return true;
 }
 } // namespace kal::vst3

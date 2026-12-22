@@ -878,6 +878,7 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
 // with the test CLAP (Tests/Plugin/TestClap.cpp), as it was and once it's Kalibre's
 // own processor.
 #include "ClapFormat.h"
+#include "Programs.h"
 
 namespace
 {
@@ -1385,4 +1386,125 @@ TEST ("clap hosting (UAT 16 December): a CLAP's file stays loaded once its last 
     CHECK (still != nullptr);
     if (still != nullptr) dlclose (still);   // NOLOAD's own hold given back
    #endif
+}
+
+#include "Controller.h"
+#include "DeviceRack.h"
+#include "Edit.h"
+#include "Engine.h"
+#include "MainWindow.h"
+#include "TheLook.h"
+
+namespace
+{
+DeviceRack* rackIn (kf::ui::View& v)
+{
+    if (auto* r = dynamic_cast<DeviceRack*> (&v)) return r;
+    for (auto* k : v.children()) if (auto* r = rackIn (*k)) return r;
+    return nullptr;
+}
+} // namespace
+
+// Kontakt 8 says nothing of its window's size until it's put in Kalibre's, and asks for it
+// while it is: the rack had read its size before and wasn't listening yet, and then held it
+// to that, 10 points by 10; its own window the same.
+TEST ("UAT 22 December: a plug-in that says its window's size only once it's in Kalibre's (Kontakt 8, a black dot) shows at that size in the rack and in a window of its own")
+{
+    kal::testing::TheLook look;
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    c.focusTrack = t;
+    c.selectedTracks = { t };
+    c.zoneTab = ZoneTab::Devices;
+    c.refresh();
+    MainWindow window (c, false);
+    MainView& view = window.view();
+    view.showLowerZone();
+    kf::messages::runDispatchLoopUntil (100);
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    Id dev {};
+    c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, ref, DeviceRole::Instrument); if (auto* x = p.device (dev)) x->windowOff = true; });
+    CHECK (waitUntil ([&] { return engine.deviceInstance (dev) != nullptr; }));
+    auto* inst = engine.deviceInstance (dev);
+    if (inst == nullptr) { window.setVisible (false); return; }
+    {
+        using S = Side<DeviceInstance>;
+        S::Audio buffer (std::max (inst->getTotalNumInputChannels(), inst->getTotalNumOutputChannels()), 64);
+        buffer.clear();
+        S::Midi notes;
+        notes.addEvent (S::Message::noteOn (1, 125, (std::uint8_t) 100), 0);
+        inst->prepareToPlay (rate, 64);   // no sound card here: played by hand
+        inst->processBlock (buffer, notes);
+    }
+    c.apply ("Window On", [&] (Project& p) { if (auto* x = p.device (dev)) x->windowOff = false; });
+    auto* rack = rackIn (view);
+    CHECK (rack != nullptr);
+    if (rack == nullptr) { window.setVisible (false); return; }
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    if (auto* editor = rack->editorOf (dev); editor != nullptr)
+    {
+        CHECK_EQ (editor->getWidth(), 400);
+        CHECK_EQ (editor->getHeight(), 300);
+        CHECK (! editor->isResizable());   // the late one
+    }
+    rack->float_ (dev);
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ ((int) PluginWindow::all().size(), 1);
+    if (! PluginWindow::all().empty())
+    {
+        auto* own = PluginWindow::all().front();
+        CHECK_EQ (own->getWidth(), 400);
+        CHECK_EQ (own->getHeight(), 300);
+        CHECK (own->panel() != nullptr);
+        if (own->panel() != nullptr) CHECK_EQ (own->panel()->getWidth(), 400);
+    }
+    rack->dock (dev);
+    kf::messages::runDispatchLoopUntil (100);
+    if (auto* editor = rack->editorOf (dev); editor != nullptr) CHECK_EQ (editor->getWidth(), 400);   // and back in the rack
+    window.setVisible (false);
+}
+
+TEST ("UAT 22 December: as Kalibre ends each VST3's file is told so (bundleExit), once its plug-ins are gone and not before (never told, Kontakt 8 crashed Kalibre as it quit)")
+{
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    auto own = byKalibre (d);
+    CHECK (own != nullptr);
+    if (own == nullptr) return;
+    // The file, as the system has it loaded.
+    const kf::File bundle (d.fileOrIdentifier);
+   #if KF_MAC
+    const auto inside = bundle.getChildFile ("Contents/MacOS").getChildFile (bundle.getFileNameWithoutExtension());
+   #else
+    kf::File inside;
+    for (auto& f : bundle.getChildFile ("Contents").findChildFiles (kf::File::findFiles, true))
+        if (f.hasFileExtension ("so;vst3")) inside = f;
+   #endif
+    kf::DynamicLibrary lib;
+    CHECK (lib.open (inside.getFullPathName()));
+    auto* started = (int (*)()) lib.getFunction ("kalibreTestStarted");
+    CHECK (started != nullptr);
+    if (started == nullptr) return;
+    CHECK_EQ (started(), 1);
+    CHECK (! vst3::endFiles());   // a plug-in of it still open
+    CHECK_EQ (started(), 1);
+    own = nullptr;
+    kal::editors::Retired::letGoOfAll();
+    CHECK (vst3::endFiles());
+    CHECK_EQ (started(), 0);
+    CHECK (vst3::endFiles());   // told once
+    CHECK_EQ (started(), 0);
+    // Asked for again, it's started again, and plays.
+    own = byKalibre (d);
+    CHECK (own != nullptr);
+    CHECK_EQ (started(), 1);
 }

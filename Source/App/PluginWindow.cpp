@@ -134,6 +134,8 @@ void PluginWindow::hold (DevicePanel* panel)
     placing = false;
     held().hold (*panel);
     panel->addWatcher (this);
+    // One that said its size only as it was put in here (Kontakt 8, UAT 22 December).
+    if (panel->getWidth() != getWidth() || panel->getHeight() != getHeight()) follow (panel->getWidth(), panel->getHeight());
 }
 
 void PluginWindow::empty()
