@@ -1,6 +1,6 @@
 # The devices' own repositories, and dead code (22 December 2026)
 
-From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211); Build 944's crash.
+From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211); Build 944's crash; two tests brought up to today.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-6 messages from you, 67 replies, 293 tool calls.
+7 messages from you, 71 replies, 309 tool calls.
 
 ## Claude (2026-12-22 18:38)
 
@@ -749,3 +749,59 @@ Only the known failure on this Mac. The fourth part of Build 944, "Tests (Linux)
 Same crash in the same place. It's fixed, so I'll push it and start a fresh run.
 
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; sed -n 4436,4439p $S/dead/log-t...
+- *mcp__ccd_turn__wrap_up*: May I update the two out-of-date tests?
+
+## Claude (2026-12-22 21:51)
+
+The clean-up is on GitHub for all 18 devices, and Kalibre now carries the same versions. Build 944 also turned up a real crash in Kalibre, which I've fixed.
+
+**The crash**
+- Pressing **Look Again** in the browser's Patches tab could close Kalibre if it found fewer patches than before, for example with a sample drive unplugged. It came in with the browser's recent rebuild, not with the dead code.
+- Your Mac hid it because it has over 6,000 patches, so the list never got shorter. I made it crash here first, then fixed it, and there's a new test for it.
+- **Build 945** is now checking the fix. In Build 944 the Mac part never started, because GitHub had no Mac free.
+
+**Pull requests**
+- **Kalibre:** it already had one open, [KallumS/Kalibre#66](https://github.com/KallumS/Kalibre/pull/66). I rewrote its title and description to cover everything since the UAT. It's still a draft while the build runs.
+- **Devices:** I opened none, because there's nothing to merge. The changes went straight onto each repository's main branch. For Audio Drawer and Legato Creator, that branch just has an odd name (`ccr-…`).
+- **Starting Blocks and Starting Blocks Notation:** their plug-in versions live on a separate `plugin` branch. That's deliberate, and you closed a request to merge it for Starting Blocks before, so I left them apart.
+
+**The two out-of-date tests**
+- One expects at least 18 changes in Kalibre's copies of your devices, and there are none now. I'd remove that minimum.
+- The other compares device colours with how they looked before your theme request. I'd update it to today's colours.
+- Until they change, I expect both to keep Kalibre's builds marked as failed.
+
+**Still waiting for your answer:** the Mac apps for Orchestration Helper, Starting Blocks and Starting Blocks Notation can't be built until I change one line in each, because GitHub retired the Mac version they ask for. Shall I make that change?
+
+## You (2026-12-22 21:52)
+
+Update both
+
+## Claude (2026-12-22 21:52)
+
+I'll update both. First I'll look at exactly what each one asks for.
+
+- *mcp__ccd_turn__update_plan*: I'll bring the two out-of-date tests up to today, run them, then push once Build 945 has finished.
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; sed -n 2185,2235p Tests/App/TestFamilyDevices.cpp; sed -n 455,560p Tests/App/TestOwn...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run view 51179122747 --json status,conclusion,jobs -q '.status+" "+.conclusion+" ...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; cat Tests/App/References.h; ls -la Tests/App/References/pictures | grep -i "device-c...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; git log --oneline --date=iso --...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; R=$(git log -1 --format=%h --until=2026-12-22T14:00 -- Source/App/Theme.cpp); echo b...
+
+## Claude (2026-12-22 21:52)
+
+Confirmed: the only rule that changed is the yellow-to-accent one from your request, and greys are handled exactly as before. Now I'll update both tests.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; cp $S/ans/pictures/device-colou...
+- *mcp__ccd_turn__update_plan*: 5
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run view 51179122747 --json status,conclusion,jobs -q '.status+" "+.conclusion+" ...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; for f in $S/dead/log-*.txt; do ...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git/build"; S=/private/tmp/claude-501/s/658162238073/scratchpad; rm -rf $S/fp; mkdir -p $S...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; P=Tests/App/References/pictures...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run view 51179122747 --json status,conclusion,jobs -q '.status+" "+.conclusion+" ...
+
+## Claude (2026-12-22 21:56)
+
+Build 945 is still going, so I'll push this without starting another build, which could cut it off.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; sed -n 15,32p docs/sessions/202...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; python3 - $S/body.md <<'E' impo...
