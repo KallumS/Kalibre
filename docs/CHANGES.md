@@ -33,6 +33,21 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     write them (it got a WAV with the wrong ending).
   - An Audio Unit's knobs read right from the start (AUReverb2's mix said
     50% when it was 0.5%).
+- **Every installed plug-in opened, one at a time** (415 on the musician's
+  Mac: in the rack, the rack made taller, in a window of its own, back, and
+  taken out while playing): [what was found](uat/2026-12-22/PLUG-INS.md).
+  Mended, each from a test that failed first:
+  - Shown whole in the rack: HALion 7, HALion Sonic, Groove Agent SE (cut
+    off below), DS Thorn, DS Tantra 2, Riffer, Unfiltered Audio's (moved
+    down or cut), Trinity Shaper, ShaperBox 3 and MidiShaper (tiny in a
+    corner until the rack was made taller).
+  - Melodya and MIDIMutator no longer shrink to nothing in the rack, then
+    crash Kalibre.
+  - IHNY-2 (Baby Audio) plays; it crashed Kalibre as soon as sound began.
+  - Taking out an ARA plug-in (Instrument X, Synthesizer V Studio 2) no
+    longer crashes Kalibre.
+  - An Audio Unit's window closed and opened again at once is its own
+    again, not the Mac's plain panel.
 
 ## 21 December 2026
 

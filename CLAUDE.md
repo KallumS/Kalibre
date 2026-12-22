@@ -235,9 +235,11 @@ Units' windows were mended. Build 935 passed on all three and its UAT was
 done on 22 December ([`docs/uat/2026-12-22/`](docs/uat/2026-12-22/README.md)):
 eight findings, the first seven fixed the same day, each from a test that
 failed first (Kontakt's window and its crash on quitting, MP3s 1 dB loud,
-XO tiny in the rack, a false "Edited", agents' Ogg, an AU's knobs). Next,
-every installed plug-in opened one at a time (its scaling, and taken out
-without a crash: asked 22 December), then the
+XO tiny in the rack, a false "Edited", agents' Ogg, an AU's knobs). Then
+every installed plug-in, 415, opened one at a time with
+`tools/each_plugin.py` (its scaling, and taken out without a crash), and
+what it found mended
+([`docs/uat/2026-12-22/PLUG-INS.md`](docs/uat/2026-12-22/PLUG-INS.md)). Next, the
 musician's order (21 December): hundreds
 of tracks at a low buffer (speed tests, silent tracks resting, working
 ahead, cheaper automation); styling and animations together, on one panel first; per-note expression for CLAP

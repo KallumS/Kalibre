@@ -18,6 +18,9 @@ The song made for it: "UAT 22 December" (`~/Music/Kalibre/UAT 22 December`),
 and Keys (Kontakt 8, Fuse Compressor), then 14 tracks holding Kalibre's own
 and the family's devices, a film and its sound.
 
+Then, asked the same day, every installed plug-in was opened one at a time:
+[PLUG-INS.md](PLUG-INS.md).
+
 ## What was found, most important first
 
 **1 to 7 were fixed the same day**, each from a test that failed first

@@ -312,7 +312,8 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
         const auto t0 = std::chrono::steady_clock::now();
         const auto since = [&t0] { return std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); };
         Id dev {};
-        c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, PluginManager::refFor (d), plugins.roleOf (d)); });
+        // Each step a turn of its own, as a click is, so nothing of the plug-in's is kept by the check.
+        @autoreleasepool { c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, PluginManager::refFor (d), plugins.roleOf (d)); }); }
         auto* rack = rackIn (view);
         CHECK (rack != nullptr);
         if (rack == nullptr) return;
@@ -338,12 +339,12 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
             };
             say ("stage rack");
             run (2000);
-            const auto first = rackIs ("rack");
+            Seen first, taller, big;
+            @autoreleasepool { first = rackIs ("rack"); }
             say ("stage taller");
-            view.lowerHeight = 470;
-            view.resized();
+            @autoreleasepool { view.lowerHeight = 470; view.resized(); }
             run (900);
-            const auto taller = rackIs ("taller");
+            @autoreleasepool { taller = rackIs ("taller"); }
             say ("stage window");
             @autoreleasepool { rack->float_ (dev); }   // a click: a turn of its own
             run (1500);
@@ -351,7 +352,7 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
             if (auto* w = rack->floatingWindow (dev))
                 if (auto* now = dynamic_cast<PluginViewEditor*> (w->panel()))
                 {
-                    inOwn = look (*now, "window");
+                    @autoreleasepool { inOwn = look (*now, "window"); }
                     say ("window size " + size (now->getWidth(), now->getHeight()) + " holder " + size (w->getWidth(), w->getHeight())
                          + " on-screen " + size (inOwn.points.width, inOwn.points.height) + " showing " + three (inOwn.of.size.width) + "x" + three (inOwn.of.size.height)
                          + " spread " + three (spread (inOwn.greys)) + " resizes " + (now->isResizable() ? "yes" : "no"));
@@ -359,9 +360,9 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
                     if (now->isResizable())
                     {
                         say ("stage bigger");
-                        w->setSize (w->getWidth() * 5 / 4, w->getHeight() * 5 / 4);
+                        @autoreleasepool { w->setSize (w->getWidth() * 5 / 4, w->getHeight() * 5 / 4); }
                         run (900);
-                        const auto big = look (*now, "bigger");
+                        @autoreleasepool { big = look (*now, "bigger"); }
                         say ("bigger size " + size (now->getWidth(), now->getHeight()) + " holder " + size (w->getWidth(), w->getHeight())
                              + " on-screen " + size (big.points.width, big.points.height) + " showing " + three (big.of.size.width) + "x" + three (big.of.size.height)
                              + " spread " + three (spread (big.greys)) + " alike " + three (alike (big, inOwn)));
@@ -370,7 +371,7 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
             say ("stage back");
             @autoreleasepool { rack->dock (dev); }   // a click: a turn of its own
             run (1200);
-            rackIs ("back");
+            @autoreleasepool { rackIs ("back"); }
         }
         for (NSWindow* w in [NSApp windows])
             if (! [mine containsObject: w] && [w isVisible])

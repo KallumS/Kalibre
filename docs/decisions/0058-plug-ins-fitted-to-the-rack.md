@@ -71,3 +71,10 @@ Widened by 0069: what a plug-in sends, learned by opening it in the scan, files 
   their shape: they keep their width (no wider than leaves + Add in view) and
   take the zone's height, down to their smallest, so a short zone doesn't
   shrink their words out of reading. Others' plug-ins are fitted as above.
+- Amended 22 December (every installed plug-in opened): one that only goes
+  shorter when it's asked to be smaller, more than a tenth out of shape
+  (HALion 7), is shown whole and shrunk instead. A few say they take any size
+  and then show only a corner of themselves; nothing they say tells them
+  apart, so they're known by name (`RackPanel::cropsWhenSmall`). And in the
+  rack a plug-in's own ask to be the size it's shown at, or just as tall as
+  the screen has room for, is refused.

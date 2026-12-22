@@ -308,7 +308,14 @@ Layer 2 gives the views their own kind (`kf::ui`):
   made that size too, else it's drawn tiny in the corner of a full-size one:
   looked at 10 times a second for 5 seconds after its scale changes, then
   once a second, and made to follow at once when the scale changes again
-  (`fitSurfaces`, `followShrinking`; UAT 22 December). On the Mac it sits
+  (`fitSurfaces`, `followShrinking`; UAT 22 December). As some draw again
+  only when they're shrunk differently (ShaperBox 3), it's shrunk a fiftieth
+  more for a tenth of a second when its surface is made that size
+  (`Native::nudge`). It says how much it's shrunk (`shrunkTo`) and whether a
+  height is what the screen had free below it lately (`hadRoomBelow`, the Mac
+  only), for `PluginView::onlyForBeingShrunk`: a plug-in shown shrunk to fit
+  (`shownToFit`, the rack's) that asks of itself to be the size it's shown at,
+  or only as tall as the screen has room for, is refused. On the Mac it sits
   in a clipping view of its own (cutting its layer too) whose bounds are
   scaled, so AppKit draws the plug-in's view smaller and hands it the mouse
   in its own points, and the view the plug-in is in keeps its own size, never
