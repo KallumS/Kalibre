@@ -48,7 +48,14 @@ struct MidiMessage
     std::uint8_t chance = 100;
     std::uint8_t velocityRange = 0;
     float jitter = 0;
+    // Told just before what it's for (a note's bend, its articulation's switch): how long before,
+    // in seconds. Playback starting on that note still tells it (owedAt).
+    float lead = 0;
 };
+
+// Before `from`, but for a note that starts there or after it: to be told as playback starts at `from`.
+bool owedAt (const MidiMessage&, double from);
+inline constexpr double longestLead = 0.002;   // seconds: none is told earlier than this before its note
 
 // The audio thread's dice: no locks, no allocation.
 class Dice

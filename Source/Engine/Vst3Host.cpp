@@ -1,5 +1,6 @@
 #include "System.h"
 #include "MidiMessage.h"
+#include "MidiPerNote.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "Locks.h"
@@ -26,6 +27,8 @@
 #include <pluginterfaces/vst/ivstmessage.h>
 #include <pluginterfaces/vst/ivstmidicontrollers.h>
 #include <pluginterfaces/vst/ivstparameterchanges.h>
+#include <pluginterfaces/vst/ivstnoteexpression.h>
+#include <pluginterfaces/vst/ivstphysicalui.h>
 #include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/ivstunits.h>
 #include <pluginterfaces/vst/vstspeaker.h>
@@ -293,7 +296,7 @@ struct Changes final : public Counted<Vst::IParameterChanges>
 struct Events final : public Counted<Vst::IEventList>
 {
     std::vector<Vst::Event> events;
-    Events() { events.reserve (2048); }
+    Events() { events.reserve (8192); }   // room for a block of notes each moving by itself (0208)
     KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IEventList*> (this) }, { Vst::IEventList_iid, static_cast<Vst::IEventList*> (this) })
     int32 PLUGIN_API getEventCount() override { return (int32) events.size(); }
     tresult PLUGIN_API getEvent (int32 i, Vst::Event& e) override
@@ -698,6 +701,7 @@ public:
         component->setActive (true);
         processor->setProcessing (true);
         active = true;
+        perNote.clear();
     }
     void releaseResources() override { const kf::messages::MessageThreadLock lock; deactivate(); }
     void reset() override
@@ -761,11 +765,16 @@ public:
         inEvents->events.clear();
         outEvents->events.clear();
         int count = 0;
+        // On an MPE track, each note with a number of its own and what's said of it alone (0208).
+        const bool expressive = takesTuning.load (std::memory_order_relaxed) && isPerNote();
+        if (std::exchange (wasExpressive, expressive) != expressive) perNote.clear();
         if (acceptsMidi())
             for (const auto m : midi)
             {
                 if (++count > 2048) break;
                 const kf::midi::Message msg (m.data, m.numBytes, m.samplePosition);
+                if (expressive && ! (slideType.load (std::memory_order_relaxed) == Vst::kInvalidTypeID && msg.isControllerOfType (74))
+                    && perNote.take (m.data, m.numBytes, [this, at = m.samplePosition] (const kf::midi::PerNote::Event& e) { express (e, at); })) continue;
                 if (mapped (msg, m.samplePosition)) continue;
                 if (auto e = eventOf (msg, m.data)) { e->busIndex = 0; e->sampleOffset = m.samplePosition; inEvents->addEvent (*e); }
             }
@@ -907,6 +916,7 @@ public:
         }
         if ((flags & Vst::kLatencyChanged) != 0) setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
         if ((flags & Vst::kMidiCCAssignmentChanged) != 0) mapMidi();
+        if ((flags & Vst::kNoteExpressionChanged) != 0) mapExpression();
         if ((flags & Vst::kParamValuesChanged) != 0) resetParameters();
         if ((flags & Vst::kParamTitlesChanged) != 0)
             for (auto* p : parameters) { controller->getParameterInfo (p->index, p->info); p->retitle(); }
@@ -953,6 +963,10 @@ private:
     Vst::ParamID programParameter = Vst::kNoParamId;
     // Controller numbers the plug-in maps to parameters, by channel (0..15) and number (0..129).
     std::array<std::array<Vst::ParamID, Vst::kCountCtrlNumber>, 16> midiMap {};
+    std::atomic<bool> takesTuning { false };   // a note's own (0208): told as VST3's note expression
+    std::atomic<Vst::NoteExpressionTypeID> pressureType { Vst::kInvalidTypeID }, slideType { Vst::kInvalidTypeID };
+    bool wasExpressive = false;
+    kf::midi::PerNote perNote;   // the audio thread's
 
     IPtr<Changes> inChanges = owned (new Changes()), outChanges = owned (new Changes());
     IPtr<Events> inEvents = owned (new Events()), outEvents = owned (new Events());
@@ -1019,6 +1033,7 @@ private:
         mapBuses();
         setRateAndBlockSize (44100.0, 1024);
         mapMidi();
+        mapExpression();
         setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
     }
 
@@ -1159,6 +1174,84 @@ private:
                 Vst::ParamID id = Vst::kNoParamId;
                 if (midiMapping->getMidiControllerAssignment (0, ch, c, id) == kResultTrue) midiMap[(size_t) ch][(size_t) c] = id;
             }
+    }
+
+    // What of a note's own it takes (0208): its tuning, without which it's given MPE as it is; and
+    // which of its kinds pressing a key and sliding along it are, as it says itself, or by VST3's own.
+    void mapExpression()
+    {
+        bool tuning = false, brightness = false;
+        Vst::NoteExpressionTypeID pressure = Vst::kInvalidTypeID, slide = Vst::kInvalidTypeID;
+        const auto kinds = query<Vst::INoteExpressionController> (controller.get(), Vst::INoteExpressionController_iid);
+        const auto ways = query<Vst::INoteExpressionPhysicalUIMapping> (controller.get(), Vst::INoteExpressionPhysicalUIMapping_iid);
+        // Asked of a note's own channel; some answer only for the first.
+        for (const int16 channel : { (int16) 1, (int16) 0 })
+        {
+            const int32 count = kinds != nullptr ? kinds->getNoteExpressionCount (0, channel) : 0;
+            if (count <= 0) continue;
+            for (int32 i = 0; i < count; ++i)
+            {
+                Vst::NoteExpressionTypeInfo info {};
+                if (kinds->getNoteExpressionInfo (0, channel, i, info) != kResultOk) continue;
+                tuning = tuning || info.typeId == Vst::kTuningTypeID;
+                brightness = brightness || info.typeId == Vst::kBrightnessTypeID;
+            }
+            Vst::PhysicalUIMap map[] { { Vst::kPUIYMovement, Vst::kInvalidTypeID }, { Vst::kPUIPressure, Vst::kInvalidTypeID } };
+            Vst::PhysicalUIMapList list { 2, map };
+            if (ways != nullptr && ways->getPhysicalUIMapping (0, channel, list) == kResultTrue)
+            {
+                slide = map[0].noteExpressionTypeID;
+                pressure = map[1].noteExpressionTypeID;
+            }
+            break;
+        }
+        if (slide == Vst::kInvalidTypeID && brightness) slide = Vst::kBrightnessTypeID;
+        pressureType.store (pressure, std::memory_order_relaxed);
+        slideType.store (slide, std::memory_order_relaxed);
+        takesTuning.store (tuning, std::memory_order_relaxed);
+    }
+
+    // A note, or a move of one note, as VST3's own event.
+    void express (const kf::midi::PerNote::Event& e, int sample)
+    {
+        using What = kf::midi::PerNote::What;
+        Vst::Event out {};
+        out.sampleOffset = sample;
+        const auto move = [&out, &e] (Vst::NoteExpressionTypeID type, double value)
+        {
+            out.type = Vst::Event::kNoteExpressionValueEvent;
+            out.noteExpressionValue.typeId = type;
+            out.noteExpressionValue.noteId = e.note;
+            out.noteExpressionValue.value = kf::limit (0.0, 1.0, value);
+        };
+        switch (e.what)
+        {
+            case What::noteOn:
+                out.type = Vst::Event::kNoteOnEvent;
+                out.noteOn.channel = (int16) e.channel;
+                out.noteOn.pitch = (int16) e.key;
+                out.noteOn.velocity = (float) e.value;
+                out.noteOn.noteId = e.note;
+                break;
+            case What::noteOff:
+                out.type = Vst::Event::kNoteOffEvent;
+                out.noteOff.channel = (int16) e.channel;
+                out.noteOff.pitch = (int16) e.key;
+                out.noteOff.velocity = (float) e.value;
+                out.noteOff.noteId = e.note;
+                break;
+            case What::bend: move (Vst::kTuningTypeID, 0.5 + e.value / 240.0); break;   // ten octaves each way
+            case What::slide: move (slideType.load (std::memory_order_relaxed), e.value); break;
+            case What::pressure:
+                if (const auto type = pressureType.load (std::memory_order_relaxed); type != Vst::kInvalidTypeID) { move (type, e.value); break; }
+                out.type = Vst::Event::kPolyPressureEvent;   // no kind of its own for it: the key's pressure
+                out.polyPressure.channel = (int16) e.channel;
+                out.polyPressure.pitch = (int16) e.key;
+                out.polyPressure.pressure = (float) e.value;
+                out.polyPressure.noteId = e.note;
+                break;
+        }
+        inEvents->addEvent (out);
     }
 
     void eventBuses (bool on)

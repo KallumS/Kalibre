@@ -25,7 +25,7 @@
 | `Core/Song.*` | Time edits, sections, ripple, linked clips, track groups (0037; the clip launcher taken out, 0098). |
 | `Core/Surround.*` | Speaker gains for quad, 5.1 and 7.1 (0040). |
 | `Core/ProjectTools.*` | A project's files, relinking, templates, ID3 tags, Final Cut XML (0041). |
-| `Core/Mpe.*` | Note expression and MPE playback (0042). |
+| `Core/Mpe.*` | Note expression and MPE playback (0042); told note by note to a CLAP or VST3 that takes it so (0208, `kf::midi::PerNote`). |
 | `Core/RtpMidi.*` | Network MIDI's packets as Apple's session speaks them (RTP-MIDI, AppleMIDI's IN, OK, BY, CK): Kalibre's own session off the Mac, `Engine/NetworkMidiRtp.cpp`, announced on Windows by `NetworkMidiDnsWin.cpp` (0129). |
 | `Core/SharedText.h` | Text that copies share: a plug-in's saved state, kept once however many undo steps hold the song (0142). |
 | `Core/Platform.h` | The words each system uses: Option-click or Alt+click, the Finder, File Explorer or the file manager, this Mac, PC or computer, the Kalibre menu or File > Settings (0129, 0139); `ui::words()` in Theme.h; `wordsInstead`, the renderer's Mac words. |

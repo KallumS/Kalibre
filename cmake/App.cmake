@@ -711,7 +711,7 @@ if(KALIBRE_BUILD_TESTS)
         target_link_options(KalibreAppTests PRIVATE /STACK:8388608)
     endif()
     kalibre_program(KalibreAppTests)
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestLively.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestLively.cpp Tests/App/TestPerNote.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
@@ -869,6 +869,18 @@ if(KALIBRE_BUILD_TESTS)
     endif()
     add_dependencies(KalibreAppTests KalibreTestClap)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP="$<TARGET_FILE:KalibreTestClap>")
+    # Two CLAP instruments, one taking notes CLAP's own way, one asking for MPE (0208).
+    foreach(_kind Notes MPE)
+        add_library(KalibreTestClap${_kind} MODULE Tests/Plugin/TestClapNotes.cpp)
+        target_include_directories(KalibreTestClap${_kind} PRIVATE ${clap_SOURCE_DIR}/include)
+        set_target_properties(KalibreTestClap${_kind} PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "Kalibre Test CLAP ${_kind}"
+            CXX_VISIBILITY_PRESET hidden LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test-clap"
+            LIBRARY_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/test-clap" LIBRARY_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/test-clap")
+        add_dependencies(KalibreAppTests KalibreTestClap${_kind})
+    endforeach()
+    target_compile_definitions(KalibreTestClapMPE PRIVATE KALIBRE_TEST_CLAP_MPE=1)
+    target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP_NOTES="$<TARGET_FILE:KalibreTestClapNotes>"
+                                                       KALIBRE_TEST_CLAP_MPE="$<TARGET_FILE:KalibreTestClapMPE>")
 
     # A LADSPA library for the tests only (0199, layer 4), on the standard's own
     # interface: Kalibre's own LADSPA hosting held to JUCE's answers, kept (Linux),

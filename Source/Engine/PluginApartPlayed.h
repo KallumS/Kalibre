@@ -41,6 +41,7 @@ struct Played
     virtual void writeInfo (kf::OutputStream&, int parameterCount) = 0;
     virtual void setPlayHead (const kf::audio::PlayHead*) = 0;
     virtual void setNonRealtime (bool) = 0;
+    virtual void setPerNote (bool) = 0;
     virtual void setRateAndBufferSizeDetails (double, int) = 0;
     virtual void prepareToPlay (double, int) = 0;
     virtual void releaseResources() = 0;

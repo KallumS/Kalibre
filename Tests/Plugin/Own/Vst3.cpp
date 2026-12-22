@@ -16,6 +16,7 @@
 #include "RunLoopLinux.h"
 #include "View.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <optional>
 
@@ -35,6 +36,8 @@
 #include <pluginterfaces/vst/ivstmessage.h>
 #include <pluginterfaces/vst/ivstmidicontrollers.h>
 #include <pluginterfaces/vst/ivstparameterchanges.h>
+#include <pluginterfaces/vst/ivstnoteexpression.h>
+#include <pluginterfaces/vst/ivstphysicalui.h>
 #include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/ivstunits.h>
 #include <pluginterfaces/vst/ivstremapparamid.h>
@@ -241,7 +244,8 @@ struct ParamInfo
 class View;
 
 class Controller final : public Com<Vst::IEditController, Vst::IEditController2, Vst::IConnectionPoint, Vst::IMidiMapping,
-                                    Vst::IUnitInfo, Vst::IRemapParamID, Vst::ChannelContext::IInfoListener>
+                                    Vst::IUnitInfo, Vst::IRemapParamID, Vst::ChannelContext::IInfoListener,
+                                    Vst::INoteExpressionController, Vst::INoteExpressionPhysicalUIMapping>
 {
 public:
     std::atomic<bool> playing { false };
@@ -264,6 +268,8 @@ public:
         if (same (iid, Vst::IMidiMapping::iid)) return give (static_cast<Vst::IMidiMapping*> (this));
         if (same (iid, Vst::IUnitInfo::iid)) return give (static_cast<Vst::IUnitInfo*> (this));
         if (same (iid, Vst::IRemapParamID::iid)) return give (static_cast<Vst::IRemapParamID*> (this));
+        if (same (iid, Vst::INoteExpressionController::iid)) return give (static_cast<Vst::INoteExpressionController*> (this));
+        if (same (iid, Vst::INoteExpressionPhysicalUIMapping::iid)) return give (static_cast<Vst::INoteExpressionPhysicalUIMapping*> (this));
         if (same (iid, Vst::ChannelContext::IInfoListener::iid)) return give (static_cast<Vst::ChannelContext::IInfoListener*> (this));
         if (same (iid, ids().shared) && shared != nullptr) return give (shared);
         *obj = nullptr;
@@ -539,6 +545,33 @@ public:
         channel = std::max (1, std::min (16, (int) (i / Vst::kCountCtrlNumber) + 1));
         cc = (int) (i % Vst::kCountCtrlNumber);
         return true;
+    }
+
+    // Note expression (0208): a note's tuning and brightness, and a pressure of its own kind,
+    // which it says is what pressing a key is.
+    static constexpr Vst::NoteExpressionTypeID pressureType = Vst::kCustomStart + 7;
+    int32 PLUGIN_API getNoteExpressionCount (int32 bus, int16) override { return bus == 0 ? 3 : 0; }
+    tresult PLUGIN_API getNoteExpressionInfo (int32 bus, int16, int32 i, Vst::NoteExpressionTypeInfo& info) override
+    {
+        if (bus != 0 || i < 0 || i > 2) return kResultFalse;
+        info = {};
+        info.typeId = i == 0 ? (Vst::NoteExpressionTypeID) Vst::kTuningTypeID : i == 1 ? (Vst::NoteExpressionTypeID) Vst::kBrightnessTypeID : pressureType;
+        info.unitId = -1;
+        info.valueDesc = { i == 0 ? 0.5 : 0.0, 0.0, 1.0, 0 };
+        return kResultOk;
+    }
+    tresult PLUGIN_API getNoteExpressionStringByValue (int32, int16, Vst::NoteExpressionTypeID, Vst::NoteExpressionValue, Vst::String128) override { return kResultFalse; }
+    tresult PLUGIN_API getNoteExpressionValueByString (int32, int16, Vst::NoteExpressionTypeID, const Vst::TChar*, Vst::NoteExpressionValue&) override { return kResultFalse; }
+    tresult PLUGIN_API getPhysicalUIMapping (int32 bus, int16, Vst::PhysicalUIMapList& list) override
+    {
+        if (bus != 0) return kResultFalse;
+        for (uint32 i = 0; i < list.count; ++i)
+        {
+            const auto ui = list.map[i].physicalUITypeID;
+            list.map[i].noteExpressionTypeID = ui == Vst::kPUIXMovement ? (Vst::NoteExpressionTypeID) Vst::kTuningTypeID
+                                             : ui == Vst::kPUIYMovement ? (Vst::NoteExpressionTypeID) Vst::kBrightnessTypeID : pressureType;
+        }
+        return kResultTrue;
     }
 
     // IUnitInfo: the top unit (with the program list) and Tone.
@@ -1137,9 +1170,17 @@ private:
             auto note = [] (int16 n) { return (uint8_t) std::max (0, std::min (127, (int) n)); };
             switch (e.type)
             {
-                case Vst::Event::kNoteOnEvent: m.bytes[0] = (uint8_t) (0x90 | channel (e.noteOn.channel)); m.bytes[1] = note (e.noteOn.pitch); m.bytes[2] = velocityByte (e.noteOn.velocity); break;
+                case Vst::Event::kNoteOnEvent: m.bytes[0] = (uint8_t) (0x90 | channel (e.noteOn.channel)); m.bytes[1] = note (e.noteOn.pitch); m.bytes[2] = velocityByte (e.noteOn.velocity); m.number = e.noteOn.noteId; break;
                 case Vst::Event::kNoteOffEvent: m.bytes[0] = (uint8_t) (0x80 | channel (e.noteOff.channel)); m.bytes[1] = note (e.noteOff.pitch); m.bytes[2] = velocityByte (e.noteOff.velocity); break;
                 case Vst::Event::kPolyPressureEvent: m.bytes[0] = (uint8_t) (0xa0 | channel (e.polyPressure.channel)); m.bytes[1] = note (e.polyPressure.pitch); m.bytes[2] = velocityByte (e.polyPressure.pressure); break;
+                case Vst::Event::kNoteExpressionValueEvent:
+                    m.number = e.noteExpressionValue.noteId;
+                    m.value = e.noteExpressionValue.value;
+                    if (e.noteExpressionValue.typeId == Vst::kTuningTypeID) { m.move = MidiEvent::Move::tuning; m.value = std::round (240.0e9 * (m.value - 0.5)) / 1.0e9; }   // 12 semitones exactly, though told as 0.55
+                    else if (e.noteExpressionValue.typeId == Vst::kBrightnessTypeID) m.move = MidiEvent::Move::brightness;
+                    else if (e.noteExpressionValue.typeId == Controller::pressureType) m.move = MidiEvent::Move::pressure;
+                    else continue;
+                    break;
                 default: continue;
             }
             addMidi (m);

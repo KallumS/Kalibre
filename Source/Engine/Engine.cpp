@@ -911,7 +911,11 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 wantedNodes.insert ({ active, d.id });
                 playing[d.id] = node;
                 trackOf[d.id] = t->id;
-                if (auto* tp = kfOf<TimedPlugin> (node->getProcessor())) tp->matchLoudness = d.matchLoudness;
+                if (auto* tp = kfOf<TimedPlugin> (node->getProcessor()))
+                {
+                    tp->matchLoudness = d.matchLoudness;
+                    tp->setPerNote (t->mpe);   // told of each note by itself, if it can be (0208)
+                }
             }
             else if (onMessage) onMessage (kf::String (d.plugin.name) + " couldn't be loaded. " + error);
         }

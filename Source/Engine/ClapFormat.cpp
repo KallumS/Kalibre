@@ -6,6 +6,7 @@
 #include "System.h"
 #include "Maths.h"
 #include "ClapFormat.h"
+#include "MidiPerNote.h"
 #include "Clock.h"
 #include "Files.h"
 #include "DevicePanel.h"
@@ -133,7 +134,7 @@ void fillDescription (kf::plugins::Description& p, const clap_plugin_descriptor_
 // Events going into and out of a block, in a buffer reserved once.
 struct EventList
 {
-    EventList() { bytes.resize (1 << 16); offsets.reserve (2048); }
+    EventList() { bytes.resize (1 << 18); offsets.reserve (8192); }   // room for a block of notes each moving by itself (0208)
 
     void clear() { used = 0; offsets.clear(); }
 
@@ -283,7 +284,13 @@ public:
         {
             clap_note_port_info_t info {};
             if (notePorts->get (plugin, 0, true, &info))
+            {
                 prefersClapNotes = (info.preferred_dialect == CLAP_NOTE_DIALECT_CLAP);
+                // On an MPE track (0208): each note by itself, unless it takes MPE, which it's given as
+                // ever: u-he's take both, like CLAP's notes best, and bend none of them told CLAP's way.
+                takesExpression = (info.supported_dialects & CLAP_NOTE_DIALECT_CLAP) != 0
+                               && (info.supported_dialects & CLAP_NOTE_DIALECT_MIDI_MPE) == 0;
+            }
         }
 
         // Its buses as they are at first: the main ones on, the sidechain off.
@@ -375,6 +382,7 @@ public:
         lastRate = sampleRate;
         lastBlock = blockSize;
         setRateAndBlockSize (sampleRate, blockSize);
+        perNote.clear();
         active = plugin->activate (plugin, sampleRate, 1, (uint32_t) kf::largest (1, blockSize));
         scratchIn.setSize (2, kf::largest (1, blockSize));
         scratchSide.setSize (2, kf::largest (1, blockSize));
@@ -442,8 +450,16 @@ public:
             paramFifo.finishedRead (n1 + n2);
         }
 
+        // On an MPE track, each note with a number of its own and what's said of it alone (0208).
+        const bool expressive = takesExpression && isPerNote();
+        if (std::exchange (wasExpressive, expressive) != expressive) perNote.clear();
         for (const auto m : midi)
         {
+            if (expressive)
+            {
+                const auto when = (uint32_t) kf::limit (0, frames - 1, m.samplePosition);
+                if (perNote.take (m.data, m.numBytes, [this, when] (const kf::midi::PerNote::Event& e) { express (e, when); })) continue;
+            }
             const kf::midi::Message msg (m.data, m.numBytes, m.samplePosition);
             const auto time = (uint32_t) kf::limit (0, frames - 1, m.samplePosition);
             if (prefersClapNotes && (msg.isNoteOn() || msg.isNoteOff()))
@@ -522,6 +538,33 @@ public:
         for (uint32_t i = 0; i < outEvents.size(); ++i)
             handleOutput (outEvents.get (i), midi);
         onAudioThread = false;
+    }
+
+    // A note, or a move of one note, as CLAP's own event.
+    void express (const kf::midi::PerNote::Event& e, uint32_t time)
+    {
+        using What = kf::midi::PerNote::What;
+        if (e.what == What::noteOn || e.what == What::noteOff)
+        {
+            clap_event_note_t n {};
+            n.header = { sizeof n, time, CLAP_CORE_EVENT_SPACE_ID, (uint16_t) (e.what == What::noteOn ? CLAP_EVENT_NOTE_ON : CLAP_EVENT_NOTE_OFF), 0 };
+            n.note_id = e.note;
+            n.port_index = 0;
+            n.channel = (int16_t) e.channel;
+            n.key = (int16_t) e.key;
+            n.velocity = e.value;
+            inEvents.push (&n.header);
+            return;
+        }
+        clap_event_note_expression_t x {};
+        x.header = { sizeof x, time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0 };
+        x.expression_id = e.what == What::bend ? CLAP_NOTE_EXPRESSION_TUNING : e.what == What::pressure ? CLAP_NOTE_EXPRESSION_PRESSURE : CLAP_NOTE_EXPRESSION_BRIGHTNESS;
+        x.note_id = e.note;
+        x.port_index = 0;
+        x.channel = (int16_t) e.channel;
+        x.key = (int16_t) e.key;
+        x.value = e.value;   // semitones, or 0 to 1
+        inEvents.push (&x.header);
     }
 
     void handleOutput (const clap_event_header_t* h, kf::midi::Buffer& midi)
@@ -768,7 +811,7 @@ public:
             [] (const clap_host_t*, uint32_t) { return false; },
             [] (const clap_host_t*, uint32_t) {} };
         static const clap_host_note_ports_t hostNotePorts {
-            [] (const clap_host_t*) -> uint32_t { return CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI; },
+            [] (const clap_host_t*) -> uint32_t { return CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI | CLAP_NOTE_DIALECT_MIDI_MPE; },
             [] (const clap_host_t*, uint32_t) {} };
 
         const kf::String ext (id);
@@ -839,7 +882,8 @@ public:
     const clap_plugin_tail_t* tail = nullptr;
     const clap_plugin_timer_support_t* timers = nullptr;
     const clap_plugin_note_ports_t* notePorts = nullptr;
-    bool prefersClapNotes = false;
+    bool prefersClapNotes = false, takesExpression = false, wasExpressive = false;
+    kf::midi::PerNote perNote;   // the audio thread's
 
     bool active = false;
     std::atomic<bool> processing { false };

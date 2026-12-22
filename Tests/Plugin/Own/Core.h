@@ -292,6 +292,11 @@ struct MidiEvent
 {
     int position = 0;
     uint8_t bytes[3] {};
+    // A note's number (VST3's noteId), and expression said of it (0208): no bytes then.
+    enum class Move { none, tuning, pressure, brightness };
+    int number = -1;
+    Move move = Move::none;
+    double value = 0;
     int channel() const { return (bytes[0] & 0x0f) + 1; }
     bool noteOn() const { return (bytes[0] & 0xf0) == 0x90 && bytes[2] != 0; }
     bool noteOff() const { return (bytes[0] & 0xf0) == 0x80 || ((bytes[0] & 0xf0) == 0x90 && bytes[2] == 0); }
@@ -380,13 +385,20 @@ public:
             for (; it < midi.size() && midi[it].position <= i; ++it)
             {
                 const auto& msg = midi[it];
+                if (msg.move != MidiEvent::Move::none)
+                {
+                    for (auto& v : voices)
+                        if (v.on && v.number >= 0 && v.number == msg.number)
+                            (msg.move == MidiEvent::Move::tuning ? v.tuning : msg.move == MidiEvent::Move::pressure ? v.pressure : v.brightness) = msg.value;
+                    continue;
+                }
                 if (msg.noteOn() && msg.note() == 127) { width->setValueNotifyingHost (msg.velocity()); continue; }
                 if (msg.noteOn() && msg.note() == 124) { staysWide = true; continue; }
                 if (msg.noteOn() && msg.note() == 125) { sizeLate = true; continue; }
                 if (msg.noteOn() && msg.note() == 126) { if (askForMenu) later ([this] { askForMenu(); }); continue; }
                 if (msg.noteOn())
                 {
-                    voices[(size_t) msg.note()] = { true, 0, msg.velocity() };
+                    voices[(size_t) msg.note()] = { true, 0, msg.velocity(), msg.number };
                     MidiEvent e;
                     e.position = i;
                     e.bytes[0] = (uint8_t) (0x90 | (msg.channel() - 1)); e.bytes[1] = (uint8_t) std::min (127, msg.note() + 12); e.bytes[2] = msg.bytes[2];
@@ -405,8 +417,17 @@ public:
             for (int k = 0; k < 128; ++k)
                 if (auto& v = voices[(size_t) k]; v.on)
                 {
-                    const double hz = 440.0 * std::pow (2.0, (k - 69) / 12.0);
-                    voice += 0.1f * v.velocity * (float) std::sin (twoPi * hz * (double) v.samples++ / sampleRate);
+                    if (v.tuning == 0 && v.pressure == 0 && v.brightness == 0)
+                    {
+                        // As it was before notes could move by themselves, to the bit: its kept answers.
+                        const double hz = 440.0 * std::pow (2.0, (k - 69) / 12.0);
+                        voice += 0.1f * v.velocity * (float) std::sin (twoPi * hz * (double) v.samples++ / sampleRate);
+                        continue;
+                    }
+                    const double hz = 440.0 * std::pow (2.0, (k + v.tuning - 69) / 12.0);
+                    const double turn = twoPi * hz * (double) v.samples++ / sampleRate;
+                    if (v.pressure == 0 && v.brightness == 0) voice += 0.1f * v.velocity * (float) std::sin (turn);
+                    else voice += 0.1f * v.velocity * (float) ((1.0 + v.pressure) * std::sin (turn) + v.brightness * std::sin (2.0 * turn));
                 }
             for (int ch = 0; ch < mainCount; ++ch)
             {
@@ -476,7 +497,7 @@ public:
 
 private:
     static constexpr double twoPi = 6.283185307179586476925286766559;
-    struct Voice { bool on = false; int64_t samples = 0; float velocity = 0; };
+    struct Voice { bool on = false; int64_t samples = 0; float velocity = 0; int number = -1; double tuning = 0, pressure = 0, brightness = 0; };
     std::array<Voice, 128> voices {};
     std::vector<float> ring = std::vector<float> (2 * 512, 0.0f);
     size_t at = 0;

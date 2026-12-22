@@ -330,6 +330,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestEvents.cpp
         Tests/Framework/TestMidiBuffer.cpp
         Tests/Framework/TestMidiMessage.cpp
+        Tests/Framework/TestMidiPerNote.cpp
         Tests/Framework/TestAudioBuffer.cpp
         Tests/Framework/TestGain.cpp
         Tests/Framework/TestParameter.cpp

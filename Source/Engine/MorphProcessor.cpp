@@ -656,6 +656,7 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
         for (int ch = 0; ch < 2; ++ch) scratch.copyFrom (ch, 0, buffer, kf::smallest (ch, buffer.getNumChannels() - 1), 0, n);
         scratchMidi.clear();
         scratchMidi.addEvents (midi, 0, n, 0);
+        corner.plugin->setPerNote (isPerNote());   // its track's MPE (0208)
         corner.plugin->processBlock (scratch, scratchMidi);
 
         // Held back by the difference to the slowest corner.

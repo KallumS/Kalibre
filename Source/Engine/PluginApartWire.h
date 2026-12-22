@@ -28,7 +28,7 @@
 
 namespace kal::wire
 {
-inline constexpr uint32_t version = 3;   // 2: the plug-in's window (layer 3); 3: ARA, drops, swipes (layer 7)
+inline constexpr uint32_t version = 4;   // 2: the plug-in's window (layer 3); 3: ARA, drops, swipes (layer 7); 4: a note at a time (0208)
 
 inline constexpr int maxSamples = 4096;      // a longer block is sent in parts
 inline constexpr int maxChannels = 64;       // Kontakt's most outputs
@@ -128,7 +128,7 @@ struct Sound
     uint32_t samples = 0;
     uint32_t channels = 0;          // the buffer's: the most of the plug-in's ins and outs
     uint32_t changeCount = 0;
-    uint32_t pad = 0;
+    uint32_t perNote = 0;           // its track is MPE: told of each note by itself, if it can be (0208)
     std::atomic<uint32_t> kalibreChanged { 0 };  // bumped after any parameter's fromKalibre, so the helper looks only then
     Transport transport;
     Change changes[maxChanges];

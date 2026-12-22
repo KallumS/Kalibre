@@ -466,7 +466,9 @@ One menu for everything going in and out, each choice ticked:
 - **MIDI In**: Every Keyboard, None, or one port.
 - **MIDI Channel**: Every, or one of 1 to 16; **MPE (a Channel for Each
   Note)** for MPE controllers, each note with its own bend, pressure and
-  slide.
+  slide. A CLAP or VST3 with note expression of its own is told note by note,
+  with nothing to switch on in it; one that takes MPE instead may need MPE
+  switched on in its own settings.
 - **Monitor Input**: Auto (while armed), On or Off.
 - **Out**: Its Folder, The Master, or a hardware output.
 - **Send To**: a send to a return (add a return first).

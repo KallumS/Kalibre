@@ -109,27 +109,37 @@ CompiledTrack compile (const Project& p, const Track& t)
                     const double on = tempo.secondsAt (a) + delay;
                     const double off = tempo.secondsAt (b) + delay;
                     int channel = n.channel & 15;
+                    // A timing range is at most a quarter of the note, so it never starts after it ends;
+                    // what's told before the note is before the earliest it can start.
+                    const double range = std::min (std::max (0.0, n.timingMs) / 1000.0, (off - on) / 4.0);
+                    const double starts = range > 0 ? on - range : on;
+                    const auto before = [&out, starts] (double at, MidiMessage m)
+                    {
+                        m.seconds = at;
+                        m.lead = (float) (starts - at);
+                        out.midi.push_back (m);
+                    };
                     if (art)
                     {
                         if (art->channel >= 0) channel = art->channel & 15;
                         // What switches the articulation goes a moment before the note.
-                        const double pre = on - 0.001;
-                        if (art->program >= 0) out.midi.push_back (message (pre, 1, 0xC0 | channel, art->program, 0, 2));
-                        if (art->cc >= 0) out.midi.push_back (message (pre, 1, 0xB0 | channel, art->cc, art->ccValue));
+                        const double pre = starts - 0.001;
+                        if (art->program >= 0) before (pre, message (0, 1, 0xC0 | channel, art->program, 0, 2));
+                        if (art->cc >= 0) before (pre, message (0, 1, 0xB0 | channel, art->cc, art->ccValue));
                         if (art->keyswitch >= 0)
                         {
-                            out.midi.push_back (message (pre, 1, 0x90 | channel, art->keyswitch, art->keyswitchVelocity));
-                            out.midi.push_back (message (pre + 0.0005, 0, 0x80 | channel, art->keyswitch, 0));
+                            before (pre, message (0, 1, 0x90 | channel, art->keyswitch, art->keyswitchVelocity));
+                            before (pre + 0.0005, message (0, 0, 0x80 | channel, art->keyswitch, 0));
                         }
                         // An imported map's further outputs: more keys held together, controllers, programs (0072).
                         for (const auto& o : art->more)
                         {
-                            if (o.kind == ArtOutput::Program) out.midi.push_back (message (pre, 1, 0xC0 | channel, o.number & 127, 0, 2));
-                            else if (o.kind == ArtOutput::Controller) out.midi.push_back (message (pre, 1, 0xB0 | channel, o.number & 127, o.value & 127));
+                            if (o.kind == ArtOutput::Program) before (pre, message (0, 1, 0xC0 | channel, o.number & 127, 0, 2));
+                            else if (o.kind == ArtOutput::Controller) before (pre, message (0, 1, 0xB0 | channel, o.number & 127, o.value & 127));
                             else
                             {
-                                out.midi.push_back (message (pre, 1, 0x90 | channel, o.number & 127, std::clamp (o.value, 1, 127)));
-                                out.midi.push_back (message (pre + 0.0005, 0, 0x80 | channel, o.number & 127, 0));
+                                before (pre, message (0, 1, 0x90 | channel, o.number & 127, std::clamp (o.value, 1, 127)));
+                                before (pre + 0.0005, message (0, 0, 0x80 | channel, o.number & 127, 0));
                             }
                         }
                     }
@@ -143,9 +153,9 @@ CompiledTrack compile (const Project& p, const Track& t)
                         mpeBusy[(size_t) channel] = off;
                         const auto first = mpe::expressionAt (n, 0);
                         const int bend = mpe::bendValue (first.bend);
-                        out.midi.push_back (message (on - 0.0005, 1, 0xE0 | channel, bend & 127, bend >> 7));
-                        out.midi.push_back (message (on - 0.0005, 1, 0xB0 | channel, 74, (int) std::lround (first.timbre * 127)));
-                        out.midi.push_back (message (on - 0.0005, 1, 0xD0 | channel, (int) std::lround (first.pressure * 127), 0, 2));
+                        before (starts - 0.0005, message (0, 1, 0xE0 | channel, bend & 127, bend >> 7));
+                        before (starts - 0.0005, message (0, 1, 0xB0 | channel, 74, (int) std::lround (first.timbre * 127)));
+                        before (starts - 0.0005, message (0, 1, 0xD0 | channel, (int) std::lround (first.pressure * 127), 0, 2));
                         for (auto& e : n.expression)
                         {
                             if (e.tick <= 0 || a + e.tick >= b) continue;
@@ -157,11 +167,9 @@ CompiledTrack compile (const Project& p, const Track& t)
                         }
                     }
                     auto noteOn = message (on, 2, 0x90 | channel, n.pitch, std::max (1, n.velocity));
-                    // Played differently each time (decision 0061). A timing range is
-                    // at most a quarter of the note, so it never starts after it ends.
+                    // Played differently each time (decision 0061).
                     noteOn.chance = (std::uint8_t) std::clamp (n.chance, 0, 100);
                     noteOn.velocityRange = (std::uint8_t) std::clamp (n.velocityRange, 0, 127);
-                    const double range = std::min (std::max (0.0, n.timingMs) / 1000.0, (off - on) / 4.0);
                     if (range > 0)
                     {
                         noteOn.seconds -= range;
@@ -248,6 +256,8 @@ std::vector<CompiledTrack> compileAll (const Project& p)
     for (auto& t : p.tracks) out.push_back (compile (p, t));
     return out;
 }
+
+bool owedAt (const MidiMessage& m, double from) { return m.lead > 0 && m.seconds < from && m.seconds + (double) m.lead >= from - 1.0e-6; }
 
 size_t firstAtOrAfter (const std::vector<MidiMessage>& list, double seconds)
 {

@@ -371,6 +371,9 @@ void TrackSource::playSegment (const Data& d, double from, double to, int offset
         nextMidi = playback::firstAtOrAfter (list, from);
         waitingCount = 0;       // a jump: what was waiting belonged to where it was
         skipped.fill (0);
+        // A note that starts here had its bend, or its articulation's switch, just before: told now (0208).
+        for (size_t i = playback::firstAtOrAfter (list, from - playback::longestLead); i < nextMidi; ++i)
+            if (playback::owedAt (list[i], from)) emit (d, list[i].bytes, list[i].size, offset, midi);
     }
     auto sampleOf = [&] (double s) { return offset + kf::limit (0, length - 1, (int) ((s - from) * rate)); };
     // Notes played late, whose moment has come.

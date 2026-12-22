@@ -202,6 +202,7 @@ public:
     }
 
     void setNonRealtime (bool offline) noexcept override { Processor::setNonRealtime (offline); device->setNonRealtime (offline); }
+    void setPerNote (bool on) noexcept override { Processor::setPerNote (on); device->setPerNote (on); }
 
     double getTailLengthSeconds() const override { return device->getTailLengthSeconds(); }
     bool acceptsMidi() const override { return device->acceptsMidi(); }

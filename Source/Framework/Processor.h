@@ -156,6 +156,11 @@ public:
     virtual void setNonRealtime (bool offline) noexcept { nonRealtime = offline; }
     bool isNonRealtime() const noexcept { return nonRealtime.load(); }
 
+    // Its track gives every note a channel of its own (MPE, 0042): a plug-in that can be told of
+    // each note by itself is (0208; kf::midi::PerNote). Any thread; heard from the next block.
+    virtual void setPerNote (bool on) noexcept { perNote.store (on, std::memory_order_relaxed); }
+    bool isPerNote() const noexcept { return perNote.load (std::memory_order_relaxed); }
+
     // The transport, during a block; null when nothing says (set by whoever plays it).
     const PlayHead* getPlayHead() const noexcept { return playHead.load(); }
     void setPlayHead (const PlayHead* p) noexcept { playHead.store (p); }
@@ -209,7 +214,7 @@ protected:
 private:
     std::atomic<int> latency { 0 };
     std::atomic<std::uint32_t> woken { 0 };
-    std::atomic<bool> nonRealtime { false };
+    std::atomic<bool> nonRealtime { false }, perNote { false };
     std::atomic<const PlayHead*> playHead { nullptr };
     std::vector<std::unique_ptr<Parameter>> parameters;
     std::vector<Parameter*> pointers;

@@ -45,3 +45,30 @@ TEST ("mpe: a recording's per-channel bends and pressure become each note's own"
     CHECK (std::abs (m.notes[0].expression[0].bend - 1.0) < 0.01);
     CHECK (std::abs (mpe::expressionAt (m.notes[1], PPQ).pressure - 1.0) < 1e-9);
 }
+
+TEST ("mpe (0208): a note's bend and an articulation's switch, sent just before it, say how long before; a note that may play early has them before its earliest")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Violins");
+    p.track (t)->mpe = true;
+    const Id c = edit::addMidiClip (p, t, 0, PPQ * 8);
+    Note a { .start = PPQ * 4, .length = PPQ, .pitch = 60 };
+    a.expression = { { 0, 2.0, 0.2, 0.5 } };
+    a.timingMs = 20;
+    edit::addNote (p, c, a);
+    const auto out = playback::compile (p, *p.track (t));
+    double starts = -1;
+    for (auto& m : out.midi) if ((m.bytes[0] & 0xF0) == 0x90) starts = m.seconds;
+    int before = 0;
+    for (auto& m : out.midi)
+        if ((m.bytes[0] & 0xF0) == 0xE0 || (m.bytes[0] & 0xF0) == 0xD0 || ((m.bytes[0] & 0xF0) == 0xB0 && m.bytes[1] == 74))
+        {
+            CHECK (m.seconds < starts);
+            CHECK (std::abs (m.seconds + m.lead - starts) < 1e-9);
+            CHECK (playback::owedAt (m, starts));               // playing from the note itself: still said
+            CHECK (! playback::owedAt (m, starts + 0.01));      // from after its start: not
+            CHECK (! playback::owedAt (m, m.seconds));          // from before it: played as written
+            ++before;
+        }
+    CHECK_EQ (before, 3);
+}

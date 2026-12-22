@@ -126,6 +126,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     is written.
   - On Linux the test of HALion's window expects it whole at its own size, as
     a plug-in's window can't be shrunk there (0139).
+- **One note of a chord bends by itself in more plug-ins** (0208): on a track set
+  to MPE, a CLAP or VST3 with note expression of its own is told each note's
+  bend, pressure and slide its own way: Serum 2 bends each note exactly, where it
+  bent a third of a semitone and lost the song's first note. Plug-ins that take
+  MPE, and every other track, hear what they always have.
+- **Starting playback exactly on a note no longer misses its articulation**
+  (0208): the switch goes a moment before the note, and starting on the note (or
+  looping back to it) jumped over it, so it played with the last articulation
+  used. The same for an MPE note's first bend.
 
 ## 21 December 2026
 

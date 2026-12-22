@@ -700,6 +700,7 @@ void PluginApart::playPart (kf::audio::Buffer<float>& audio, kf::midi::Buffer& m
     const int channels = kf::smallest (audio.getNumChannels(), wire::maxChannels);
     s.samples = (uint32_t) length;
     s.channels = (uint32_t) channels;
+    s.perNote = isPerNote() ? 1 : 0;
     for (int c = 0; c < channels; ++c)
         std::memcpy (s.audio[c], audio.getReadPointer (c, start), sizeof (float) * (size_t) length);
 
@@ -915,6 +916,7 @@ struct OwnPlayed final : Played, private DeviceInstance::Listener
     void writeInfo (kf::OutputStream& o, int parameterCount) override { kal::writeInfo (o, *device, parameterCount); }
     void setPlayHead (const kf::audio::PlayHead* h) override { device->setPlayHead (h); }
     void setNonRealtime (bool b) override { device->setNonRealtime (b); }
+    void setPerNote (bool b) override { device->setPerNote (b); }
     void setRateAndBufferSizeDetails (double r, int b) override { device->setRateAndBufferSizeDetails (r, b); }
     void prepareToPlay (double r, int b) override
     {
@@ -1269,6 +1271,7 @@ struct Helper
                 sound->answered();
                 continue;
             }
+            plugin->setPerNote (w.perNote != 0);
             // Kalibre's parameter sets since the last call.
             if (const auto k = w.kalibreChanged.load (std::memory_order_acquire); k != kalibreChangesSeen)
             {

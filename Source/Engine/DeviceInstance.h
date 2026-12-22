@@ -172,6 +172,7 @@ public:
     void processBlockBypassed (kf::audio::Buffer<float>&, kf::midi::Buffer&);
     void setNonRealtime (bool offline) noexcept;
     bool isNonRealtime() const noexcept { return offline.load(); }
+    void setPerNote (bool on) noexcept { own->setPerNote (on); }   // its track is MPE (0208)
     void suspendProcessing (bool shouldBeSuspended);
     bool isSuspended() const noexcept { return suspended.load(); }
     const kf::CriticalSection& getCallbackLock() const noexcept { return callbackLock; }

@@ -209,3 +209,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0205. Every device in the theme's own colours; no line under a chosen button](0205-devices-in-the-themes-colours.md)
 - [0206. Automation costs what it changes](0206-automation-costs-what-it-changes.md)
 - [0207. Styling and movement together, a panel at a time](0207-styling-and-movement-together.md)
+- [0208. Per-note expression for CLAP and VST3](0208-per-note-expression.md)
