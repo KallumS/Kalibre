@@ -16,6 +16,7 @@
 #include "RunLoopLinux.h"
 #include "View.h"
 
+#include <cstdlib>
 #include <optional>
 
 #include <pluginterfaces/base/funknown.h>
@@ -856,7 +857,8 @@ public:
             info.channelCount = 2;
             toString128 (info.name, index == 0 ? (dir == Vst::kInput ? "Input" : "Output") : (dir == Vst::kInput ? "Sidechain" : "Second"));
             info.busType = index == 0 ? Vst::kMain : Vst::kAux;
-            info.flags = index == 0 ? Vst::BusInfo::kDefaultActive : 0;
+            // KALIBRE_TEST_NO_BUS_ON: none on by default, as IHNY-2 says of its own.
+            info.flags = index == 0 && std::getenv ("KALIBRE_TEST_NO_BUS_ON") == nullptr ? Vst::BusInfo::kDefaultActive : 0;
             return kResultTrue;
         }
         if (type == Vst::kEvent && index == 0)

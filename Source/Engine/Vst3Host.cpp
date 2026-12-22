@@ -414,6 +414,18 @@ std::optional<Vst::SpeakerArrangement> arrangementOf (const ChannelSet& s)
     return {};   // surround layouts: not yet
 }
 
+// Whether it marks no output as on by default: its main in and out are on all the same, as it
+// would be heard by no one (IHNY-2, which crashed when handed no channels, UAT 22 December).
+bool noOutputOn (Vst::IComponent& c)
+{
+    for (int32 i = c.getBusCount (Vst::kAudio, Vst::kOutput); --i >= 0;)
+    {
+        Vst::BusInfo info {};
+        if (c.getBusInfo (Vst::kAudio, Vst::kOutput, i, info) == kResultOk && (info.flags & Vst::BusInfo::kDefaultActive) != 0) return false;
+    }
+    return true;
+}
+
 class Instance;
 
 //==============================================================================
@@ -998,6 +1010,7 @@ private:
     {
         Layout l;
         l.inputs = l.outputs = 0;
+        const bool noneOn = noOutputOn (*c);
         for (const bool in : { true, false })
         {
             const auto dir = in ? Vst::kInput : Vst::kOutput;
@@ -1011,7 +1024,7 @@ private:
                 if (p != nullptr && p->getBusArrangement (dir, i, a) == kResultOk)
                     if (auto set = channelSetOf (a)) channels = set->size();
                 const auto name = text (info.name);
-                const bool on = (info.flags & Vst::BusInfo::kDefaultActive) != 0;
+                const bool on = (info.flags & Vst::BusInfo::kDefaultActive) != 0 || (i == 0 && noneOn);
                 if (first)
                 {
                     (in ? l.inputs : l.outputs) = channels;
@@ -1860,11 +1873,12 @@ std::vector<kf::plugins::Description> fromModuleInfo (const kf::File& file, cons
 int channelsAtFirst (Vst::IComponent& c, Vst::BusDirection direction)
 {
     int n = 0;
+    const bool noneOn = noOutputOn (c);
     for (int32 i = c.getBusCount (Vst::kAudio, direction); --i >= 0;)
     {
         Vst::BusInfo info {};
         c.getBusInfo (Vst::kAudio, direction, i, info);
-        if ((info.flags & Vst::BusInfo::kDefaultActive) != 0) n += (int) info.channelCount;
+        if ((info.flags & Vst::BusInfo::kDefaultActive) != 0 || (i == 0 && noneOn)) n += (int) info.channelCount;
     }
     return n;
 }

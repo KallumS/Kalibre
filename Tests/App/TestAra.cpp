@@ -24,6 +24,7 @@
 #include "AudioFormats.h"
 #include "Base64.h"
 #include "Files.h"
+#include "Programs.h"
 #include "Maths.h"
 
 #include <cmath>
@@ -438,6 +439,48 @@ TEST ("ARA apart: its helper gone, Kalibre doesn't wait, and the edit it last ga
     CHECK (took < 2500.0);
     CHECK (buffer.getMagnitude (0, block) == 0.0f);   // silence, at once
     session.reset();                                  // ends without asking its helper
+}
+
+// Instrument X ARA and Synthesizer V Studio 2 ARA (every plug-in opened, UAT 22 December) crashed
+// a moment after each was taken out: their document had gone, and the plug-in stayed on a while.
+TEST ("UAT 22 December: an ARA plug-in taken out of a song has its document until it's gone itself, and isn't started again on its way (Dreamtonics')")
+{
+    const auto ref = araTestPlugin();
+    if (ref.identifier.empty()) { CHECK (false); return; }
+    const auto before = PluginApart::rule();
+    PluginApart::rule() = [] (const PluginRef&) { return false; };
+    const kf::File bundle (String::fromUTF8 (ref.identifier.c_str()));
+    kf::File inside;
+    for (auto& f : bundle.getChildFile ("Contents").findChildFiles (kf::File::findFiles, true))
+        if (f.hasFileExtension ("so;vst3") || f.getParentDirectory().getFileName() == "MacOS") inside = f;
+    kf::DynamicLibrary lib;
+    CHECK (lib.open (inside.getFullPathName()));
+    auto* endedFirst = (int (*)()) lib.getFunction ("kalibreAraDocumentsEndedFirst");
+    CHECK (endedFirst != nullptr);
+    if (endedFirst != nullptr)
+        for (const int way : { 0, 1, 2 })   // the device removed, a new song, Kalibre closed
+        {
+            PluginManager plugins;
+            auto engine = std::make_unique<Engine> (plugins);
+            auto song = araSong();
+            const Id t = song.tracks.back().id;
+            const Id dev = edit::addDevice (song, t, ref, DeviceRole::AudioFx);
+            engine->sync (song, 0, folder());
+            CHECK (waitUntil ([&] { return engine->deviceInstance (dev) != nullptr; }));
+            const int was = endedFirst();
+            engine->sync (song, 0, folder());
+            CHECK (waitUntil ([&] { return ! engine->araStateOf (dev).empty(); }));   // its document made
+            if (way == 0) { edit::removeDevice (song, dev); engine->sync (song, 0, folder()); }
+            if (way == 1) engine->newSong();
+            if (way != 2)
+            {
+                kf::messages::runDispatchLoopUntil (100);
+                CHECK (waitUntil ([&] { engine->letGoOfOld (kf::time::msCounter() + 5000); return engine->waitingToGo() == 0; }));
+            }
+            engine = nullptr;
+            CHECK_EQ (endedFirst(), was);
+        }
+    PluginApart::rule() = before;
 }
 
 TEST ("ARA apart: Load Again after its helper crashed brings back the edit it last gave, not the song's older one")

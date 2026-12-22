@@ -1475,6 +1475,40 @@ TEST ("UAT 22 December: a plug-in that says its window's size only once it's in 
 
 // HALion 7, HALion Sonic and Groove Agent SE, asked to be as small as the rack, keep their width
 // and only go shorter: most of them cut off (every plug-in opened, the same day).
+// IHNY-2 (every plug-in opened, UAT 22 December) marks neither its in nor its out as on by
+// default, so Kalibre left both off, handed it no channels, and it crashed as sound began.
+TEST ("UAT 22 December: a plug-in that marks none of its outputs on by default has its main in and out on all the same (IHNY-2, crashed as sound began)")
+{
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    const auto channels = [&]
+    {
+        kf::String error;
+        auto inst = vst3::create (d, 48000, 512, error);
+        const auto listed = vst3::describe (d.fileOrIdentifier, false);
+        if (listed.empty() || inst == nullptr) return std::pair { -1, -1 };
+        CHECK_EQ (listed[0].numOutputChannels, inst->getTotalNumOutputChannels());   // the list says the same
+        return inst != nullptr ? std::pair { inst->getTotalNumInputChannels(), inst->getTotalNumOutputChannels() } : std::pair { -1, -1 };
+    };
+    const auto usual = channels();
+   #if KF_WINDOWS
+    _putenv_s ("KALIBRE_TEST_NO_BUS_ON", "1");
+   #else
+    setenv ("KALIBRE_TEST_NO_BUS_ON", "1", 1);
+   #endif
+    const auto none = channels();
+   #if KF_WINDOWS
+    _putenv_s ("KALIBRE_TEST_NO_BUS_ON", "");
+   #else
+    unsetenv ("KALIBRE_TEST_NO_BUS_ON");
+   #endif
+    std::printf ("  as usual %d in, %d out; none on by default %d in, %d out\n", usual.first, usual.second, none.first, none.second);
+    CHECK (usual.second >= 2);
+    CHECK_EQ (none.first, usual.first);
+    CHECK_EQ (none.second, usual.second);
+}
+
 TEST ("UAT 22 December: a plug-in whose window stays wide however short it's made (HALion 7, its top and bottom cut off) is shown whole in the rack, shrunk, not cut short")
 {
     kal::testing::TheLook look;

@@ -133,7 +133,7 @@ Engine::~Engine()
     deviceManager.removeAudioCallback (this);
     ownMidiInputs.reset();
     playerOwn.setGraph (nullptr);
-    araSessions.clear();
+    while (! araSessions.empty()) endAra (araSessions.begin()->first, true);
     for (auto& [id, node] : allDevices)
         if (auto* d = deviceInstanceOf (node)) d->removeListener (this);
     graph.clear();
@@ -563,8 +563,26 @@ void Engine::lineUpAutomation()
         }
 }
 
+// Ended with its plug-in stopped, as ARA asks (its regions leave the plug-in's renderers). When
+// the plug-in goes too, it isn't started again, and its document waits for it.
+void Engine::endAra (Id device, bool pluginGoes)
+{
+    const auto it = araSessions.find (device);
+    if (it == araSessions.end()) return;
+    const auto of = araOwner.find (device);
+    auto* owner = of != araOwner.end() ? of->second : nullptr;
+    graph.suspendProcessing (true);
+    if (owner != nullptr) owner->releaseResources();
+    if (pluginGoes && owner != nullptr && it->second && it->second->leavePlugin()) araLeaving.push_back ({ owner, std::move (it->second) });
+    araOwner.erase (device);
+    araSessions.erase (it);
+    if (owner != nullptr && ! pluginGoes) owner->prepareToPlay (rate, blockSize);
+    graph.suspendProcessing (false);
+}
+
 void Engine::newSong()
 {
+    while (! araSessions.empty()) endAra (araSessions.begin()->first, true);
     for (auto& [vid, node] : allDevices)
     {
         if (auto* d = deviceInstanceOf (node)) d->removeListener (this);
@@ -574,8 +592,6 @@ void Engine::newSong()
     allKeys.clear();
     deviceNodes.clear();
     trackOf.clear();
-    araSessions.clear();
-    araOwner.clear();
     shape.clear();
 }
 
@@ -616,7 +632,9 @@ void Engine::letGoOfOld (std::uint32_t now)
         if (! readyToGo (*graveyard[i].first, graveyard[i].second, now)) { ++i; continue; }
         auto node = std::move (graveyard[i].first);
         graveyard.erase (graveyard.begin() + (long) i);
+        const auto* was = deviceInstanceOf (node);
         node = nullptr;
+        std::erase_if (araLeaving, [was] (const auto& a) { return was != nullptr && a.first == was; });
     }
 }
 
@@ -898,14 +916,13 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
     {
         const auto p = playing.find (it->first);
         if (p != playing.end() && deviceInstanceOf (p->second) == araOwner[it->first]) { ++it; continue; }
-        // Ended with its plug-in stopped, as ARA asks (its regions leave the plug-in's renderers).
-        auto* owner = araOwner[it->first];
-        graph.suspendProcessing (true);
-        if (owner != nullptr) owner->releaseResources();
-        araOwner.erase (it->first);
-        it = araSessions.erase (it);
-        if (owner != nullptr) owner->prepareToPlay (rate, blockSize);
-        graph.suspendProcessing (false);
+        const Id device = it->first;
+        ++it;
+        // Whether its plug-in stays (in another version, or on without ARA).
+        bool stays = false;
+        for (auto& [vid, node] : allDevices)
+            stays = stays || (vid.second == device && wantedNodes.count (vid) && deviceInstanceOf (node) == araOwner[device]);
+        endAra (device, ! stays);
     }
     for (auto it = allDevices.begin(); it != allDevices.end();)
     {

@@ -77,8 +77,18 @@ void run (int ms) { kf::messages::runDispatchLoopUntil (ms); }
 
 // Where a crash was, in the answer itself: the Mac stops writing reports of a program
 // that has crashed many times in a day.
-void crashed (int sig)
+void crashed (int sig, siginfo_t* info, void* context)
 {
+   #if defined (__aarch64__)
+    const auto& r = static_cast<ucontext_t*> (context)->uc_mcontext->__ss;
+    std::printf ("crashed reading or writing %p, at %p\n", info->si_addr, (void*) r.__pc);
+    for (int i = 0; i < 29; ++i) std::printf ("  x%d %llx%s", i, (unsigned long long) r.__x[i], i % 6 == 5 ? "\n" : "");
+    Dl_info in {};
+    if (dladdr ((void*) r.__pc, &in) != 0) std::printf ("\n  in %s at 0x%llx\n", in.dli_fname, (unsigned long long) (r.__pc - (std::uint64_t) in.dli_fbase));
+    std::fflush (stdout);
+   #else
+    (void) info; (void) context;
+   #endif
     void* at[48];
     const int n = backtrace (at, 48);
     backtrace_symbols_fd (at, n, STDOUT_FILENO);
@@ -249,7 +259,13 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
     const char* asked = std::getenv ("KALIBRE_TRY");
     if (asked == nullptr) return;
     kal::testing::TheLook theLook;
-    for (int sig : { SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGTRAP, SIGFPE }) std::signal (sig, crashed);
+    for (int sig : { SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGTRAP, SIGFPE })
+    {
+        struct sigaction a {};
+        a.sa_sigaction = crashed;
+        a.sa_flags = SA_SIGINFO;
+        sigaction (sig, &a, nullptr);
+    }
     NSTimer* questions = closeQuestions();
     {
         PluginManager plugins;
@@ -360,6 +376,12 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
             if (! [mine containsObject: w] && [w isVisible])
                 say ("another window " + std::string ([NSStringFromClass ([w class]) UTF8String]) + " \"" + std::string ([[w title] UTF8String]) + "\" "
                      + size ([w frame].size.width, [w frame].size.height));
+        if (std::getenv ("KALIBRE_TRY_CLOSE_FIRST") != nullptr)   // its window gone a while before it is
+        {
+            say ("stage closing its window first");
+            c.apply ("Close", [&] (Project& p) { if (auto* x = p.device (dev)) x->windowOff = true; });
+            run (1500);
+        }
         say ("stage removing");
         c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, dev); });
         run (1500);

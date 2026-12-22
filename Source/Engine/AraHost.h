@@ -86,6 +86,13 @@ public:
     // its content): it tells Kalibre when Kalibre asks for its news, several times a second.
     virtual int heard() const = 0;
 
+    // Its plug-in is about to go for good (stopped just before): what it holds of the song is
+    // taken out of it, and nothing's asked of it again. True when the document can wait until the
+    // plug-in's gone, as it should: ARA lets a document go first, but Dreamtonics' two crash in a
+    // message of their own if it does (UAT 22 December). False (a plug-in apart's, in its helper):
+    // to be ended now, before it.
+    virtual bool leavePlugin() { return false; }
+
 private:
     std::string applied;   // the layout last applied, as bytes
 };

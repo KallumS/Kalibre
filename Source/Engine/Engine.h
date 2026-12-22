@@ -263,6 +263,10 @@ private:
     // Every version's devices, by (version, device): a device keeps its id in
     // each version it's copied to, with an instance of its own (decision 0050).
     using VersionedId = std::pair<Id, Id>;
+    // ARA documents whose plug-ins are on their way out, each let go of once its plug-in is
+    // (AraSession::leavePlugin). Before everything that holds a plug-in, so it's gone after it.
+    std::vector<std::pair<DeviceInstance*, std::unique_ptr<AraSession>>> araLeaving;
+    void endAra (Id device, bool pluginGoes);
     std::map<VersionedId, Node::Ptr> allDevices;
     std::map<VersionedId, std::string> allKeys;   // what each node was made from, to notice a swap
     std::map<Id, Node::Ptr> deviceNodes;          // the playing versions' devices, by device id
