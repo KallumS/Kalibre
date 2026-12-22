@@ -493,6 +493,7 @@ GfxSession::GfxSession (GfxProcessor& p) : processor (p)
         { "time_precise", r_time_precise }, { "GetOS", r_getos }, { "GetResourcePath", r_resource } };
     for (auto& [name, fn] : reaperFns) reg (L, this, name, fn);
     lua_setglobal (L, "reaper");
+    if (! theme::scriptsOwnLook()) { lua_pushboolean (L, 1); lua_setglobal (L, "KT_HOST"); }   // as ToolSession (0210)
 
     const auto path = kf::String ("<embedded>/tools/") + p.spec.id + "/" + p.spec.script;
     lua_pushcfunction (L, [] (lua_State* l) -> int

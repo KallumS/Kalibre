@@ -5,7 +5,7 @@
       "name": "Good Idea",
       "repo": "KallumS/Good-Idea",
       "ref": "main",
-      "commit": "54dbdbb84dc5e81eb23a6f1b4ce8f459996118a8",
+      "commit": "17cdce94c29062898e4459922d92ca00165a96f9",
       "kind": "lua-window",
       "decision": "0062, 0093",
       "files": {
@@ -19,26 +19,18 @@
           "Engines/good-idea/gi_theory.lua"
         ],
         "reascripts/gi_midi.lua": "Engines/tools/good-idea/gi_midi.lua",
-        "LICENSE": "Engines/tools/good-idea/LICENSE"
+        "LICENSE": "Engines/tools/good-idea/LICENSE",
+        "reascripts/gi_look.lua": "Engines/tools/good-idea/gi_look.lua"
       },
       "standins": {
         "reascripts/gi_place.lua": "Engines/tools/gi_place.lua"
-      },
-      "edits": {
-        "Engines/tools/good-idea/Good Idea.lua": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
-            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
       }
     },
     {
       "name": "Midi Evolver",
       "repo": "KallumS/Midi-Evolver",
       "ref": "main",
-      "commit": "3a2707528d8fb8cf99288f6bc4898703bb1eb9b5",
+      "commit": "6fab5ee937fed3a1f99099cbe11b24cb37d1310e",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -48,22 +40,13 @@
         "reascripts/Midi Evolver Helper.lua",
         "reascripts/me_midi.lua",
         "reascripts/me_place.lua"
-      ],
-      "edits": {
-        "Engines/jsfx/Midi Evolver.jsfx": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  active ? ( setx(C_INK); gfx_rect(x + 10 * ui_s, y + h - 5 * ui_s, w - 20 * ui_s, 2 * ui_s, 1); );\n",
-            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Transient Shuffler",
       "repo": "KallumS/Transient-Shuffler",
       "ref": "main",
-      "commit": "77e0d2c8a7d458ff42f1c259b6fb7ed44c3567e4",
+      "commit": "9a3829ab5ff0a4d1f32e08d4029cb3fbe7930a71",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -74,32 +57,18 @@
       "name": "Reese Basser",
       "repo": "KallumS/Reese-Basser",
       "ref": "main",
-      "commit": "b251c94bda7e477685e1cbc7f29b629e0f2a339a",
+      "commit": "20053365a445098d6cb457188d8b7fc66991e366",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
         "ReeseBasser.jsfx": "Engines/jsfx/Reese Basser.jsfx"
-      },
-      "edits": {
-        "Engines/jsfx/Reese Basser.jsfx": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "    on ? ( col(acr, acg, acb, 1); RF(x + j*sw + 1, y + h - 4, sw - 2, 3); );\n",
-            "now": "    // (Kalibre: no bar along a chosen segment's foot, 0205)\n"
-          },
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  on ? ( col(acr, acg, acb, 1); RF(x, 88, w, 4); ) : ( col(acr, acg, acb, 0.6); RF(x, 91, w, 1); );\n",
-            "now": "  on ? 0 : ( col(acr, acg, acb, 0.6); RF(x, 91, w, 1); );   // (Kalibre: no bar along the chosen tab's foot, 0205)\n"
-          }
-        ]
       }
     },
     {
       "name": "Reverberator",
       "repo": "KallumS/Reverberator",
       "ref": "main",
-      "commit": "e286efcb42ca2084f1050a1bc7c4bc90ad8a237c",
+      "commit": "d0444e6a0d06c7a80b113839e2f9cc7283ad5086",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -110,37 +79,18 @@
       "name": "Instrument Creator",
       "repo": "KallumS/Instrument-Creator",
       "ref": "main",
-      "commit": "0ca9a1690fe735bbf84606c849e2b07deefc60dd",
+      "commit": "5204f7c88cca7a53c3f29f724f689f128dab6a0c",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
         "Instrument-Creator.jsfx": "Engines/jsfx/Instrument Creator.jsfx"
-      },
-      "edits": {
-        "Engines/jsfx/Instrument Creator.jsfx": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "gfx_y = y + 0.5*(h - th) - (on ? gsc : 0); say(s);\n  on ? gfx_rect(x + 0.5*(w - tw), y + h - 5*gsc, tw, max(1, 2*gsc), 1);\n",
-            "now": "gfx_y = y + 0.5*(h - th); say(s);\n  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          },
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "    on ? ( col(T_MAIN); gfx_rect(floor(cx + 0.5*(cw - tw)), floor(cy + chh - 25*gsc + th) + gsc, tw, max(1, floor(1.5*gsc)), 1); );\n",
-            "now": "    // (Kalibre: its edge alone, no bar, 0205)\n"
-          },
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "      on ? gfx_rect(d + 0.5*(sw_ - tw), ceil(wy_ + th) + floor(0.5*gsc), tw, max(1, floor(1.5*gsc)), 1);\n",
-            "now": "      // (Kalibre: no bar under the chosen half's word, 0205)\n"
-          }
-        ]
       }
     },
     {
       "name": "Midular",
       "repo": "KallumS/Midular",
       "ref": "main",
-      "commit": "cd0c7caf10d70473c7a4fc2bf1f4cf4901d91927",
+      "commit": "9b1aebc52b9e90f755c818ae6b86c5b08486b7f7",
       "kind": "jsfx",
       "decision": "0093",
       "files": {
@@ -157,7 +107,7 @@
       "name": "MIDI Production Center",
       "repo": "KallumS/MIDI-Production-Center",
       "ref": "main",
-      "commit": "cf287abd375565615fdbcee5d5d9638b3f79d608",
+      "commit": "3bea81a478b5e45801424f6b4c1a0eb2e76a8732",
       "kind": "jsfx",
       "decision": "0093",
       "note": "Taken from its fix-pad-stride-case branch until that is merged; then set ref to main.",
@@ -170,22 +120,13 @@
         "Scripts/MIDI Production Center/MPC - Load selected MIDI item.lua": "Engines/scripts/midi-production-center/MPC - Load selected MIDI item.lua",
         "Scripts/MIDI Production Center/MPC - Loader (background).lua": "Engines/scripts/midi-production-center/MPC - Loader (background).lua",
         "LICENSE": "Engines/jsfx/midi-production-center/LICENSE"
-      },
-      "edits": {
-        "Engines/jsfx/midi-production-center/mpc_ui.jsfx-inc": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "    ui_tab == i ? u_col(0.24, 0.24, 0.27) : u_in(x, TY, 106, 24) ? u_col(0.20, 0.20, 0.22) : u_col(0.14, 0.14, 0.16);\n    u_rect(x, TY, 106, 24);\n    ui_tab == i ? ( u_col(0.85, 0.22, 0.20); u_rect(x, TY + 22, 106, 2); );\n",
-            "now": "    // (Kalibre: the chosen tab red as a chosen button is, no bar along its foot, 0205)\n    ui_tab == i ? u_col(0.85, 0.22, 0.20) : u_in(x, TY, 106, 24) ? u_col(0.20, 0.20, 0.22) : u_col(0.14, 0.14, 0.16);\n    u_rect(x, TY, 106, 24);\n"
-          }
-        ]
       }
     },
     {
       "name": "AutoCC",
       "repo": "KallumS/AutoCC",
       "ref": "main",
-      "commit": "5108ff73cb54202721f0c97246d3685674dad6d6",
+      "commit": "f587cae8447201c0fe07d277a8bf88782524f608",
       "kind": "jsfx",
       "decision": "0147",
       "files": {
@@ -202,22 +143,13 @@
       ],
       "ports": {
         "AutoCC.jsfx": "Source/Core/AutoCc.cpp"
-      },
-      "edits": {
-        "Engines/jsfx/AutoCC.jsfx": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  active ? ( setx(C_INK); gfx_rect(x + 10 * ui_s, y + h - 5 * ui_s, w - 20 * ui_s, 2 * ui_s, 1); );\n",
-            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
       }
     },
     {
       "name": "Legato Creator",
       "repo": "KallumS/Legato-Creator",
       "ref": "ccr-e1aa53e4-3cytjx",
-      "commit": "d0a6dd81f8904d65ef58228a961e5a66eac27e79",
+      "commit": "f8860c7c5f698f581af7936abf4ffff915e01adb",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -239,7 +171,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "96ad96a4f511262d4787e35e030d8a9590b37482",
+      "commit": "41cd326b196425d599600c38c8a098e4ff52b8fe",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -261,22 +193,13 @@
         "tools/bite.sh",
         "tools/backup.py",
         "tools/test.sh"
-      ],
-      "edits": {
-        "Engines/jsfx/audio-drawer/ad_ui.jsfx-inc": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
-            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Filter Drawer",
       "repo": "KallumS/Filter-Drawer",
       "ref": "main",
-      "commit": "972d0347dd013ab169e285a27c7d87beb1d38788",
+      "commit": "5f8f0f7d1d68ca8e34e47b00234e824aadf38989",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -298,22 +221,13 @@
         "tools/bite.sh",
         "tools/shot.py",
         "tools/test.sh"
-      ],
-      "edits": {
-        "Engines/jsfx/filter-drawer/fd_ui.jsfx-inc": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
-            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "EQ Drawer",
       "repo": "KallumS/EQ-Drawer",
       "ref": "main",
-      "commit": "5d9f5007c2990480c1442b9668a073f02314922f",
+      "commit": "6c58e421d8330779ce58b9be089a04a2acbacd1c",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -338,22 +252,13 @@
         "tools/case_check.py",
         "tools/shot.py",
         "tools/test.sh"
-      ],
-      "edits": {
-        "Engines/jsfx/eq-drawer/ed_ui.jsfx-inc": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
-            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Waveshape Drawer",
       "repo": "KallumS/Waveshape-Drawer",
       "ref": "main",
-      "commit": "7a188ac6d1824bf7fc8abe3378de83a0cf746fce",
+      "commit": "13b65e54d4ed0c42992596c9472ddfbd2b197c40",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -376,22 +281,13 @@
         "tools/case_check.py",
         "tools/shot.py",
         "tools/test.sh"
-      ],
-      "edits": {
-        "Engines/jsfx/waveshape-drawer/ws_ui.jsfx-inc": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
-            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
       "ref": "main",
-      "commit": "55f75ebbe40abe2957517144e4df81d922cc4f80",
+      "commit": "39467e9be7dceab59b2d25cbfb2848cbb2a94459",
       "kind": "jsfx",
       "decision": "0156",
       "files": {
@@ -416,22 +312,13 @@
         "tools/backup.py",
         "tools/test.sh",
         "tools/case_check.py"
-      ],
-      "edits": {
-        "Engines/jsfx/audio-gen/ag_ui.jsfx-inc": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
-            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",
-      "commit": "02e87c10b0c104fc96ae2bb42a2c5e259f4e7f5e",
+      "commit": "4df9ff9da57b12b3a8d6accbe199f8de7ad8b870",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -439,7 +326,8 @@
         "reascripts/sb_engine.lua": "Engines/tools/starting-blocks/sb_engine.lua",
         "reascripts/sb_midi.lua": "Engines/tools/starting-blocks/sb_midi.lua",
         "plugin/lua/imgui.lua": "Engines/tools/imgui.lua",
-        "LICENSE": "Engines/tools/starting-blocks/LICENSE"
+        "LICENSE": "Engines/tools/starting-blocks/LICENSE",
+        "reascripts/sb_look.lua": "Engines/tools/starting-blocks/sb_look.lua"
       },
       "standins": {
         "plugin/lua/sb_place.lua": "Engines/tools/sb_place.lua"
@@ -451,22 +339,13 @@
       ],
       "ignore": [
         "reascripts/sb_place.lua"
-      ],
-      "edits": {
-        "Engines/tools/starting-blocks/Starting Blocks.lua": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
-            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Starting Blocks Notation",
       "repo": "KallumS/Starting-Blocks-Notation",
       "ref": "plugin",
-      "commit": "2b7de1495427adea47f38e3effa5f4ed9e9d6577",
+      "commit": "351172865003f66d5872cb4f715a5255b3b4164b",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -477,7 +356,8 @@
         "reascripts/sb_glyphs-OFL.txt": "Engines/tools/starting-blocks-notation/sb_glyphs-OFL.txt",
         "reascripts/sb_midi.lua": "Engines/tools/starting-blocks-notation/sb_midi.lua",
         "reascripts/sb_notate.lua": "Engines/tools/starting-blocks-notation/sb_notate.lua",
-        "LICENSE": "Engines/tools/starting-blocks-notation/LICENSE"
+        "LICENSE": "Engines/tools/starting-blocks-notation/LICENSE",
+        "reascripts/sb_look.lua": "Engines/tools/starting-blocks-notation/sb_look.lua"
       },
       "standins": {
         "plugin/lua/sb_place.lua": "Engines/tools/sb_place.lua"
@@ -489,22 +369,13 @@
       ],
       "ignore": [
         "reascripts/sb_place.lua"
-      ],
-      "edits": {
-        "Engines/tools/starting-blocks-notation/Starting Blocks Notation.lua": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
-            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Midi Catalogue",
       "repo": "KallumS/Midi-Catalogue",
       "ref": "main",
-      "commit": "4eb91a83e5229a81b95ccfc35feb87772f98d7e7",
+      "commit": "950ec3f070e75e523ff78a062dd5d5357ff9df4c",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -513,48 +384,32 @@
         "reascripts/mc_midi.lua": "Engines/tools/midi-catalogue/mc_midi.lua",
         "reascripts/mc_orchestra.lua": "Engines/tools/midi-catalogue/mc_orchestra.lua",
         "reascripts/mc_theory.lua": "Engines/tools/midi-catalogue/mc_theory.lua",
-        "LICENSE": "Engines/tools/midi-catalogue/LICENSE"
+        "LICENSE": "Engines/tools/midi-catalogue/LICENSE",
+        "reascripts/mc_look.lua": "Engines/tools/midi-catalogue/mc_look.lua"
       },
       "standins": {
         "reascripts/mc_place.lua": "Engines/tools/mc_place.lua"
-      },
-      "edits": {
-        "Engines/tools/midi-catalogue/Midi Catalogue.lua": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
-            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
-          }
-        ]
       }
     },
     {
       "name": "Orchestration Helper",
       "repo": "KallumS/Orchestration-Helper",
       "ref": "main",
-      "commit": "5b851a6bdcf1e94acd5edc2057c9273a8eca2bba",
+      "commit": "b5a89c0ae726e4f95401b9ac0c09ca53cce8b46b",
       "kind": "lua-gfx",
       "decision": "0068",
       "files": {
         "Orchestration Helper.lua": "Engines/tools/orchestration-helper/Orchestration Helper.lua",
         "orchestration_data.lua": "Engines/tools/orchestration-helper/orchestration_data.lua",
         "orchestration_composers.lua": "Engines/tools/orchestration-helper/orchestration_composers.lua",
-        "LICENSE": "Engines/tools/orchestration-helper/LICENSE"
+        "LICENSE": "Engines/tools/orchestration-helper/LICENSE",
+        "orchestration_look.lua": "Engines/tools/orchestration-helper/orchestration_look.lua"
       },
       "hosts": [
         "macos/host.c",
         "macos/mac.m",
         "macos/backend.h"
-      ],
-      "edits": {
-        "Engines/tools/orchestration-helper/Orchestration Helper.lua": [
-          {
-            "why": "No line under a chosen button (0205)",
-            "was": "  setcol(C.ink)\n  gfx.rect(x + S(8), y + h - S(5), w - S(16), math.max(2, S(2)), 1)\n",
-            "now": "  -- (Kalibre: no bar under a chosen control's label, 0205)\n"
-          }
-        ]
-      }
+      ]
     },
     {
       "name": "Instant Virtual Instrument",
@@ -628,7 +483,7 @@
       "name": "DAW Battle Pass",
       "repo": "KallumS/DAW-Battle-Pass",
       "ref": "main",
-      "commit": "c0035b5f36cea3d6115d9be3316b2f95d1bba657",
+      "commit": "758f9b16a2fe32e41d546006e71cf059f7ceba24",
       "kind": "lua-window",
       "decision": "0111, 0112",
       "files": {

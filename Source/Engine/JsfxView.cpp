@@ -163,6 +163,9 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
             // Two @gfx can't run at once on different threads (ysfx's issue 44).
             static std::mutex oneAtATime;
             const std::lock_guard<std::mutex> g (oneAtATime);
+            // The family's scripts have Kalibre's themes and fades of their own, for REAPER (0210):
+            // here both are done from outside, so they're told not to.
+            if (auto* host = ysfx_find_var (effect, "kt_host")) *host = theme::scriptsOwnLook() ? 0 : 1;
             mustRepaint = ysfx_gfx_run (effect) || f.dirty;
         }
         if (mustRepaint)

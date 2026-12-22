@@ -1,5 +1,9 @@
 # What would go into each device's own repository
 
+**Since:** the musician chose "Themes and line removal", with the fades too. Done as
+[0210](../decisions/0210-the-scripts-own-themes-and-fades.md); what's below is the list
+they chose from. Pushed on 22 December.
+
 22 December 2026. The musician asked for the latest device changes ("the new
 framework, animations and the theme changer") to go to the devices' own
 repositories, and to be shown what goes into each before any push. **Nothing

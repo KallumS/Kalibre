@@ -11,6 +11,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **The devices have Kalibre's themes in REAPER too** (0210): each of the family's
+  scripts has the eleven themes in its View or Options menu, fades what a
+  click changes, and has no line under a chosen button. In Kalibre nothing looks different: it
+  still does the colours and the fades itself, and the scripts leave them to it.
 - **The mixer's version buttons (1 to 4) back on Windows and Linux.** Build
   943 didn't draw them there: those compilers work a line's parts out in
   another order than the Mac's. `tools/argument_order.py` finds any other

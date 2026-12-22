@@ -1,6 +1,6 @@
 desc:EQ Drawer
 //author: kallums
-//version: 1.0.2
+//version: 1.1
 //tags: equalizer eq drawing parametric linear-phase spectrum
 //about:
 //  # EQ Drawer
@@ -64,6 +64,8 @@ slider55:0<0,9,1{Off,Bell,Low Shelf,High Shelf,Low Cut 12,Low Cut 24,Low Cut 48,
 slider56:1000<20,20000,0.1:log=1000>Band 12 Frequency (Hz)
 slider57:0<-36,24,0.01>Band 12 Gain (dB)
 slider58:0.707<0.1,18,0.001:log=1>Band 12 Width (Q)
+slider59:0<0,10,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Porcelain,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold}>-Theme
+slider60:0<0,1,1{On,Off}>-Fades
 
 in_pin:left input
 in_pin:right input

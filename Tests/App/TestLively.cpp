@@ -20,6 +20,8 @@
 #include "TheLook.h"
 #include "Theme.h"
 
+#include "ysfx.h"
+
 #include <cstdlib>
 
 using namespace kal;
@@ -875,6 +877,119 @@ TEST ("devices (0205): every script device draws over its whole window, on an or
             Rig::keep (p, "fills-" + (id + (scale > 1.0f ? "-sharp" : "-plain")));
             CHECK ((double) right / w > (id == "legato-creator-midi" ? 0.5 : 0.8));   // that one's two lines of words, no more
             CHECK ((double) bottom / h > 0.7);
+        }
+}
+
+// The scripts have Kalibre's themes and fades of their own now, for REAPER. Kalibre does both itself, from outside.
+TEST ("devices (0210): a script's own theme and fades are left to Kalibre: no parameter for them, nothing turned twice, whatever it was left on")
+{
+    testing::TheLook look;
+    theme::usePalette (0);
+    int withThem = 0, own = 0;
+    for (auto& s : jsfxDevices())
+    {
+        DeviceRig r (makeJsfx (jsfxRef (s)));
+        CHECK ((r.device != nullptr && r.window != nullptr));
+        if (r.window == nullptr) return;
+        for (auto* p : r.device->getParameters())
+        {
+            const auto name = p->getName (100);
+            if (name == "Theme" || name == "Fades") { std::printf ("  %s has a parameter called %s\n", s.id, name.toRawUTF8()); CHECK (false); }
+        }
+        auto* fx = jsfxEffect (*r.device);
+        for (std::uint32_t i = 0; i < 256; ++i)
+            if (ysfx_slider_exists (fx, i) && String::fromUTF8 (ysfx_slider_get_name (fx, i)).trimCharactersAtStart ("-") == "Theme") { ysfx_slider_set_value (fx, i, 4, true); ++withThem; }
+        r.wait (300);
+        CHECK_EQ (jsfxVariable (*r.device, "kt_host"), 1.0);
+        CHECK_EQ (jsfxVariable (*r.device, "kt_n"), 0.0);
+        ++own;
+    }
+    CHECK ((own >= 14 && withThem >= 14));
+    for (auto [id, section] : { std::pair { "good-idea", "GoodIdea" }, { "starting-blocks", "StartingBlocks" }, { "starting-blocks-notation", "StartingBlocksNotation" },
+                                { "midi-catalogue", "MidiCatalogue" }, { "orchestration-helper", "OrchestrationHelper" } })
+        for (auto& t : luaTools())
+        {
+            if (String (t.id) != id) continue;
+            testing::Made left = makeLuaTool (luaToolRef (t)), made = makeLuaTool (luaToolRef (t));
+            luaToolRun (*left, "reaper.SetExtState ('" + String (section) + "', 'look', 'theme=4;fades=1', true)");
+            const auto kept = left->getStateInformation();
+            made->setStateInformation (kept.data(), (int) kept.size());
+            CHECK_EQ (luaToolRun (*made, "return reaper.GetExtState ('" + String (section) + "', 'look')"), String ("theme=4;fades=1"));
+            DeviceRig r (std::move (made));
+            r.wait (600);
+            const auto p = r.picture();
+            int ground = 0;
+            const auto want = theme::deviceColour (kf::draw::Colour (0xff23272E));
+            for (int y = 0; y < p.getHeight(); y += 2) for (int x = 0; x < p.getWidth(); x += 2) ground += p.pixel (x, y) == want.getARGB();
+            const double part = ground * 4.0 / (p.getWidth() * p.getHeight());
+            std::printf ("    %s: %.0f%% its ground\n", id, part * 100);
+            CHECK (part > 0.15);   // Porcelain's would leave none
+        }
+}
+
+// What someone sees in REAPER is what they see in Kalibre: the script's own Porcelain and Ember Gold beside Kalibre's.
+TEST ("devices (0210): in REAPER, a script's own themes show it as Kalibre's do")
+{
+    testing::TheLook look;
+    const std::map<String, String> sections { { "good-idea", "GoodIdea" }, { "starting-blocks", "StartingBlocks" }, { "starting-blocks-notation", "StartingBlocksNotation" },
+                                              { "midi-catalogue", "MidiCatalogue" }, { "orchestration-helper", "OrchestrationHelper" } };
+    std::vector<std::pair<String, std::function<testing::Made()>>> all;
+    for (auto& s : jsfxDevices()) all.push_back ({ s.id, [&s] { return testing::Made (makeJsfx (jsfxRef (s))); } });
+    for (auto& t : luaTools()) if (sections.count (t.id)) all.push_back ({ t.id, [&t] { return testing::Made (makeLuaTool (luaToolRef (t))); } });
+    CHECK (all.size() >= 19);
+    for (auto& [id, make] : all)
+        for (const int theme : { 4, 7 })
+        {
+            kf::draw::Image kalibres, own;
+            {
+                theme::usePalette (theme);
+                DeviceRig r (make(), 2.0f);
+                r.wait (300);
+                kalibres = r.picture();
+            }
+            {
+                theme::setScriptsOwnLook (true);   // the slider panel over it is Kalibre's, in the theme either way
+                auto made = make();
+                if (auto* fx = jsfxEffect (*made))
+                {
+                    for (std::uint32_t i = 0; i < 256; ++i)
+                        if (ysfx_slider_exists (fx, i) && String::fromUTF8 (ysfx_slider_get_name (fx, i)).trimCharactersAtStart ("-") == "Theme") ysfx_slider_set_value (fx, i, theme, true);
+                }
+                else
+                {
+                    luaToolRun (*made, "reaper.SetExtState ('" + sections.at (id) + "', 'look', 'theme=" + String (theme) + ";fades=1', true)");
+                    const auto kept = made->getStateInformation();
+                    made->setStateInformation (kept.data(), (int) kept.size());
+                }
+                DeviceRig r (std::move (made), 2.0f);
+                // Legato Creator MIDI has no menu: it's in the theme of the Legato Creator on its track, which says so here.
+                if (id == "legato-creator-midi")
+                {
+                    auto* said = jsfxGmem ("LegatoCreator", (unsigned int) jsfxVariable (*r.device, "base") + 4);
+                    CHECK (said != nullptr);
+                    if (said != nullptr) *said = theme;
+                }
+                r.wait (300);
+                own = r.picture();
+                theme::setScriptsOwnLook (false);
+            }
+            CHECK ((kalibres.getWidth() == own.getWidth() && kalibres.getHeight() == own.getHeight()));
+            if (kalibres.getWidth() != own.getWidth() || kalibres.getHeight() != own.getHeight()) return;
+            const String name = id + "-" + theme::palettes()[(size_t) theme].name;
+            Rig::keep (kalibres, "look-kalibre-" + name);
+            Rig::keep (own, "look-own-" + name);
+            int apart = 0;
+            for (int y = 0; y < own.getHeight(); ++y)
+                for (int x = 0; x < own.getWidth(); ++x)
+                {
+                    const kf::draw::Colour a (own.pixel (x, y)), b (kalibres.pixel (x, y));
+                    apart += std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) > 24;
+                }
+            const double part = 100.0 * apart / (own.getWidth() * own.getHeight());
+            std::printf ("    %s: %.2f%% apart\n", name.toRawUTF8(), part);
+            // A see-through fill is turned before it's laid on by the script, after by Kalibre: a shade apart
+            // over AutoCC's curve and Midular's notes, and Midular has a button for its themes.
+            CHECK (part < (id == "autocc" ? 20.0 : id == "midular" ? 12.0 : 4.0));
         }
 }
 

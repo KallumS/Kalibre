@@ -95,6 +95,8 @@ slider47:0<0,3,1{Nearest,Up,Down,Remove}>-Correct Mode
 // --- housekeeping -------------------------------------------------------------
 // Lets the loader script address this instance. Generated once, then saved.
 slider48:0<0,1000000,1>-Instance ID
+slider49:0<0,10,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Porcelain,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold}>-Theme
+slider50:0<0,1,1{On,Off}>-Fades
 
 @init
 
@@ -122,6 +124,8 @@ mpc_consts();
 mpc_serialize();
 
 @gfx 1000 660
+kt_begin();
 
 gfx_getchar();
 mpc_ui_frame();
+kt_end();

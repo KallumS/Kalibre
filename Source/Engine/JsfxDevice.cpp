@@ -210,11 +210,14 @@ public:
             ysfx_set_sample_rate (fx, 48000);
             ysfx_set_block_size (fx, 512);
             ysfx_init (fx);
+            // The scripts' own theme and fades, for REAPER, are no parameters here (0210): the theme is Kalibre's.
+            const auto looksOnly = [] (const char* name) { const auto n = kf::String::fromUTF8 (name).trimCharactersAtStart ("-").trim(); return n == "Theme" || n == "Fades"; };
             // Not run through @serialize until a song gives it a state, as in REAPER: a
             // new one starts as @init leaves it (MIDI Production Center's demo on its pads, 0093).
             for (int i = 0; i < ysfx_max_sliders; ++i)
             {
                 if (! ysfx_slider_exists (fx, (uint32_t) i)) continue;
+                if (looksOnly (ysfx_slider_get_name (fx, (uint32_t) i))) continue;
                 auto param = std::make_unique<SliderParameter> (*this, fx, i);
                 params[(size_t) i] = param.get();
                 addParameter (std::move (param));

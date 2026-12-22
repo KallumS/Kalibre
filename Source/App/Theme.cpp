@@ -3,6 +3,7 @@
 #include "Theme.h"
 #include "Pen.h"
 
+#include <atomic>
 #include <optional>
 #include <unordered_map>
 #include "OwnTypes.h"
@@ -274,8 +275,13 @@ DeviceColours& deviceColourCache()
 }
 } // namespace
 
+namespace { std::atomic<bool> theirOwn { false }; }
+bool scriptsOwnLook() { return theirOwn.load(); }
+void setScriptsOwnLook (bool on) { theirOwn = on; }
+
 uint32_t deviceColourOpaque (uint32_t argb)
 {
+    if (scriptsOwnLook()) return argb;
     auto& cache = deviceColourCache();
     cache.fresh();
     return cache.get (argb);
@@ -283,7 +289,7 @@ uint32_t deviceColourOpaque (uint32_t argb)
 
 Colour deviceColour (Colour c)
 {
-    if (c.getAlpha() == 0) return c;
+    if (c.getAlpha() == 0 || scriptsOwnLook()) return c;
     // Kept without their alpha, which stays as it was.
     auto& cache = deviceColourCache();
     cache.fresh();
@@ -292,7 +298,7 @@ Colour deviceColour (Colour c)
 
 Colour deviceColourKeepingGolds (Colour c)
 {
-    if (c.getAlpha() == 0) return c;
+    if (c.getAlpha() == 0 || scriptsOwnLook()) return c;
     thread_local DeviceColours cache { true };
     cache.fresh();
     return Colour (cache.get (c.getARGB() | 0xff000000u)).withAlpha (c.getAlpha());
@@ -300,7 +306,7 @@ Colour deviceColourKeepingGolds (Colour c)
 
 void deviceColours (kf::draw::Image& image)
 {
-    if (! image.isValid()) return;
+    if (! image.isValid() || scriptsOwnLook()) return;
     auto& cache = deviceColourCache();
     cache.fresh();
     std::uint32_t lastIn = 0, lastOut = 0;

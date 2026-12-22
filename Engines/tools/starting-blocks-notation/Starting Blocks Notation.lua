@@ -15,13 +15,14 @@
  *                 Needs ReaImGui, from the ReaTeam Extensions repository.
  * Author:         Kallum Shah
  * Links:          https://github.com/KallumS/Starting-Blocks-Notation
- * Version:        1.2
+ * Version:        1.3
  * Provides:
  *   sb_engine.lua
  *   sb_midi.lua
  *   sb_place.lua
  *   sb_notate.lua
  *   sb_draw.lua
+ *   sb_look.lua
  *   sb_glyphs.lua
  *   sb_glyphs-OFL.txt
 --]]
@@ -44,6 +45,8 @@ end
 local ImGui = dofile(imgui_path)("0.9")
 
 local HERE = ({ reaper.get_action_context() })[2]:match("^(.*[/\\])")
+local Look = dofile(HERE .. "sb_look.lua")
+ImGui = Look.dress(ImGui)   -- every colour in the chosen theme
 local E      = dofile(HERE .. "sb_engine.lua")
 local Midi   = dofile(HERE .. "sb_midi.lua")
 local Place  = dofile(HERE .. "sb_place.lua")
@@ -279,6 +282,9 @@ local SAVED = { "root", "scale", "degree", "cat", "family", "dia", "chord",
                 "octaves", "repeats", "bars", "gate", "chop",
                 "interval", "melDir", "shape", "baseOct" }
 
+-- The theme and the fades, kept apart from the music's own settings.
+local function saveLook() reaper.SetExtState(SECTION, "look", Look.text(), true) end
+
 local function saveState()
   local out = {}
   for _, k in ipairs(SAVED) do out[#out + 1] = k .. "=" .. tostring(st[k]) end
@@ -288,6 +294,7 @@ local function saveState()
 end
 
 local function loadState()
+  Look.read(reaper.GetExtState(SECTION, "look"))
   local blob = reaper.GetExtState(SECTION, "state")
   if not blob or blob == "" then return end
   local got = {}
@@ -350,17 +357,11 @@ end
 -- Either way the text on it goes to INK: both are far lighter than the chrome,
 -- so the window's own light text would vanish on them.
 local function pick(label, selected, width)
-  local pushed = 1
-  if selected then
-    ImGui.PushStyleColor(ctx, ImGui.Col_Button, SELECTED)
-    ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, shade(SELECTED, 0.18))
-    ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, shade(SELECTED, -0.18))
-    pushed = 4
-  end
+  if selected then Look.button(ImGui, ctx, label, SELECTED, shade(SELECTED, 0.18), shade(SELECTED, -0.18))
+  else Look.button(ImGui, ctx, label) end
   ImGui.PushStyleColor(ctx, ImGui.Col_Text, INK)
   local hit = ImGui.Button(ctx, label, fit(label, width), 0)
-  ImGui.PopStyleColor(ctx, pushed)
-  -- (Kalibre: no bar under a chosen button's label, 0205)
+  ImGui.PopStyleColor(ctx, 4)
   return hit
 end
 
@@ -950,6 +951,7 @@ local function menuBar()
     if ImGui.MenuItem(ctx, "Smaller Text", SHORTCUT_KEY .. "+-", false, ui.textSize > 1) then
       setTextSize(ui.textSize - 1)
     end
+    if Look.menu(ImGui, ctx) then saveLook() end
     ImGui.EndMenu(ctx)
   end
   ImGui.EndMenuBar(ctx)

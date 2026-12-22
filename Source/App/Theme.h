@@ -139,6 +139,10 @@ Colour deviceColour (Colour);
 // The same for a script whose other yellows and oranges mean something (DAW Battle Pass's coins and
 // rarities): only Kalibre's yellow itself, and its shades, is the theme's accent.
 Colour deviceColourKeepingGolds (Colour);
+// The scripts have these themes, and Kalibre's fades, of their own, for REAPER (0210). In Kalibre
+// they leave both to it, unless a test says to look at theirs: then nothing here turns a colour.
+bool scriptsOwnLook();
+void setScriptsOwnLook (bool);
 // One opaque colour (0xffRRGGBB) as deviceColours turns it (its cache, this thread's).
 uint32_t deviceColourOpaque (uint32_t argb);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
