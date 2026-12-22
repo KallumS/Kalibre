@@ -118,11 +118,39 @@ void Press::bring (Made& v, const Press& now, const Press* before)
         v.setButtonText (now.text);
         v.setTip (now.tip.isEmpty() ? now.text : now.tip);
     }
-    if (v.getClickingTogglesState() != now.switches) v.setClickingTogglesState (now.switches);
+    if (before == nullptr ? now.title.isNotEmpty() : before->title != now.title) v.setTitle (now.title);
+    if (const bool toggles = now.switches || now.group != 0; v.getClickingTogglesState() != toggles) v.setClickingTogglesState (toggles);
+    v.setRadioGroupId (now.group);
     v.setToggleState (now.on, false);
     v.setEnabled (now.enabled);
 }
 int Press::width (Made& v, const Press& now, int) { return v.idealWidth (now.size); }
 Part button (Press p) { return Part::of (std::move (p)); }
+
+//==============================================================================
+std::unique_ptr<Knob::Made> Knob::make() { return std::make_unique<Made> (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::NoTextBox); }
+void Knob::join (Made& v, Link<Knob> link)
+{
+    v.onDragStart = [link] { link.tell (&Knob::onStart); };
+    v.onValueChange = [&v, link] { link.tell (&Knob::onMove, v.getValue(), v.isMouseButtonDown()); };
+    v.onDragEnd = [link] { link.tell (&Knob::onEnd); };
+}
+void Knob::bring (Made& v, const Knob& now, const Knob* before)
+{
+    if (v.getSliderStyle() != now.style) v.setSliderStyle (now.style);
+    if (before == nullptr || before->boxWide != now.boxWide || before->boxHigh != now.boxHigh)
+        v.setTextBoxStyle (now.boxHigh > 0 ? theme::Slider::TextBoxBelow : theme::Slider::NoTextBox, false, now.boxWide, now.boxHigh);
+    if (before == nullptr || before->least != now.least || before->most != now.most || before->step != now.step || before->middle != now.middle)
+    {
+        v.setRange (now.least, now.most, now.step);
+        if (now.middle) v.setSkewFactorFromMidPoint (*now.middle);
+    }
+    if (before == nullptr || before->home != now.home || before->goesHome != now.goesHome) v.setDoubleClickReturnValue (now.goesHome, now.home);
+    if (before == nullptr || before->unit != now.unit) v.setTextValueSuffix (now.unit);
+    if (before == nullptr || before->title != now.title) v.setTitle (now.title);
+    if (before == nullptr || before->tip != now.tip) v.setTooltip (now.tip.isEmpty() ? kf::String() : theme::wrapTip (now.tip));
+    v.setValue (now.value, kf::ui::Slider::Notify::none);
+}
+Part knob (Knob k) { return Part::of (std::move (k)); }
 
 } // namespace kal::parts

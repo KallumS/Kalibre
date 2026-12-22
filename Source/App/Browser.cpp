@@ -1,3 +1,4 @@
+#include "Parts.h"
 #include "Threads.h"
 #include "Maths.h"
 #include "Browser.h"
@@ -737,81 +738,33 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     {
         b->setRadioGroupId (3);
         b->setClickingTogglesState (true);
-        jucePart.add (*b);
+        b->setVisible (true);
+        add (*b);
     }
     pluginsTab.onClick = [this] { showTab (Tab::Plugins); };
     filesTab.onClick = [this] { showTab (Tab::Files); };
     audioTab.onClick = [this] { showTab (Tab::Audio); };
-    jucePart.add (cores, false);
-    cores.onClick = [this]
-    {
-        c.engine.setParallel (cores.getToggleState());
-        c.say (cores.getToggleState() ? "The tracks play on " + kf::String (c.engine.audioThreads()) + " cores at once."
-                                      : kf::String ("Everything plays on one core, one track after another."));
-    };
     presetsTab.onClick = [this] { showTab (Tab::Presets); };
     patchesTab.onClick = [this] { showTab (Tab::Patches); };
-    jucePart.add (search);
-    search.setTextToShowWhenEmpty ("Search");
-    search.setTitle ("Search");
-    search.onTextChange = [this]
-    {
-        pictures::letGo();   // the rows shown change (0144)
-        plugins->filter (search.getText());
-        pluginBox.updateContent();
-        sounds->setFilter (search.getText());
-        presets->refresh (search.getText());
-        presetBox.updateContent();
-        patches->filter (search.getText());
-        patchBox.updateContent();
-        repaint();
-    };
-    jucePart.add (scan);
-    scan.onClick = [this] { c.scanPlugins(); };
-    jucePart.add (picturesButton);
-    picturesButton.setToggleState (true, false);
-    picturesButton.onClick = [this] { showPictures (picturesButton.getToggleState()); };
-
     // How the two lists are ordered, and their favourites (0185).
     lists = browse::load (listsFile().loadFileAsString().toStdString());
-    for (auto* b : { &byType, &byDeveloper })
-    {
-        b->setRadioGroupId (42);
-        b->setClickingTogglesState (true);
-    }
-    for (auto* b : { &byType, &byDeveloper, &favouritesOnly, &orderButton }) jucePart.add (*b, false);
-    byType.onClick = [this] { shownOrder().grouping = browse::Grouping::ByType; orderChanged(); };
-    byDeveloper.onClick = [this] { shownOrder().grouping = browse::Grouping::ByDeveloper; orderChanged(); };
-    favouritesOnly.onClick = [this] { shownOrder().favouritesOnly = favouritesOnly.getToggleState(); orderChanged(); };
-    orderButton.onClick = [this] { uikf::show (orderMenu(), &orderButton); };
-
     plugins = std::make_unique<PluginList> (c, lists.plugins, pluginBox);
     plugins->onToggled = [this] { refreshPlugins(); };
     plugins->onChanged = [this] { listsFile().replaceWithText (kf::String::fromUTF8 (browse::save (lists).c_str())); };
     plugins->filter ({});
     pluginBox.setModel (plugins.get());
-    pluginBox.setRowHeight (theme::px (34));
     pluginBox.setTitle ("Plug-ins");
-    jucePart.add (pluginBox);
     sounds = std::make_unique<LibraryView> (c);
-    sounds->setVisible (false);
-    add (*sounds);
     presets = std::make_unique<PresetList> (c);
     presets->box = &presetBox;
     presetBox.setModel (presets.get());
-    presetBox.setRowHeight (theme::px (34));
     presetBox.setTitle ("Presets");
-    jucePart.add (presetBox, false);
     patches = std::make_unique<PatchList> (c, lists.patches, patchBox);
-    patches->onToggled = [this] { patches->filter (search.getText()); patchBox.rowsChanged(); patchBox.repaint(); };
+    patches->onToggled = [this] { patches->filter (sought); patchBox.rowsChanged(); patchBox.repaint(); };
     patches->onChanged = plugins->onChanged;
     patches->readAgain = [this] { readPatches(); };
     patchBox.setModel (patches.get());
-    patchBox.setRowHeight (theme::px (34));
     patchBox.setTitle ("Patches");
-    jucePart.add (patchBox, false);
-    jucePart.add (readAgain, false);
-    readAgain.onClick = [this] { readPatches(); };
     c.addChangeListener (this);
 
     c.engine.plugins().known().addChangeListener (this);
@@ -833,12 +786,26 @@ Browser::~Browser()
     pictures::changes().removeChangeListener (this);
 }
 
+void Browser::look (const kf::String& words)
+{
+    sought = words;
+    pictures::letGo();   // the rows shown change (0144)
+    plugins->filter (sought);
+    pluginBox.updateContent();
+    sounds->setFilter (sought);
+    presets->refresh (sought);
+    presetBox.updateContent();
+    patches->filter (sought);
+    patchBox.updateContent();
+    repaint();
+}
+
 void Browser::refreshPlugins()
 {
     // What's shown changes: the pictures held for rows no longer there go (0144);
     // those still shown are read again as they're drawn.
     pictures::letGo();
-    plugins->filter (search.getText());
+    plugins->filter (sought);
     pluginBox.rowsChanged();
     pluginBox.repaint();
 }
@@ -854,7 +821,7 @@ bool Browser::showKeptPatches()
     patches->maps = std::make_shared<patchmaps::Index> (std::move (kept->maps));
     patches->read = true;
     patches->said = kf::join (kept->said, " ");
-    patches->filter (search.getText());
+    patches->filter (sought);
     patchBox.updateContent();
     patchBox.repaint();
     return true;
@@ -864,7 +831,7 @@ void Browser::readPatches()
 {
     if (patches->reading) return;
     patches->reading = true;
-    readAgain.setEnabled (false);
+    update();
     patchBox.updateContent();
     patchBox.repaint();
     // The databases and the drives are read off the message thread: seconds, the first time.
@@ -886,8 +853,8 @@ void Browser::readPatches()
             patches->reading = false;
             patches->read = true;
             patches->said = kf::join (found->said, " ");
-            readAgain.setEnabled (true);
-            patches->filter (search.getText());
+            update();
+            patches->filter (sought);
             patchBox.updateContent();
             patchBox.repaint();
             c.say ("Patches: " + patches->said + (patches->links.maps.empty() ? kf::String()
@@ -908,23 +875,11 @@ kf::File Browser::listsFile() const
 void Browser::orderChanged()
 {
     listsFile().replaceWithText (kf::String::fromUTF8 (browse::save (lists).c_str()));
-    showOrder();
+    update();
     refreshPlugins();
-    patches->filter (search.getText());
+    patches->filter (sought);
     patchBox.updateContent();
     patchBox.repaint();
-}
-
-void Browser::showOrder()
-{
-    const auto& o = shownOrder();
-    byType.setButtonText (tab == Tab::Patches ? "By Player" : "By Type");
-    byType.setToggleState (o.grouping == browse::Grouping::ByType, false);
-    byDeveloper.setToggleState (o.grouping == browse::Grouping::ByDeveloper, false);
-    favouritesOnly.setToggleState (o.favouritesOnly, false);
-    // Short, to fit its quarter of the row; the menu says them in full.
-    const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
-    orderButton.setButtonText (name + kf::String::fromUTF8 (" \xe2\x96\xbe"));
 }
 
 kf::ui::Menu Browser::orderMenu()
@@ -958,7 +913,7 @@ bool Browser::picturesShown() const { return plugins->showPictures; }
 void Browser::showPictures (bool on)
 {
     plugins->showPictures = on;
-    picturesButton.setToggleState (on, false);
+    update();
     refreshPlugins();
 }
 
@@ -968,7 +923,7 @@ void Browser::changeListenerCallback (kf::ChangeBroadcaster* from)
     {
         if (tab == Tab::Presets)
         {
-            presets->refresh (search.getText());
+            presets->refresh (sought);
             // One saved or deleted comes and goes; another track's are there at once.
             if (std::exchange (presets->shownTrack, c.focusTrack) == c.focusTrack) presetBox.rowsChanged(); else presetBox.updateContent();
             presetBox.repaint();
@@ -1022,27 +977,13 @@ void Browser::showTab (Tab t)
     audioTab.setToggleState (t == Tab::Audio, false);
     presetsTab.setToggleState (t == Tab::Presets, false);
     patchesTab.setToggleState (t == Tab::Patches, false);
-    patchBox.setVisible (t == Tab::Patches);
-    readAgain.setVisible (t == Tab::Patches);
     if (t == Tab::Patches && ! patches->read && ! showKeptPatches()) readPatches();
-    presetBox.setVisible (t == Tab::Presets);
-    if (t == Tab::Presets) { presets->refresh (search.getText()); presetBox.updateContent(); }
-    pluginBox.setVisible (t == Tab::Plugins);
-    scan.setVisible (t == Tab::Plugins);
-    picturesButton.setVisible (t == Tab::Plugins);
-    showOrder();   // the row itself shown by resized(), when there's room
-    sounds->setVisible (t == Tab::Files);
-    search.setVisible (t != Tab::Audio);
-    cores.setVisible (t == Tab::Audio);
-    cores.setToggleState (c.engine.isParallel(), false);
-    cores.setButtonText ("Use Every Core (" + kf::String (ParallelGraph::coresToUse()) + ")");
+    if (t == Tab::Presets) { presets->refresh (sought); presetBox.updateContent(); }
     if (t == Tab::Audio && ! audio)
     {
         audio = std::make_unique<AudioSetup> (c.engine.devices(), c.engine.midiInputs());   // Kalibre's own (0199 layer 7, piece 5b)
         audio->onError = [this] (const kf::String& e) { c.say (e); };
-        jucePart.add (*audio);
     }
-    if (audio) audio->setVisible (t == Tab::Audio);
     resized();   // the accent on its way to its new place
     if (another) page.arrive (side);
     repaint();
@@ -1083,58 +1024,86 @@ void Browser::resized()
         placeRow ({ &filesTab, &audioTab });
     }
     tabs.settle (&buttonOf (tab));
-    for (auto* b : { &pluginBox, &patchBox, &presetBox }) if (b->getRowHeight() != theme::px (34)) b->setRowHeight (theme::px (34));   // as the text size is now
-    r.removeFromTop (theme::style::tight);
-    pageTop = r.getY();
-    if (tab != Tab::Audio)
+    pageTop = r.getY() + theme::style::tight;
+    update();
+}
+
+kf::draw::IntRect Browser::room() const { return kf::draw::IntRect (0, 0, getWidth(), getHeight()).reduced (theme::px (8)).withTop (pageTop); }
+
+kf::ui::Part Browser::shows() { return pageOf (tab); }
+
+kf::ui::Part Browser::pageOf (Tab t)
+{
+    using namespace parts;
+    for (auto* b : { &pluginBox, &patchBox, &presetBox }) b->setRowHeight (theme::px (34));   // as the text size is now
+    if (t == Tab::Audio)
     {
-        auto row = r.removeFromTop (theme::px (26));
-        if (tab == Tab::Plugins)
+        // Every performance core, or the audio thread alone (decision 0078).
+        Press cores { "Use Every Core (" + kf::String (ParallelGraph::coresToUse()) + ")",
+                      "Play the tracks on all the " + kf::String (ui::words().computer) + "'s performance cores at once, not one after another. "
+                      "Off: everything on one core, as before.", {}, true, c.engine.isParallel() };
+        cores.switches = true;
+        cores.onClick = [this]
         {
-            scan.setBounds (row.removeFromRight (scan.idealWidth (theme::smallControl)));
-            row.removeFromRight (4);
-            picturesButton.setBounds (row.removeFromRight (picturesButton.idealWidth (theme::smallControl)));
-            row.removeFromRight (4);
-        }
-        if (tab == Tab::Patches)
-        {
-            readAgain.setBounds (row.removeFromRight (readAgain.idealWidth (theme::smallControl)));
-            row.removeFromRight (4);
-        }
-        search.setBounds (row);
-        r.removeFromTop (theme::px (6));
+            c.engine.setParallel (! c.engine.isParallel());
+            c.say (c.engine.isParallel() ? "The tracks play on " + kf::String (c.engine.audioThreads()) + " cores at once."
+                                         : kf::String ("Everything plays on one core, one track after another."));
+        };
+        return column ({ button (std::move (cores)).high (theme::px (26)).ownWidth(), gap (theme::px (6)), held (*audio).rest() });
     }
+    kf::ui::View* list = t == Tab::Files ? static_cast<kf::ui::View*> (sounds.get()) : t == Tab::Presets ? &presetBox : t == Tab::Patches ? &patchBox : &pluginBox;
+    const int under = room().getHeight() - theme::px (26) - theme::px (6);
     // The order's row, when there's room for it above at least a few rows of the list.
-    const bool orderRow = (tab == Tab::Plugins || tab == Tab::Patches) && r.getHeight() >= theme::px (24) * 4;
-    for (auto* b : { &byType, &byDeveloper, &favouritesOnly, &orderButton }) b->setVisible (orderRow);
-    if (orderRow)
+    const bool ordered = (t == Tab::Plugins || t == Tab::Patches) && under >= theme::px (24) * 4;
+    return column ({ searchRow(), gap (theme::px (6)), when (ordered, orderRow()), when (ordered, gap (theme::px (6))), held (*list).rest() });
+}
+
+kf::ui::Part Browser::searchRow()
+{
+    using namespace parts;
+    Field search;
+    search.text = sought;
+    search.title = search.hint = "Search";
+    search.onType = [this] (const kf::String& t) { look (t); };
+    Press shown { "Pictures", "Show each plug-in's picture under its name. Off: names only. "
+                              "Pictures are taken in the Plug-in Manager, or with the camera button on a plug-in.",
+                  [this] { showPictures (! picturesShown()); }, true, picturesShown() };
+    shown.switches = true;
+    const bool forPlugins = tab == Tab::Plugins, forPatches = tab == Tab::Patches;
+    return row ({ field (std::move (search)).named ("search").rest(),
+                  when (forPlugins, gap (4)),
+                  when (forPlugins, button (std::move (shown)).named ("pictures").ownWidth()),
+                  when (forPlugins, gap (4)),
+                  when (forPlugins, button ({ "Scan", "Look for plug-ins installed since the last scan.", [this] { c.scanPlugins(); } }).named ("scan").ownWidth()),
+                  when (forPatches, gap (4)),
+                  when (forPatches, button ({ "Look Again", "Read the players' lists again, for patches installed or removed since. Until then, the patches found before are shown.",
+                                              [this] { readPatches(); }, ! patches->reading }).named ("look again").ownWidth()) }).high (theme::px (26));
+}
+
+// As the Sounds tab's: four in a row (0185), each as wide as its words want, shared out.
+kf::ui::Part Browser::orderRow()
+{
+    using namespace parts;
+    const auto& o = shownOrder();
+    const auto by = [&] (const char* text, const char* tip, browse::Grouping g)
     {
-        // As the Sounds tab's: four in a row (0185), each as wide as its words want, shared out.
-        auto line = r.removeFromTop (theme::px (24));
-        const std::array<theme::HouseButton*, 4> row { &byType, &byDeveloper, &favouritesOnly, &orderButton };
-        int wanted = 0;
-        for (auto* b : row) wanted += b->idealWidth (theme::smallControl);
-        const int room = line.getWidth() - 4 * 3;
-        int left = room;
-        for (size_t i = 0; i < row.size(); ++i)
-        {
-            const int w = i + 1 == row.size() ? left : row[i]->idealWidth (theme::smallControl) * room / kf::largest (1, wanted);
-            row[i]->setBounds (line.removeFromLeft (w));
-            line.removeFromLeft (4);
-            left -= w;
-        }
-        r.removeFromTop (theme::px (6));
-    }
-    pluginBox.setBounds (r);
-    uikf::place (*sounds, r);
-    presetBox.setBounds (r);
-    patchBox.setBounds (r);
-    if (tab == Tab::Audio)
-    {
-        cores.setBounds (r.removeFromTop (theme::px (26)).withWidth (cores.idealWidth (theme::smallControl)));
-        r.removeFromTop (theme::px (6));
-    }
-    if (audio) audio->setBounds (r.toFloat());   // Kalibre's own device chooser
+        Press p { text, tip, [this, g] { shownOrder().grouping = g; orderChanged(); }, true, o.grouping == g };
+        p.group = 42;
+        return button (std::move (p));
+    };
+    Press only { kf::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: those marked with a star. Click a star to mark one.",
+                 [this] { shownOrder().favouritesOnly = ! shownOrder().favouritesOnly; orderChanged(); }, true, o.favouritesOnly };
+    only.switches = true;
+    // Short, to fit its quarter of the row; the menu says them in full.
+    const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
+    return row ({ by (tab == Tab::Patches ? "By Player" : "By Type", "Under headings by type: instruments and effects, or each player's patches.", browse::Grouping::ByType).named ("by type").shared(),
+                  gap (4),
+                  by ("By Developer", "Under a heading for each developer, A to Z.", browse::Grouping::ByDeveloper).named ("by developer").shared(),
+                  gap (4),
+                  button (std::move (only)).named ("favourites only").shared(),
+                  gap (4),
+                  button ({ name + kf::String::fromUTF8 (" \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled.",
+                            [this] { uikf::show (orderMenu(), find ("order")); } }).named ("order").shared() }).high (theme::px (24));
 }
 
 } // namespace kal

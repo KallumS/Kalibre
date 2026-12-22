@@ -1,6 +1,6 @@
 /*
     Parts - the theme's controls as a panel says them (kf::ui::Declared, 0209):
-    words, a tick, a choice, a box to type in, a button.
+    words, a tick, a choice, a box to type in, a button, a slider or a knob.
 */
 
 #pragma once
@@ -9,6 +9,7 @@
 #include "Theme.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,7 @@ using kf::ui::column;
 using kf::ui::row;
 using kf::ui::gap;
 using kf::ui::held;
+using kf::ui::over;
 using kf::ui::when;
 
 // Words to read: in the theme's main or second colour, up to so many lines, squeezed to fit.
@@ -102,6 +104,8 @@ struct Press
     bool enabled = true, on = false;
     int size = theme::smallControl;   // its own width is what its words need at this height
     bool switches = false;            // on or off (`on`), as a screen reader says it
+    int group = 0;                    // one of a few, one on at a time: the same number for each
+    kf::String title;                 // what a screen reader calls it; empty: its words
 
     using Made = theme::HouseButton;
     static std::unique_ptr<Made> make();
@@ -110,6 +114,34 @@ struct Press
     static int width (Made&, const Press&, int height);
 };
 Part button (Press);
+
+// A slider or a knob. While it's held it's the hand's: onStart, onMove (its value, and whether
+// it's held: not, when it's typed, scrolled or double-clicked), onEnd.
+struct Knob
+{
+    double value = 0;
+    double least = 0, most = 1, step = 0.01;
+    std::optional<double> middle;    // the value halfway along, when it isn't the one in the middle
+    double home = 0;                 // a double-click's
+    kf::String title, tip, unit;
+    theme::Slider::Style style = theme::Slider::RotaryHorizontalVerticalDrag;
+    int boxWide = 0, boxHigh = 0;    // its value in a box below it; 0: none
+    bool goesHome = true;            // whether a double-click does
+    std::function<void()> onStart, onEnd;
+    std::function<void (double, bool)> onMove;
+
+    using Made = theme::Slider;
+    static std::unique_ptr<Made> make();
+    static void join (Made&, kf::ui::Link<Knob>);
+    static void bring (Made&, const Knob&, const Knob*);
+    static int width (Made&, const Knob&, int height) { return height; }
+};
+Part knob (Knob);
 inline Part space() { return gap (0).rest(); }   // what's left, empty
+// So wide and so high, in the middle of a place so high.
+inline Part centred (Part p, int width, int height, int room)
+{
+    return column ({ gap ((room - height) / 2), row ({ space(), std::move (p).wide (width), space() }).high (height) });
+}
 
 } // namespace kal::parts

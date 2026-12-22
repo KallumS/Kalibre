@@ -93,7 +93,19 @@ TEST ("declared (0209): what's said is laid out in columns and rows: so many poi
     for (auto* v : p.children()) CHECK ((v->bounds().w >= 0 && v->bounds().h >= 0));
     p.says = [] { return Part(); };
     p.update();
-    CHECK (p.children().empty() && list.parent() == nullptr);
+    CHECK (p.children().size() == 1 && ! list.isVisible());   // its own stays, hidden
+    // Shared out by what each wants (10, 20 and 30 of 124); and one over another.
+    p.setBounds (0, 0, 130, 100);
+    p.says = []
+    {
+        return over ({ knob (0).named ("under"),
+                       column ({ row ({ knob (0).named ("a").shared(), gap (3), knob (10).named ("b").shared(), gap (3), knob (20).named ("c").shared() }).high (10) }).inset (0, 5) });
+    };
+    p.update();
+    CHECK_EQ (p.where ("under"), std::string ("0,0 130x100"));
+    CHECK_EQ (p.where ("a"), std::string ("0,5 20x10"));
+    CHECK_EQ (p.where ("b"), std::string ("23,5 41x10"));
+    CHECK_EQ (p.where ("c"), std::string ("67,5 63x10"));
 }
 
 TEST ("declared (0209): a control is kept while it's said, set only when what's said of it changed, made and taken away as it comes and goes, and in order")
@@ -187,7 +199,19 @@ TEST ("declared (0209): asked to update while it does, it does so once more, not
     CHECK (mine.parent() == &p && mine.isVisible());
     shown = false;
     p.update();
-    CHECK (mine.parent() == nullptr && ! mine.isVisible());
+    CHECK (mine.parent() == &p && ! mine.isVisible());
+    // Gone altogether, the panel's told nothing and minds nothing.
+    p.says = [] { return knob (1).high (10); };
+    {
+        View brief;
+        p.says = [&] { return held (brief); };
+        p.update();
+        CHECK (brief.isVisible());
+        p.says = [] { return knob (1).high (10); };
+    }
+    p.update();
+    p.update();
+    CHECK (p.children().size() == 2);
 }
 
 TEST ("declared (0209): how long a panel of two hundred controls takes, nothing changed")

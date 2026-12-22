@@ -82,6 +82,8 @@ public:
     // As wide as its words need, or what's left beside the others.
     Part&& ownWidth (int atMost = std::numeric_limits<int>::max()) && { broad = { Size::How::own, 0, atMost }; return std::move (*this); }
     Part&& rest (int atMost = std::numeric_limits<int>::max()) &&     { left = true; leftAtMost = atMost; return std::move (*this); }
+    // Each of these in a row a share of what's left, by how wide its own words are.
+    Part&& shared() &&           { left = byOwn = true; return std::move (*this); }
     // This much smaller than its place on each side.
     Part&& inset (int x, int y) && { insetX = x; insetY = y; return std::move (*this); }
     // Which one it is, whatever's said round it (one per panel): needed where the ones of its
@@ -106,23 +108,28 @@ private:
     friend class Declared;
     friend Part column (std::vector<Part>);
     friend Part row (std::vector<Part>);
+    friend Part over (std::vector<Part>);
     friend Part gap (int);
     friend Part held (View&);
-    enum class What { nothing, control, held, gap, column, row };
+    enum class What { nothing, control, held, gap, column, row, over };
+    bool isBox() const { return what == What::column || what == What::row || what == What::over; }
     What what = What::nothing;
     std::shared_ptr<const Said> said;
     View* theirs = nullptr;
     std::vector<Part> parts;
     std::string key;
     Size tall, broad;
-    bool left = false;
+    bool left = false, byOwn = false;
     int leftAtMost = std::numeric_limits<int>::max(), insetX = 0, insetY = 0;
 };
 
 Part column (std::vector<Part>);   // one under another
 Part row (std::vector<Part>);      // side by side
+Part over (std::vector<Part>);     // each in the same place, the last in front
 Part gap (int points);             // along the way it's in
-Part held (View&);                 // a view the panel keeps itself (a list, something drawn): placed and shown
+// A view the panel keeps itself (a list, something drawn): placed and shown while it's said,
+// hidden when it isn't, and still the panel's.
+Part held (View&);
 inline Part when (bool so, Part p) { return so ? std::move (p) : Part(); }
 
 class Declared : public View, private AsyncUpdater
@@ -161,6 +168,7 @@ private:
     };
     void bringUp();
     void letGo (Child&);
+    bool has (const View*) const;
     void bring (Part&, const std::string& path, int number, View*& before);
     void lay (Part&, draw::IntRect);
     int size (Part&, bool down, int across, int room);

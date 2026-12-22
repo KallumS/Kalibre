@@ -385,6 +385,10 @@ void drawFocusRing (Pen& g, kf::draw::Rect area, float radius)
 
 kf::String wrapTip (const kf::String& text)
 {
+    // The same few tips over and over (a thousand strips, a dozen buttons each): kept once wrapped.
+    static thread_local std::unordered_map<std::string, kf::String> kept;
+    const auto key = text.toStdString();
+    if (const auto it = kept.find (key); it != kept.end()) return it->second;
     std::vector<kf::String> lines;
     for (auto& paragraph : kf::fromLines (text))
     {
@@ -400,7 +404,8 @@ kf::String wrapTip (const kf::String& text)
         }
         lines.push_back (line);
     }
-    return kf::join (lines, "\n");
+    if (kept.size() >= 512) kept.clear();
+    return kept[key] = kf::join (lines, "\n");
 }
 
 //==============================================================================

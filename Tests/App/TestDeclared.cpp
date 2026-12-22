@@ -2,8 +2,15 @@
 // same windows, to look at and to use, as before.
 #include "Check.h"
 #include "ArticulationManagerView.h"
+#include "Browser.h"
+#include "Edit.h"
+#include "Folders.h"
+#include "Held.h"
 #include "KeptUi.h"
+#include "PatchMaps.h"
+#include "PatchSources.h"
 #include "LibraryFolders.h"
+#include "Mixer.h"
 #include "PluginManagerView.h"
 #include "SettingsWindows.h"
 #include "TheLook.h"
@@ -293,4 +300,260 @@ TEST ("declared (0209): the Articulation Manager's delay box shows the chosen ar
     CHECK_EQ (box()->getText().toStdString(), std::string ("0"));
     after();
     CHECK (delays() == (std::vector<double> { 0, 25, 0 }));
+}
+
+TEST ("declared (0209): the browser, each tab at three widths, two heights, two themes and two text sizes: every control in it, none over another")
+{
+    Rig r;
+    r.plugins.known().clear();
+    const auto type = [&] (const char* name, bool instrument)
+    {
+        kf::plugins::Description d;
+        d.name = name;
+        d.pluginFormatName = "Kalibre";
+        d.fileOrIdentifier = "test-gain:0";
+        d.manufacturerName = "Tests";
+        d.isInstrument = instrument;
+        d.category = instrument ? "Instrument" : "Effect";
+        d.numInputChannels = instrument ? 0 : 2;
+        d.numOutputChannels = 2;
+        d.uniqueId = d.name.hashCode();
+        r.plugins.known().addType (d);
+    };
+    for (const char* n : { "Abacus", "Bellows", "Carillon", "Dulcimer" }) type (n, n[0] < 'C');
+    // Patches kept from before, so nothing on this computer is looked through.
+    patchmaps::Kept kept;
+    kept.patches = { { patches::Player::Sine, "Violins I", "Berlin Symphonic Strings", "", "", "744", "Orchestral Tools" } };
+    kept.said = { "SINE Player: 1 instruments." };
+    patchsources::keptFile (r.c).replaceWithText (String::fromUTF8 (patchmaps::saveKept (kept).c_str()));
+    const auto store = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreDeclaredStore");
+    store.deleteRecursively();
+    kf::ui::setMotionOn (false);
+
+    const auto was = theme::currentPalette();
+    for (int palette : { 0, 6 })
+        for (int big = 0; big < 2; ++big)
+        {
+            theme::usePalette (palette);
+            theme::setScale (big != 0 ? 1.25f : 1.0f);
+            testing::Held<Browser> browser (r.c);
+            browser->library().useStore (store);
+            for (int width : { 230, 330, 480 })
+                for (int height : { 600, 190 })
+                {
+                    browser.setSize (width, height);
+                    for (auto tab : { Browser::Tab::Plugins, Browser::Tab::Presets, Browser::Tab::Patches, Browser::Tab::Files })
+                        for (int folders = 0; folders < (tab == Browser::Tab::Files ? 2 : 1); ++folders)
+                        {
+                            browser->library().settings().folders = folders != 0 ? std::vector<std::string> { "/Samples/Strings" } : std::vector<std::string>();
+                            browser->library().refreshRows();
+                            browser->showTab (tab);
+                            const auto name = String ("browser-") + String ((int) tab) + (folders != 0 ? "f" : "") + "-" + String (width) + "x" + String (height) + "-" + String (palette) + (big != 0 ? "-big" : "");
+                            testing::keptUi::show (name, browser.snapshot (2.0f));
+                            std::vector<kf::ui::View*> all;
+                            every<kf::ui::View> (*browser, [&] (kf::ui::View& v)
+                            {
+                                bool shown = v.bounds().w > 0 && v.bounds().h > 0;
+                                for (auto* p = &v; p != nullptr; p = p->parent()) shown = shown && p->isVisible();
+                                if (shown && (dynamic_cast<kf::ui::Button*> (&v) || dynamic_cast<kf::ui::TextBox*> (&v))) all.push_back (&v);
+                            });
+                            CHECK (all.size() >= 6);
+                            for (size_t i = 0; i < all.size(); ++i)
+                                for (size_t j = i + 1; j < all.size(); ++j)
+                                    if (all[j]->parent() == all[i]->parent() && all[i]->bounds().intersects (all[j]->bounds()))
+                                    {
+                                        std::printf ("    %s: %s over %s\n", name.toRawUTF8(), all[i]->title().toRawUTF8(), all[j]->title().toRawUTF8());
+                                        CHECK (false);
+                                    }
+                        }
+                }
+        }
+    kf::ui::setMotionOn (true);
+    theme::setScale (1.0f);
+    theme::usePalette (was);
+    store.deleteRecursively();
+}
+
+namespace
+{
+// A song with every kind of strip: sends (none, one, three), versions, a folder, a return, the Cue track.
+struct MixerRig : Rig
+{
+    MixerRig()
+    {
+        kf::ui::setMotionOn (false);
+        auto& p = c.project;
+        folder = edit::addTrack (p, TrackKind::Folder, "Strings");
+        one = edit::addTrack (p, TrackKind::Track, "Violins", 0, folder);
+        two = edit::addTrack (p, TrackKind::Track, "Cellos and Basses", 0, folder);
+        three = edit::addTrack (p, TrackKind::Track, "Choir");
+        for (const char* n : { "Hall", "Plate", "Echo" }) returns.push_back (edit::addTrack (p, TrackKind::Return, n));
+        cue = edit::addCue (p);
+        edit::addSend (p, two, returns[0], -6.0);
+        for (size_t i = 0; i < 3; ++i) edit::addSend (p, three, returns[i], -3.0 - 9.0 * (double) i);
+        p.track (one)->mute = true;
+        p.track (two)->solo = p.track (two)->mono = true;
+        p.track (three)->phaseInvert = true;
+        p.track (three)->pan = -0.4;
+        p.track (one)->volumeDb = -14.0;
+        c.refresh();
+        wait();
+    }
+    ~MixerRig() { kf::ui::setMotionOn (true); }
+    // A track's strip: known by its place in the row, or beside it.
+    kf::ui::View* strip (Mixer& m, size_t at)
+    {
+        for (auto* ch : m.children()) if (auto* v = dynamic_cast<theme::Viewport*> (ch)) return v->getViewedComponent()->children()[at];
+        return nullptr;
+    }
+    static theme::Slider* knob (kf::ui::View& in, const char* title) { return named<theme::Slider> (in, title); }
+    static theme::HouseButton* press (kf::ui::View& in, const char* title)
+    {
+        theme::HouseButton* found = nullptr;
+        every<theme::HouseButton> (in, [&] (theme::HouseButton& b) { if (found == nullptr && b.getTitle() == title) found = &b; });
+        return found;
+    }
+    Id folder = 0, one = 0, two = 0, three = 0, cue = 0;
+    std::vector<Id> returns;
+};
+}
+
+TEST ("declared (0209): the mixer, every kind of strip in it, at two heights, two themes, two text sizes, stereo and surround: every control in its strip, none over another")
+{
+    MixerRig r;
+    const auto was = theme::currentPalette();
+    for (int palette : { 0, 6 })
+        for (int big = 0; big < 2; ++big)
+            for (int surround = 0; surround < 2; ++surround)
+            {
+                theme::usePalette (palette);
+                theme::setScale (big != 0 ? 1.25f : 1.0f);
+                r.c.project.surround = surround != 0 ? SurroundFormat::Surround51 : SurroundFormat::Stereo;
+                testing::Held<Mixer> mixer (r.c);
+                for (int height : { 420, 620 })
+                {
+                    mixer.setSize (1300, height);
+                    const auto name = String ("mixer-") + String (height) + "-" + String (palette) + (big != 0 ? "-big" : "") + (surround != 0 ? "-surround" : "");
+                    testing::keptUi::show (name, mixer.snapshot (2.0f));
+                    std::vector<kf::ui::View*> all;
+                    every<kf::ui::View> (*mixer, [&] (kf::ui::View& v)
+                    {
+                        if (v.isVisible() && (dynamic_cast<kf::ui::Button*> (&v) || dynamic_cast<kf::ui::Slider*> (&v))) all.push_back (&v);
+                    });
+                    CHECK (all.size() > 60);
+                    for (size_t i = 0; i < all.size(); ++i)
+                    {
+                        CHECK (all[i]->bounds().w > 0 && all[i]->bounds().h > 0);
+                        for (size_t j = i + 1; j < all.size(); ++j)
+                            if (all[j]->parent() == all[i]->parent() && all[i]->bounds().intersects (all[j]->bounds()))
+                            {
+                                std::printf ("    %s: %s over %s\n", name.toRawUTF8(), all[i]->title().toRawUTF8(), all[j]->title().toRawUTF8());
+                                CHECK (false);
+                            }
+                    }
+                }
+            }
+    theme::setScale (1.0f);
+    theme::usePalette (was);
+}
+
+TEST ("declared (0209): a strip's buttons and knobs do what they say, each a single undo step; and a send's knob is held to the end of a drag, however long it takes")
+{
+    MixerRig r;
+    testing::Held<Mixer> mixer (r.c);
+    mixer.setSize (1300, 620);
+    auto& s = *r.strip (*mixer, 3);   // Choir
+    const auto track = [&]() -> Track& { return *r.c.project.track (r.three); };
+    const auto flip = [&] (const char* title, bool Track::* which)
+    {
+        const bool before = track().*which;
+        auto* b = MixerRig::press (s, title);
+        CHECK (b != nullptr);
+        if (b == nullptr) return;
+        CHECK (b->getToggleState() == before);
+        b->click();
+        wait();
+        CHECK (track().*which == ! before);
+        CHECK (MixerRig::press (s, title)->getToggleState() == ! before);
+        r.c.undo();
+        wait();
+        CHECK (track().*which == before);
+        CHECK (MixerRig::press (s, title)->getToggleState() == before);
+    };
+    flip ("Mute", &Track::mute);
+    flip ("Solo", &Track::solo);
+    flip ("Invert Polarity", &Track::phaseInvert);
+    flip ("Mono", &Track::mono);
+    CHECK (MixerRig::press (s, "Version 1")->getToggleState());
+    CHECK (! MixerRig::press (s, "Version 2")->isEnabled());
+
+    // Dragged up slowly, the messages of each move heard before the next.
+    double time = 1;
+    const kf::ui::Modifiers left { kf::ui::Modifiers::leftButton };
+    const auto drag = [&] (const char* title, const std::function<double()>& value)
+    {
+        auto* k = MixerRig::knob (s, title);
+        CHECK (k != nullptr);
+        if (k == nullptr) return;
+        const double was = value();
+        auto place = mixer.window.areaOf (*k);
+        if (k->isVertical()) place.h = k->getPositionOfValue (was) * 2.0f;   // from its thumb
+        auto at = place.getCentre();
+        mixer.window.mouseMove (at, {}, time += 0.02);
+        mixer.window.mouseDown (at, left, time += 0.02);
+        double last = was;
+        for (int i = 0; i < 6; ++i)
+        {
+            at.y -= 6.0f;
+            mixer.window.mouseDrag (at, left, time += 0.02);
+            wait (10);
+            if (! (value() > last)) std::printf ("    %s stopped at %.2f, after %d of 6 moves\n", title, value(), i);
+            CHECK (value() > last);
+            last = value();
+        }
+        mixer.window.mouseUp (at, left, time += 0.02);
+        wait();
+        CHECK (std::abs (MixerRig::knob (s, title)->getValue() - last) < 1.0e-6);
+        CHECK (last > was);
+        r.c.undo();   // one step, back to where it was
+        wait();
+        CHECK (std::abs (value() - was) < 1.0e-6);
+        CHECK (std::abs (MixerRig::knob (s, title)->getValue() - was) < 1.0e-6);
+        time += 5;
+    };
+    drag ("Pan", [&] { return track().pan; });
+    drag ("Volume", [&] { return track().volumeDb; });
+    drag ("Send to Plate", [&] { return track().sends[1].gainDb; });
+
+    // A send taken away goes; the others are the same ones.
+    auto* hall = MixerRig::knob (s, "Send to Hall");
+    r.c.apply ("Remove Send", [&] (Project& p) { p.track (r.three)->sends.pop_back(); });
+    wait();
+    CHECK (MixerRig::knob (*r.strip (*mixer, 3), "Send to Echo") == nullptr);
+    CHECK (MixerRig::knob (*r.strip (*mixer, 3), "Send to Hall") == hall);
+}
+
+TEST ("declared (0209): a mixer of a thousand tracks, how long it takes to open, and to follow a change")
+{
+    MixerRig r;
+    for (int i = 0; i < 1000; ++i) edit::addTrack (r.c.project, TrackKind::Track, "Track " + std::to_string (i + 1));
+    r.c.refresh();
+    wait();
+    using Clock = std::chrono::steady_clock;
+    const auto ms = [] (Clock::time_point from) { return std::chrono::duration<double, std::milli> (Clock::now() - from).count(); };
+    auto from = Clock::now();
+    testing::Held<Mixer> mixer (r.c);
+    mixer.setSize (1300, 420);
+    const double opened = ms (from);
+    std::vector<double> all;
+    for (int i = 0; i < 30; ++i)
+    {
+        r.c.project.track (r.one)->volumeDb = -20.0 + 0.5 * i;
+        from = Clock::now();
+        r.c.sendSynchronousChangeMessage();
+        all.push_back (ms (from));
+    }
+    std::sort (all.begin(), all.end());
+    std::printf ("    opened in %.0f ms; a change followed in %.2f ms\n", opened, all[15]);
+    CHECK (all[15] < 100.0);
 }

@@ -14,6 +14,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **The settings windows made the new way** (0209): each says what it shows in
   one place, and the framework keeps the screen matching. They look and
   work as they did.
+- **A send's knob in the mixer can be dragged** (0209): it let go after the first small
+  move, because its strip made it again at every change. The mixer's strips are made
+  the new way, which cures it, and a mixer of a thousand tracks opens sooner.
+- **The browser made the new way too** (0209), and its Sounds tab. With no folders
+  chosen yet, the Sounds tab says what to do: those words were hidden behind the list.
 - **A MIDI port that's unplugged stays chosen in the Studio window** (0209):
   changing anything else there used to forget it. It's shown as Not Plugged In.
 - **A screen reader hears the settings windows' words** (0209), not only their

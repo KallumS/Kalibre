@@ -4,7 +4,7 @@
 are now, and the framework makes the screen match, changing only what differs.
 
 **Status:** Kalibre's own; in use: the settings windows (Studio, Keys, Library
-Folders, the Plug-in Manager, the Articulation Manager).
+Folders, the Plug-in Manager, the Articulation Manager), the browser and its Sounds tab, the mixer's strips.
 **Code:** `Source/Framework/Declared.*`, the theme's controls for it
 `Source/App/Parts.*` · **Tests:** `Tests/Framework/TestDeclared.cpp`,
 `Tests/App/TestDeclared.cpp` · **Decision:** 0209
@@ -50,12 +50,15 @@ private:
 
 - **`column`**, **`row`**: parts one under another, or side by side. **`gap (n)`**,
   **`space()`** (what's left, empty), **`when (so, part)`** (left out if not),
-  **`held (view)`** (a view the panel keeps itself: a list, something drawn).
+  **`held (view)`** (a view the panel keeps itself: a list, something drawn; hidden while
+  it isn't said, and still the panel's), **`over`** (each in the same place, the last in front).
 - **How big**: `high (n)`, `wide (n)`, `ownWidth()` (what its words need),
-  `rest()` (a share of what's left; `rest (n)`: no more than n), `inset (x, y)`
+  `rest()` (a share of what's left; `rest (n)`: no more than n), `shared()` (in a row: a
+  share by how wide its own words are), `inset (x, y)`
   (smaller than its place on each side). Across a row or column, a part fills it unless said.
 - **The theme's controls** (`Parts.h`): `words`, `small`, `heading`, `tick`,
-  `choice`, `field` (a box to type in), `button`.
+  `choice`, `field` (a box to type in), `button`, `knob` (a slider too). `centred`: one in
+  the middle of its place.
 - **What's called** when a control is used is said with it, and the panel is brought up to
   date after it: change the setting, and that's all. When something else
   changes (a timer, a message), call `update()`.
@@ -86,6 +89,7 @@ None.
 | --- | --- | --- |
 | A control shows the old value | What it shows changed without a handler, and nobody called `update()` | Call it where that changes |
 | A box loses what's being typed, or a list its place, when something else appears | It was taken for another: no name, and one of its kind came before it | Give it `named` |
+| Many panels made at once are slow | Each is brought up to date before it has a size, and again when it's placed | Wait for the size, as the mixer's strips do |
 | A tick jumps back when clicked | Its handler didn't change what `shows()` reads | Change the setting itself in the handler |
 | A part has no size | In a column it was never told how `high`, in a row how `wide` | Say it, or `rest()` |
 | A panel busy when nothing happens | `update()` called by something that `shows()` itself sets off | It stops after four goes; find the call |
@@ -103,4 +107,5 @@ build ("how long a panel of two hundred controls takes" holds it to a frame).
 
 ## History
 
-- 22 December 2026, 0209: begun, with the five settings windows.
+- 22 December 2026, 0209: begun, with the five settings windows; then the browser and its
+  Sounds tab (`over`, `shared`, buttons one on at a time), and the mixer's strips (`knob`).

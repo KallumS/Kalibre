@@ -2,6 +2,7 @@
 #include "OwnedArray.h"
 #include "Gain.h"
 #include "Mixer.h"
+#include "Parts.h"
 #include "Uikf.h"
 #include "OwnTypes.h"
 #include "Pen.h"
@@ -9,159 +10,217 @@
 namespace kal
 {
 
-class ChannelStrip : public kf::ui::View
+// A track's strip: a panel that says what it shows (kf::ui::Declared, 0209), over its colour, name and meter.
+class ChannelStrip : public kf::ui::Declared
 {
 public:
-    ChannelStrip (Controller& ctrl, Id track) : c (ctrl), id (track)
-    {
-        fader.setSliderStyle (theme::Slider::LinearVertical);
-        fader.setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (60), theme::px (16));
-        fader.setRange (-60.0, 6.0, 0.1);
-        fader.setSkewFactorFromMidPoint (-12.0);
-        fader.setDoubleClickReturnValue (true, 0.0);
-        fader.setTextValueSuffix (" dB");
-        fader.setTitle ("Volume");
-        pan.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
-        pan.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
-        pan.setRange (-1.0, 1.0, 0.01);
-        pan.setDoubleClickReturnValue (true, 0.0);
-        pan.setTitle ("Pan");
-        pan.setTooltip ("Pan. Double-click for the centre.");
-        for (auto* s : { &fader, &pan })
-        {
-            jucePart.add (*s);
-            // Moved while playing, it writes automation (Touch, Latch, Write, Trim).
-            auto target = [s, this]
-            {
-                AutoTarget a;
-                a.kind = s == &pan ? AutoTarget::Kind::Pan : AutoTarget::Kind::Volume;
-                return a;
-            };
-            auto normal = [s, this] { return s == &pan ? (pan.getValue() + 1.0) / 2.0 : (fader.getValue() + 60.0) / 66.0; };
-            s->onDragStart = [this, s, target, normal]
-            {
-                before = c.project;
-                c.touchedMix (id, s == &pan ? AutoTarget::Kind::Pan : AutoTarget::Kind::Volume, s == &pan ? "Pan" : "Volume");
-                c.writeAutomation (id, target(), normal(), 1);
-            };
-            s->onValueChange = [this, s, target, normal]
-            {
-                if (auto* t = c.project.track (id)) { t->volumeDb = fader.getValue(); t->pan = pan.getValue(); }
-                if (auto* f = c.engine.fader (id)) { f->volumeDb = (float) fader.getValue(); f->pan = (float) pan.getValue(); }
-                c.dirty = true;
-                if (s->isMouseButtonDown()) c.writeAutomation (id, target(), normal(), 0);
-            };
-            s->onDragEnd = [this, target, normal]
-            {
-                if (! (before == c.project)) c.history.push (before, "Mix");
-                c.writeAutomation (id, target(), normal(), 2);
-                c.refresh();
-            };
-        }
-        // Front to back, in a surround mix (decision 0040).
-        depth.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
-        depth.setTextBoxStyle (theme::Slider::NoTextBox, false, 0, 0);
-        depth.setRange (-1.0, 1.0, 0.01);
-        depth.setDoubleClickReturnValue (true, 1.0);
-        depth.setTitle ("Front to Back");
-        depth.setTooltip ("Where the track is from front (right) to back (left) in the surround mix. Pan is left to right.");
-        depth.onDragStart = [this] { before = c.project; };
-        depth.onValueChange = [this] { if (auto* t = c.project.track (id)) t->frontBack = depth.getValue(); if (auto* f = c.engine.fader (id)) f->frontBack = (float) depth.getValue(); c.dirty = true; };
-        depth.onDragEnd = [this] { if (! (before == c.project)) c.history.push (before, "Surround Position"); c.refresh(); };
-        jucePart.add (depth, false);
-        for (auto* b : { &mute, &solo, &phase, &mono }) jucePart.add (*b);
-        mono.onClick = [this] { if (c.optionAdds (id)) { update(); return; } c.apply ("Mono", [this] (Project& p) { if (auto* t = p.track (id)) t->mono = ! t->mono; }); };
-        mono.setTitle ("Mono");
-        // Versions 1 to 4 (decision 0050): click one to hear it; with several
-        // tracks chosen, each of them that has it switches.
-        for (int i = 0; i < maxVersions; ++i)
-        {
-            auto* b = versions.add (new theme::HouseButton (kf::String (i + 1), "Play version " + kf::String (i + 1)
-                                                            + ". With several tracks chosen (Shift-click the first and the last), they all switch.", true));
-            b->setTitle ("Version " + kf::String (i + 1));
-            b->setClickingTogglesState (false);
-            b->onClick = [this, i]
-            {
-                if (c.optionAdds (id)) { update(); return; }
-                const auto& sel = c.selectedTracks;
-                const bool many = sel.size() > 1 && std::find (sel.begin(), sel.end(), id) != sel.end();
-                c.chooseVersion (many ? sel : std::vector<Id> { id }, i);
-            };
-            jucePart.add (*b, false);
-        }
-        // Option-click on any button adds the track to the selection instead (decision 0053).
-        mute.onClick = [this]
-        {
-            if (c.optionAdds (id)) { update(); return; }
-            c.apply ("Mute", [this] (Project& p) { if (auto* t = p.track (id)) t->mute = ! t->mute; });
-            c.touchedMix (id, AutoTarget::Kind::Mute, "Mute");
-            AutoTarget a;
-            a.kind = AutoTarget::Kind::Mute;
-            const bool on = c.project.track (id) && c.project.track (id)->mute;
-            c.writeAutomation (id, a, on ? 1.0 : 0.0, 1);
-            c.writeAutomation (id, a, on ? 1.0 : 0.0, 2);
-        };
-        solo.onClick = [this] { if (c.optionAdds (id)) { update(); return; } c.apply ("Solo", [this] (Project& p) { if (auto* t = p.track (id)) t->solo = ! t->solo; }); };
-        phase.onClick = [this] { if (c.optionAdds (id)) { update(); return; } c.apply ("Polarity", [this] (Project& p) { if (auto* t = p.track (id)) t->phaseInvert = ! t->phaseInvert; }); };
-        mute.setTitle ("Mute");
-        solo.setTitle ("Solo");
-        phase.setTitle ("Invert Polarity");
-        update();
-    }
+    ChannelStrip (Controller& ctrl, Id track) : c (ctrl), id (track) { follow(); }
 
-    void update()
+    // The track changed.
+    void follow()
     {
         const auto* t = c.project.track (id);
         if (! t) return;
-        fader.setValue (t->volumeDb, kf::ui::Slider::Notify::none);
-        pan.setValue (t->pan, kf::ui::Slider::Notify::none);
-        depth.setValue (t->frontBack, kf::ui::Slider::Notify::none);
-        depth.setVisible (c.project.surround != SurroundFormat::Stereo && t->kind != TrackKind::Master && ! t->isFolder());
-        mute.setToggleState (t->mute, false);
-        solo.setToggleState (t->solo, false);
-        phase.setToggleState (t->phaseInvert, false);
-        mono.setToggleState (t->mono, false);
-        solo.setVisible (t->kind != TrackKind::Master && ! t->isCue());
-        phase.setVisible (! t->isCue());
-        for (int i = 0; i < versions.size(); ++i)
-        {
-            auto* b = versions[i];
-            b->setVisible (t->holdsClips());
-            b->setEnabled (i < (int) t->versions.size());
-            b->setToggleState (i == t->activeVersion, false);
-        }
-        if (t->isCue())
-        {
-            setTooltip (theme::wrapTip ("The Cue track: after the master. Its plug-ins, volume, pan and mono are heard while you work and never exported."));
-            mono.setTip ("Mono, heard only: exports stay stereo.");
-        }
-        // Sends, as small knobs.
-        for (auto* k : sends) jucePart.remove (*k);
-        sends.clear();
-        for (auto& s : t->sends)
-        {
-            auto* k = sends.add (new theme::Slider (theme::Slider::RotaryHorizontalVerticalDrag, theme::Slider::NoTextBox));
-            k->setRange (-60.0, 6.0, 0.1);
-            k->setValue (s.gainDb, kf::ui::Slider::Notify::none);
-            const auto* target = c.project.track (s.target);
-            k->setTitle ("Send to " + kf::String (target ? target->name : "?"));
-            k->setTooltip (k->getTitle());
-            auto sendTarget = [target = s.target] { AutoTarget a; a.kind = AutoTarget::Kind::SendLevel; a.send = target; return a; };
-            k->onDragStart = [this, k, sendTarget] { before = c.project; c.writeAutomation (id, sendTarget(), (k->getValue() + 60.0) / 66.0, 1); };
-            k->onValueChange = [this, k, target = s.target, sendTarget]
-            {
-                if (auto* tr = c.project.track (id))
-                    for (auto& x : tr->sends) if (x.target == target) x.gainDb = k->getValue();
-                if (k->isMouseButtonDown()) c.writeAutomation (id, sendTarget(), (k->getValue() + 60.0) / 66.0, 0);
-                c.refresh();
-            };
-            k->onDragEnd = [this, k, sendTarget] { if (! (before == c.project)) c.history.push (before, "Send"); c.writeAutomation (id, sendTarget(), (k->getValue() + 60.0) / 66.0, 2); };
-            jucePart.add (*k);
-        }
-        if (sendsOpen.target() < 0.0f) sendsOpen.jump ((float) sends.size());
-        else sendsOpen.to ((float) sends.size(), theme::style::slide);
-        resized();
+        if (t->isCue()) setTooltip (theme::wrapTip ("The Cue track: after the master. Its plug-ins, volume, pan and mono are heard while you work and never exported."));
+        const auto sends = (float) t->sends.size();
+        if (sendsOpen.target() < 0.0f) sendsOpen.jump (sends);
+        else sendsOpen.to (sends, theme::style::slide);
+        if (getWidth() > 0) update();   // else once, when it's placed: thousands are made at once (0175)
         repaint();
+    }
+    void resized() override { update(); }
+
+    kf::ui::Part shows() override
+    {
+        using namespace parts;
+        const auto* t = c.project.track (id);
+        if (! t) return {};
+        const int across = getWidth() - 4 * 2;
+        const bool master = t->kind == TrackKind::Master, cue = t->isCue();
+        const auto px = [] (int n) { return theme::px (n); };
+
+        // Front to back, in a surround mix (decision 0040), beside the pan.
+        const bool surround = c.project.surround != SurroundFormat::Stereo && ! master && ! t->isFolder();
+        Part knobs = surround ? row ({ centred (panKnob (*t), px (34), px (34), px (40)).wide (across / 2), centred (depthKnob (*t), px (34), px (34), px (40)).rest() })
+                              : centred (panKnob (*t), px (40), px (40), px (40));
+
+        Press mute { "M", "Mute.", [this] { muted(); } };
+        mute.on = t->mute;
+        mute.title = "Mute";
+        const bool solos = ! master && ! cue;
+        const int each = (across - 4) / (1 + (solos ? 1 : 0) + (cue ? 0 : 1));
+        const auto third = [&] (Press p) { p.switches = true; return button (std::move (p)).inset (1, 1).wide (each); };
+
+        // Versions 1 to 4 (decision 0050): click one to hear it; with several
+        // tracks chosen, each of them that has it switches.
+        std::vector<Part> four;
+        const int side = kf::smallest (px (22) - 2, (across - 3 * 2) / 4);
+        if (t->holdsClips())
+            for (int i = 0; i < maxVersions; ++i)
+            {
+                Press p { kf::String (i + 1), "Play version " + kf::String (i + 1) + ". With several tracks chosen (Shift-click the first and the last), they all switch.",
+                          [this, i] { version (i); }, i < (int) t->versions.size(), i == t->activeVersion };
+                p.title = "Version " + kf::String (i + 1);
+                if (i > 0) four.push_back (gap (2));
+                four.push_back (button (std::move (p)).wide (side));
+            }
+
+        // Sends, as small knobs: one added opens, one gone closes up (0207).
+        std::vector<Part> sends;
+        const float open = kf::largest (0.0f, sendsOpen.now());
+        for (size_t i = 0; i < t->sends.size(); ++i)
+        {
+            const int high = kf::roundToInt ((float) px (28) * kf::limit (0.0f, 1.0f, open - (float) i));
+            sends.push_back (row ({ space(), sendKnob (t->sends[i]).wide (high), space() }).high (high));
+        }
+
+        return column ({ gap (px (22)),   // its name
+                         std::move (knobs).high (px (40)),
+                         row ({ third (std::move (mute)),
+                                when (solos, third (switched ("S", "Solo.", "Solo", &Track::solo, t->solo))),
+                                when (! cue, third (switched (ui::u8 ("\xc3\x98"), "Invert the polarity.", "Invert Polarity", &Track::phaseInvert, t->phaseInvert))) }).high (px (24)),
+                         button (switched ("Mono", cue ? "Mono, heard only: exports stay stereo." : "Mono: both sides play the two mixed together.", "Mono", &Track::mono, t->mono)).inset (1, 1).high (px (22)),
+                         when (! four.empty(), centred (row (std::move (four)), side * 4 + 3 * 2, side, px (22)).high (px (22))),
+                         column (std::move (sends)).high (kf::roundToInt (open * (float) px (28))),
+                         row ({ faderOf (*t).rest(), gap (px (12)) }).rest(),   // the meter beside it
+                         gap (px (16)) });   // the CPU reading
+    }
+
+    kf::draw::IntRect room() const override { return kf::draw::IntRect (0, 0, getWidth(), getHeight()).reduced (4); }
+
+    // Option-click on any button adds the track to the selection instead (decision 0053).
+    parts::Press switched (const kf::String& words, const kf::String& tip, const kf::String& name, bool Track::* which, bool on)
+    {
+        parts::Press p { words, tip, [this, which, step = name == "Invert Polarity" ? kf::String ("Polarity") : name]
+        {
+            if (c.optionAdds (id)) return;
+            c.apply (step, [this, which] (Project& pr) { if (auto* t = pr.track (id)) t->*which = ! (t->*which); });
+        } };
+        p.title = name;
+        p.on = on;
+        p.switches = true;
+        return p;
+    }
+
+    void muted()
+    {
+        if (c.optionAdds (id)) return;
+        c.apply ("Mute", [this] (Project& p) { if (auto* t = p.track (id)) t->mute = ! t->mute; });
+        c.touchedMix (id, AutoTarget::Kind::Mute, "Mute");
+        AutoTarget a;
+        a.kind = AutoTarget::Kind::Mute;
+        const bool on = c.project.track (id) && c.project.track (id)->mute;
+        c.writeAutomation (id, a, on ? 1.0 : 0.0, 1);
+        c.writeAutomation (id, a, on ? 1.0 : 0.0, 2);
+    }
+
+    void version (int i)
+    {
+        if (c.optionAdds (id)) return;
+        const auto& sel = c.selectedTracks;
+        const bool many = sel.size() > 1 && std::find (sel.begin(), sel.end(), id) != sel.end();
+        c.chooseVersion (many ? sel : std::vector<Id> { id }, i);
+    }
+
+    // The volume or the pan: moved while playing, it writes automation (Touch, Latch, Write, Trim).
+    parts::Part mixKnob (parts::Knob k, AutoTarget::Kind kind, double Track::* which)
+    {
+        AutoTarget target;
+        target.kind = kind;
+        const auto along = [least = k.least, range = k.most - k.least] (double v) { return (v - least) / range; };
+        k.onStart = [this, kind, target, along, which, name = k.title]
+        {
+            before = c.project;
+            c.touchedMix (id, kind, name);
+            if (const auto* t = c.project.track (id)) c.writeAutomation (id, target, along (t->*which), 1);
+        };
+        k.onMove = [this, target, along, which] (double v, bool held)
+        {
+            if (auto* t = c.project.track (id))
+            {
+                t->*which = v;
+                if (auto* f = c.engine.fader (id)) { f->volumeDb = (float) t->volumeDb; f->pan = (float) t->pan; }
+            }
+            c.dirty = true;
+            if (held) c.writeAutomation (id, target, along (v), 0);
+        };
+        k.onEnd = [this, target, along, which]
+        {
+            if (! (before == c.project)) c.history.push (before, "Mix");
+            if (const auto* t = c.project.track (id)) c.writeAutomation (id, target, along (t->*which), 2);
+            c.refresh();
+        };
+        return parts::knob (std::move (k));
+    }
+
+    parts::Part faderOf (const Track& t)
+    {
+        parts::Knob k;
+        k.style = theme::Slider::LinearVertical;
+        k.least = -60.0; k.most = 6.0; k.step = 0.1; k.middle = -12.0;
+        k.value = t.volumeDb;
+        k.title = "Volume";
+        k.unit = " dB";
+        k.boxWide = theme::px (60);
+        k.boxHigh = theme::px (16);
+        return mixKnob (std::move (k), AutoTarget::Kind::Volume, &Track::volumeDb).named ("volume");
+    }
+
+    parts::Part panKnob (const Track& t)
+    {
+        parts::Knob k;
+        k.least = -1.0;
+        k.value = t.pan;
+        k.title = "Pan";
+        k.tip = "Pan. Double-click for the centre.";
+        return mixKnob (std::move (k), AutoTarget::Kind::Pan, &Track::pan).named ("pan");
+    }
+
+    parts::Part depthKnob (const Track& t)
+    {
+        parts::Knob k;
+        k.least = -1.0;
+        k.home = 1.0;
+        k.value = t.frontBack;
+        k.title = "Front to Back";
+        k.tip = "Where the track is from front (right) to back (left) in the surround mix. Pan is left to right.";
+        k.onStart = [this] { before = c.project; };
+        k.onMove = [this] (double v, bool)
+        {
+            if (auto* tr = c.project.track (id)) tr->frontBack = v;
+            if (auto* f = c.engine.fader (id)) f->frontBack = (float) v;
+            c.dirty = true;
+        };
+        k.onEnd = [this] { if (! (before == c.project)) c.history.push (before, "Surround Position"); c.refresh(); };
+        return parts::knob (std::move (k)).named ("depth");
+    }
+
+    parts::Part sendKnob (const Send& s)
+    {
+        parts::Knob k;
+        k.least = -60.0; k.most = 6.0; k.step = 0.1;
+        k.goesHome = false;
+        k.value = s.gainDb;
+        const auto* to = c.project.track (s.target);
+        k.title = k.tip = "Send to " + kf::String (to ? to->name : "?");
+        AutoTarget target;
+        target.kind = AutoTarget::Kind::SendLevel;
+        target.send = s.target;
+        const auto along = [] (double v) { return (v + 60.0) / 66.0; };
+        const auto now = [this, to = s.target]() -> double
+        {
+            if (const auto* t = c.project.track (id)) for (auto& x : t->sends) if (x.target == to) return x.gainDb;
+            return 0.0;
+        };
+        k.onStart = [this, target, along, now] { before = c.project; c.writeAutomation (id, target, along (now()), 1); };
+        k.onMove = [this, target, along, to = s.target] (double v, bool held)
+        {
+            if (auto* t = c.project.track (id)) for (auto& x : t->sends) if (x.target == to) x.gainDb = v;
+            if (held) c.writeAutomation (id, target, along (v), 0);
+            c.refresh();
+        };
+        k.onEnd = [this, target, along, now] { if (! (before == c.project)) c.history.push (before, "Send"); c.writeAutomation (id, target, along (now()), 2); };
+        return parts::knob (std::move (k)).named ("send " + std::to_string (s.target));
     }
 
     void paint (kf::draw::Canvas& canvas) override
@@ -236,42 +295,6 @@ public:
              + kf::roundToInt (kf::largest (0.0f, sendsOpen.now()) * (float) theme::px (28));
     }
 
-    void resized() override
-    {
-        auto r = uikf::area (*this).reduced (4);
-        r.removeFromTop (theme::px (22));
-        auto knobs = r.removeFromTop (theme::px (40));
-        if (depth.isVisible())
-        {
-            pan.setBounds (knobs.removeFromLeft (knobs.getWidth() / 2).withSizeKeepingCentre (theme::px (34), theme::px (34)));
-            depth.setBounds (knobs.withSizeKeepingCentre (theme::px (34), theme::px (34)));
-        }
-        else pan.setBounds (knobs.withSizeKeepingCentre (theme::px (40), theme::px (40)));
-        auto row = r.removeFromTop (theme::px (24));
-        std::vector<theme::HouseButton*> shown;
-        for (auto* b : std::initializer_list<theme::HouseButton*> { &mute, &solo, &phase }) if (b->isVisible()) shown.push_back (b);
-        const int bw = (row.getWidth() - 4) / kf::largest (1, (int) shown.size());
-        for (auto* b : shown) b->setBounds (row.removeFromLeft (bw).reduced (1));
-        mono.setBounds (r.removeFromTop (theme::px (22)).reduced (1));
-        if (versions.getFirst() && versions.getFirst()->isVisible())
-        {
-            // Four small squares.
-            auto vr = r.removeFromTop (theme::px (22));
-            const int side = kf::smallest (vr.getHeight() - 2, (vr.getWidth() - 3 * 2) / 4);
-            vr = vr.withSizeKeepingCentre (side * 4 + 3 * 2, side);
-            for (auto* b : versions) { b->setBounds (vr.removeFromLeft (side)); vr.removeFromLeft (2); }
-        }
-        auto knobsArea = r.removeFromTop (kf::roundToInt (kf::largest (0.0f, sendsOpen.now()) * (float) theme::px (28)));
-        for (int i = 0; i < sends.size(); ++i)
-        {
-            const int side = kf::roundToInt ((float) theme::px (28) * kf::limit (0.0f, 1.0f, sendsOpen.now() - (float) i));
-            sends[i]->setBounds (knobsArea.removeFromTop (side).withSizeKeepingCentre (side, side));
-        }
-        r.removeFromRight (theme::px (12));
-        r.removeFromBottom (theme::px (16));   // the CPU reading
-        fader.setBounds (r);
-    }
-
     void tick()
     {
         if (auto* f = c.engine.fader (id))
@@ -308,17 +331,11 @@ public:
 
     Controller& c;
     Id id;
-    theme::Slider fader, pan, depth;
-    theme::HouseButton mute { "M", "Mute.", true }, solo { "S", "Solo.", true }, phase { ui::u8 ("\xc3\x98"), "Invert the polarity.", true };
-    theme::HouseButton mono { "Mono", "Mono: both sides play the two mixed together.", true };
-    kf::OwnedArray<theme::HouseButton> versions;
-    kf::OwnedArray<theme::Slider> sends;
-    kf::ui::Motion sendsOpen { *this, -1.0f, [this] { resized(); repaint(); } };   // how many there's room for: one added opens, one gone closes up (0207)
+    kf::ui::Motion sendsOpen { *this, -1.0f, [this] { if (getWidth() > 0) update(); repaint(); } };   // how many there's room for (0207)
     float meter[2] {}, rms[2] {};
     float held = 0;
     double cpu = 0;
     Project before;
-    uikf::Children jucePart { *this };
 };
 
 //==============================================================================
@@ -487,7 +504,7 @@ void Mixer::rebuild()
         slide.to (1.0f, theme::style::slide);
     }
     resized();
-    for (auto* s : strips) if (stale.count (s->id) && inSight (*s)) { s->update(); stale.erase (s->id); }
+    for (auto* s : strips) if (stale.count (s->id) && inSight (*s)) { s->follow(); stale.erase (s->id); }
 }
 
 bool Mixer::inSight (const Strip& s) const
@@ -510,7 +527,7 @@ void Mixer::changeListenerCallback (kf::ChangeBroadcaster*)
     else
         for (auto* x : strips)
         {
-            if (inSight (*x)) { x->update(); stale.erase (x->id); }
+            if (inSight (*x)) { x->follow(); stale.erase (x->id); }
             else stale.insert (x->id);
         }
     repaint();
@@ -530,7 +547,7 @@ void Mixer::timerCallback()
     for (auto* s : strips)
     {
         if (! inSight (*s)) continue;
-        if (stale.count (s->id)) { s->update(); stale.erase (s->id); }
+        if (stale.count (s->id)) { s->follow(); stale.erase (s->id); }
         s->tick();
     }
     loudness.tick();
