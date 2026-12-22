@@ -702,7 +702,7 @@ void Controller::askForMenu()
 class View final : public Com<IPlugView, IPlugViewContentScaleSupport>
 {
 public:
-    explicit View (Controller& c) : controller (c), late (c.shared != nullptr && c.shared->plugin.sizeLate) { controller.addRef(); controller.view = this; }
+    explicit View (Controller& c) : controller (c), late (c.shared != nullptr && c.shared->plugin.sizeLate), wide (c.shared != nullptr && c.shared->plugin.staysWide) { controller.addRef(); controller.view = this; }
     ~View() override { native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
 
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
@@ -760,7 +760,7 @@ public:
     tresult PLUGIN_API checkSizeConstraint (ViewRect* r) override
     {
         if (r == nullptr) return kInvalidArgument;
-        r->right = r->left + std::max (1, r->getWidth());
+        r->right = r->left + std::max (wide ? 390 : 1, r->getWidth());   // however short it is, as HALion 7
         r->bottom = r->top + std::max (1, r->getHeight());
         return kResultTrue;
     }
@@ -780,6 +780,7 @@ private:
     std::optional<HostLoopUse> frameLoop;
     int width = 400, height = 300;
     const bool late;       // note 125
+    const bool wide;       // note 124
     bool known = false;    // late, and told
 };
 

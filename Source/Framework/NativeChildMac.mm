@@ -22,6 +22,7 @@
 #import <OpenGL/OpenGL.h>
 #import <OpenGL/gl.h>
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -65,8 +66,8 @@ Pixels pixelsOf (NSView* inUnitsOf, NSSize size)
 }
 
 // Each OpenGL view in `v`: its surface the size it's drawn at where that's its shrunk
-// size, its own otherwise. Whether there are any.
-bool fitSurfaces (NSView* v)
+// size, its own otherwise. Whether there are any; `made` when one's was made its shrunk size.
+bool fitSurfaces (NSView* v, bool& made)
 {
     bool any = false;
     if ([v isKindOfClass: [NSOpenGLView class]] && [v superview] != nil)
@@ -93,7 +94,7 @@ bool fitSurfaces (NSView* v)
                 const GLint size[2] { is.w, is.h };
                 CGLSetParameter (ctx, kCGLCPSurfaceBackingSize, size);
                 CGLEnable (ctx, kCGLCESurfaceBackingSize);
-                changed = true;
+                changed = made = true;
             }
             else if (on && ! atShrunk && (is.about (whole) || shrunk.about (whole)))
             {
@@ -108,7 +109,7 @@ bool fitSurfaces (NSView* v)
             }
         }
     }
-    for (NSView* k in [[v subviews] copy]) any = fitSurfaces (k) || any;
+    for (NSView* k in [[v subviews] copy]) any = fitSurfaces (k, made) || any;
     return any;
 }
 
@@ -169,11 +170,36 @@ struct NativeChild::Native
         [watching setTolerance: seconds * 0.3];
         [[NSRunLoop mainRunLoop] addTimer: watching forMode: NSRunLoopCommonModes];
     }
+    // Some draw again only when they're shrunk differently (ShaperBox 3), so the first drawing
+    // stays, small, on the surface made since: shrunk a hair more for a tenth of a second.
+    NSTimer* nudged = nil;
+    NSRect ownBounds = NSZeroRect;   // the clipping view's, as laid out
+    void nudge()
+    {
+        NSRect b = ownBounds;
+        b.size.width *= 1.02;
+        b.size.height *= 1.02;
+        [clip setBounds: b];
+        followShrinking (view);
+        nudged = [NSTimer timerWithTimeInterval: 0.1 repeats: NO block: ^(NSTimer*) { endNudge(); }];
+        [[NSRunLoop mainRunLoop] addTimer: nudged forMode: NSRunLoopCommonModes];
+    }
+    void endNudge()
+    {
+        if (nudged == nil) return;
+        [nudged invalidate];
+        nudged = nil;
+        [clip setBounds: ownBounds];
+        followShrinking (view);
+    }
     void stopWatching() { [watching invalidate]; watching = nil; }
     void look()
     {
         if (! showing || [view window] == nil) return;
-        const bool any = fitSurfaces (view);
+        if (nudged != nil) return;
+        bool made = false;
+        const bool any = fitSurfaces (view, made);
+        if (made) nudge();
         if (++looks < 50) return;
         if (! any || shrunk == 1.0f) stopWatching();
         else if ([watching timeInterval] < 0.5) lookEvery (1.0);
@@ -199,6 +225,8 @@ struct NativeChild::Native
         if (! NSEqualRects ([clip frame], f)) [clip setFrame: f];
         // Its bounds in the view's own points: the part that shows, from the view's top left.
         const NSRect b = NSMakeRect ((v.x - at.x) / s, (v.y - at.y) / s, v.w / s, v.h / s);
+        ownBounds = b;
+        endNudge();
         if (! NSEqualRects ([clip bounds], b)) [clip setBounds: b];
         // The handle at the view's own size (not the shrunk one, nor a fraction off it).
         const NSRect h = s == 1.0f ? NSMakeRect (0, 0, at.w, at.h) : NSMakeRect (0, 0, ownSize.x, ownSize.y);
@@ -208,9 +236,29 @@ struct NativeChild::Native
         if (another) followShrinking (view);
         if (another || (s != 1.0f && watching == nil && showing && ! wasShowing)) watchSurfaces();
         wasShowing = showing;
+        keepRoom();
     }
     float laidOut = 1.0f;
     bool wasShowing = false;
+
+    // The screen's room below its top, now and at the last places it was put.
+    std::array<double, 16> rooms {};
+    size_t nextRoom = 0;
+    double roomBelow() const
+    {
+        NSWindow* w = [view window];
+        NSScreen* s = [w screen] != nil ? [w screen] : [NSScreen mainScreen];
+        if (w == nil || s == nil) return 0;
+        const NSRect at = [w convertRectToScreen: [view convertRect: [view bounds] toView: nil]];
+        return NSMaxY (at) - NSMinY ([s visibleFrame]);
+    }
+    void keepRoom()
+    {
+        const double r = roomBelow();
+        if (r == rooms[(nextRoom + rooms.size() - 1) % rooms.size()]) return;
+        rooms[nextRoom] = r;
+        nextRoom = (nextRoom + 1) % rooms.size();
+    }
 };
 
 // onFirstPlaced once it's first in a window: put in a view that isn't in one
@@ -232,6 +280,8 @@ NativeChild::NativeChild() : native (std::make_unique<Native>())
 NativeChild::~NativeChild()
 {
     native->stopWatching();
+    [native->nudged invalidate];
+    native->nudged = nil;
     native->view->inWindowNow = nullptr;
     if (auto* p = parent()) p->remove (*this);   // its window told while it's still whole
     [native->view removeFromSuperview];
@@ -249,6 +299,21 @@ void NativeChild::cutTo (draw::Rect shown, float scale)
     native->partTold = true;
     native->shrunk = scale;
     if ([native->clip superview] != nil) native->layOut ({ bounds().w, bounds().h });
+}
+
+bool NativeChild::hadRoomBelow (int points) const
+{
+    const auto is = [points] (double room) { return room > 0 && std::abs (room - points) < 2.0; };
+    if (is (native->roomBelow())) return true;
+    for (double r : native->rooms) if (is (r)) return true;
+    return false;
+}
+float NativeChild::shrunkTo() const { return native->shrunk > 0.0f ? native->shrunk : 1.0f; }
+
+void NativeChild::resized()
+{
+    const NSRect f = NSMakeRect (0, 0, bounds().w, bounds().h);
+    if (! NSEqualRects ([native->view frame], f)) [native->view setFrame: f];
 }
 
 void NativeChild::hostIn (void* parent, draw::Rect r, bool showing)

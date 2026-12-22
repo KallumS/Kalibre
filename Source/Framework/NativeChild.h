@@ -50,6 +50,16 @@ public:
     // its size there, as before).
     void cutTo (draw::Rect shown, float scale) override;
 
+    // On the Mac its handle is its new size at once, not when its window next places it: a
+    // plug-in told its new size after this may put its view by its holder's (UAT 22 December).
+    void resized() override;
+
+    // On the Mac, whether `points` is (to 2) what the screen has free from its top down (the Dock
+    // left out), where it is or was among the last few places it was put. Never on the others.
+    bool hadRoomBelow (int points) const;
+    // How much it's shrunk to fit where it shows (1: not).
+    float shrunkTo() const;
+
     // The system's pixels for each of the window's points: told by whoever
     // holds it, else the window's own (the Mac counts in points: 1).
     void setPixelsPerPoint (float);

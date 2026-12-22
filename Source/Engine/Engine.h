@@ -76,6 +76,7 @@ public:
     float modulationBase (Id track, Id device, int param, float fallback = 0.5f) const;
     // Load (decision 0038): each track's plug-ins' share of real time, and blocks that came late.
     double trackCpu (Id track) const;
+    double secondsIn (Id device) const;   // a device's time on the audio threads, all told since it was made (KalibreBench)
     // What Match Loudness is doing to a device's output now, in dB (decision 0056).
     float matchingDb (Id device) const;
     double cpu() { return deviceManager.getCpuUsage(); }

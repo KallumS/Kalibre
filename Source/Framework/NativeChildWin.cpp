@@ -86,6 +86,9 @@ void NativeChild::cutTo (draw::Rect shown, float)
     native->cut (pixelsPerPoint());
 }
 
+bool NativeChild::hadRoomBelow (int) const { return false; }
+float NativeChild::shrunkTo() const { return 1; }
+void NativeChild::resized() {}   // as its window next places it
 void NativeChild::hostIn (void* parentHandle, draw::Rect r, bool showing)
 {
     auto* p = (HWND) parentHandle;

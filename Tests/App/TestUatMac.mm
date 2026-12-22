@@ -266,3 +266,148 @@ TEST ("UAT 21 December: behind an Audio Unit's own window is what its words are 
     }
     w.empty();
 }
+
+// The musician's every plug-in opened (22 December): DS Thorn, DS Tantra 2, Riffer and
+// Unfiltered Audio's were blank in the rack, or their top cut off. Told their new size, they put
+// their view where the height of what holds it says; that still had the old one.
+TEST ("UAT 22 December: a plug-in told its window's new size finds what holds it that size already, made smaller, bigger and shrunk to fit (DS Thorn blank in the rack)")
+{
+    struct Fake final : kf::plugins::PluginView
+    {
+        int width() const override { return 640; }
+        int height() const override { return 480; }
+        bool resizable() const override { return true; }
+        void allowed (int&, int&) override {}
+        void resize (int w, int h) override
+        {
+            const NSSize is = [(__bridge NSView*) area().handle() frame].size;
+            ++told;
+            if (std::abs (is.width - w) > 0.01 || std::abs (is.height - h) > 0.01)
+            {
+                ++wrong;
+                std::printf ("    told %d x %d, held in %g x %g\n", w, h, is.width, is.height);
+            }
+        }
+        int told = 0, wrong = 0;
+    };
+    const auto found = kal::au::describe ("AudioUnit:Effects/aufx,lpas,appl");
+    CHECK (! found.empty());
+    if (found.empty()) return;
+    kf::String error;
+    kal::testing::Made any = kal::au::create (found.front(), 48000.0, 256, error);
+    CHECK (any != nullptr);
+    if (any == nullptr) return;
+    auto made = std::make_unique<Fake>();
+    auto* fake = made.get();
+    PluginViewEditor editor (*any, std::move (made));
+    Probe root;
+    root.setSize (900, 700);
+    root.add (editor);
+    kf::ui::MacWindow::Options o;
+    o.frame = { 200, 140, 900, 700 };
+    kf::ui::MacWindow window (root, o);   // never shown
+    const int before = fake->told;
+    editor.setSize (318, 230);
+    editor.setSize (800, 600);
+    editor.setTransform (kf::draw::Transform::scaled (0.5f));
+    editor.setSize (525, 380);
+    CHECK_EQ (fake->told - before, 3);
+    CHECK_EQ (fake->wrong, 0);
+    root.remove (editor);
+}
+
+// The same day: Eclectic Tempo Sync, EclecticLink and Apple's AUAudioFilePlayer, moved from the
+// rack to a window of their own, showed Apple's plain list there: the plug-in gives one window at
+// a time, and the one just closed was still held until the Mac's next turn.
+TEST ("UAT 22 December: an Audio Unit's own window closed and opened again at once is its own again, not Apple's plain one")
+{
+    const auto found = kal::au::describe ("AudioUnit:Generators/augn,afpl,appl");
+    CHECK (! found.empty());
+    if (found.empty()) return;
+    kf::String error;
+    kal::testing::Made own = kal::au::create (found.front(), 48000.0, 256, error);
+    CHECK (own != nullptr);
+    if (own == nullptr) return;
+    const auto shows = [] (PluginWindow& w)
+    {
+        @autoreleasepool {
+        auto* panel = dynamic_cast<PluginViewEditor*> (w.panel());
+        NSArray* in = panel != nullptr ? [(__bridge NSView*) panel->pluginView().area().handle() subviews] : @[];
+        return [in count] > 0 ? std::string ([NSStringFromClass ([in[0] class]) UTF8String]) : std::string ("nothing");
+        }
+    };
+    std::string first;
+    std::unique_ptr<PluginWindow> open;
+    for (int time = 0; time < 3; ++time)
+    {
+        // One turn of the Mac's: the one before closed and the next opened, as a click on the window button does.
+        @autoreleasepool
+        {
+            if (open != nullptr) open->empty();
+            open = std::make_unique<PluginWindow> ("AUAudioFilePlayer", editors::open (*own), std::function<void()>());
+            open->setTopLeftPosition ({ 120, 140 });
+            open->setVisible (true);
+        }
+        kf::messages::runDispatchLoopUntil (300);
+        const auto is = shows (*open);
+        std::printf ("  %s\n", is.c_str());
+        if (time == 0) first = is;
+        CHECK_EQ (is, first);
+        CHECK (is.find ("Generic") == std::string::npos);
+    }
+    @autoreleasepool { open->empty(); open.reset(); }
+}
+
+// HALion 7, HALion Sonic and Groove Agent SE (the same day): in the rack, each asks a moment after
+// it opens to be as tall as the screen has room for below it, and was cut off there. Melodya and
+// MIDIMutator, shown shrunk, ask to be the size they're shown at: shrunk again, and again, to 10 by
+// 10, then Kalibre was gone.
+TEST ("UAT 22 December: in the rack a plug-in asking to be only as tall as the screen has room below it, or the size it's shown shrunk at, is refused, whatever else it asks for isn't, and in a window of its own none of it is (HALion 7, Melodya)")
+{
+    struct Fake final : kf::plugins::PluginView
+    {
+        int width() const override { return 1000; }
+        int height() const override { return 700; }
+        bool resizable() const override { return true; }
+        void allowed (int&, int&) override {}
+        void resize (int, int) override {}
+    } fake;
+    Probe root;
+    root.setSize (1100, 800);
+    root.add (fake.area());
+    fake.area().setBounds ({ 40, 500, 1000, 700 });
+    kf::ui::MacWindow::Options o;
+    o.frame = { 100, 60, 1100, 800 };
+    kf::ui::MacWindow window (root, o);   // never shown
+    NSView* v = (__bridge NSView*) fake.area().handle();
+    NSScreen* screen = [[v window] screen] != nil ? [[v window] screen] : [NSScreen mainScreen];
+    const auto roomNow = [&]
+    {
+        const NSRect at = [[v window] convertRectToScreen: [v convertRect: [v bounds] toView: nil]];
+        return (int) std::lround (NSMaxY (at) - NSMinY ([screen visibleFrame]));
+    };
+    const int room = roomNow();
+    CHECK (room > 50);
+    CHECK (room < 690);
+    CHECK (! fake.onlyForBeingShrunk (1000, room));   // a window of its own: its to ask
+    fake.shownToFit = true;
+    CHECK (fake.onlyForBeingShrunk (1000, room));
+    CHECK (fake.onlyForBeingShrunk (1300, room));
+    CHECK (! fake.onlyForBeingShrunk (1000, room + 40));   // a panel of its closed
+    CHECK (! fake.onlyForBeingShrunk (1000, 700));
+    // Moved: what it measured just before is still that ask.
+    fake.area().setBounds ({ 40, 300, 1000, 700 });
+    const int moved = roomNow();
+    CHECK (moved != room);
+    CHECK (fake.onlyForBeingShrunk (1000, room));
+    CHECK (fake.onlyForBeingShrunk (1000, moved));
+    // Shown at three fifths.
+    CHECK (! fake.onlyForBeingShrunk (600, 420));
+    fake.area().setTransform (kf::draw::Transform::scaled (0.6f));
+    CHECK (fake.onlyForBeingShrunk (600, 420));
+    CHECK (fake.onlyForBeingShrunk (601, 419));
+    CHECK (! fake.onlyForBeingShrunk (800, 560));
+    fake.shownToFit = false;
+    CHECK (! fake.onlyForBeingShrunk (600, 420));
+    root.remove (fake.area());
+}

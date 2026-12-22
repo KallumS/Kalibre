@@ -1539,6 +1539,9 @@ public:
     tresult PLUGIN_API resizeView (IPlugView* from, ViewRect* size) override
     {
         if (from == nullptr || size == nullptr || from != view.get()) return kInvalidArgument;
+        int askedW = 0, askedH = 0;
+        toPoints (*size, askedW, askedH);
+        if (onlyForBeingShrunk (askedW, askedH)) return kResultFalse;
         const kf::ScopedValueSetter<bool> resizing (inResize, true);
         const auto before = toPlugin (w, h);
         toPoints (*size, w, h);

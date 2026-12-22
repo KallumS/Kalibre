@@ -5,6 +5,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "DeviceRack.h"
+#include "PluginViewEditor.h"
 #include "Uikf.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
@@ -252,6 +253,7 @@ public:
             dropEditor();
             editorFor = inst;
             editor.reset (editors::open (*inst));
+            if (auto* own = dynamic_cast<PluginViewEditor*> (editor.get())) own->pluginView().shownToFit = true;
             clip.add (*editor);   // shrunk and cut by the clip, a plug-in's own window too (0199 layer 7, piece 6)
             natural = editor->getBounds().withZeroOrigin();   // the device's window says; some (Kontakt 8) only once it's in this one (UAT 22 December)
             fittedBox = {};
@@ -316,6 +318,23 @@ public:
         int shownHeight() const { return kf::roundToInt ((float) editor.getHeight() * scale); }
     };
 
+    // Asked to be smaller, some keep their width and go only shorter: HALion 7, HALion Sonic and
+    // Groove Agent SE had their tops and bottoms cut off (every plug-in opened, UAT 22 December).
+    static bool cutsShort (kf::draw::IntRect asked, kf::draw::IntRect took)
+    {
+        return (double) took.getWidth() * asked.getHeight() > 1.1 * (double) took.getHeight() * asked.getWidth();
+    }
+    // And some say they take any size and show only a corner of themselves in it. Nothing they
+    // say tells them from one that draws itself smaller, so they're known by name.
+    static bool cropsWhenSmall (const Device* d)
+    {
+        if (d == nullptr) return false;
+        for (const char* n : { "TBTECH Cenozoix Compressor", "TBTECH Trinity Shaper", "DS Thorn", "DS Tantra 2", "HALion 7",
+                               "HALion Sonic", "Groove Agent SE", "VocAlign 6 Standard VST" })
+            if (d->plugin.name == n) return true;
+        return false;
+    }
+
     Fit fitInto (kf::draw::IntRect box)
     {
         if (! editor || natural.isEmpty() || box.isEmpty()) return {};
@@ -338,7 +357,10 @@ public:
             // New Idea and Insert out of reach, 0133).
             if (ours && d->plugin.identifier.rfind ("tool:", 0) == 0)
                 want = { 0, 0, kf::smallest (kf::largest (natural.getWidth(), 860), box.getWidth() - rack.sideWidth()), box.getHeight() };
+            const auto asked = want;
             editors::checkSize (*editor, want);
+            // One that only goes shorter, or cuts off what it shows, is shown whole, smaller.
+            if (! ours && (cutsShort (asked, want) || cropsWhenSmall (d))) want = natural;
             editor->setBounds (want);
             size = editor->getBounds().withZeroOrigin();   // what it took: some keep to sizes of their own
         }

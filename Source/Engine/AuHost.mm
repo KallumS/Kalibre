@@ -1432,7 +1432,13 @@ class OwnView final : public kf::plugins::PluginView
 {
 public:
     OwnView (Instance& p, bool generic) : plugin (p) { makeView (generic); }
+    // A plug-in may give one window at a time: this one gone when it's closed, not when the Mac's
+    // turn ends, or the next, opened at once in a window of its own, is Apple's plain one (UAT 22 December).
     ~OwnView() override
+    {
+        @autoreleasepool { letGo(); }
+    }
+    void letGo()
     {
         if (watching != nil) [[NSNotificationCenter defaultCenter] removeObserver: watching];
         if (shown != nil)
@@ -1517,6 +1523,10 @@ private:
     }
 
     bool makeView (bool generic)
+    {
+        @autoreleasepool { return makeViewHere (generic); }   // held by its window alone, not the turn it's made in
+    }
+    bool makeViewHere (bool generic)
     {
         NSView* view = nil;
         auto unit = plugin.handle();

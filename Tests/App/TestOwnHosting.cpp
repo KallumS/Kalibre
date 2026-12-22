@@ -1473,6 +1473,63 @@ TEST ("UAT 22 December: a plug-in that says its window's size only once it's in 
     window.setVisible (false);
 }
 
+// HALion 7, HALion Sonic and Groove Agent SE, asked to be as small as the rack, keep their width
+// and only go shorter: most of them cut off (every plug-in opened, the same day).
+TEST ("UAT 22 December: a plug-in whose window stays wide however short it's made (HALion 7, its top and bottom cut off) is shown whole in the rack, shrunk, not cut short")
+{
+    kal::testing::TheLook look;
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    c.focusTrack = t;
+    c.selectedTracks = { t };
+    c.zoneTab = ZoneTab::Devices;
+    c.refresh();
+    MainWindow window (c, false);
+    MainView& view = window.view();
+    view.showLowerZone();
+    kf::messages::runDispatchLoopUntil (100);
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    Id dev {};
+    c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, ref, DeviceRole::Instrument); if (auto* x = p.device (dev)) x->windowOff = true; });
+    CHECK (waitUntil ([&] { return engine.deviceInstance (dev) != nullptr; }));
+    auto* inst = engine.deviceInstance (dev);
+    if (inst == nullptr) { window.setVisible (false); return; }
+    {
+        using S = Side<DeviceInstance>;
+        S::Audio buffer (std::max (inst->getTotalNumInputChannels(), inst->getTotalNumOutputChannels()), 64);
+        buffer.clear();
+        S::Midi notes;
+        notes.addEvent (S::Message::noteOn (1, 124, (std::uint8_t) 100), 0);
+        inst->prepareToPlay (rate, 64);   // no sound card here: played by hand
+        inst->processBlock (buffer, notes);
+    }
+    c.apply ("Window On", [&] (Project& p) { if (auto* x = p.device (dev)) x->windowOff = false; });
+    auto* rack = rackIn (view);
+    CHECK (rack != nullptr);
+    if (rack == nullptr) { window.setVisible (false); return; }
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    if (auto* editor = rack->editorOf (dev); editor != nullptr)
+    {
+        CHECK (editor->isResizable());
+        const auto shown = window.ownWindow()->shownOf (*editor);
+        std::printf ("  in the rack %d x %d, shown at %.3f\n", editor->getWidth(), editor->getHeight(), shown.scale);
+        CHECK_EQ (editor->getWidth(), 400);
+        CHECK_EQ (editor->getHeight(), 300);
+        CHECK (shown.scale < 0.95f);
+        CHECK (shown.scale > 0.2f);
+    }
+    window.setVisible (false);
+}
+
 TEST ("UAT 22 December: as Kalibre ends each VST3's file is told so (bundleExit), once its plug-ins are gone and not before (never told, Kontakt 8 crashed Kalibre as it quit)")
 {
     const auto d = testVst3();

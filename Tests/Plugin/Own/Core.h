@@ -11,7 +11,8 @@
     second output; a voice per note, notes echoed an octave up; Gain, Mode,
     Invert, Latency, and Brightness and Width in a group of their own; three
     programs; a window; note 127 turns Width, note 126 asks the host for a
-    menu (VST3), note 125 has its window say its size only once it's put in
+    menu (VST3), note 124 keeps its window wide
+    (VST3), note 125 has its window say its size only once it's put in
     the host's, as Kontakt 8's does (VST3; UAT 22 December).
 */
 #pragma once
@@ -311,6 +312,7 @@ public:
     std::vector<std::unique_ptr<Param>> params;
     Param *gain, *mode, *invert, *latency, *brightness, *width;
     std::string dropped;   // the last file dropped on its window
+    std::atomic<bool> staysWide { false };  // note 124: its next window is never narrower than 390
     std::atomic<bool> sizeLate { false };   // note 125: its next window gives no size till it's attached
 
     // Told to its host's wrapper.
@@ -379,6 +381,7 @@ public:
             {
                 const auto& msg = midi[it];
                 if (msg.noteOn() && msg.note() == 127) { width->setValueNotifyingHost (msg.velocity()); continue; }
+                if (msg.noteOn() && msg.note() == 124) { staysWide = true; continue; }
                 if (msg.noteOn() && msg.note() == 125) { sizeLate = true; continue; }
                 if (msg.noteOn() && msg.note() == 126) { if (askForMenu) later ([this] { askForMenu(); }); continue; }
                 if (msg.noteOn())

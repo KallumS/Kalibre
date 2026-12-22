@@ -240,3 +240,62 @@ TEST ("UAT 22 December: a plug-in drawn with OpenGL at its shrunk size (XO, tiny
     CHECK (until (true));
     [plugin removeFromSuperview];
 }
+
+// ShaperBox 3 and MidiShaper (every plug-in opened, the same day) draw as XO does, but once, and
+// again only when how much they're shrunk changes: their surface was made the right size after
+// that one drawing, and the tiny picture stayed until the rack was next made taller.
+TEST ("UAT 22 December: a plug-in drawn with OpenGL that draws again only when it's shrunk differently is drawn again once its surface is made its size (ShaperBox 3, tiny in the corner)")
+{
+    const NSOpenGLPixelFormatAttribute wanted[] { NSOpenGLPFADoubleBuffer, NSOpenGLPFAColorSize, 24, 0 };
+    NSOpenGLPixelFormat* format = [[NSOpenGLPixelFormat alloc] initWithAttributes: wanted];
+    if (format == nil) { std::printf ("  no OpenGL here\n"); return; }
+    Plain root, panel;
+    kf::ui::NativeChild child;
+    root.add (panel);
+    panel.add (child);
+    panel.setBounds ({ 0, 0, 300, 200 });
+    child.setBounds ({ 0, 0, 300, 200 });
+    panel.setTransform (kf::draw::Transform::scaled (0.5f));
+    kf::ui::MacWindow::Options o;
+    o.title = "OpenGL once";
+    o.frame = { 200, 200, 400, 300 };
+    kf::ui::MacWindow mac (root, o);
+    NSView* plugin = [[NSView alloc] initWithFrame: NSMakeRect (0, 0, 300, 200)];
+    KFTestGLView* gl = [[KFTestGLView alloc] initWithFrame: NSMakeRect (0, 0, 300, 200) pixelFormat: format];
+    [gl setWantsBestResolutionOpenGLSurface: YES];
+    [plugin addSubview: gl];
+    [(__bridge NSView*) child.handle() addSubview: plugin];
+    CGLContextObj ctx = [[gl openGLContext] CGLContextObj];
+
+    int drawnW = 0, onSurface = 0, times = 0;
+    const auto look = [&]
+    {
+        const NSSize z = [plugin convertSizeToBacking: NSMakeSize (300, 200)];
+        const int w = (int) std::lround (std::abs (z.width)), h = (int) std::lround (std::abs (z.height));
+        if (w == drawnW) return;
+        CGLLockContext (ctx);
+        CGLContextObj was = CGLGetCurrentContext();
+        CGLSetCurrentContext (ctx);
+        glViewport (0, 0, w, h);
+        glClear (GL_COLOR_BUFFER_BIT);
+        GLint on = 0, is[2] {};
+        CGLIsEnabled (ctx, kCGLCESurfaceBackingSize, &on);
+        CGLGetParameter (ctx, kCGLCPSurfaceBackingSize, is);
+        CGLSetCurrentContext (was);
+        CGLUnlockContext (ctx);
+        drawnW = w;
+        onSurface = on ? is[0] : 0;
+        ++times;
+    };
+    kf::messages::runDispatchLoopUntil (60);   // the Mac puts its surface in place first
+    [[gl openGLContext] update];
+    for (int i = 0; i < 80; ++i) { look(); kf::messages::runDispatchLoopUntil (15); }
+    const int shrunk = (int) std::lround ([plugin convertSizeToBacking: NSMakeSize (300, 200)].width);
+    std::printf ("  drawn %d times, last %d wide on a surface %d wide; its view shows %d\n", times, drawnW, onSurface, shrunk);
+    CHECK (std::abs (drawnW - shrunk) <= 1);
+    CHECK (std::abs (onSurface - shrunk) <= 1);   // the last drawing was on a surface its size
+    CHECK (times <= 4);                            // and it's left in peace after
+    const NSRect at = [plugin convertRect: [plugin bounds] toView: (__bridge NSView*) mac.nsView()];
+    CHECK_EQ (text (at), text (NSMakeRect (0, 0, 150, 100)));   // where it was
+    [plugin removeFromSuperview];
+}

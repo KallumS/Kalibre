@@ -203,3 +203,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0199. JUCE gone (stage 6): Kalibre's own by default, then JUCE's taken out, a layer at a time](0199-juce-gone-stage-6-design.md)
 - [0200. Kalibre's own MP3 encoder, written after shine's](0200-own-mp3-encoder.md)
 - [0201. Kalibre under the GPL v3: the parts written after JUCE's code, written again](0201-gpl-v3-rewrite.md)
+- [0202. A plug-in with nothing to play rests](0202-silent-plug-ins-rest.md)

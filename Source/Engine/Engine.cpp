@@ -686,6 +686,14 @@ float Engine::matchingDb (Id device) const
     return tp ? tp->match.appliedDb.load() : 0.0f;
 }
 
+double Engine::secondsIn (Id device) const
+{
+    const auto it = deviceNodes.find (device);
+    if (it == deviceNodes.end() || ! it->second) return 0;
+    const auto* t = kfOf<TimedPlugin> (it->second->getProcessor());
+    return t != nullptr ? kf::time::ticksToSeconds (t->busyTicks.load()) : 0.0;
+}
+
 double Engine::trackCpu (Id track) const
 {
     auto it = trackLoad.find (track);
