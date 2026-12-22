@@ -1,6 +1,6 @@
 # The devices' own repositories, and dead code (22 December 2026)
 
-From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211); Build 944's crash; two tests brought up to today.
+From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211); Build 944's crash; two tests brought up to today; Build 946 and a wide window apart.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-7 messages from you, 71 replies, 309 tool calls.
+10 messages from you, 82 replies, 341 tool calls.
 
 ## Claude (2026-12-22 18:38)
 
@@ -805,3 +805,121 @@ Build 945 is still going, so I'll push this without starting another build, whic
 
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; sed -n 15,32p docs/sessions/202...
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; python3 - $S/body.md <<'E' impo...
+- *mcp__ccd_turn__wrap_up*: Stop Build 945 and start a new build with the updated tests?
+
+## Claude (2026-12-22 21:56)
+
+Both tests are updated and pushed. They pass on this Mac, along with the groups around them.
+
+- **Changes in Kalibre's copies of your devices:** the test no longer expects at least 18. If Kalibre ever changes its own copies again, it still checks each change is there.
+- **Device colours:** the test now compares with today's colours. I first checked that the only colour rule that had changed was the one from your theme request, where a device's yellow becomes the theme's accent.
+
+**Linux and Windows colours:** these come out very slightly different from the Mac's, because the processors round differently. I worked them out here, and they match all five themes Linux had printed in earlier builds, out of 11. Windows has always matched Linux, so I gave it the same set, but it hasn't been confirmed on Windows yet.
+
+**Build 945** is still running. It started before this change, so it will still fail these two tests, though it will show whether the Patches crash is fixed. A new build would check everything at once, but starting it now would stop 945 partway.
+
+## You (2026-12-22 22:00)
+
+Start a new build
+
+## Claude (2026-12-22 22:00)
+
+Before starting it, I'll run the usual quick checks on the changed files, so the new build isn't wasted.
+
+- *mcp__ccd_turn__update_plan*: I'll run the quick Windows and Linux checks, then start the new build in place of 945.
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; for o in linux windows; do pyth...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run view 51179122747 --json status,conclusion,jobs -q '.status+" "+.conclusion+" ...
+- *mcp__ccd_turn__update_plan*: True
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; E=$(cat $S/os-linux.txt $S/os-w...
+
+## Claude (2026-12-22 22:01)
+
+Starting a new build doesn't stop the old one by itself, so I'll stop 945 as you agreed, to free up its machines.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; cat $S/os-linux.txt $S/os-windo...
+- *mcp__ccd_turn__wrap_up*: Build 946 has started with the crash fix and both updated tests, and Build 945 is stopped. The Linux and Windows parts are running; the M...
+
+## Claude (2026-12-22 22:01)
+
+Build 946 has started, and I've stopped Build 945. The new build has the Patches crash fix and both updated tests.
+
+The Linux and Windows parts are already running. The Mac part is waiting for GitHub to free up a Mac, which is what kept it from ever starting in Build 944.
+
+The quick checks beforehand found no errors in the changed files for Windows or Linux. As far as I know, nothing should fail this time. It will also show whether the Windows device colours I worked out here are right.
+
+I won't see the result by myself, so tell me when it's finished and I'll read it. If it all passes, the pull request can come out of draft whenever you're ready.
+
+## You (2026-12-22 22:29)
+
+Mac job was not acquired by Runner
+
+## Claude (2026-12-22 22:29)
+
+That's GitHub having no Mac free again, not a fault in Kalibre. I'll check how the other parts did and whether the Mac part can be run again by itself.
+
+- *mcp__ccd_turn__update_plan*: I'll read Build 946 and get the Mac part going again.
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run view 51180982417 --json status,conclusion,jobs -q '.status+" "+.conclusion, (...
+
+## Claude (2026-12-22 22:29)
+
+GitHub says it's short of Macs right now. I'll ask for just the Mac part again.
+
+- *mcp__ccd_turn__update_plan*: True
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; date -u +%H:%M; gh run rerun --job 158075139581 2>&1 | tail -3; sleep 8; gh run view...
+- *mcp__ccd_turn__wrap_up*: Build 946's Mac part never started because GitHub is short of Macs. It can't be run again until the Linux and Windows parts finish, and t...
+
+## Claude (2026-12-22 22:30)
+
+You're right: the Mac part of Build 946 never started. GitHub's note says it's short of Macs at the moment, so it gave up after 15 minutes. Nothing in Kalibre caused it.
+
+I tried to restart just the Mac part, but GitHub refused. It won't allow that until the rest of the build has finished, and the Linux and Windows parts are still running.
+
+**When those two finish,** tell me and I'll read their results and restart the Mac part. Or you can restart it yourself: open [Build 946](https://github.com/KallumS/Kalibre/actions/runs/51180982417) and choose **Re-run jobs**, then **Re-run failed jobs**. Anything that passed is kept, so only the Mac part (and anything else that failed) runs again.
+
+It may take more than one try while GitHub is this busy. Even without it, both fixes are already tested on your own Mac, where the crash fix and the two updated tests pass. What's missing is GitHub's own Mac run: the full set of tests, and the Mac app it packages for download.
+
+## You (2026-12-22 22:52)
+
+Read Build 946 and restart the Mac part
+
+## Claude (2026-12-22 22:52)
+
+- *mcp__ccd_turn__update_plan*: I'll read Build 946's results, then restart the Mac part.
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; mkdir -p $S/946; gh run view 51...
+- *mcp__ccd_turn__update_plan*: I'll restart the Mac part, then look into a test that fails only in the optional second pass.
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run rerun 51180982417 --failed 2>&1 | tail -2; sleep 10; gh run view 51180982417 ...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; grep -n "own way" -A14 .github/workflows/build.yml | sed -n 1,75p; sed -n 1505,1575p...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; D=$(mktemp -d $S/kfrun.XXXX); K...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; grep -rnE "124|staysWide|stayWide" Tests --include='*.cpp' --include='*.h' --include...
+
+## Claude (2026-12-22 22:52)
+
+It happens here too, so I can fix it here. Now to see how the apart window answers "how big may you be?".
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; cat Source/Engine/PluginApartWindow.cpp | sed -n 1,420p | cut -c1-210; cat Source/En...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; grep -niE "window|size|resiz" Source/Engine/PluginApartWire.h | cut -c1-200; grep -n...
+- *mcp__ccd_turn__update_plan*: The Mac part is queued. Now I'll mend the test that fails only when plug-ins run apart.
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; grep -n "PluginApartEditor\|Plu...
+
+## Claude (2026-12-22 22:53)
+
+Now it's shown whole and shrunk, the same with plug-ins apart or not. Next, the groups around it, both ways. I'll keep these one after another, because your rule is never two test runs at once.
+
+- *mcp__ccd_turn__update_plan*: True
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; time $S/bin/kt.sh "UAT 22 Decem...
+
+## Claude (2026-12-22 22:56)
+
+The one failure is a speed test: two plug-ins should finish faster side by side than one after the other. It has nothing to do with windows, but I'll run it alone a few times rather than assume.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; uptime; for i in 1 2 3 4; do D=...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run view 51180982417 --json attempt,status,conclusion,jobs -q '"attempt "+(.attem...
+
+## Claude (2026-12-22 22:57)
+
+It fails every time, but the Mac is very busy: its load is 8, and it has 8 cores or so. I need to know what's using it, and make sure it isn't something I left running.
+
+- *Bash*: sysctl -n hw.ncpu; ps -Ao pid,ppid,pcpu,etime,comm -r | head -14 | cut -c1-170; ps -Ao pid,ppid,etime,command | grep -iE "kalibre" | grep...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; t() { D=$(mktemp -d $S/kfrun.XX...
+- *mcp__ccd_turn__update_plan*: True
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; python3 - <<'E' def ed(p,*rs): ...

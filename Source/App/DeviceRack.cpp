@@ -399,6 +399,12 @@ public:
             if (! ours && (cutsShort (asked, want) || cropsWhenSmall (d))) want = natural;
             editor->setBounds (want);
             size = editor->getBounds().withZeroOrigin();   // what it took: some keep to sizes of their own
+            // One playing apart says what it allows only as it's asked for a size (its checks are in its helper).
+            if (dynamic_cast<PluginApartEditor*> (editor.get()) != nullptr && size != natural && cutsShort (asked, size))
+            {
+                editor->setBounds (natural);
+                size = editor->getBounds().withZeroOrigin();
+            }
         }
         else if (editor->getBounds().withZeroOrigin() != natural)
         {

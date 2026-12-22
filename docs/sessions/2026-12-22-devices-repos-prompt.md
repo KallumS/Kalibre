@@ -12,7 +12,7 @@ Where things are:
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. The last CI run on the pull request: read it once, and mend what it found. Build 945 was started before the two out-of-date tests were brought up to today, so it still fails those two ("devices (0205): every change Kalibre makes...", and the picture turned to the device colours); a later build should fail nothing. In its Windows log, check the picture's "theme 0" line says cba01c05ecde363d, as kept.
+1. Build 946 (run 51180982417): Linux and Windows passed. Its Mac part was run again (GitHub had no Mac free): read it once, and mend what it found. The apart window's mend (DeviceRack.cpp) came after it, so the next build is its first on GitHub.
 2. The devices' dead code (0211) is pushed and Kalibre carries it: nothing left to do there.
 3. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
 4. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.

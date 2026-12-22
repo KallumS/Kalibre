@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **A wide plug-in played apart is shown whole in the rack**, shrunk, as when it isn't apart
+  (HALion 7's kind was squeezed and cut short). Only with plug-ins set to run apart.
 - **Look Again in the Patches tab no longer closes Kalibre** when it finds fewer patches
   than before (a drive not connected, a library taken out). The list was drawn again a moment
   before its rows were worked out from what was found.
