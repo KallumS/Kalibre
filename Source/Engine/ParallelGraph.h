@@ -252,7 +252,10 @@ public:
     std::atomic<int> midiDropped { 0 };
     // Tests: blocks played by the plan, and how many threads took part in the last one.
     std::atomic<int> blocksByPlan { 0 }, threadsInLastBlock { 0 };
+    std::atomic<int> handedOut { 0 }, playedInLastBlock { 0 };   // of the last block's parts, how many went through the queue, and how many there were (0203; tests, the benchmark)
     std::atomic<int> parks { 0 };   // how often a helper went to sleep for want of work (0142; tests)
+
+    int quietInLastBlock() const;   // the connections left out of the last block for bringing only silence (0203; tests, between blocks)
 
     struct Plan;
     kf::String describePlan() const;   // tests: each node, its latency and delayed inputs

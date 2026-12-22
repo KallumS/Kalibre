@@ -33,6 +33,17 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     write them (it got a WAV with the wrong ending).
   - An Audio Unit's knobs read right from the start (AUReverb2's mix said
     50% when it was 0.5%).
+- **Hundreds of tracks at a low buffer, the first part.** At 64 samples the
+  musician's 282-track template, every instrument loaded, dropped a fifth of
+  its blocks stopped and 1 in 15 with 40 tracks playing; now none:
+  - Plug-ins with nothing to play rest (0202): VST3, Audio Unit and CLAP, from
+    ten seconds after they fall silent (half a minute for those that say they
+    never do). They wake in the very block a note, sound, knob, patch, Play,
+    Stop or jump comes. Not while their window is open or a song is exported.
+  - Kalibre's own work for a silent or still track is much less (0203), the
+    sound the same to the bit.
+  - KalibreBench can measure a real song or a mix of real plug-ins (`--song`,
+    `--mix`), with loading as needed on or off.
 - **Every installed plug-in opened, one at a time** (415 on the musician's
   Mac: in the rack, the rack made taller, in a window of its own, back, and
   taken out while playing): [what was found](uat/2026-12-22/PLUG-INS.md).

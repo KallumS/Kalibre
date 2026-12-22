@@ -1,7 +1,6 @@
 # 0202. A plug-in with nothing to play rests
 
-Status: being built (22 December). The numbers and what's proved go under
-"Progress" as they come.
+Status: accepted (22 December), built the same day.
 
 ## Context
 
@@ -34,17 +33,26 @@ the plug-in out of a block and hands on silence when all of this is so:
 4. **It doesn't play by itself**: one that has given sound with nothing
    coming to it and nothing held for longer than that (a drum machine or a
    sequencer running with the song, a hiss) never rests again while it's
-   loaded.
+   loaded. An effect is given fifty seconds more before that's said of it,
+   as a long reverb is far likelier.
 5. **Nobody's looking at it**: its window isn't open, so its meters fall and
    its knobs answer as they do now.
 
-A plug-in that says its tail never ends doesn't rest. A CLAP that says it
-may sleep rests at once, and one that says to go on doesn't rest.
+A plug-in that says its tail never ends is given half a minute of exact
+silence, not left out of this: measured, FabFilter's effects and Kontakt 8
+all say so, to be called for ever, and are silent all the same. One whose
+tail truly goes on isn't silent, so goes on being played. A CLAP that says it
+may sleep rests at once.
 
 It's played again from the very block in which something comes to it: a
 sample of sound, any MIDI, a parameter changed by anyone, new settings (a
-patch), Play, Stop or a jump. Nothing is late: whether to rest is decided
+patch), Play, Stop or a jump. A loop coming round to its start isn't a jump:
+nothing would ever rest in a short loop. Nothing is late: whether to rest is decided
 with that block's input already in hand.
+
+Only plug-ins rest (VST3, Audio Unit, CLAP, and those run apart). Kalibre's
+own and the family's devices are always played, as are LV2 and LADSPA, which
+have no way of telling their tail.
 
 Off while a song is exported, frozen or bounced: there, time doesn't matter
 and nothing is left to a plug-in's word about its tail.
@@ -74,3 +82,32 @@ the price:
   with Kalibre's own devices, which have no free-running movement.
 - By KalibreBench `--song` and `--mix`: the musician's template and a mix of
   their plug-ins at 64 samples, before and after.
+
+## Progress
+
+22 December, the musician's Mac (M1, 16 GB, 4 threads), 64 samples at a sound
+card's pace. Late blocks are of 3,750 (5 seconds), each a click. **Loading as
+needed** (0167, "Load Instruments Only When Needed", off on the musician's Mac)
+decides what's loaded at all, so each is given both ways.
+
+The template (282 tracks, 262 SINE Players), 40 tracks given notes:
+
+| Loading as needed | Resting | Late, stopped | Late, playing | Load, stopped / playing | Memory |
+| --- | --- | ---: | ---: | --- | ---: |
+| off | off | **782** | **253** | 58% / 43% | 5.3 GB |
+| off | on | 0 | 0 | 37% / 41% | 5.3 GB |
+| on | off | 0 | 0 | 32% / 36% | 1.2 GB |
+| on | on | 0 | 0 | 22% / 35% | 1.2 GB |
+
+A mix of 36 tracks and 100 plug-ins (Kontakt 8, FabFilter, Baby Audio, Minimal
+Audio, no SINE Player), measured before the half minute below: stopped 56% to
+32%, playing 60% to 56%, as nearly everything there plays.
+
+Seen on the way:
+
+- FabFilter's effects and Kontakt 8 say their tail never ends: hence the half
+  minute.
+- TAIP, Saturn 2 and Timeless 3 give a sound far below hearing for ever
+  (-147 to -171 dB) with nothing coming in, so they never rest: silence here is
+  exact. Calling that silence would change the samples, so it's the
+  musician's to say.

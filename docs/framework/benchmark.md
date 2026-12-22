@@ -42,7 +42,23 @@ cmake --build build --target KalibreBench     # a Release build for numbers to k
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --changes   # only the changes, at 128 and 2,000 tracks (stage 2, layer 3)
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --screen [seconds]   # only the window on the real screen (stage 5, 0196); a window opens for a few seconds
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --automation [seconds [only]]   # 128 tracks plain and automated (layer 4); "only": the automated alone, to profile
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --song song.kalibre [seconds [samples]]   # a real song with its real plug-ins (0202)
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --mix tracks [seconds [samples]]   # a mix made here of the plug-ins the musician uses most
 ```
+
+`--song` and `--mix` open real plug-ins, listed in the file `KALIBRE_BENCH_PLUGINS`
+names (a copy of Kalibre's `Plug-ins.xml`), and play them at a sound card's
+pace, stopped and then playing. Never on CI, which has none. They read:
+
+| In the environment | What it does |
+| --- | --- |
+| `KALIBRE_BENCH_ADAPTIVE=on` | Loading as needed (0167) on. It decides what's loaded at all, so it's off unless asked for and printed with every result |
+| `KALIBRE_BENCH_CLIPS=40` | Notes given to the first 40 tracks with an instrument, for a template with no clips: without them, loading as needed leaves everything out |
+| `KALIBRE_BENCH_WARM=16` | Seconds played before it's timed; ten and a tail for plug-ins to rest |
+| `KALIBRE_BENCH_PACE=off` | Blocks back to back. The Mac runs its cores slower the less there is to do, so this is the one for comparing Kalibre's own work before and after |
+| `KALIBRE_RESTING=off` | Plug-ins with nothing to play played all the same (0202) |
+
+A song is read, never written; run it on a copy all the same.
 
 The blocks are played on a real-time thread, as a sound card's are (from
 12 December; before, an ordinary one, so numbers from before then aren't

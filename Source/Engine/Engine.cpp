@@ -671,6 +671,14 @@ DeviceInstance* Engine::deviceInstance (Id device) const
 
 void Engine::measureLoad()
 {
+    // Each plug-in's tail, as it says it now (0202): a few at a time.
+    for (int k = 0; k < 32 && ! deviceNodes.empty(); ++k)
+    {
+        auto it = deviceNodes.upper_bound (tailRead);
+        if (it == deviceNodes.end()) { tailRead = 0; break; }
+        tailRead = it->first;
+        if (auto* t = it->second ? kfOf<TimedPlugin> (it->second->getProcessor()) : nullptr; t != nullptr && t->deviceInstance().asPlugin() != nullptr) t->readTail();
+    }
     // Each track's plug-ins' share of real time since the last look (decision 0038).
     const auto now = kf::time::ticks();
     const double elapsed = kf::time::ticksToSeconds (now - lastLoadTicks);
@@ -710,6 +718,13 @@ double Engine::secondsIn (Id device) const
     if (it == deviceNodes.end() || ! it->second) return 0;
     const auto* t = kfOf<TimedPlugin> (it->second->getProcessor());
     return t != nullptr ? kf::time::ticksToSeconds (t->busyTicks.load()) : 0.0;
+}
+
+bool Engine::isResting (Id device) const
+{
+    const auto it = deviceNodes.find (device);
+    const auto* t = it != deviceNodes.end() && it->second ? kfOf<TimedPlugin> (it->second->getProcessor()) : nullptr;
+    return t != nullptr && t->isResting();
 }
 
 double Engine::trackCpu (Id track) const

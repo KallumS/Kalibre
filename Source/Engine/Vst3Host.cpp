@@ -480,6 +480,7 @@ public:
         {
             owner.values[(size_t) index].store (v, std::memory_order_relaxed);
             owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
+            owner.forProcessor();
             // The controller told at once on the message thread, else soon after there.
             if (kf::messages::isThisTheMessageThread())
                 owner.controller->setParamNormalized (info.id, v);
@@ -493,7 +494,7 @@ public:
         void fromPlugin (float v, bool toProcessor)
         {
             const float was = owner.values[(size_t) index].exchange (v, std::memory_order_relaxed);
-            if (toProcessor) owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
+            if (toProcessor) { owner.toProcessor[(size_t) index].store (true, std::memory_order_release); owner.forProcessor(); }
             if (was != v || toProcessor) sendValueChangedMessageToListeners (v);
         }
         kf::String getText (float v, int most) const override
@@ -644,6 +645,8 @@ public:
         const auto tail = processor->getTailSamples();
         return rate > 0 && tail != Vst::kInfiniteTail ? (double) tail / rate : 0.0;
     }
+    bool tailNeverEnds() const override { return processor->getTailSamples() == Vst::kInfiniteTail; }
+    bool mayRest() const override { return true; }
     // Its window, if it has one (asked by making a view and letting it go).
     bool hasWindow() const override
     {
@@ -759,16 +762,17 @@ public:
         data.outputEvents = outEvents.get();
 
         // Kalibre's parameter sets since the last block, at its start.
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (toProcessor[i].exchange (false, std::memory_order_acq_rel))
-            {
-                int32 q = 0;
-                if (auto* queue = inChanges->addParameterData (parameters[i]->info.id, q))
+        if (anyForProcessor.exchange (false, std::memory_order_acq_rel))   // thousands of them, in some: looked through only when one was set
+            for (size_t i = 0; i < parameters.size(); ++i)
+                if (toProcessor[i].exchange (false, std::memory_order_acq_rel))
                 {
-                    int32 at = 0;
-                    queue->addPoint (0, values[i].load (std::memory_order_relaxed), at);
+                    int32 q = 0;
+                    if (auto* queue = inChanges->addParameterData (parameters[i]->info.id, q))
+                    {
+                        int32 at = 0;
+                        queue->addPoint (0, values[i].load (std::memory_order_relaxed), at);
+                    }
                 }
-            }
 
         processor->process (data);
 
@@ -928,6 +932,8 @@ private:
     std::vector<Parameter*> parameters;
     std::map<Vst::ParamID, int> idToIndex;
     std::unique_ptr<std::atomic<float>[]> values;
+    std::atomic<bool> anyForProcessor { true };   // one of toProcessor is set
+    void forProcessor() noexcept { anyForProcessor.store (true, std::memory_order_release); wake(); }
     std::unique_ptr<std::atomic<bool>[]> toProcessor, toController;
     std::atomic<bool> heard { false };
     std::vector<kf::String> programNames;

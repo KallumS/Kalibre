@@ -108,7 +108,6 @@ public:
     // The analysers' tap (decision 0044): the last 8192 samples out, for the window to read.
     static constexpr int tapSize = 8192;
     std::atomic<bool> tap { false };
-    std::array<std::atomic<float>, tapSize> tapL {}, tapR {};
     std::atomic<int> tapWrite { 0 };
     // Copies the newest `n` samples (n <= tapSize) into l and r.
     void recent (float* l, float* r, int n) const
@@ -135,6 +134,7 @@ public:
     void prepareToPlay (double rate, int block) override
     {
         sampleRate = rate;
+        averagedOver = 0;
         volumeCurveSamples = 0;
         fresh = true;
         volumeCurve.assign ((size_t) std::max (block, 8192), 0.0f);
@@ -149,12 +149,23 @@ public:
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
 
 private:
+    // Worked out again only when what they're made from changes (0203): the level's gain, the
+    // pan's two, and how much of the average a block this long is.
+    float gainOf (float db) { if (! (db == gainDbWas)) { gainDbWas = db; gainWas = kf::audio::decibelsToGain (db, -100.0f); } return gainWas; }
+    float gainDbWas = std::numeric_limits<float>::quiet_NaN(), gainWas = 0;
+    float panWas = std::numeric_limits<float>::quiet_NaN();
+    std::pair<float, float> pansWere {};
+    int averagedOver = 0;
+    double averageShare = 0;
     kf::audio::Smoothed<float> smoothedGain { 1.0f }, smoothedL { 1.0f }, smoothedR { 1.0f };
     double meanL = 0, meanR = 0;   // mean squares, smoothed
     double sampleRate = 0;
     std::array<kf::audio::Smoothed<float>, 8> speaker;
     std::atomic<float> lastGain { 1.0f };
     bool fresh = true;   // the first block after preparing starts at the level set, not a fade to it
+
+    // Last, as they're big (64 KB): what's used every block stays together in memory (0203).
+    std::array<std::atomic<float>, tapSize> tapL {}, tapR {};
 };
 
 //==============================================================================
@@ -400,14 +411,13 @@ public:
     // MIDI played in while recording: (song ticks, message) pairs, read by the window.
     struct Played { double ticks; std::uint8_t bytes[3]; };
     kf::AbstractFifo playedFifo { 8192 };
-    std::array<Played, 8192> played {};
+    // `played`, their list, is with the big ones at the end.
 
     // Armed for MIDI (decision 0064): what the track's instrument is played
     // (or, if it sends MIDI of its own, what it sends), caught on the device
     // the engine taps, with its place in the song in seconds; read by the window.
     struct Tapped { double seconds; std::uint8_t bytes[3]; bool fromOutput; };
     kf::AbstractFifo tappedFifo { 16384 };
-    std::array<Tapped, 16384> tapped {};
     std::atomic<bool> recordOutput { false };
     void caught (const kf::midi::Buffer&, bool fromOutput) override;
 
@@ -426,18 +436,13 @@ private:
     Shared& shared;
     size_t nextMidi = 0;
     double lastEnd = -1;
-    std::array<std::uint16_t, 16 * 128> sounding {};   // notes we started and haven't ended
     // Note chance, velocity and timing (decision 0061): rolled as each note
     // comes up; a note played late waits here, in a list that never grows.
     playback::Dice dice;
     struct Waiting { double seconds; std::uint8_t bytes[3]; };
-    std::array<Waiting, 256> waiting {};
     int waitingCount = 0;
-    std::array<std::uint16_t, 16 * 128> skipped {};    // note-ons not played this time, whose note-offs are dropped too
     void emit (const Data&, const std::uint8_t* bytes, int size, int at, kf::midi::Buffer&);
     double rate = 48000;   // set in prepareToPlay
-    std::array<modulation::Runner, 32> runners;
-    std::array<Id, 32> runnerIds {};
     kf::audio::Buffer<float> live;
     std::vector<double> mixL, mixR;   // the clips mixed at 64 bits, a block long
     std::vector<double> blockTicks;   // the song's ticks at each sample of the block (0089)
@@ -446,7 +451,6 @@ private:
     // the start) the song is at `seconds`, moving on in real time. A new span
     // only where the song jumped or looped; kept in a fixed ring.
     struct Span { std::int64_t from = 0; double seconds = 0; };
-    std::array<Span, 64> spans {};
     int spanCount = 0, spanNewest = -1;
     std::int64_t samplesPlayed = 0;
     std::vector<double> lateTicks;    // a lane's ticks for sound arriving late
@@ -472,6 +476,19 @@ private:
                       kf::audio::Buffer<float>&, kf::midi::Buffer&);
     void stopAll (kf::midi::Buffer&, int at);
     void applyAutomation (const Data&, double seconds);
+
+    // The big ones last (0203): what every block uses stays together above, a line or two of
+    // the processor's memory; spread over half a megabyte a track, hundreds of tracks waited
+    // on the Mac's memory at every block.
+    std::array<Span, 64> spans {};
+    std::array<modulation::Runner, 32> runners;
+    std::array<Id, 32> runnerIds {};
+    std::array<Waiting, 256> waiting {};
+    std::array<std::uint16_t, 16 * 128> sounding {};   // notes we started and haven't ended
+    std::array<std::uint16_t, 16 * 128> skipped {};    // note-ons not played this time, whose note-offs are dropped too
+public:
+    std::array<Played, 8192> played {};
+    std::array<Tapped, 16384> tapped {};
 };
 
 //==============================================================================

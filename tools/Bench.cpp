@@ -348,9 +348,35 @@ void realSong (Results& r, Project song, const kf::String& name, const kf::File&
     const auto t0 = SteadyClock::now();
     int devices = 0;
     for (auto& t : song.tracks) devices += (int) t.devices.size();
+    // Loading as needed (0167), said with the numbers as it decides what's loaded at all: an
+    // instrument on a track with no clips waits unloaded. Off unless asked for
+    // (KALIBRE_BENCH_ADAPTIVE=on). Freezing when busy is always off here: it would
+    // take the plug-ins being measured away.
+    rig.c.adaptiveLoading = kf::system::environment ("KALIBRE_BENCH_ADAPTIVE", "off") == "on";
+    rig.c.adaptiveFreezing = false;
+    // An empty template given something to play: notes on its first tracks with an instrument
+    // (KALIBRE_BENCH_CLIPS: how many), four bars in sixteen each, the four turning from track to track.
+    const int toPlay = std::atoi (kf::system::environment ("KALIBRE_BENCH_CLIPS", "0").toRawUTF8());
+    int given = 0;
+    std::vector<Id> players;
+    for (auto& t : song.tracks)
+        if (t.kind == TrackKind::Track && std::any_of (t.devices.begin(), t.devices.end(), [] (const Device& d) { return d.role == DeviceRole::Instrument && d.active; })) players.push_back (t.id);
+    for (const Id id : players)
+    {
+        if (given >= toPlay) break;
+        Clip clip;
+        clip.name = "Play";
+        clip.length = PPQ * 4 * 64;
+        for (int bar = 0; bar < 64; ++bar)
+            if (bar / 4 % 4 == given % 4)
+                for (int beat = 0; beat < 4; ++beat) { Note n; n.pitch = 55 + (given * 5 + beat * 3) % 24; n.start = PPQ * (bar * 4 + beat); n.length = PPQ * 3 / 4; clip.midi.notes.push_back (n); }
+        edit::addClip (song, id, clip);
+        ++given;
+    }
     rig.start (std::move (song), blockSize);
     const double openMs = msSince (t0);
     kf::messages::runDispatchLoopUntil (4000);   // samplers go on loading a while
+    std::printf ("  loading only when needed: %s; %d tracks given notes; resting %s\n", rig.c.adaptiveLoading ? "on" : "off", given, Resting::allowed() ? "on" : "off");
     std::printf ("  %d tracks, %d of %d plug-ins loaded in %.1f s, %d threads, %.0f MB\n", (int) rig.c.project.tracks.size(),
                  rig.engine.loadedPlugins(), devices, openMs / 1000.0, rig.engine.audioThreads(), peakMemoryMB());
     std::fflush (stdout);
@@ -372,7 +398,8 @@ void realSong (Results& r, Project song, const kf::String& name, const kf::File&
                     }
         };
         std::vector<double> us;
-        const int warm = (int) (48000.0 * 1.0 / blockSize), count = (int) (48000.0 * seconds / blockSize);
+        // Long enough for what has nothing to play to rest (0202: ten seconds and its tail).
+        const int warm = (int) (48000.0 * std::atof (kf::system::environment ("KALIBRE_BENCH_WARM", "16").toRawUTF8()) / blockSize), count = (int) (48000.0 * seconds / blockSize);
         us.reserve ((size_t) count);
         std::atomic<bool> done { false };
         std::atomic<bool> warmed { false }, measured { false }, go { false };
@@ -381,7 +408,10 @@ void realSong (Results& r, Project song, const kf::String& name, const kf::File&
             kf::apart::makeRealtime ((int64_t) blockUs);
             auto next = SteadyClock::now();
             const auto one = std::chrono::nanoseconds ((std::int64_t) (blockUs * 1000.0));
-            const auto beat = [&] { const double t = block.run (rig.engine); next = std::max (next + one, SteadyClock::now() - 4 * one); std::this_thread::sleep_until (next); return t; };
+            // KALIBRE_BENCH_PACE=off: blocks back to back. The Mac runs its cores slower the less
+            // there is to do, so a light song's blocks take longer at a card's pace than they need to.
+            const bool paced = kf::system::environment ("KALIBRE_BENCH_PACE", "on") != "off";
+            const auto beat = [&] { const double t = block.run (rig.engine); if (! paced) return t; next = std::max (next + one, SteadyClock::now() - 4 * one); std::this_thread::sleep_until (next); return t; };
             for (int i = 0; i < warm; ++i) beat();
             warmed = true;
             while (! go) beat();
@@ -413,6 +443,9 @@ void realSong (Results& r, Project song, const kf::String& name, const kf::File&
         r.add (called + ".load", s.mean / blockUs * 100.0, "% of real time", kf::String (playing ? "playing" : "stopped") + ", the musician's own plug-ins, at a sound card's pace: the mean block's time over the block's length", d);
         r.add (called + ".p99", s.p99, "us", "the slowest 1 in 100 blocks; a dropout is a block over " + kf::String (blockUs, 0) + " us");
         r.add (called + ".late", late, "blocks", "blocks that took longer than they last, of " + kf::String (count) + ": each a click");
+        int rest = 0;
+        for (auto& t : rig.c.project.tracks) for (auto& x : t.devices) rest += rig.engine.isResting (x.id) ? 1 : 0;
+        std::printf ("      %d of %d plug-ins resting\n", rest, devices);
         std::sort (most.rbegin(), most.rend());
         for (size_t i = 0; i < std::min<size_t> (most.size(), 12); ++i) std::printf ("      %6.1f%% of a core  %s\n", most[i].first, most[i].second.c_str());
         std::fflush (stdout);

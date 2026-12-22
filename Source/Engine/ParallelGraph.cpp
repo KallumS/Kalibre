@@ -86,6 +86,11 @@ struct ParallelGraph::Plan
         kf::midi::Buffer midi;
         int midiRoom = 0;                       // the bytes `midi` was made with
         std::vector<float*> ptrs;
+        // What this block left on each channel (0203): whether it's only silence, and for how many
+        // samples every bit is zero, so clearing it again can be passed over.
+        std::vector<std::uint8_t> quiet;
+        std::vector<int> zeroFor;
+        int leftOut = 0;                        // its inputs that brought only silence, so weren't added
     };
 
     // A connection made later by plug-in delay compensation: a ring as long as the delay.
@@ -93,13 +98,18 @@ struct ParallelGraph::Plan
     {
         std::vector<float> ring, out;
         size_t pos = 0;
+        size_t zeros = 0;                       // how many samples of silence went in last, to the ring's length
         // The connection it's on: a newer plan takes on what a line on the same one holds.
         uint32 src = 0, dst = 0;
         int srcChannel = 0, dstChannel = 0;
         bool same (const Line& o) const { return src == o.src && dst == o.dst && srcChannel == o.srcChannel && dstChannel == o.dstChannel && ring.size() == o.ring.size(); }
-        const float* run (const float* in, int n)
+        // `quiet`: what comes in is only silence. Null when what goes out is too: the ring
+        // holds nothing else, so there's nothing to move (0203).
+        const float* run (const float* in, int n, bool quiet)
         {
             const size_t d = ring.size();
+            if (quiet && zeros >= d) return nullptr;
+            zeros = quiet ? kf::smallest (d, zeros + (size_t) n) : 0;
             for (int i = 0; i < n; ++i)
             {
                 out[(size_t) i] = ring[pos];
@@ -145,6 +155,7 @@ struct ParallelGraph::Plan
                 const auto& from = previous->lines[(size_t) theirs];
                 std::copy (from.ring.begin(), from.ring.end(), to.ring.begin());
                 to.pos = from.pos;
+                to.zeros = from.zeros;
             }
         played.store (true, std::memory_order_release);
     }
@@ -201,6 +212,7 @@ struct ParallelGraph::Plan
         head.store (0, std::memory_order_relaxed);
         tail.store (0, std::memory_order_relaxed);
         remaining.store ((int) items.size(), std::memory_order_relaxed);
+        audioWaits.store (false, std::memory_order_relaxed);
         for (int r : roots) push (r);
     }
 
@@ -221,8 +233,34 @@ struct ParallelGraph::Plan
         }
     }
 
-    // One node, its inputs gathered first. Whoever runs it hands on what it feeds.
-    void run (int index)
+    // A node, then the one it makes ready, and so on: a track from its source to its fader
+    // on one thread, its sound still in that core's memory (0203). A helper hands the rest to
+    // the audio thread when that has nothing to do: it waits awake, so a helper going on
+    // alone would keep two cores busy for one's work (0142).
+    void runChain (int index, bool helper)
+    {
+        int played = 0;
+        while (index >= 0)
+        {
+            index = run (index);
+            ++played;
+            if (index >= 0 && helper && audioWaits.load (std::memory_order_relaxed)) { push (index); break; }
+        }
+        finished (played);
+    }
+
+    // So many parts played, told once for a whole track: every thread counts on the same number,
+    // and each telling makes the others wait for it.
+    void finished (int parts)
+    {
+        // The last of the block: every helper asleep wakes, to go back to waiting for the next.
+        if (remaining.fetch_sub (parts, std::memory_order_seq_cst) == parts) wake (true);
+    }
+    std::atomic<bool> audioWaits { false };   // the audio thread found nothing ready
+
+    // One node, its inputs gathered first. Of what it makes ready, the first is given back for
+    // the same thread to play next; the rest go in the queue for whoever's free.
+    int run (int index)
     {
         auto& it = items[(size_t) index];
         const int n = numSamples;
@@ -239,26 +277,37 @@ struct ParallelGraph::Plan
             // Every point where signals meet sums them at 64 bits (the audio engine's
             // document), so mixing at any one point is neutral: one signal arrives
             // unchanged, and a signal and its inverse cancel exactly however many meet.
+            // One that brings only silence is left out (0203): of hundreds of tracks, most
+            // are silent at any moment.
             size_t k = 0;
+            it.leftOut = 0;
             for (int ch = 0; ch < it.chans; ++ch)
             {
                 auto* dest = it.ptrs[(size_t) ch];
                 const size_t end = (size_t) it.channelEnd[(size_t) ch];
-                if (k == end) { kf::audio::vec::clear (dest, n); continue; }
-                auto source = [&] (const Input& in)
+                // The next that's heard, or null when no more are.
+                auto next = [&]() -> const float*
                 {
-                    const float* from = items[(size_t) in.src].buffer.getReadPointer (in.srcChannel);
-                    return in.line >= 0 ? lines[(size_t) in.line].run (from, n) : from;
+                    while (k < end)
+                    {
+                        const auto& in = it.audio[k++];
+                        const auto& src = items[(size_t) in.src];
+                        const bool quiet = src.quiet[(size_t) in.srcChannel] != 0;
+                        const float* from = src.buffer.getReadPointer (in.srcChannel);
+                        from = in.line >= 0 ? lines[(size_t) in.line].run (from, n, quiet) : quiet ? nullptr : from;
+                        if (from != nullptr) return from;
+                        ++it.leftOut;
+                    }
+                    return nullptr;
                 };
-                if (end - k == 1) { kf::audio::vec::copy (dest, source (it.audio[k++]), n); continue; }
+                const float* a = next();
+                if (a == nullptr) { if (it.zeroFor[(size_t) ch] < n) kf::audio::vec::clear (dest, n); continue; }
+                const float* b = next();
+                if (b == nullptr) { kf::audio::vec::copy (dest, a, n); continue; }
                 double* acc = it.sum.data();
-                const float* a = source (it.audio[k++]);
-                for (int i = 0; i < n; ++i) acc[i] = (double) a[i];
-                while (k < end)
-                {
-                    const float* b = source (it.audio[k++]);
+                for (int i = 0; i < n; ++i) acc[i] = (double) a[i] + (double) b[i];
+                while ((b = next()) != nullptr)
                     for (int i = 0; i < n; ++i) acc[i] += (double) b[i];
-                }
                 for (int i = 0; i < n; ++i) dest[i] = (float) acc[i];
             }
         }
@@ -298,10 +347,25 @@ struct ParallelGraph::Plan
         }
         if (it.kind == AudioIn || it.kind == AudioOut || it.kind == MidiOut) it.midi.clear();
 
+        for (int ch = 0; ch < it.chans; ++ch)
+        {
+            // Every bit of the channel gathered: none but signs set is silence. Sound shows in the first few.
+            const float* x = it.ptrs[(size_t) ch];
+            std::uint32_t bits = 0;
+            for (int i = 0; i < n && (bits & 0x7fffffffu) == 0;)
+                for (const int to = kf::smallest (n, i + 32); i < to; ++i) bits |= std::bit_cast<std::uint32_t> (x[i]);
+            it.quiet[(size_t) ch] = (bits & 0x7fffffffu) == 0;
+            it.zeroFor[(size_t) ch] = bits == 0 ? n : 0;
+        }
+
+        int mine = -1;
         for (int next : it.next)
-            if (pending[(size_t) next].fetch_sub (1, std::memory_order_acq_rel) == 1) push (next);
-        // The last node of the block: every helper asleep wakes, to go back to waiting for the next.
-        if (remaining.fetch_sub (1, std::memory_order_seq_cst) == 1) wake (true);
+            if (items[(size_t) next].indegree == 1 || pending[(size_t) next].fetch_sub (1, std::memory_order_acq_rel) == 1)
+            {
+                if (mine < 0) mine = next;
+                else push (next);
+            }
+        return mine;
     }
 };
 
@@ -378,6 +442,13 @@ private:
 };
 
 //==============================================================================
+int ParallelGraph::quietInLastBlock() const
+{
+    int out = 0;
+    if (const auto* p = current.load()) for (auto& it : p->items) out += it.leftOut;
+    return out;
+}
+
 int ParallelGraph::coresToUse()
 {
     int cores = 0;
@@ -655,7 +726,7 @@ void ParallelGraph::reset()
     for (auto& [uid, n] : parts) n->getProcessor()->reset();
     if (auto* p = current.load())
     {
-        for (auto& line : p->lines) { std::fill (line.ring.begin(), line.ring.end(), 0.0f); line.pos = 0; }
+        for (auto& line : p->lines) { std::fill (line.ring.begin(), line.ring.end(), 0.0f); line.pos = 0; line.zeros = line.ring.size(); }
         p->played = true;   // emptied: nothing to take on from before
     }
 }
@@ -870,6 +941,8 @@ void ParallelGraph::buildPlan (int version)
             }
         }
         it.buffer.setSize (kf::largest (1, it.chans), block);
+        it.quiet.assign ((size_t) it.chans, 0);
+        it.zeroFor.assign ((size_t) it.chans, 0);
         it.buffer.clear();
         it.view.setSize (kf::largest (1, it.chans), 1);   // its list of channels made now, not while playing
         for (int ch = 0; ch < it.chans; ++ch) it.ptrs.push_back (it.buffer.getWritePointer (ch));
@@ -898,6 +971,7 @@ void ParallelGraph::buildPlan (int version)
         {
             Plan::Line line;
             line.ring.assign ((size_t) delay, 0.0f);
+            line.zeros = line.ring.size();
             line.out.assign ((size_t) block, 0.0f);
             line.src = c.source.nodeID.uid;
             line.dst = c.destination.nodeID.uid;
@@ -1016,7 +1090,9 @@ void ParallelGraph::work (Plan& p, int, int who)
             auto& q = *static_cast<Plan*> (c);
             const int i = q.pop();
             if (i < 0) return false;
-            q.run (i);
+            // One only: the answer waited for may be there by the time it's done.
+            if (const int next = q.run (i); next >= 0) q.push (next);
+            q.finished (1);
             return true;
         }, &plan }; }
         ~Lend() { kf::apart::whileWaiting = {}; }
@@ -1029,8 +1105,14 @@ void ParallelGraph::work (Plan& p, int, int who)
     while (p.remaining.load (std::memory_order_acquire) > 0)
     {
         const int i = p.pop();
-        if (i >= 0) { idleSince = 0; p.run (i); continue; }
-        if (who == 0) { pause(); continue; }
+        if (i >= 0)
+        {
+            if (who == 0) p.audioWaits.store (false, std::memory_order_relaxed);
+            idleSince = 0;
+            p.runChain (i, who != 0);
+            continue;
+        }
+        if (who == 0) { p.audioWaits.store (true, std::memory_order_relaxed); pause(); continue; }
         const auto now = kf::time::ticks();
         if (idleSince == 0) idleSince = now;
         if (now - idleSince < spinTicks) { pause(); continue; }
@@ -1101,6 +1183,8 @@ void ParallelGraph::playPlan (Plan& plan, kf::audio::Buffer<float>& buffer, cons
         else buffer.clear (ch, 0, n);
     }
     threadsInLastBlock.store (std::popcount ((std::uint32_t) threadMask.exchange (0)));   // std:: for every compiler (0129)
+    handedOut.store (p->tail.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    playedInLastBlock.store ((int) p->items.size(), std::memory_order_relaxed);
     blocksByPlan.fetch_add (1);
     busy.store (0);
 }

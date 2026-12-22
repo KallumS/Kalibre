@@ -25,6 +25,12 @@ meet, a quicker one is delayed to match a slower one (a plug-in with latency):
 plug-in delay compensation (0086). When rendering, parts that can't be heard
 aren't played at all.
 
+Since 0203 (`ParallelGraph`): a channel that's only silence isn't added into
+any sum or run through a delay line (`Item::quiet`, `Line::zeros`;
+`quietInLastBlock()` counts them), and a part that makes the next one ready is
+followed by it on the same thread (`Plan::runChain`), so a track stays on one
+core. `handedOut` and `playedInLastBlock` say how many went through the queue.
+
 `kf::graph::shapeOf` works that out from numbers alone: the nodes, their
 connections, each one's latency, and which are heard. `ParallelGraph` (0078)
 asks it after every rebuild and makes its plan from the answer. Before
@@ -155,6 +161,8 @@ layer 2 is measured against them; layer 3 made `change.*` grow with the
 change, not the song.
 
 ## History
+
+- 22 December 2026 (0203): silence left out of sums and delay lines, a track played through on one thread.
 
 - 17 December 2026: no longer JUCE's graph (0199 layer 7, piece 5c, part 4):
   the nodes hold Kalibre's own devices (`DeviceInstance`), the mixer's parts

@@ -25,6 +25,7 @@
 #include "MidiBuffer.h"
 #include "DeviceInstance.h"
 #include "PluginApart.h"
+#include "Resting.h"
 #include "ParallelGraph.h"
 #include "Swap.h"
 
@@ -95,7 +96,14 @@ public:
     {
         setLatencySamples (device->getLatencySamples());
         makeBypassDelay();
+        readTail();
     }
+
+    // Left out of blocks while it has nothing to play (0202). Its tail as it says it now:
+    // read when it's made ready, and by the engine now and then (a reverb's follows its
+    // Decay). Message thread.
+    void readTail() { resting.setTail (device->getTailLengthSeconds(), device->tailNeverEnds(), getLatencySamples(), device->getSampleRate()); }
+    bool isResting() const noexcept { return restingNow.load (std::memory_order_relaxed); }
 
     //==========================================================================
     kf::String getName() const override { return device->getName(); }
@@ -115,6 +123,9 @@ public:
         device->prepareToPlay (rate, block);
         setLatencySamples (device->getLatencySamples());
         makeBypassDelay();
+        readTail();
+        if (auto* p = device->asPlugin()) resting.setKind (p->describePlugin().isInstrument, rate);
+        startResting = true;
         match.prepare (rate, block);
         const int chans = kf::largest (1, totalChannels (true), totalChannels (false));
         pieceView.setSize (chans, 1);   // its list of channels made now, not while playing
@@ -133,6 +144,7 @@ public:
     void reset() override
     {
         device->reset();
+        startResting = true;
         if (auto* ring = bypassRing.load()) ring->clear();
         bypassAt = 0;
     }
@@ -149,7 +161,7 @@ public:
 
     void playOwn (kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi, bool bypassed)
     {
-        if (bypassed) { playBypassed (audio, midi); return; }
+        if (bypassed) { startResting = true; playBypassed (audio, midi); return; }
         const auto start = kf::time::ticks();
         const auto lent = kf::apart::lentMicros;   // a plug-in apart lends its wait to others (0192): not its time
         const bool matching = matchLoudness.load (std::memory_order_relaxed);
@@ -159,6 +171,10 @@ public:
         if (t != nullptr) t->caught (midi, false);
         auto* pieces = midiPieces.take();
         device->setPlayHead (getPlayHead());   // the graph's, lent on (as JUCE's TimedPlugin passed it)
+        const bool automated = pieces != nullptr && curveSamples.exchange (0) == n && curveCount > 0 && n <= curveCapacity();
+        const bool canRest = device->get().mayRest() && ! device->isNonRealtime();
+        if (canRest && restsNow (audio, midi, n, automated)) { audio.clear(); midi.clear(); }
+        else
         {
             const kf::ScopedLock lock (device->getCallbackLock());
             if (device->isSuspended()) { audio.clear(); midi.clear(); }
@@ -168,9 +184,10 @@ public:
                 // as a plug-in apart can run others while it waits (0192).
                 const char* outer = crashcontext::audioPlugin;
                 crashcontext::audioPlugin = crashName.c_str();
-                if (pieces != nullptr && curveSamples.exchange (0) == n && curveCount > 0 && n <= curveCapacity()) playInPieces (audio, midi, *pieces);
+                if (automated) playInPieces (audio, midi, *pieces);
                 else playInner (audio, midi, pieces);
                 crashcontext::audioPlugin = outer;
+                if (canRest) resting.gave (audio, totalChannels (false), midi, n, device->get().saysItSleeps());
             }
         }
         if (t != nullptr) t->caught (midi, true);
@@ -195,6 +212,28 @@ public:
     void setState (const std::uint8_t* d, std::size_t n) override { device->setStateInformation (d, (int) n); }
 
 private:
+    Resting resting;                                                  // the audio thread's
+    std::atomic<bool> startResting { true }, restingNow { false };    // to be listened to afresh; resting (for the app and tests)
+    std::uint32_t wokenSeen = 0;
+    bool restsNow (const kf::audio::Buffer<float>& audio, const kf::midi::Buffer& midi, int n, bool automated)
+    {
+        if (startResting.exchange (false, std::memory_order_relaxed)) resting.start();
+        const auto woken = device->get().timesWoken();
+        bool stirred = woken != wokenSeen || device->getActiveEditor() != nullptr;
+        wokenSeen = woken;
+        // Automation that stands still asks for nothing.
+        for (int k = 0; automated && ! stirred && k < curveCount; ++k)
+        {
+            auto& c = curves[(size_t) k];
+            if (c.param == nullptr) continue;
+            const float now = c.param->getValue();
+            for (int i = 0; i < n && ! stirred; ++i) stirred = std::abs (c.values[(size_t) i] - now) > 1.0e-7f;
+        }
+        const bool rests = resting.rests (audio, totalChannels (true), midi, n, stirred, getPlayHead());
+        restingNow.store (rests, std::memory_order_relaxed);
+        return rests;
+    }
+
     // The block's MIDI in pieces and joined again, made as big as the graph says this
     // plug-in may be handed (stage 2, layer 5), on the message thread, and taken by
     // the audio thread at its next block: never grown there.

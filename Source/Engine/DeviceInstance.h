@@ -75,6 +75,7 @@ public:
     bool producesMidi() const { return own->producesMidi(); }
     bool isMidiEffect() const { return own->isMidiEffect(); }
     double getTailLengthSeconds() const { return own->getTailLengthSeconds(); }
+    bool tailNeverEnds() const { return own->tailNeverEnds(); }
 
     //==========================================================================
     // Its sets of channels: each with its name, the channels it was made
@@ -180,17 +181,18 @@ public:
     //==========================================================================
     int getNumPrograms() const { return own->getNumPrograms(); }
     int getCurrentProgram() const { return own->getCurrentProgram(); }
-    void setCurrentProgram (int i) { own->setCurrentProgram (i); }
+    void setCurrentProgram (int i) { own->setCurrentProgram (i); own->wake(); }
     kf::String getProgramName (int i) const { return own->getProgramName (i); }
     std::vector<std::uint8_t> getStateInformation() const { return own->getState(); }
     void setStateInformation (const void* data, int size)
     {
         own->setState (static_cast<const std::uint8_t*> (data), (std::size_t) (size > 0 ? size : 0));
+        own->wake();
     }
 
 private:
     std::unique_ptr<kf::audio::Processor> own;
-    DevicePanel* activePanel = nullptr;
+    std::atomic<DevicePanel*> activePanel { nullptr };   // read on the audio thread too: whether one is open (0202)
     static std::map<std::type_index, std::function<DevicePanel* (DeviceInstance&)>>& panels();
     kf::plugins::Plugin* plugin = nullptr;
     std::vector<Bus> ins, outs;

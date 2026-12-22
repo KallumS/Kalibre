@@ -240,7 +240,7 @@ public:
         host.version = KALIBRE_VERSION;
         host.get_extension = [] (const clap_host_t* h, const char* id) { return self (h)->hostExtension (id); };
         host.request_restart = [] (const clap_host_t* h) { self (h)->requestRestart(); };
-        host.request_process = [] (const clap_host_t*) {};
+        host.request_process = [] (const clap_host_t* h) { self (h)->wake(); };
         host.request_callback = [] (const clap_host_t* h)
         {
             auto* s = self (h);
@@ -335,6 +335,11 @@ public:
     {
         return (tail && plugin && active) ? (double) tail->get (plugin) / kf::largest (1.0, getSampleRate()) : 0.0;
     }
+    // The standard's infinite: INT32_MAX or more.
+    bool tailNeverEnds() const override { return tail && plugin && active && tail->get (plugin) >= (uint32_t) std::numeric_limits<std::int32_t>::max(); }
+    bool mayRest() const override { return true; }
+    bool saysItSleeps() const override { return lastSaid == CLAP_PROCESS_SLEEP; }
+    clap_process_status lastSaid = CLAP_PROCESS_CONTINUE;   // the audio thread's
     bool hasWindow() const override
     {
         if (! gui || ! plugin) return false;
@@ -505,6 +510,7 @@ public:
 
         const auto status = plugin->process (plugin, &p);
         steadyTime += (uint64_t) frames;
+        lastSaid = status;
 
         if (status == CLAP_PROCESS_ERROR)
             buffer.clear();
@@ -873,6 +879,7 @@ void ClapParameter::setValue (float v)
 {
     normalised = kf::limit (0.0f, 1.0f, v);
     owner.queueParameter (id, toPlain (normalised));
+    owner.wake();
 }
 
 kf::String ClapParameter::getText (float v, int) const { return owner.valueToText (id, toPlain (v)); }

@@ -362,6 +362,7 @@ public:
             if (owner.unit == nullptr) return;
             AudioUnitParameter p { owner.unit, id, kAudioUnitScope_Global, 0 };
             AUParameterSet (owner.listener, nullptr, &p, scale (v), 0);
+            owner.wake();
         }
         float getDefaultValue() const override { return defaultValue; }
         // The whole name, whatever length is asked for.
@@ -461,6 +462,7 @@ public:
             const kf::ScopedLock sl (owner.lock);
             if (now == on) return;
             on = now;
+            owner.wake();
             if (! owner.hasBypass) return;
             UInt32 value = now ? 1 : 0;
             AudioUnitSetProperty (owner.unit, kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0, &value, sizeof (value));
@@ -623,6 +625,8 @@ public:
         if (unit != nullptr) AudioUnitGetProperty (unit, kAudioUnitProperty_TailTime, kAudioUnitScope_Global, 0, &tail, &size);
         return tail;
     }
+    bool tailNeverEnds() const override { return ! std::isfinite (getTailLengthSeconds()); }
+    bool mayRest() const override { return true; }
     bool acceptsMidi() const override { return wantsMidi; }
     bool producesMidi() const override { return makesMidi; }
     bool isMidiEffect() const override { return midiEffect; }

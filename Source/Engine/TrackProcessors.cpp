@@ -12,6 +12,22 @@ namespace kal
 {
 
 //==============================================================================
+namespace
+{
+// The loudest of a block, `most` to begin with; one that's not a number is passed over, as
+// std::max does. In eights, so the processor takes several at a time.
+float loudestOf (const float* x, int n, float most)
+{
+    float each[8] { most, most, most, most, most, most, most, most };
+    int i = 0;
+    for (; i + 8 <= n; i += 8)
+        for (int k = 0; k < 8; ++k) { const float a = std::fabs (x[i + k]); each[k] = each[k] < a ? a : each[k]; }
+    for (; i < n; ++i) { const float a = std::fabs (x[i]); each[0] = each[0] < a ? a : each[0]; }
+    for (int k = 1; k < 8; ++k) each[0] = each[0] < each[k] ? each[k] : each[0];
+    return each[0];
+}
+} // namespace
+
 void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
 {
     // What comes out goes to the analysers too, once the block is done.
@@ -42,7 +58,7 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
     const bool stereo = ! (fmt != SurroundFormat::Stereo && b.getNumChannels() >= surround::channels (fmt));
     // A mute lane drawn sample by sample (0089): the fader's own level, cut on the very sample.
     const bool mutePerSample = muteCurveSamples.exchange (0) == n && stereo && automatedMute.load() >= 0;
-    float gain = audible && (mutePerSample || automatedMute.load() != 1) ? kf::audio::decibelsToGain (db, -100.0f) : 0.0f;
+    float gain = audible && (mutePerSample || automatedMute.load() != 1) ? gainOf (db) : 0.0f;
     if (phaseInvert) gain = -gain;
     lastGain = gain;
     if (fresh || snap.exchange (false))
@@ -92,7 +108,8 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
     for (int ch = 2; ch < b.getNumChannels(); ++ch) b.clear (ch, 0, n);
     // Constant power, sine curves: 0 dB in the middle (exactly 1, so it is
     // neutral), +3 dB fully to one side.
-    const auto [panL, panR] = panGains (p);
+    if (! (p == panWas)) { panWas = p; pansWere = panGains (p); }
+    const auto [panL, panR] = pansWere;
     smoothedGain.setTargetValue (gain);
     smoothedL.setTargetValue (panL);
     smoothedR.setTargetValue (panR);
@@ -106,11 +123,27 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
     auto* l = b.getWritePointer (0);
     auto* r = b.getWritePointer (1);
     float pl = 0, pr = 0;
-    for (int i = 0; i < n; ++i)
+    // Nothing on the move, as a fader nearly always is (0203): the same three numbers for every
+    // sample, so the processor takes several samples at a time. What comes out is the same to
+    // the bit (the test "fader (0203)").
+    const bool still = ! perSample && ! panPerSample && ! mutePerSample && ! smoothedGain.isSmoothing() && ! smoothedL.isSmoothing() && ! smoothedR.isSmoothing();
+    if (still)
+    {
+        const float g = smoothedGain.getTargetValue(), gl = smoothedL.getTargetValue(), gr = smoothedR.getTargetValue();
+        if (mono) for (int i = 0; i < n; ++i) l[i] = r[i] = (l[i] + r[i]) * 0.5f;
+        for (int i = 0; i < n; ++i) l[i] = l[i] * g * gl;
+        for (int i = 0; i < n; ++i) r[i] = r[i] * g * gr;
+        pl = loudestOf (l, n, 0.0f);
+        pr = loudestOf (r, n, 0.0f);
+    }
+    // A lane standing still at a level asks for the same gain again and again: worked out once.
+    float dbWas = std::numeric_limits<float>::quiet_NaN(), gainThere = 0;
+    for (int i = 0; ! still && i < n; ++i)
     {
         float a = l[i], c = r[i];
         if (mono) a = c = (a + c) * 0.5f;
-        float g = perSample ? sign * kf::audio::decibelsToGain (volumeCurve[(size_t) i], -100.0f) : smoothedGain.getNextValue();
+        if (perSample && ! (volumeCurve[(size_t) i] == dbWas)) { dbWas = volumeCurve[(size_t) i]; gainThere = kf::audio::decibelsToGain (dbWas, -100.0f); }
+        float g = perSample ? sign * gainThere : smoothedGain.getNextValue();
         if (mutePerSample && muteCurve[(size_t) i] != 0) g = 0.0f;
         if (panPerSample)
         {
@@ -149,8 +182,10 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
     if (n > 0)
     {
         double sl = 0, sr = 0;
-        for (int i = 0; i < n; ++i) { sl += (double) l[i] * l[i]; sr += (double) r[i] * r[i]; }
-        const double k = 1.0 - std::exp (-(double) n / (sampleRate > 0 ? sampleRate * 0.3 : 14400.0));
+        if (pl > 0 || pr > 0 || ! still)
+            for (int i = 0; i < n; ++i) { sl += (double) l[i] * l[i]; sr += (double) r[i] * r[i]; }
+        if (averagedOver != n) { averagedOver = n; averageShare = 1.0 - std::exp (-(double) n / (sampleRate > 0 ? sampleRate * 0.3 : 14400.0)); }
+        const double k = averageShare;
         meanL += (sl / n - meanL) * k;
         meanR += (sr / n - meanR) * k;
         rmsL = (float) std::sqrt (meanL);
@@ -567,8 +602,9 @@ void TrackSource::applyAutomation (const Data& d, double seconds)
 {
     // Each read for the sound reaching it now, which left here as late as what's before it (0096).
     auto tickFor = [&] (int delay) { return d.tempo.tickAt (delay > 0 ? secondsAt (samplesPlayed - delay) : seconds); };
-    const int faderDelay = d.fader ? d.fader->automationDelay.load() : 0;
-    const Tick tick = tickFor (faderDelay);
+    // Where the song is, in ticks, is asked of the tempo map only for a track with a lane (0203).
+    const bool lanes = d.hasVolume || d.hasPan || d.hasMute || ! d.sends.empty() || ! d.params.empty();
+    const Tick tick = d.readAutomation && lanes ? tickFor (d.fader ? d.fader->automationDelay.load() : 0) : Tick {};
     if (d.readAutomation)
     {
         for (auto& pl : d.params)
@@ -607,11 +643,13 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     ++drawn;   // this block's: curves drawn for a plug-in carry it
     const auto& clock = shared.clock;
 
-    // What comes in live: kept when monitoring, recorded when armed.
-    if (n <= live.getNumSamples())
+    // What comes in live, copied when it's kept (Capture Audio) or recorded. Asked once: either
+    // turned on from here on starts with the next block, which has its copy.
+    const bool keepIt = keeping, writeIt = writing;
+    if (n <= live.getNumSamples() && (keepIt || writeIt))
         for (int c = 0; c < 2; ++c) live.copyFrom (c, 0, audio.getReadPointer (kf::smallest (c, audio.getNumChannels() - 1)), n);
 
-    if (keeping && history.getNumSamples() > 0)
+    if (keepIt && history.getNumSamples() > 0)
     {
         const int size = history.getNumSamples();
         int w = historyWrite.load();
@@ -624,7 +662,7 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
         historyWrite = w;
     }
 
-    if (writing && writer && clock.recording && clock.playing)
+    if (writeIt && writing && writer && clock.recording && clock.playing)
     {
         // During a count-in nothing is written: the take starts on the sample
         // where the count-in ends (decision 0133).

@@ -77,6 +77,7 @@ public:
     // Load (decision 0038): each track's plug-ins' share of real time, and blocks that came late.
     double trackCpu (Id track) const;
     double secondsIn (Id device) const;   // a device's time on the audio threads, all told since it was made (KalibreBench)
+    bool isResting (Id device) const;       // left out of the blocks now, having nothing to play (0202)
     // What Match Loudness is doing to a device's output now, in dB (decision 0056).
     float matchingDb (Id device) const;
     double cpu() { return deviceManager.getCpuUsage(); }
@@ -271,6 +272,7 @@ private:
     std::map<VersionedId, std::string> allKeys;   // what each node was made from, to notice a swap
     std::map<Id, Node::Ptr> deviceNodes;          // the playing versions' devices, by device id
     std::map<Id, Id> trackOf;                     // each playing device's track
+    Id tailRead = 0;                              // the device whose tail was last read (measureLoad)
     void lineUpAutomation();                      // each fader, send and plug-in told how late it hears (0096)
     std::map<std::pair<Id, int>, Node::Ptr> splitNodes;
     std::map<Id, Node::Ptr> heldDelays;   // switched-off effects' delays, by device (decision 0086)

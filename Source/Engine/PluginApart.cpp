@@ -139,7 +139,7 @@ void writeInfo (kf::OutputStream& o, DeviceInstance& p, int parameterCount)
     o.writeBool (p.acceptsMidi());
     o.writeBool (p.producesMidi());
     o.writeBool (p.isMidiEffect());
-    o.writeDouble (p.getTailLengthSeconds());
+    o.writeDouble (p.tailNeverEnds() ? -1.0 : p.getTailLengthSeconds());
     o.writeInt (p.getLatencySamples());
     o.writeInt (p.getNumPrograms());
     o.writeInt (p.getCurrentProgram());
@@ -216,6 +216,7 @@ public:
         m.wanted.store (v, std::memory_order_relaxed);
         m.value.store (v, std::memory_order_relaxed);   // as set, until the plug-in's had it (after its next block)
         m.fromKalibre.fetch_add (1, std::memory_order_release);
+        owner.wake();
         wire::soundOf (owner.lines->sound).kalibreChanged.fetch_add (1, std::memory_order_release);
     }
     float getDefaultValue() const override { return p.defaultValue; }
