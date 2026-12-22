@@ -9,6 +9,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 22 December 2026
+
+- The full UAT of Build 935, the first Kalibre with no JUCE and under the
+  GPL v3, on the Mac: [what was found](uat/2026-12-22/README.md), beside
+  16 December's row by row. Seven of that day's nine faults are gone or
+  weren't seen again; eight new findings, none fixed yet (the musician
+  chooses): Kontakt's window a black dot and a crash on quitting after it's
+  shown, MP3s 1 dB loud, XO tiny in the rack, and four smaller.
+
 ## 21 December 2026
 
 - **Kalibre looks like Kalibre again** (found on trying Build 933, the UAT's

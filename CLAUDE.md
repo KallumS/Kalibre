@@ -231,8 +231,11 @@ found Kalibre's own look missing from the real app since Build 905 (piece 7
 took it out of the app's start; tests and pictures make their own, so
 nothing showed it): the main window makes it now, and with it About
 Kalibre's crash, the ring on a question's main button and Apple's Audio
-Units' windows were mended. Next: a CI build with these, then the UAT of it
-(the prompt below). After it, the musician's order (21 December): hundreds
+Units' windows were mended. Build 935 passed on all three and its UAT was
+done on 22 December ([`docs/uat/2026-12-22/`](docs/uat/2026-12-22/README.md)):
+eight findings, none fixed yet; the musician chooses which. Next: those
+fixes, each from a test that fails first, then a CI build. After them, the
+musician's order (21 December): hundreds
 of tracks at a low buffer (speed tests, silent tracks resting, working
 ahead, cheaper automation); styling and animations together, on one panel first; per-note expression for CLAP
 and VST3; then declarative views, a panel at a time; staying in C++
@@ -253,8 +256,9 @@ piece 8 begun, CI at piece 7's end), and `-part-4.md` (piece 8, steps b
 to e), `-part-5.md` (piece 9 to Build 916) and `-part-6.md` (layer 7's
 end, Builds 917 to 920, and the after-stage-6 order), then
 `docs/sessions/2026-12-21-gpl-v3-chat-history.md` (the libraries, the
-GPL v3 rewrite and the switch).
-The next session starts from [`docs/sessions/2026-12-21-uat-prompt.md`](docs/sessions/2026-12-21-uat-prompt.md): the UAT.
+GPL v3 rewrite and the switch) and `docs/sessions/2026-12-22-uat-chat-history.md`
+(the UAT).
+The next session starts from [`docs/sessions/2026-12-22-after-uat-prompt.md`](docs/sessions/2026-12-22-after-uat-prompt.md): the UAT's fixes, then the speed tests.
 
 ## Working in it
 
