@@ -39,7 +39,6 @@ public:
         bool inLibrary = false, inSong = false;
     };
     const std::vector<Row>& shownRows() const { return rows; }
-    theme::ListBox& mapList() { return maps; }   // tests
     void choose (int row);
     void chooseArticulation (int row) { arts.selectRow (row); }
     void typeDelay (const kf::String& ms) { applyDelay (ms); }   // tests

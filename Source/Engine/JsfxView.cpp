@@ -59,7 +59,6 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
     // The last frame, opaque, for the view to show.
     std::mutex frameLock;
     kf::draw::Image frame;
-    int frames = 0;
     uint32_t waited = 0;   // frames asked for and not yet shown (the message thread's)
 
     // A menu the JSFX asked for, answered on its thread.
@@ -176,7 +175,6 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
             for (size_t i = 0; i < out.size(); ++i) out[i] = t.pixels[i] | 0xff000000u;   // opaque, as ysfx made it
             const std::lock_guard<std::mutex> g (frameLock);
             frame = std::move (made);
-            ++frames;
         }
         kf::messages::post ([weak = weak_from_this(), mustRepaint]
         {
@@ -423,10 +421,6 @@ void JsfxView::setEffect (ysfx_s* fx)
     impl->window.hasFocus = hasKeyboardFocus();
     impl->window.isVisible = isVisible();
     impl->waited = 0;
-    {
-        const std::lock_guard<std::mutex> g (impl->frameLock);
-        impl->frames = 0;
-    }
     if (fx == nullptr || ! ysfx_has_section (fx, ysfx_section_gfx))
     {
         stopTimer();
@@ -453,12 +447,6 @@ kf::draw::Image JsfxView::frame() const
 {
     const std::lock_guard<std::mutex> g (impl->frameLock);
     return impl->frame;
-}
-
-int JsfxView::framesDrawn() const
-{
-    const std::lock_guard<std::mutex> g (impl->frameLock);
-    return impl->frames;
 }
 
 void JsfxView::paint (kf::draw::Canvas& canvas)

@@ -73,7 +73,6 @@ public:
     // How the Plug-ins and Patches tabs are ordered, and their favourites (0185); kept in
     // "Browser.json" beside the plug-in list whenever it changes.
     browse::Settings& pluginOrder() { return lists.plugins; }
-    browse::Settings& patchOrder() { return lists.patches; }
     void orderChanged();   // shown again, and kept
     theme::HouseButton& byTypeButton() { return *findAs<theme::HouseButton> ("by type"); }   // tests
     theme::HouseButton& byDeveloperButton() { return *findAs<theme::HouseButton> ("by developer"); }

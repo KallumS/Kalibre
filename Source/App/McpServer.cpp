@@ -72,7 +72,7 @@ bool localOrigin (const kf::String& origin)
 } // namespace
 
 //==============================================================================
-McpServer::McpServer (Controller& ctrl) : Thread ("Kalibre MCP"), c (ctrl), server (makeAgentServer (ctrl)) {}
+McpServer::McpServer (Controller& ctrl) : Thread ("Kalibre MCP"), server (makeAgentServer (ctrl)) {}
 
 McpServer::~McpServer() { configure (false, 0); }
 

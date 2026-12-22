@@ -74,9 +74,6 @@ kf::draw::Image grabNativeView (void* handle);
 // One colour all over: the screen gave nothing worth keeping.
 bool looksBlank (const kf::draw::Image&);
 
-// A plug-in's window in a window of its own, for its picture.
-class PictureWindow;
-
 // Every plug-in in a list photographed in turn: made, its window opened, the
 // picture taken once it has drawn, the window closed and the plug-in let go
 // of, then the next. One that closes Kalibre is noted (`Skipped.txt`) and

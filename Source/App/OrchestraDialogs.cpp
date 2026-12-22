@@ -14,9 +14,6 @@ namespace
 {
 const kf::String ellipsis = kf::String::fromUTF8 ("\xe2\x80\xa6");
 
-kf::ui::Question ask (const kf::String& title, const kf::String& message) { return { title, message }; }
-
-
 std::vector<Id> chosenOrFocus (Controller& c)
 {
     std::vector<Id> ids;

@@ -1,24 +1,26 @@
-# Prompt: the devices' repositories, then dead code (22 December 2026)
+# Prompt: after the devices' repositories and the dead code (22 December 2026)
 
-The prompt for the next session, if the one that did the declarative views
-(0209) has ended. Paste everything below the line.
+The prompt for the next session, if the one that pushed the devices (0210) and
+pruned the dead code (0211) has ended. Paste everything below the line.
 
 ---
 
-Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209).
+Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209), the devices' own repositories (0210, pushed), dead code (0211).
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/uat-gpl-v3, draft pull request KallumS/Kalibre#66 into main (never push to main). Always cd there first.
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. The last CI run (Build 943): read it once, and mend what it found.
-2. The devices' own repositories: docs/research/DEVICE-REPOS.md says what would go into each. Ask me what I decided if I haven't said. Run each repository's own tests. Push nothing I haven't approved.
-3. Then, my words: "After everything has been pushed, please review the code for Kalibre and the devices to prune dead code. Be very careful not to break anything, test any code before removing it and after. If you're not sure about something, just leave it as is".
+1. The last CI run on the pull request: read it once, and mend what it found. Two failures are expected, both waiting for my word (below).
+2. The devices' dead code (0211): if I've said yes and it isn't pushed, push it (no new versions, nothing for ReaPack), then python3 tools/update_engines.py update all, build, and run the "devices (0205)", "devices (0210)", "tool", "JSFX" and "Orchestration" tests. The changes are patches in "/Users/kal/Documents/Kalibre Share/device-changes-not-pushed", one for each repository (git am).
+3. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
 4. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
 5. Before you stop: "To try on the Mac" up to date, the chat backed up, and the next prompt.
 
 Waiting for my word:
+- Orchestration Helper's, Starting Blocks' and Starting Blocks Notation's own Mac apps aren't made on GitHub any more: their workflows ask for "macos-14", which is gone. May each ask for a newer one?
+- "devices (0205): every change Kalibre makes to its copies of the family's scripts is there…" asks for at least 18 such changes; since 0210 there are none, as the scripts have them of their own: may that minimum go?
 - "a picture of Kalibre's own turned to the theme's device colours is JUCE's picture turned…" fails everywhere since 0205 changed those colours on purpose: may its kept answers be today's?
 - "clap hosting (0199, layer 4): the test CLAP's window is a view the system embeds…" fails on this Mac: may its sample point move?
 - May hiss below about -140 dB count as silence, so TAIP, Saturn 2 and Timeless 3 can rest?
@@ -32,7 +34,7 @@ How to run things:
 - Known failures on this Mac only: "browser: the patches found are kept…" (the Anvil one); "plug-ins: a second scan skips what's known…" and "plug-ins: one uninstalled since it was scanned…" (they scan every real plug-in here: CI's to run); "questions: plug-ins in the rack step aside too…" and "questions: plug-in windows in the main window step aside…" (look at CI); "own hosting, VST3: apart, its own window is shown by its helper…" now and then; "stage 6 (0199, layer 2): a combo box's list…" only with KALIBRE_DRAWN_MENUS=on; "ui (0197, layer 7): the settings windows are Kalibre's own…" while AudioSwift is installed (its MIDI ports missing). With the Mac busy, now and then: "a timer's first call comes after its interval", "the Video tab's film…" and "ui (0197, layer 4): Kalibre's own combo box is clicked…". Tests built only for Linux or Windows say "0 tests passed" here: expected. Tests that play through the Mac's real sound card ("devices (0193, layer 6): …") are CI's to run.
 - Tests that press keys or click in windows fail while I'm using the Mac: run them again when I say it's idle before chasing them.
 - A crash: read the report in ~/Library/Logs/DiagnosticReports, or run it under lldb (lldb --batch -o run -k "thread backtrace -c 14" -k quit -- <binary> "<filter>"). If the address isn't in any loaded file, take vmmap of the running Kalibre before reproducing it and look the address up there.
-- The family's devices: their repositories are KallumS's on GitHub (Engines/engines.json); python3 tools/update_engines.py says which have new commits. Change a device's own repository only when I say so.
+- The family's devices: their repositories are KallumS's on GitHub (Engines/engines.json); python3 tools/update_engines.py says which have new commits. Change a device's own repository only when I say so. They have Kalibre's themes and fades of their own (0210): the same block, `kt_…`, in every JSFX, and a `…_look.lua` in every Lua tool.
 - GitHub: pushes and API calls need the sandbox off (cd into the repo first). Mid-way commits end their first line with [skip ci].
 
 My rules (they still apply):

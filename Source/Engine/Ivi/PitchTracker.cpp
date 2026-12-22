@@ -139,29 +139,4 @@ std::vector<PitchEstimate> PitchTracker::track (const float* x, int numSamples, 
     return out;
 }
 
-PitchEstimate PitchTracker::estimate (const float* x, int numSamples, double sampleRate, float fMin, float fMax)
-{
-    const int hop = std::max (1, (int) (0.02 * sampleRate));
-    auto frames = track (x, numSamples, sampleRate, hop, fMin, fMax);
-
-    std::vector<float> logs;
-    float maxRms = 0.0f;
-    for (auto& f : frames)
-        maxRms = std::max (maxRms, f.rms);
-
-    for (auto& f : frames)
-        if (f.f0 > 0.0f && f.aperiodicity < 0.3f && f.rms > maxRms * 0.1f)
-            logs.push_back (std::log (f.f0));
-
-    PitchEstimate e;
-    e.rms = maxRms;
-    if (logs.empty())
-        return e;
-
-    std::nth_element (logs.begin(), logs.begin() + (long) logs.size() / 2, logs.end());
-    e.f0 = std::exp (logs[logs.size() / 2]);
-    e.aperiodicity = 0.0f;
-    return e;
-}
-
 } // namespace kal::ivi

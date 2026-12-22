@@ -79,7 +79,6 @@ public:
     bool isNoteOnForChannels (int channelMask, int note) const noexcept;
     // From the audio thread: what was played noted, the clicks added.
     void processNextMidiBuffer (kf::midi::Buffer&, int startSample, int numSamples, bool injectIndirectEvents) noexcept;
-    void reset() noexcept;
 
 private:
     struct Click { std::uint8_t bytes[3]; std::uint32_t time; };

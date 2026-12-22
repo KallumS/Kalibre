@@ -39,14 +39,6 @@ kf::String cmd (const char* k)
    #endif
 }
 
-kf::String shiftCmd (const char* k)
-{
-   #if KF_MAC
-    return ui::u8 ("\xe2\x87\xa7\xe2\x8c\x98") + k;
-   #else
-    return kf::String ("Ctrl+Shift+") + k;
-   #endif
-}
 } // namespace
 
 std::vector<kf::String> MainView::menuBarNames()

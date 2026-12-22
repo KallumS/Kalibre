@@ -212,6 +212,13 @@ void readyDrawnMenus()
     kf::ui::DrawnMenu::setSystem (drawnMenuSystem());
 }
 
+// Where a menu was asked for.
+struct MenuPlace
+{
+    std::optional<kf::draw::IntRect> area;      // on the screen; none: at the pointer
+    const kf::ui::MenuShape* list = nullptr;     // a list's (a combo box's)
+};
+
 kf::ui::DrawnMenu::Options drawnOptions (const MenuPlace& place)
 {
     kf::ui::DrawnMenu::Options o;
@@ -229,9 +236,6 @@ kf::ui::DrawnMenu::Options drawnOptions (const MenuPlace& place)
         if (shape->oneColumn) o.maximumColumns = 1;
         if (shape->itemHeight > 0) o.itemHeight = shape->itemHeight;
     }
-    o.targetGone = place.targetGone;
-    o.overTarget = place.overTarget;
-    o.targetKey = place.targetKey;
     return o;
 }
 
@@ -303,14 +307,6 @@ bool shownOwnList (const kf::ui::Menu& menu, kf::draw::IntRect box, const kf::ui
     return false;
 }
 } // namespace
-
-void showPlaced (const kf::ui::Menu& menu, const MenuPlace& place, Answer answer)
-{
-    if (shownDrawn (menu, place, answer)) return;
-    if (! (place.list != nullptr && place.list->oneColumn && place.area ? shownOwnList (menu, *place.area, *place.list, answer)
-                                                                         : shownOwn (menu, place.atPointer ? std::nullopt : place.area, answer)))
-        notShown (answer);
-}
 
 void show (const kf::ui::Menu& menu, Answer answer)
 {

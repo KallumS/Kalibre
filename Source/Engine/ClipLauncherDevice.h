@@ -107,7 +107,6 @@ private:
 
     // The audio thread's own.
     std::array<double, slotCount> level {};          // each clip's fade, 0..1
-    std::array<const void*, slotCount> playingSound {};
     std::array<std::vector<double>, 2> sum;
     double rate = 48000;
     double fadeStep = 1.0 / 240.0;

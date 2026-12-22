@@ -25,7 +25,6 @@ namespace kal::theme
 namespace
 {
 float textScale = 1.0f;
-void (*paletteWatcher)() = nullptr;
 }
 
 float scale() { return textScale; }
@@ -279,14 +278,6 @@ namespace { std::atomic<bool> theirOwn { false }; }
 bool scriptsOwnLook() { return theirOwn.load(); }
 void setScriptsOwnLook (bool on) { theirOwn = on; }
 
-uint32_t deviceColourOpaque (uint32_t argb)
-{
-    if (scriptsOwnLook()) return argb;
-    auto& cache = deviceColourCache();
-    cache.fresh();
-    return cache.get (argb);
-}
-
 Colour deviceColour (Colour c)
 {
     if (c.getAlpha() == 0 || scriptsOwnLook()) return c;
@@ -357,10 +348,8 @@ void usePalette (int index)
     text = p.text; textSecondary = p.textSecondary; textOnRaised = p.textOnRaised; warnText = p.warnText; focusRing = p.focusRing;
     warn = p.warn; meterGreen = p.meterGreen; meterAmber = p.meterAmber;
     rowWhite = p.rowWhite; rowBlack = p.rowBlack; rowInScale = p.rowInScale; rowRoot = p.rowRoot;
-    if (paletteWatcher != nullptr) paletteWatcher();
 }
 
-void setPaletteWatcher (void (*watcher)()) { paletteWatcher = watcher; }
 void setScale (float s) { textScale = kf::limit (textSizes().front() / 100.0f, textSizes().back() / 100.0f, s); }
 
 double luminance (Colour c)
@@ -1165,7 +1154,6 @@ static kf::ui::View* hostOwn = nullptr;
 static kf::ui::View* aboveOwn = nullptr;
 void setHostView (kf::ui::View* host, kf::ui::View* below) { hostOwn = host; aboveOwn = below; }
 kf::ui::View* hostView() { return hostOwn; }
-kf::ui::View* questionsBelowView() { return aboveOwn; }
 
 kf::draw::IntRect questionBounds (kf::draw::IntRect host, kf::draw::IntRect above, kf::draw::IntRect question)
 {

@@ -212,3 +212,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0208. Per-note expression for CLAP and VST3](0208-per-note-expression.md)
 - [0209. Panels that say what they show](0209-panels-that-say-what-they-show.md)
 - [0210. The family's scripts have the themes and fades of their own, for REAPER](0210-the-scripts-own-themes-and-fades.md)
+- [0211. Dead code pruned, and what was left](0211-dead-code-pruned.md)

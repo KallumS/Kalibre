@@ -78,7 +78,6 @@ public:
     Meter& levelMeter() { return meter; }
     theme::HouseButton& testButton() { return test; }
     theme::HouseButton& bluetoothButton() { return bluetooth; }
-    std::vector<kf::String> labelsShown() const;
     std::vector<std::pair<kf::String, int>> labelRows() const;   // each label's words and the top of the row it names
 
 private:

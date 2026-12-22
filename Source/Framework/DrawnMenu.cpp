@@ -22,7 +22,6 @@ struct Box
     int bottom() const { return y + h; }
     int centreX() const { return x + w / 2; }
     int centreY() const { return y + h / 2; }
-    bool isEmpty() const { return w <= 0 || h <= 0; }
     bool contains (int px, int py) const { return px >= x && py >= y && px < x + w && py < y + h; }
     bool intersects (Box o) const
     {

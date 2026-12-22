@@ -210,13 +210,6 @@ kf::draw::Rect openMacMenuFrame()
     return { 0, 0, (float) m.size.width, (float) m.size.height };
 }
 
-int openMacMenuHighlighted()
-{
-    NSMenu* m = openMenu;
-    if (m == nil || m.highlightedItem == nil) return -1;
-    return (int) [m indexOfItem: m.highlightedItem];
-}
-
 // What an NSMenu holds, written as kf::ui::Menu::describe writes a menu.
 static std::vector<kf::String> describeNSMenu (NSMenu* menu, const std::vector<const kf::ui::Menu::Item*>& items)
 {

@@ -50,8 +50,6 @@ public:
 
     // The last frame as the JSFX drew it, opaque, before the theme (tests).
     kf::draw::Image frame() const;
-    // Frames the JSFX has drawn since its effect was set (tests).
-    int framesDrawn() const;
 
     void paint (kf::draw::Canvas&) override;
     void resized() override;

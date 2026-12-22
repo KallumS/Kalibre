@@ -93,7 +93,6 @@ public:
     static const std::vector<kf::String>& hideable();
     static bool inTransport (const kf::String& name);   // Loop, Punch, Click, Count-in: in the TransportBar (0095)
     void showMenu();
-    kf::String shownLine() const { return line; }    // what the message line says (tests)
     // The timer clicked seven times in a row: the secret (DAW Battle Pass, 0111).
     std::function<void()> onSecret;
     kf::ui::View& timerReadout() { return timer; }   // tests
@@ -158,7 +157,6 @@ private:
     std::uint32_t cpuSince = 0;
 
     double dragStartBpm = 120;
-    kf::String lastChord;
 
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;

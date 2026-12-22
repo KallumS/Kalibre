@@ -414,13 +414,6 @@ double numAttr (const xml::Node& n, const std::string& a, double fallback)
     return end == s.c_str() ? fallback : v;
 }
 
-const xml::Node* firstChild (const xml::Node& n, std::initializer_list<const char*> names)
-{
-    for (auto& c : n.children)
-        for (auto* nm : names) if (c.name == nm) return &c;
-    return nullptr;
-}
-
 struct Reader
 {
     Read r;

@@ -226,39 +226,6 @@ float textWidth (const kf::String& s) { return kf::draw::measurer().layOut (s, f
 
 int buttonWidth (const kf::String& s) { return std::max (controlHeight, (int) std::ceil (textWidth (s)) + 28); }
 
-kf::String lines (const kf::String& s, int max)
-{
-    kf::String out;
-    bool firstPara = true;
-    std::string all = s.toStdString(), para;
-    size_t start = 0;
-    while (start <= all.size())
-    {
-        auto end = all.find ('\n', start);
-        if (end == std::string::npos) end = all.size();
-        para = all.substr (start, end - start);
-        if (! para.empty() && para.back() == '\r') para.pop_back();
-        kf::String line;
-        if (! firstPara) out = out + "\n";
-        firstPara = false;
-        bool firstLine = true;
-        for (auto& word : wordsOf (kf::String (para)))
-        {
-            if (line.isNotEmpty() && line.length() + 1 + word.length() > max)
-            {
-                out = out + (firstLine ? "" : "\n") + line;
-                firstLine = false;
-                line = {};
-            }
-            line = line + (line.isEmpty() ? "" : " ") + word;
-        }
-        out = out + (firstLine ? "" : "\n") + line;
-        if (end >= all.size()) break;
-        start = end + 1;
-    }
-    return out;
-}
-
 Colour withAlpha (Colour c, float a)
 {
     const uint32_t byte = a <= 0.0f ? 0u : a >= 1.0f ? 255u : (uint32_t) (int) std::lround (a * 255.0f);
@@ -1551,15 +1518,6 @@ IviContent::IviContent (IviDevice& p, const float& s)
 IviContent::~IviContent()
 {
     ties.clear();
-}
-
-kf::ui::View* IviContent::controlNamed (const kf::String& name) const
-{
-    for (auto* g : { &mapping, &timbre, &dynamics, &shape, &output })
-        for (auto& cell : g->cells)
-            if (cell.name == name)
-                return cell.comp;
-    return nullptr;
 }
 
 void IviContent::paint (kf::draw::Canvas& c)

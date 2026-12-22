@@ -1088,7 +1088,7 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
                              [chosen] (const PluginRef& r, DeviceRole) { chosen (r); }));
     };
     // The Multiband's bands and Stereo Split's parts take audio effects too (0126, 0127): the same menu.
-    SplitProcessor::choosePlugin = [this] (std::function<void (const PluginRef&)> chosen)
+    SplitProcessor::choosePlugin = [] (std::function<void (const PluginRef&)> chosen)
     {
         if (ContainerProcessor::choosePlugin) ContainerProcessor::choosePlugin (std::move (chosen));
     };

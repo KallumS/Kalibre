@@ -178,7 +178,6 @@ private:
     static void forEveryView (kf::ui::View&, const std::function<void (kf::ui::View&)>&);
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for delayed calls
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
-    void showShortcuts();
     void registerKeys();
 public:
     // Workspaces (decision 0045): the window's layout, saved by name.

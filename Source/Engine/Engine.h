@@ -119,7 +119,6 @@ public:
     // How many channels a plug-in's sidechain input has (0: none).
     int sidechainChannels (Id device) const;
     static bool enableSidechain (DeviceInstance&);
-    bool playedByAra (Id track) const;
 
     //==========================================================================
     // Transport.
@@ -142,8 +141,6 @@ public:
     // Playing a note to hear it (clicking in the piano roll).
     // A message as if played on a keyboard (the tests play notes in with it).
     void playIn (const kf::midi::Message& m) { handleIncomingMidiMessage (m); }
-    // MIDI from a port that isn't a system one (Kalibre's own network session, 0129), as if from a device of that id.
-    void playInFrom (const kf::String& from, const kf::midi::Message& m) { incoming (from, m); }
     std::atomic<std::uint32_t> notesPlayedIn { 0 };   // notes from MIDI keyboards, for the top bar's timer (0091)
     void audition (Id track, int pitch, int velocity = 100, double seconds = 0.3);
 

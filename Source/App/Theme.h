@@ -143,8 +143,6 @@ Colour deviceColourKeepingGolds (Colour);
 // they leave both to it, unless a test says to look at theirs: then nothing here turns a colour.
 bool scriptsOwnLook();
 void setScriptsOwnLook (bool);
-// One opaque colour (0xffRRGGBB) as deviceColours turns it (its cache, this thread's).
-uint32_t deviceColourOpaque (uint32_t argb);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
 void deviceColours (kf::draw::Image&);
 
@@ -171,7 +169,6 @@ inline constexpr float bodyPoints    = 13.0f;
 inline constexpr float smallPoints   = 11.0f;   // dense labels (bar numbers): Apple's Subheadline
 inline constexpr int   controlHeight = 28;      // the Mac's default control
 inline constexpr int   smallControl  = 20;      // the Mac's smallest: track headers, dense rows
-inline constexpr int   controlGap    = 12;
 inline constexpr int   margin        = 16;
 inline constexpr int   buttonPadding = 12;
 inline constexpr float cornerRadius  = 6.0f;
@@ -239,8 +236,6 @@ inline int px (int points) { return kf::roundToInt ((float) points * scale()); }
 // The theme's font, at the Text Size (0199 layer 7, piece 6, step 11): what it's measured
 // and drawn in.
 kf::draw::Font font (float points = bodyPoints, bool bold = false);
-// Called when the palette changes.
-void setPaletteWatcher (void (*)());
 // The tick before a menu item that's ticked, `height` high and twice as wide.
 kf::draw::Shape tickShape (float height);
 inline kf::draw::Font drawFont (float points = bodyPoints, bool bold = false) { return font (points, bold); }
@@ -484,7 +479,6 @@ public:
         const auto r = kf::ui::Viewport::getViewArea();
         return { (int) r.x, (int) r.y, (int) r.w, (int) r.h };
     }
-    kf::draw::IntPoint getViewPosition() const { return { getViewPositionX(), getViewPositionY() }; }
     using kf::ui::Viewport::setViewPosition;
     void setViewPosition (kf::draw::IntPoint p) { setViewPosition (p.x, p.y); }
 };
@@ -517,7 +511,6 @@ namespace kal::ui
 // (their gate).
 void setHostView (kf::ui::View* host, kf::ui::View* questionsBelow);
 kf::ui::View* hostView();
-kf::ui::View* questionsBelowView();
 kf::draw::IntRect questionBounds (kf::draw::IntRect host, kf::draw::IntRect above, kf::draw::IntRect question);
 // Over Kalibre's own main window (0199 layer 5): where on the screen a question
 // of this size goes (nothing if there's no own main window on the screen), and

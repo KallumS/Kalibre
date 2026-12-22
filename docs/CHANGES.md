@@ -11,6 +11,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **Dead code taken out** (0211): functions and variables nothing uses any more, most of them
+  left behind by JUCE's going. Nothing looks or sounds different.
 - **The devices have Kalibre's themes in REAPER too** (0210): each of the family's
   scripts has the eleven themes in its View or Options menu, fades what a
   click changes, and has no line under a chosen button. In Kalibre nothing looks different: it

@@ -1063,11 +1063,4 @@ void MainView::songDetails()
     });
 }
 
-void MainView::showShortcuts()
-{
-    c.say ("Space play/stop " + ui::u8 ("\xc2\xb7") + " R record " + ui::u8 ("\xc2\xb7") + " L loop " + ui::u8 ("\xc2\xb7")
-           + " " + ui::words().returnKey + " to start " + ui::u8 ("\xc2\xb7") + " Q quantise " + ui::u8 ("\xc2\xb7") + " D/E/X devices, editor, mixer "
-           + ui::u8 ("\xc2\xb7") + " F fit " + ui::u8 ("\xc2\xb7") + " M/S mute, solo " + ui::u8 ("\xc2\xb7") + " " + (! platform::macOs ? kf::String ("Ctrl+Shift+R") : kf::String ("Shift-Command-R")) + " capture MIDI");
-}
-
 } // namespace kal

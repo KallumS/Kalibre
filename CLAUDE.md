@@ -245,14 +245,12 @@ work on silent and still tracks cut (0203), measured with loading as
 needed on and off, as it changes every number; its second, tracks nobody's
 touching played ahead of the block (0204); its third, cheaper automation
 (0206). Then, asked for on the way, every
-device in the theme's own colours and no line under a chosen button (0205;
-Kalibre's changes to its copies of the family's scripts are "edits" in
-`Engines/engines.json`). Next, the
+device in the theme's own colours and no line under a chosen button (0205). Next, the
 musician's order (21 December): hundreds
 of tracks at a low buffer (done, 0202 to 0204 and 0206); styling and animations together, on one panel first
 (0207: done in every panel, `kf::ui::Motion`, `theme::style` and `Lively.h`, everything that comes and goes, and what's playing lighter; to try on the Mac); per-note expression for CLAP
 and VST3 (0208: done, `kf::midi::PerNote`, tried on Serum 2); then declarative views, a panel at a time (0209: `kf::ui::Declared`, `Source/App/Parts.h`; done for the settings windows, the browser, the mixer and the device rack; the rest left as they are, 0209 says why); staying in C++
-(`docs/research/OWN-FRAMEWORK.md`, "After JUCE"); then the devices' own repositories (shown to the musician before any push), then dead code pruned, carefully. The session record's
+(`docs/research/OWN-FRAMEWORK.md`, "After JUCE"); then the devices' own repositories (0210: done, pushed on 22 December; the scripts have the themes and fades of their own for REAPER, and Kalibre tells them, `kt_host`, that it does both), then dead code pruned (0211: Kalibre's done; the devices' shown to the musician before any push). The session record's
 "Left, in order" says the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
@@ -271,8 +269,9 @@ end, Builds 917 to 920, and the after-stage-6 order), then
 `docs/sessions/2026-12-21-gpl-v3-chat-history.md` (the libraries, the
 GPL v3 rewrite and the switch) and `docs/sessions/2026-12-22-uat-chat-history.md`
 (the UAT).
-The work after the UAT is in `docs/sessions/2026-12-22-after-uat-chat-history.md`.
-The next session starts from [`docs/sessions/2026-12-22-devices-repos-prompt.md`](docs/sessions/2026-12-22-devices-repos-prompt.md): what goes to the devices' repositories ([`docs/research/DEVICE-REPOS.md`](docs/research/DEVICE-REPOS.md), nothing pushed until the musician says), then dead code.
+The work after the UAT is in `docs/sessions/2026-12-22-after-uat-chat-history.md`,
+and the devices' repositories and the dead code in `docs/sessions/2026-12-22-devices-repos-chat-history.md`.
+The next session starts from [`docs/sessions/2026-12-22-devices-repos-prompt.md`](docs/sessions/2026-12-22-devices-repos-prompt.md): what's left after the devices' repositories and the dead code, and the musician's rules.
 
 ## Working in it
 

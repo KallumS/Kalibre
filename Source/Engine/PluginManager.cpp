@@ -260,14 +260,6 @@ void PluginManager::turnOn (const kf::String& f)
     save();
 }
 
-void PluginManager::forget (const kf::String& f)
-{
-    removeTypesOf (list, f);
-    reasons.erase (f);
-    list.removeFromBlacklist (f);
-    save();
-}
-
 //==============================================================================
 // On a drive that isn't connected now: /Volumes/Samples on the Mac, E:\ on Windows,
 // /media/<user>/Samples on Linux. Its plug-ins aren't uninstalled, only away (0186).
@@ -885,8 +877,6 @@ PluginManager::Traits PluginManager::traitsOf (const Description& d) const
     auto it = traits.find (d.createIdentifierString());
     return it == traits.end() ? Traits {} : it->second;
 }
-
-void PluginManager::setTraits (const Description& d, Traits t) { traits[d.createIdentifierString()] = t; }
 
 bool PluginManager::filedByHand (const Description& d) const { return filed.count (d.createIdentifierString()) > 0; }
 

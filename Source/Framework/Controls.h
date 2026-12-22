@@ -478,7 +478,6 @@ private:
     int thickness = 0, stepX = 16, stepY = 16;
     bool showV = true, showH = true, allowV = false, allowH = false;
     draw::Rect seen;   // what was last seen: none at first
-    bool updating = false;
 
     draw::Point toContentPosition (int x, int y) const;
     void updateVisibleArea();

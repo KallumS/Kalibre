@@ -17,27 +17,6 @@ namespace kal::playchords
 
 namespace
 {
-// The starts of the clips' chords (two pitches at least) in [from, to), song ticks.
-std::set<Tick> chordStarts (const Project& p, const std::set<Id>& clips, Tick from, Tick to)
-{
-    std::set<Tick> out;
-    for (Id id : clips)
-    {
-        const auto* c = p.clip (id);
-        if (! c || ! c->isMidi()) continue;
-        const Tick base = c->start - c->offset;
-        for (auto& g : noteselect::chords (c->midi))
-        {
-            std::set<int> pitches;
-            for (auto i : g) pitches.insert (c->midi.notes[i].pitch);
-            if (pitches.size() < 2) continue;
-            const Tick at = base + c->midi.notes[g.front()].start;
-            if (at >= from && at < to && at >= c->start && at < c->end()) out.insert (at);
-        }
-    }
-    return out;
-}
-
 // The played notes as a chord: by its name when it has one (an inversion keeps its
 // bass), else the lowest note as the root and the rest above it.
 chords::Chord chordOf (const std::vector<int>& played, const ScaleChoice& scale, std::string& name)

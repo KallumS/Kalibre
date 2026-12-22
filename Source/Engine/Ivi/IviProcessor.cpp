@@ -193,11 +193,6 @@ void KeyboardState::processNextMidiBuffer (kf::midi::Buffer& midi, int startSamp
     clicksOut.store (in);
 }
 
-void KeyboardState::reset() noexcept
-{
-    for (auto& h : held) h.store (0);
-}
-
 //==============================================================================
 struct IviDevice::Worker
 {

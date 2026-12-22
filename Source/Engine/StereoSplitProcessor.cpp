@@ -57,11 +57,6 @@ struct StereoSplitProcessor::Stft
     }
 };
 
-namespace
-{
-kf::String hzText (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : kf::String (kf::roundToInt (f)) + " Hz"; }
-} // namespace
-
 DevicePanel* makeStereoSplitEditor (DeviceInstance&, StereoSplitProcessor&);   // below
 
 StereoSplitProcessor::StereoSplitProcessor (PluginManager& pm)

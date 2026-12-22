@@ -14,13 +14,6 @@ namespace kal::playback
 
 namespace
 {
-void eraseIfRegion (std::vector<AudioRegion>& regions, double from)
-{
-    regions.erase (std::remove_if (regions.begin(), regions.end(), [from] (const AudioRegion& r) { return r.startSeconds >= from; }), regions.end());
-    for (auto& r : regions)
-        if (r.endSeconds > from) { r.endSeconds = from; r.fadeOut = std::min (0.005, from - r.startSeconds); }
-}
-
 std::uint8_t b7 (int v) { return static_cast<std::uint8_t> (std::clamp (v, 0, 127)); }
 
 const Articulation* articulationOf (const Project& p, const Track& t, const Note& n)

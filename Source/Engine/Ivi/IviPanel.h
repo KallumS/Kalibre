@@ -61,12 +61,10 @@ namespace theme
     constexpr float textPt = 13.0f;   // the font's whole height, not its points
     constexpr int controlHeight = 28;
     constexpr int gap = 12;
-    constexpr int tooltipLine = 64;
 
     kf::draw::Font font();                // 13 points high, as the original's
     float textWidth (const kf::String&);
     int buttonWidth (const kf::String&);
-    kf::String lines (const kf::String&, int max = tooltipLine);
     Colour interpolated (Colour, Colour other, float proportionOfOther);   // a part of the way to the other
     Colour shade (Colour, float amount);
     Colour withAlpha (Colour, float);
@@ -226,7 +224,6 @@ public:
     KeyboardView (IviDevice&, KeyboardState&, const float& s);
     void paintScaled (kf::draw::Canvas&) override;
     void setKeyWidth (float w) { keyWidth = w; repaint(); }
-    float getKeyWidth() const { return keyWidth; }
     kf::draw::Rect rectangleForKey (int note) const;
     struct NoteAndVelocity { int note = -1; float velocity = 0; };
     NoteAndVelocity noteAt (kf::draw::Point unscaledPoint) const;
@@ -311,9 +308,6 @@ public:
 
     static constexpr int minimumWidth = 560;
     static constexpr int preferredWidth = 1320;
-
-    // A control by its name over it (the tests).
-    kf::ui::View* controlNamed (const kf::String&) const;
 
 private:
     kf::ui::Slider& knob (Group&, const char* id, const kf::String& name, const kf::String& tip);

@@ -303,7 +303,6 @@ private:
     std::atomic<Plan*> current { nullptr };
     Plan* planFor (int n);
     void playPlan (Plan&, kf::audio::Buffer<float>&, const kf::midi::Buffer&);
-    static constexpr int midiInRoom = 1 << 16;
     std::atomic<int> busy { 0 };
     std::unique_ptr<Plan> owned;                 // the plan `current` points to (message thread)
     std::vector<std::unique_ptr<Plan>> retired;
@@ -318,7 +317,6 @@ private:
     std::atomic<bool> open { false }, quitting { false };
     std::atomic<int> active { 0 };
     std::atomic<Plan*> job { nullptr };
-    std::atomic<int> jobSamples { 0 };
     std::atomic<std::uint32_t> threadMask { 0 };
     std::mutex workgroupLock;
     std::shared_ptr<void> workgroup;             // the os_workgroup_t, released when let go of

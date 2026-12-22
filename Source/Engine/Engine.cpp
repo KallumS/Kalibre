@@ -773,8 +773,6 @@ std::string Engine::araStateOf (Id device) const
     return it == araSessions.end() || ! it->second ? std::string() : it->second->archive();
 }
 
-bool Engine::playedByAra (Id track) const { return araTracks.count (track) > 0; }
-
 std::string Engine::stateOf (Id device, Id version) const
 {
     auto it = allDevices.find ({ version, device });

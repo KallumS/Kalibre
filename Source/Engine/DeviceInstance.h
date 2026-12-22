@@ -116,11 +116,6 @@ public:
     bool checkBusesLayoutSupported (const Layout&) const;
     // Set, if the device takes them now (canApplyBuses); its holder told.
     bool setBusesLayout (const Layout&);
-    // Set as its holder settled them: not asked again.
-    void takeLayout (const Layout& l)
-    {
-        if (l.inputs.size() == ins.size() && l.outputs.size() == outs.size()) applyLayout (l);
-    }
     int getTotalNumInputChannels() const noexcept;
     int getTotalNumOutputChannels() const noexcept;
     int getMainBusNumInputChannels() const noexcept { return ins.empty() ? 0 : ins[0].channels; }
