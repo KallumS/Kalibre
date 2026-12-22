@@ -2207,6 +2207,7 @@ TEST ("themes (0205): Instant Virtual Instrument and ScaleView follow the theme:
 TEST ("devices (0205): every change Kalibre makes to its copies of the family's scripts is there, and written down for the next update to make again")
 {
     // Engines/engines.json's "edits": what each was and what it is now (tools/update_engines.py makes them).
+    // None is needed since 0210, as the scripts have those changes of their own; any made again is held to this.
     const kf::File root (String (KALIBRE_SOURCE_DIR));
     const auto all = nlohmann::json::parse (root.getChildFile ("Engines/engines.json").loadFileAsString().toStdString());
     int checked = 0;
@@ -2227,5 +2228,5 @@ TEST ("devices (0205): every change Kalibre makes to its copies of the family's 
             }
         }
     }
-    CHECK (checked >= 18);
+    std::printf ("  %d changes of Kalibre's own\n", checked);
 }

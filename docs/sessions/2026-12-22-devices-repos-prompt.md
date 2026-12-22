@@ -20,8 +20,6 @@ What to do, in order:
 
 Waiting for my word:
 - Orchestration Helper's, Starting Blocks' and Starting Blocks Notation's own Mac apps aren't made on GitHub any more: their workflows ask for "macos-14", which is gone. May each ask for a newer one?
-- "devices (0205): every change Kalibre makes to its copies of the family's scripts is there…" asks for at least 18 such changes; since 0210 there are none, as the scripts have them of their own: may that minimum go?
-- "a picture of Kalibre's own turned to the theme's device colours is JUCE's picture turned…" fails everywhere since 0205 changed those colours on purpose: may its kept answers be today's?
 - "clap hosting (0199, layer 4): the test CLAP's window is a view the system embeds…" fails on this Mac: may its sample point move?
 - May hiss below about -140 dB count as silence, so TAIP, Saturn 2 and Timeless 3 can rest?
 - Note rounding, and Kalibre Synth's filter envelope, differ a little with the buffer size.
