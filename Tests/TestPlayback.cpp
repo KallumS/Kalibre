@@ -234,3 +234,26 @@ TEST ("chance, velocity and timing: the dice, as the audio thread rolls them")
     for (int i = 0; i < 2000; ++i) { const double d = playback::roll (m, dice).delay; dlo = std::min (dlo, d); dhi = std::max (dhi, d); }
     CHECK (dlo >= 0 && dhi <= 0.04 && dlo < 0.002 && dhi > 0.038);
 }
+
+TEST ("playback (0207): the tracks not heard: muted, in a muted folder, or not among those soloed, nor round one or in one that is")
+{
+    Project p;
+    const Id folder = edit::addTrack (p, TrackKind::Folder, "Strings");
+    const Id violins = edit::addTrack (p, TrackKind::Track, "Violins"), violas = edit::addTrack (p, TrackKind::Track, "Violas"), piano = edit::addTrack (p, TrackKind::Track, "Piano");
+    const Id verb = edit::addTrack (p, TrackKind::Return, "Reverb");
+    p.track (violins)->parent = p.track (violas)->parent = folder;
+    using S = std::set<Id>;
+    CHECK ((playback::silentTracks (p) == S {}));
+    p.track (violins)->mute = true;
+    CHECK ((playback::silentTracks (p) == S { violins }));
+    p.track (violins)->mute = false;
+    p.track (folder)->mute = true;
+    CHECK ((playback::silentTracks (p) == S { folder, violins, violas }));
+    p.track (folder)->mute = false;
+    p.track (violins)->solo = true;
+    CHECK ((playback::silentTracks (p) == S { violas, piano }));   // its folder and the return still are
+    p.track (violins)->solo = false;
+    p.track (folder)->solo = true;
+    CHECK ((playback::silentTracks (p) == S { piano }));
+    CHECK (playback::silentTracks (p).count (verb) == 0);
+}

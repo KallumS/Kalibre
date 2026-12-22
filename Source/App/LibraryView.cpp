@@ -153,6 +153,7 @@ struct LibraryView::Model : public theme::ListBoxModel
     theme::Starring starring;
 
     int getNumRows() override { return (int) view.rows.size(); }
+    std::uint64_t rowKey (int row) override { const auto& r = view.rows[(size_t) row]; return theme::keyFor (r.path + (r.type == library::Row::Type::Folder ? "/" : "")); }
 
     int indent (const library::Row& r) const { return theme::px (6) + r.depth * theme::px (12); }
     int starWidth() const { return theme::px (20); }
@@ -425,7 +426,10 @@ void LibraryView::refreshRows()
 {
     const auto chosen = listBox.getSelectedRow() >= 0 && listBox.getSelectedRow() < (int) rows.size() ? rows[(size_t) listBox.getSelectedRow()].path : std::string();
     rows = library::rows (scan->index(), s, filter.toStdString(), &drumCache);
-    listBox.updateContent();
+    // A file or folder that's come or gone, a favourite or a folder opened: they come and go (0207).
+    // Something else looked for: there at once.
+    const auto asked = filter + "|" + kf::String (s.drumsOnly ? s.drumKind : -2);
+    if (std::exchange (shownFor, asked) == asked) listBox.rowsChanged(); else listBox.updateContent();
     // The same one stays chosen, wherever it is now.
     int again = -1;
     for (size_t i = 0; i < rows.size(); ++i) if (rows[i].path == chosen) { again = (int) i; break; }

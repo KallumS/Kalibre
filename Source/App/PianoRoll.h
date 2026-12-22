@@ -27,6 +27,7 @@
 #include "NoteOptions.h"
 #include "Roll.h"
 #include "Theme.h"
+#include "Lively.h"
 #include "Motion.h"
 #include "Timeline.h"
 #include "Messages.h"
@@ -116,6 +117,12 @@ private:
     enum class Added { grow, underWay, there };
     Added nextAdded = Added::grow;      // a note drawn by hand is on its way since the press; copies dragged are there
     int capturesSeen = 0;
+    theme::Playing playing { *this };   // the notes under the playhead, lighter (0207)
+    // The articulation lane opening and shutting, and each note's own articulation coming and going.
+    kf::ui::Motion articulationLane { *this, 0.0f, [this] { resized(); repaint(); } };
+    theme::Comings<Id, std::pair<Note, int>> articulationsCome { *this };
+    bool hasArticulations() const;
+    void followArticulations (bool atOnce);
     float arrived (Id) const;           // how much of a note has come, 0 to 1
     kf::draw::Rect arrivedIn (kf::draw::Rect whole, float arrived) const;
     kf::draw::Colour noteFill (const Note&, kf::draw::Colour track) const;

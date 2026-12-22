@@ -280,10 +280,12 @@ public:
         const auto h = hitAt (pointOf (d.at));
         endDrop();
         if (h.kind != Hit::Cell) return;
+        passing.take();
         const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
         if (t.startsWith ("file:")) proc.dropFile (h.column, h.row, t.fromFirstOccurrenceOf ("file:", false, false));
         else if (t.startsWith ("clip:") && ClipLauncherProcessor::dropClip)
             ClipLauncherProcessor::dropClip (proc, (Id) t.fromFirstOccurrenceOf ("clip:", false, false).getLargeIntValue(), h.column, h.row);
+        passing.go();
     }
     bool interestedInFiles (const std::vector<kf::String>&) override { return true; }
     void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point p) override { showDrop (pointOf (p)); }
@@ -296,11 +298,13 @@ public:
         if (h.kind != Hit::Cell) return;
         // Several files fill the slots down the column from where they're let go.
         int row = h.row;
+        passing.take();
         for (auto& f : files)
         {
             if (row >= proc.grid().rows) break;
             proc.dropFile (h.column, row++, f);
         }
+        passing.go();
     }
 
     void timerCallback() override

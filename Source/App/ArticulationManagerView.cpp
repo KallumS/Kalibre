@@ -169,7 +169,8 @@ void ArticulationManagerView::refresh()
         if (a.map.folder != b.map.folder) return browse::before (a.map.folder, b.map.folder);
         return browse::before (a.map.name, b.map.name);
     });
-    maps.updateContent();
+    // Imported or taken out: they come and go. Found by typing: there at once.
+    if (std::exchange (searched, searchField.getText()) == searched) maps.rowsChanged(); else maps.updateContent();
     int sel = rows.empty() ? -1 : 0;
     for (int i = 0; i < (int) rows.size(); ++i) if (rows[(size_t) i].map.name == keep && rows[(size_t) i].map.folder == keepFolder) sel = i;
     if (sel >= 0) maps.selectRow (sel);

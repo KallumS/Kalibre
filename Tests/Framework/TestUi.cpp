@@ -277,7 +277,7 @@ TEST ("motion (0207): there at once where nobody would see it move, or it's turn
     auto second = std::make_unique<Motion> (v);
     Motion first (v, 0.0f, [&] { second.reset(); });
     first.to (1.0f);
-    second->to (1.0f);
+    if (second != nullptr) second->to (1.0f);   // gone already where the system has movement turned off
     if (first.isMoving()) { v.frameNow(); CHECK (second == nullptr); }
     first.jump (0.0f);
     CHECK (! v.wantsFrames());
@@ -289,6 +289,66 @@ TEST ("motion (0207): there at once where nobody would see it move, or it's turn
         float last = 0;
         for (int i = 1; i <= 50; ++i) { const float now = eased (c, i / 50.0); CHECK (now >= last); last = now; }
     }
+}
+
+TEST ("motion (0207): a list's rows, known by their keys, slide to their new places and a new one fades in; told the ordinary way they're there at once")
+{
+    struct Names : ListBoxModel
+    {
+        std::vector<int> all { 1, 2, 3, 4 };
+        int getNumRows() override { return (int) all.size(); }
+        void paintListBoxItem (int, draw::Canvas&, int, int, bool) override {}
+        std::uint64_t rowKey (int row) override { return (std::uint64_t) all[(size_t) row]; }
+    } names;
+    double clock = 1000;
+    setMotionClock ([&] { return clock; });
+    Told told;
+    View root;
+    root.setPeer (&told);
+    root.setLively (true);
+    ListBox list ({}, &names);
+    list.setRowHeight (20);
+    root.add (list);
+    list.setVisible (true);
+    root.setBounds (0, 0, 100, 200);
+    list.setBounds (0, 0, 100, 200);
+    list.updateContent();
+    const auto y = [&] (int row) { return (int) list.listRowView (row)->bounds().y; };
+    const auto frame = [&] { root.frameNow(); list.frameNow(); };
+    names.all = { 9, 1, 2, 3, 4 };
+    list.rowsChanged();
+    if (! systemReducesMotion())
+    {
+        frame();
+        CHECK (y (0) == 0 && y (1) == 0 && y (4) == 60);   // the new one in its place; the rest where they were
+        clock += 90;
+        frame();
+        CHECK (y (1) > 0 && y (1) < 20 && y (4) > 60 && y (4) < 80);
+        clock += 500;
+        frame();
+    }
+    CHECK (y (1) == 20 && y (4) == 80);
+    CHECK (! list.wantsFrames());
+    // One taken away: those after it close up.
+    names.all = { 9, 1, 3, 4 };
+    list.rowsChanged();
+    if (! systemReducesMotion()) { frame(); CHECK (y (1) == 20 && y (2) == 60); clock += 500; frame(); }
+    CHECK (y (2) == 40 && ! list.wantsFrames());
+    // The same again, and another list altogether.
+    list.rowsChanged();
+    CHECK (! list.wantsFrames());
+    names.all = { 4, 3, 9 };
+    list.updateContent();
+    CHECK (! list.wantsFrames() && y (0) == 0 && y (2) == 40);
+    // With movement turned off, there at once.
+    setMotionOn (false);
+    names.all = { 7, 4, 3, 9 };
+    list.rowsChanged();
+    CHECK (! list.wantsFrames() && y (0) == 0 && y (3) == 60);
+    setMotionOn (true);
+    list.setModel (nullptr);
+    root.setPeer (nullptr);
+    setMotionClock ({});
 }
 
 TEST ("ui (0197, layer 3): a menu keeps JUCE's rules: no separator first or twice running, an empty submenu greyed, separators not counted")

@@ -28,6 +28,7 @@
 #include "Pen.h"
 #include "Controller.h"
 #include "Harmony.h"
+#include "Lively.h"
 #include "Motion.h"
 #include "Theme.h"
 #include "Timeline.h"
@@ -148,6 +149,8 @@ public:
     int headerWidth() const { return kf::largest (150, theme::px (220)); }
     int rulerHeight() const;
     int sectionLaneHeight() const;
+    int chordLaneHeight() const;
+    int tempoLaneHeight() const;
     void drawSectionLane (Pen&, kf::draw::IntRect);
     void sectionMenu (Id section, Tick at);
     void trackPanelMenu();
@@ -198,6 +201,37 @@ private:
     Id captured = 0;
     kf::ui::Motion capturedComes { *this, 1.0f };
     std::map<kf::String, std::unique_ptr<kf::ui::Motion>> drawingIn;
+
+    // Whatever else is added or taken away comes and goes (0207): clips, warp markers, the ruler's
+    // markers, sections, chords, tempo and automation points; a lane's line passes from the one it
+    // had to the one it has; and the lanes above the tracks open and shut.
+    struct ClipSeen { Id track = 0; Tick start = 0, end = 0; std::uint32_t colour = 0; bool muted = false; std::string name; };
+    theme::Comings<Id, ClipSeen> clipsCome { *this };
+    theme::Comings<std::pair<Id, Tick>, char> warpsCome { *this };
+    theme::Comings<Id, Marker> markersCome { *this };
+    theme::Comings<Id, std::pair<Section, size_t>> sectionsCome { *this };   // each with its place in the song, for its colour
+    theme::Comings<std::tuple<Tick, Tick, std::string>, char> chordsCome { *this };
+    theme::Comings<Tick, double> temposCome { *this };
+    theme::Comings<std::pair<Id, Tick>, double> pointsCome { *this };
+    std::map<Id, AutomationLane> linesSeen, linesFrom;
+    kf::ui::Motion linesMove { *this, 1.0f };
+    TempoMap tempoSeen, tempoFrom;
+    kf::ui::Motion tempoMoves { *this, 1.0f };
+    kf::ui::Motion sectionLane { *this, 1.0f, [this] { resized(); repaint(); } }, chordLane { *this, 1.0f, [this] { resized(); repaint(); } },
+                   tempoLane { *this, 0.0f, [this] { resized(); repaint(); } };
+    kf::ui::Motion loopOn { *this }, punchOn { *this };
+    bool copiesLanded = false;      // copied by dragging: seen on their way, so simply there
+    bool takeSeen = false;          // a take was seen growing: its clip is there already
+    bool anotherSong() const { return ! c.history.canUndo() && ! c.history.canRedo(); }
+    void comeAndGo();
+
+    // What's under the playhead, lighter (0207): each clip's notes, or its sample, that are lit
+    // now, and where, to be drawn again only as that changes.
+    theme::Playing playing { *this };
+    struct Lit { kf::draw::Rect where; double howMuch = 0; std::uint64_t which = 0; };
+    std::map<Id, Lit> litNow;
+    void followLit();
+    float litOf (const Clip&, const Note&, Tick base) const;
 
     std::vector<harmony::ChordSpan> chords;
     std::uint32_t chordsFor = 0;
@@ -260,6 +294,7 @@ private:
     void drawChordLane (Pen&, kf::draw::IntRect);
     void drawTempoLane (Pen&, kf::draw::IntRect);
     void drawClip (Pen&, const Track&, const Clip&, kf::draw::Rect, bool chosen);
+    void drawComing (Pen&, const Track&, const Clip&, kf::draw::Rect, bool chosen, float there);
     void drawAutomation (Pen&, const Track&, const AutomationLane&, kf::draw::IntRect);
     void drawTake (Pen&, const Track&, int take, kf::draw::IntRect);
     int swipeTake = -1;

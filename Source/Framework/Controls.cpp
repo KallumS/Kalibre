@@ -4,6 +4,7 @@
 #include "Maths.h"
 #include "Messages.h"
 
+#include <unordered_map>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -2201,11 +2202,20 @@ struct ListBox::Moving
         int now = -1, was = -1;
         Motion in, out;
     };
-    explicit Moving (ListBox& l) : over (l), chosen (l), coming (l, 1.0f) { chosen.now = l.getLastRowSelected(); }
-    float arrived (int row) const { return row >= first && row < end ? coming.now() : 1.0f; }
+    explicit Moving (ListBox& l) : over (l), chosen (l), coming (l, 1.0f, [this, &l] { step (l); }) { chosen.now = l.getLastRowSelected(); }
+    void step (ListBox&);
+    float arrived (int row) const
+    {
+        const bool isNew = (row >= first && row < end) || (row >= 0 && row < (int) fresh.size() && fresh[(size_t) row]);
+        return isNew ? coming.now() : 1.0f;
+    }
+    // How far a row is from its place, in rows.
+    float away (int row) const { return row >= 0 && row < (int) from.size() ? from[(size_t) row] * (1.0f - coming.now()) : 0.0f; }
     Pass over, chosen;
     Motion coming;
     int first = 0, end = 0;
+    std::vector<bool> fresh;    // those rowsChanged found new,
+    std::vector<float> from;    // and how far each of the rest had to come
 };
 
 // A row on screen, showing whichever row it's given. A press on a row not chosen chooses it
@@ -2398,7 +2408,8 @@ public:
         for (int row = first; row < first + (int) ring.size(); ++row)
             if (auto* view = viewFor (row))
             {
-                view->setBounds (0, row * rowHeight, width, rowHeight);
+                const float away = list.passing != nullptr ? list.passing->away (row) : 0.0f;
+                view->setBounds (0, row * rowHeight + (int) std::lround (away * (float) rowHeight), width, rowHeight);
                 view->show (row, list.isRowSelected (row));
             }
     }
@@ -2504,6 +2515,48 @@ void ListBox::rowsArrive (int first, int count)
     m->coming.to (1.0f, { 200 });
 }
 
+void ListBox::Moving::step (ListBox& l)
+{
+    if (! from.empty()) l.rows->placeRows();
+    if (! coming.isMoving()) { fresh.clear(); from.clear(); }
+    l.repaint();
+}
+
+std::vector<std::uint64_t> ListBox::keysNow() const
+{
+    std::vector<std::uint64_t> keys;
+    if (model == nullptr || totalItems <= 0 || totalItems > 5000 || model->rowKey (0) == 0) return keys;
+    keys.reserve ((size_t) totalItems);
+    for (int row = 0; row < totalItems; ++row) keys.push_back (model->rowKey (row));
+    return keys;
+}
+
+void ListBox::rowsChanged()
+{
+    const auto before = rowKeys;
+    // Where each row is seen now, on its way or not.
+    std::vector<float> at (before.size());
+    for (size_t i = 0; i < at.size(); ++i) at[i] = (float) i + (passing != nullptr ? passing->away ((int) i) : 0.0f);
+    updateContent();
+    auto* m = moving();
+    if (m == nullptr || before.empty() || rowKeys == before) return;
+    std::unordered_map<std::uint64_t, size_t> was;
+    for (size_t i = 0; i < before.size(); ++i) was.emplace (before[i], i);
+    // No further than what's on screen: one from far away comes in over the edge.
+    const float most = (float) rows->ringSize();
+    std::vector<bool> fresh (rowKeys.size());
+    std::vector<float> from (rowKeys.size());
+    for (size_t i = 0; i < rowKeys.size(); ++i)
+        if (const auto it = was.find (rowKeys[i]); it == was.end()) fresh[i] = true;
+        else from[i] = std::clamp (at[it->second] - (float) i, -most, most);
+    m->first = m->end = 0;
+    m->coming.jump (0.0f);   // which lets go of the last ones
+    m->fresh = std::move (fresh);
+    m->from = std::move (from);
+    m->coming.to (1.0f, { 180 });
+    rows->placeRows();
+}
+
 void ListBox::setModel (ListBoxModel* m)
 {
     if (model == m) return;
@@ -2579,6 +2632,7 @@ void ListBox::updateContent()
     }
     rows->fitContent (isVisible());
     rows->resized();
+    rowKeys = keysNow();
     if (chosenPastEnd) tellChosen (lastRowSelected);
 }
 

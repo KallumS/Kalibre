@@ -1819,6 +1819,11 @@ slides to the one you click. If you'd rather nothing moved, turn on **Reduce
 Motion** in the Mac's System Settings > Accessibility > Display (on Windows,
 turn off **Animation effects**): Kalibre follows it.
 
+While the song plays, a note is a little lighter as the playhead passes over it,
+in the piano roll, the drum, step and Euclidean sequencers and the
+arrangement; a sample is lighter for as long as it plays. A muted track's
+aren't, nor those a Solo leaves out.
+
 | Tab | What's in it |
 | --- | --- |
 | **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (its arrow points right) and again to open it (down); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |

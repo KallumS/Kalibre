@@ -14,6 +14,7 @@ NotationView::NotationView (Controller& ctrl) : c (ctrl), lanes (ctrl)
     add (lanes);   // Kalibre's own (0197)
     lanes.xOf = [this] (Tick t) { return xOfClipTick (t); };
     lanes.tickAt = [this] (float x) { return clipTickAt (x); };
+    lanes.onHeight = [this] { resized(); repaint(); };
     const char* names[] { "1", "1/2", "1/4", "1/8", "1/16", "1/32" };
     const char* tips[] { "Whole note", "Half note", "Quarter note", "Eighth note", "Sixteenth note", "Thirty-second note" };
     for (int i = 0; i < 6; ++i)
@@ -60,13 +61,21 @@ float NotationView::playheadX() const
 void NotationView::changeListenerCallback (kf::ChangeBroadcaster*)
 {
     const auto* clip = c.project.clip (c.selectedClip);
-    bars.clear();
+    std::vector<notation::Bar> now;
+    auto nowClef = clef;
     if (clip && clip->isMidi())
     {
-        clef = notation::clefFor (clip->midi.notes);
-        bars = notation::layout (*clip, c.project.tempo, c.project.scale, clef);
+        nowClef = notation::clefFor (clip->midi.notes);
+        now = notation::layout (*clip, c.project.tempo, c.project.scale, nowClef);
     }
+    const bool same = std::exchange (barsOf, c.selectedClip) == c.selectedClip;
+    if (! same) passing.drop();
+    else if (! (now == bars)) passing.take();   // the staff as it is now: its bars are still the old ones
+    bars = std::move (now);
+    clef = nowClef;
+    lanes.follow();
     resized();
+    if (passing.isTaken()) passing.go();
     repaint();
 }
 
@@ -283,6 +292,7 @@ void NotationView::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::playhead);
         g.fillRect (shownPlayheadX - 0.5f, 0.0f, 2.0f, (float) getHeight());
     }
+    passing.paint (canvas);
 }
 
 void NotationView::mouseDown (const kf::ui::Mouse& m)

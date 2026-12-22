@@ -3,6 +3,7 @@
 
 #include "Mpe.h"
 
+#include <map>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -264,6 +265,33 @@ size_t firstAtOrAfter (const std::vector<MidiMessage>& list, double seconds)
     auto it = std::lower_bound (list.begin(), list.end(), seconds,
                                 [] (const MidiMessage& m, double s) { return m.seconds < s; });
     return static_cast<size_t> (it - list.begin());
+}
+
+std::set<Id> silentTracks (const Project& p)
+{
+    std::map<Id, const Track*> byId;
+    std::set<Id> soloed, around;   // those soloed, and every folder round one
+    for (auto& t : p.tracks) byId[t.id] = &t;
+    const auto parentOf = [&byId] (const Track* t) -> const Track* { const auto it = byId.find (t->parent); return it == byId.end() ? nullptr : it->second; };
+    for (auto& t : p.tracks)
+        if (t.solo)
+        {
+            soloed.insert (t.id);
+            for (auto* f = parentOf (&t); f != nullptr && around.insert (f->id).second;) f = parentOf (f);
+        }
+    std::set<Id> silent;
+    for (auto& t : p.tracks)
+    {
+        bool muted = false, heard = soloed.empty() || t.kind == TrackKind::Master || t.kind == TrackKind::Return || t.isCue() || t.isFx() || around.count (t.id) > 0;
+        int deep = 0;
+        for (const Track* f = &t; f != nullptr && deep < 100; f = parentOf (f), ++deep)
+        {
+            muted = muted || f->mute;
+            heard = heard || soloed.count (f->id) > 0;
+        }
+        if (muted || ! heard || ! t.enabled) silent.insert (t.id);
+    }
+    return silent;
 }
 
 } // namespace kal::playback

@@ -11,6 +11,20 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **What's playing lights up** (0207): a note gets a little lighter while the
+  playhead's on it and fades just after, as in the scrolling piano videos: in
+  the piano roll, the drum, step and Euclidean sequencers, and the
+  arrangement's clips; a sample is lighter for as long as it plays. Nothing
+  muted, or left out by a Solo, lights up. Only the drawing changes.
+- **Everything added or taken away is seen to come and go** (0207): drum hits,
+  steps and Euclidean hits; clips, markers, sections, chords, tempo and
+  automation points (the line bends to where it's going) and warp markers;
+  the lanes above the tracks; controller lanes, and a note's articulation;
+  notes in Notation; mixer strips and sends; LFOs in the rack; rows in the
+  browser and the settings windows' lists; a message. Splitting, gluing, and
+  copying by dragging are there at once: you've seen them already.
+- **Add Drum in the Euclidean sequencer scrolls to the drum it added** (0207):
+  it could be out of sight.
 - **The browser has a new look, and moves** (0207), the first panel to: its
   tabs are one strip, with the accent sliding to the one chosen; pages come in
   from that side; headings turn and open; rows and buttons light up as the

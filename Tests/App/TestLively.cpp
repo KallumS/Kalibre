@@ -15,6 +15,7 @@
 #include "MainHeld.h"
 #include "Messages.h"
 #include "Motion.h"
+#include "PatternEditors.h"
 #include "PluginManager.h"
 #include "TheLook.h"
 #include "Theme.h"
@@ -30,7 +31,8 @@ namespace
 // A window's system that's on a screen.
 struct Shown : kf::ui::WindowSystem
 {
-    void redraw (kf::draw::Rect) override {}
+    void redraw (kf::draw::Rect) override { ++asked; }
+    int asked = 0;
     void framesWanted (bool) override { ++told; }
     float pixelScale() const override { return scale; }
     int told = 0;
@@ -410,6 +412,68 @@ TEST ("piano roll (0207): a note added grows into its place and one deleted fade
     CHECK_EQ (Rig::differ (r.pictureOf (r.roll()), still), 0);
 }
 
+TEST ("drums and steps (0207): a hit or a step added grows in, one taken away shrinks out, by a click, Random or Undo; another clip chosen is there at once")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    const auto show = [&] (EditorKind k) { r.c.editor = k; (*r.main)->showLowerZone(); r.told(); r.go (1000); };
+    const auto hit = [&] (int pitch, int step, NoteFrom from) { return [&r, pitch, step, from] { r.change ([&] (Project& p) { Note n; n.start = r.c.grid * step; n.length = r.c.grid / 2; n.pitch = pitch; n.from = from; edit::addNote (p, r.clip, n); }); }; };
+    show (EditorKind::Drums);
+    auto& drums = *testing::findIn<DrumGrid> (r.zone());
+    r.between ("drums-added", drums, hit (49, 3, NoteFrom::Drums));
+    r.between ("drums-undone", drums, [&] { r.c.undo(); r.told(); });
+    // By a click, in the first row's fifth step.
+    const auto at = r.main->window.areaOf (drums);
+    const float left = (float) theme::px (96), wide = (at.w - left) / 16.0f;
+    r.between ("drums-clicked", drums, [&] { r.press ({ at.x + left + 4.5f * wide, at.y + (float) theme::px (34) + 4.0f + (float) theme::px (12) }); });
+    show (EditorKind::Steps);
+    auto& steps = *testing::findIn<StepSequencer> (r.zone());
+    r.between ("steps-added", steps, hit (72, 5, NoteFrom::Steps));
+    r.between ("steps-undone", steps, [&] { r.c.undo(); r.told(); });
+    // Another clip: there at once.
+    const Id other = edit::addMidiClip (r.c.project, r.track, PPQ * 8, PPQ * 4);
+    { Note n; n.start = 0; n.length = PPQ / 4; n.pitch = 65; n.from = NoteFrom::Steps; edit::addNote (r.c.project, other, n); }
+    r.c.selectClip (other);
+    r.told();
+    r.go (0);
+    const auto first = r.pictureOf (steps);
+    r.go (1000);
+    CHECK_EQ (Rig::differ (first, r.pictureOf (steps)), 0);
+}
+
+TEST ("Euclidean (0207): hits that move and steps that come or go pass from one to the other; a drum added fades in")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    r.c.editor = EditorKind::Euclid;
+    (*r.main)->showLowerZone();
+    r.told();
+    r.go (1000);
+    auto& euclid = *testing::findIn<EuclidEditor> (r.zone());
+    std::vector<kf::ui::Slider*> dials;
+    const std::function<void (kf::ui::View&)> look = [&] (kf::ui::View& v) { if (auto* d = dynamic_cast<kf::ui::Slider*> (&v); d != nullptr && (d->getTitle() == "Steps" || d->getTitle() == "Hits" || d->getTitle() == "Rotate")) dials.push_back (d); for (auto* k : v.children()) look (*k); };
+    look (euclid);
+    CHECK_EQ ((int) dials.size(), 9);
+    if (dials.size() < 9) return;
+    r.between ("euclid-hits", euclid, [&] { dials[1]->setValue (7, kf::ui::Slider::Notify::sync); });
+    r.between ("euclid-steps", euclid, [&] { dials[0]->setValue (11, kf::ui::Slider::Notify::sync); });
+    r.between ("euclid-rotated", euclid, [&] { dials[2]->setValue (2, kf::ui::Slider::Notify::sync); });
+    const int tall = euclid.preferredHeight();
+    for (auto* k : euclid.children())
+        if (auto* b = dynamic_cast<kf::ui::Button*> (k); b != nullptr && b->getButtonText() == "Add Drum") 
+        {
+            b->triggerClick();
+            kf::messages::runDispatchLoopUntil (30);
+            r.go (60);
+            const auto halfway = r.pictureOf (euclid);
+            Rig::keep (halfway, "euclid-drum-halfway");
+            r.go (1000);
+            CHECK (Rig::differ (halfway, r.pictureOf (euclid)) > 0);
+            break;
+        }
+    CHECK (euclid.preferredHeight() > tall);
+}
+
 TEST ("arrangement (0207): a track added opens out, one deleted closes up, a folder folds and opens, those below going with it; at the end every row is where it would be")
 {
     RollRig r;
@@ -462,8 +526,8 @@ TEST ("arrangement (0207): a waveform is drawn along its clip the first time it'
     clip.audio.file = file.getFullPathName().toStdString();
     clip.audio.sourceLength = 2.0;
     r.between ("wave", r.arrange(), [&] { r.change ([&] (Project& p) { edit::addClip (p, audio, clip); }); r.pictureOf (r.arrange()); });
-    // Seen before: it's there at once.
-    r.change ([&] (Project& p) { clip.start = PPQ * 4; edit::addClip (p, audio, clip); });
+    // Seen before: moved along, it's there at once.
+    r.change ([&] (Project& p) { p.track (audio)->clips().front().start = PPQ * 4; });
     const auto now = r.pictureOf (r.arrange());
     r.go (500);
     CHECK_EQ (Rig::differ (r.pictureOf (r.arrange()), now), 0);
@@ -804,4 +868,307 @@ TEST ("devices (0205): every script device draws over its whole window, on an or
             CHECK ((double) right / w > (id == "legato-creator-midi" ? 0.6 : 0.8));   // that one's two lines of words, no more
             CHECK ((double) bottom / h > 0.7);
         }
+}
+
+namespace
+{
+double brightness (std::uint32_t argb) { return ((argb >> 16) & 255) * 0.3 + ((argb >> 8) & 255) * 0.59 + (argb & 255) * 0.11; }
+// How much lighter (in all) one picture is than another in a part of it, 0 to 1 of the width across.
+double lighter (const kf::draw::Image& a, const kf::draw::Image& b, double from = 0, double to = 1)
+{
+    double sum = 0;
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = (int) (a.getWidth() * from); x < (int) (a.getWidth() * to); ++x) sum += brightness (a.pixel (x, y)) - brightness (b.pixel (x, y));
+    return sum;
+}
+} // namespace
+
+TEST ("coming and going (0207): a clip, a marker, a section, a chord, a tempo and an automation point, each added, taken away and undone, passes from one to the other in the arrangement")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    auto& a = r.arrange();
+    const auto each = [&] (const char* name, const std::function<void (Project&)>& add)
+    {
+        r.between ((String (name) + "-added").toRawUTF8(), a, [&] { r.change (add); });
+        r.between ((String (name) + "-undone").toRawUTF8(), a, [&] { r.c.undo(); r.told(); });
+        r.between ((String (name) + "-redone").toRawUTF8(), a, [&] { r.c.redo(); r.told(); });
+    };
+    each ("clip", [&] (Project& p) { edit::addMidiClip (p, r.track, PPQ * 8, PPQ * 4); });
+    each ("marker", [&] (Project& p) { p.markers.push_back ({ p.newId(), PPQ * 4, "Verse" }); });
+    each ("section", [&] (Project& p) { Section s; s.id = p.newId(); s.name = "Chorus"; s.start = PPQ * 4; s.end = PPQ * 12; p.sections.push_back (s); });
+    each ("chord", [&] (Project& p) { ChordRegion ch; ch.id = p.newId(); ch.start = PPQ * 4; ch.end = PPQ * 8; ch.name = "Cm7"; p.chords.push_back (ch); });
+    r.change ([&] (Project& p)
+    {
+        auto& lane = edit::laneFor (*p.track (r.track), AutoTarget {}, 0.5);
+        lane.shown = true;
+        edit::addPoint (lane, { 0, 0.2 });
+        edit::addPoint (lane, { PPQ * 12, 0.8 });
+    });
+    r.go (500);
+    each ("automation", [&] (Project& p) { edit::addPoint (edit::laneFor (*p.track (r.track), AutoTarget {}, 0.5), { PPQ * 6, 0.9 }); });
+    each ("loop", [&] (Project& p) { p.loop.on = ! p.loop.on; });
+    // The lanes above the tracks.
+    const auto lane = [&] (const char* name, bool& shown) { r.between (name, a, [&] { shown = ! shown; r.c.viewChanged(); r.told(); }); };
+    lane ("lane-tempo-opened", r.c.showTempoLane);
+    each ("tempo", [&] (Project& p) { p.tempo.setTempoAt (PPQ * 8, 90.0); });
+    lane ("lane-sections-shut", r.c.showSectionLane);
+    lane ("lane-sections-opened", r.c.showSectionLane);
+    lane ("lane-chords-shut", r.c.showChordLane);
+    lane ("lane-tempo-shut", r.c.showTempoLane);
+}
+
+TEST ("coming and going (0207): a clip cut in two, glued, or copied by dragging is simply there; another song moves nothing")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    auto& a = r.arrange();
+    const auto atOnce = [&] (const std::function<void()>& act)
+    {
+        act();
+        r.go (20);
+        const auto first = r.pictureOf (a);
+        r.go (1000);
+        CHECK_EQ (Rig::differ (first, r.pictureOf (a)), 0);
+    };
+    atOnce ([&] { r.change ([&] (Project& p) { edit::splitClip (p, r.clip, PPQ * 2); }); });
+    atOnce ([&] { r.c.undo(); r.told(); });
+    atOnce ([&]
+    {
+        Project other;
+        const Id t = edit::addTrack (other, TrackKind::Track, "Other");
+        edit::addMidiClip (other, t, PPQ * 4, PPQ * 4);
+        other.markers.push_back ({ other.newId(), PPQ * 4, "Here" });
+        r.c.project = other;
+        r.c.history.clear();
+        r.c.refresh();
+        r.told();
+    });
+}
+
+TEST ("coming and going (0207): a strip added to the mixer makes room and one deleted closes up; a send opens its place in a strip and shuts it")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    r.c.zoneTab = ZoneTab::Mixer;
+    (*r.main)->showLowerZone();
+    r.told();
+    r.go (1000);
+    auto& zone = r.zone();
+    Id second = 0, verb = 0;
+    r.between ("strip-added", zone, [&] { r.change ([&] (Project& p) { second = edit::addTrack (p, TrackKind::Track, "Second"); }); });
+    r.between ("strip-return", zone, [&] { r.change ([&] (Project& p) { verb = edit::addTrack (p, TrackKind::Return, "Reverb"); }); });
+    r.between ("send-added", zone, [&] { r.change ([&] (Project& p) { edit::addSend (p, r.track, verb); }); });
+    r.between ("send-undone", zone, [&] { r.c.undo(); r.told(); });
+    r.between ("strip-deleted", zone, [&] { r.change ([&] (Project& p) { edit::removeTrack (p, second); }); });
+}
+
+TEST ("coming and going (0207): in the piano roll a controller lane and the articulation lane open and shut, and a note's articulation comes and goes; in the notation a note passes in and out")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    r.between ("cc-opened", r.roll(), [&] { r.change ([&] (Project& p) { p.track (r.track)->ccLanes = { 1 }; }); });
+    r.between ("cc-second", r.roll(), [&] { r.change ([&] (Project& p) { p.track (r.track)->ccLanes = { 1, 11 }; }); });
+    r.between ("cc-undone", r.roll(), [&] { r.c.undo(); r.told(); });
+    r.between ("artic-opened", r.roll(), [&]
+    {
+        r.change ([&] (Project& p)
+        {
+            ArticulationMap map;
+            map.id = p.newId();
+            map.name = "Strings";
+            for (auto* n : { "Legato", "Staccato" }) { Articulation x; x.name = n; map.articulations.push_back (x); }
+            p.articulationMaps.push_back (map);
+            p.track (r.track)->articulationMap = map.id;
+        });
+    });
+    r.between ("artic-given", r.roll(), [&] { r.change ([&] (Project& p) { edit::setArticulation (p, r.clip, { r.notes[0], r.notes[1] }, 1); }); });
+    r.between ("artic-taken", r.roll(), [&] { r.c.undo(); r.told(); });
+    r.c.editor = EditorKind::Notation;
+    r.told();
+    r.go (1000);
+    auto& zone = r.zone();
+    r.between ("notation-added", zone, [&] { r.change ([&] (Project& p) { Note n; n.start = PPQ / 2; n.length = PPQ / 2; n.pitch = 72; edit::addNote (p, r.clip, n); }); });
+    r.between ("notation-undone", zone, [&] { r.c.undo(); r.told(); });
+}
+
+TEST ("coming and going (0207): a modulator added to a track makes room in the rack")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    r.c.zoneTab = ZoneTab::Devices;
+    r.c.focusOn (r.track);
+    (*r.main)->showLowerZone();
+    r.told();
+    r.go (1000);
+    r.between ("modulator-added", r.zone(), [&] { r.c.addModulator (r.track, ModKind::Lfo); r.told(); });
+    r.between ("modulator-undone", r.zone(), [&] { r.c.undo(); r.told(); });
+}
+
+TEST ("playing (0207): a note or a clip is lit while the playhead's on it, and fades in the quarter of a second after; from where playing began, and not before it")
+{
+    kf::ui::View v;
+    theme::Playing p (v);
+    TempoMap tempo;   // 120: a quarter note is half a second
+    CHECK (! p.any());
+    p.at (tempo, PPQ * 2.0, true);
+    CHECK (p.any());
+    CHECK_EQ (p.lit (PPQ, PPQ * 2), 0.0f);        // it ended as playing began: it wasn't played
+    CHECK (p.lit (PPQ, PPQ * 3) > 0.0f);          // playing began inside it
+    p.at (tempo, PPQ * 2.5, true);
+    CHECK_EQ (p.lit (PPQ * 2, PPQ * 3), 1.0f);
+    CHECK_EQ (p.lit (PPQ * 3, PPQ * 4), 0.0f);
+    p.at (tempo, PPQ * 3.25, true);               // an eighth of a second after it
+    CHECK (std::abs (p.lit (PPQ * 2, PPQ * 3) - 0.5f) < 0.01f);
+    p.at (tempo, PPQ * 3.6, true);
+    CHECK_EQ (p.lit (PPQ * 2, PPQ * 3), 0.0f);
+    p.at (tempo, PPQ * 1.0, true);                // round a loop: from here again
+    CHECK_EQ (p.lit (PPQ * 3, PPQ * 4), 0.0f);
+    CHECK_EQ (p.lit (0, PPQ), 0.0f);
+    p.at (tempo, PPQ * 1.0, false);               // stopped, and not on a screen: at once
+    CHECK (! p.any());
+    CHECK_EQ (p.lit (PPQ, PPQ * 2), 0.0f);
+}
+
+TEST ("playing (0207): the note, the hit, the step and the sample under the playhead are lighter, in every editor and the arrangement; nothing on a muted track is, and stopping leaves all as it was")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("playing");
+    folder.createDirectory();
+    const auto wav = folder.getChildFile ("Steady.wav");
+    {
+        kf::audio::Buffer<float> b (2, 48000);
+        for (int i = 0; i < 48000; ++i) for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.5f * (float) std::sin (i * 0.05));
+        wav.deleteFile();
+        kf::audio::WriterOptions o;
+        o.sampleRate = 48000;
+        o.numChannels = 2;
+        o.bitsPerSample = 24;
+        if (auto w = kf::audio::Writer::wav (wav, o)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
+    }
+    Id sound = 0;
+    r.change ([&] (Project& p)
+    {
+        sound = edit::addTrack (p, TrackKind::Track, "Loop");
+        Clip a;
+        a.id = p.newId();
+        a.kind = Clip::Kind::Audio;
+        a.name = "Steady";
+        a.start = PPQ; a.length = PPQ * 2;
+        a.audio.file = wav.getFullPathName().toStdString();
+        p.track (sound)->clips().push_back (a);
+        for (auto [step, from, pitch] : { std::tuple { 4, NoteFrom::Drums, 49 }, { 4, NoteFrom::Steps, 60 }, { 0, NoteFrom::Euclid, 36 }, { 4, NoteFrom::Euclid, 36 } })
+        { Note n; n.start = r.c.grid * step; n.length = r.c.grid; n.pitch = pitch; n.from = from; edit::addNote (p, r.clip, n); }
+    });
+    r.go (1000);
+    const auto stopped = [&] { r.c.engine.stop(); r.c.engine.locate (0); r.go (20); kf::messages::runDispatchLoopUntil (60); r.go (600); };
+    // The second beat of four, and both its first notes: 0.5 s in.
+    const auto at = [&] (double seconds) { r.c.engine.stop(); r.c.engine.locate (seconds); r.c.engine.play(); kf::messages::runDispatchLoopUntil (60); r.go (400); };
+    for (const auto& [name, kind] : { std::pair { "roll", EditorKind::PianoRoll }, { "drums", EditorKind::Drums }, { "steps", EditorKind::Steps }, { "euclid", EditorKind::Euclid } })
+    {
+        r.c.editor = kind;
+        (*r.main)->showLowerZone();
+        r.told();
+        stopped();
+        kf::ui::View& v = kind == EditorKind::PianoRoll ? (kf::ui::View&) r.roll() : kind == EditorKind::Drums ? (kf::ui::View&) *testing::findIn<DrumGrid> (r.zone())
+                        : kind == EditorKind::Steps ? (kf::ui::View&) *testing::findIn<StepSequencer> (r.zone()) : (kf::ui::View&) *testing::findIn<EuclidEditor> (r.zone());
+        const auto still = r.pictureOf (v);
+        // Muted, the playhead alone; and with another track soloed the same.
+        r.change ([&] (Project& p) { p.track (r.track)->mute = true; });
+        at (0.55);
+        const auto plain = r.pictureOf (v);
+        r.change ([&] (Project& p) { p.track (r.track)->mute = false; p.track (sound)->solo = true; });
+        at (0.55);
+        CHECK_EQ (Rig::differ (r.pictureOf (v), plain), 0);
+        r.change ([&] (Project& p) { p.track (sound)->solo = false; });
+        at (0.55);
+        const auto lit = r.pictureOf (v);
+        Rig::keep (lit, String ("playing-") + name);
+        std::printf ("    %s: %.0f lighter lit\n", name, lighter (lit, plain));
+        CHECK (lighter (lit, plain) > 300.0);
+        stopped();
+        CHECK_EQ (Rig::differ (r.pictureOf (v), still), 0);
+    }
+    auto& a = r.arrange();
+    stopped();
+    r.pictureOf (a);   // the sample read, and its waveform drawn in
+    r.go (600);
+    const auto still = r.pictureOf (a);
+    const auto mute = [&] (Id t, bool m) { r.change ([&] (Project& p) { p.track (t)->mute = m; }); at (0.55); return r.pictureOf (a); };
+    mute (r.track, true);
+    const auto plain = mute (sound, true), clipLit = mute (sound, false);
+    mute (sound, true);
+    const auto notesLit = mute (r.track, false);
+    mute (sound, false);
+    if (std::getenv ("KALIBRE_TEST_PICTURES") != nullptr)
+    {
+        const int was = theme::currentPalette();
+        for (int i = 0; i < (int) theme::palettes().size(); ++i)
+        {
+            theme::usePalette (i);
+            Rig::keep (r.pictureOf (a, 2.0f), "playing-arrange-" + String (i));
+            r.c.editor = EditorKind::PianoRoll;
+            Rig::keep (r.pictureOf (r.zone(), 2.0f), "playing-zone-" + String (i));
+        }
+        theme::usePalette (was);
+    }
+    // Past the headers, whose own Mute buttons change.
+    std::printf ("    arrangement: %.0f lighter for the sample, %.0f for the notes\n", lighter (clipLit, plain, 0.21), lighter (notesLit, plain, 0.21));
+    CHECK (lighter (clipLit, plain, 0.21) > 1000.0);
+    CHECK (lighter (notesLit, plain, 0.21) > 100.0);
+    stopped();
+    CHECK_EQ (Rig::differ (r.pictureOf (a), still), 0);
+}
+
+TEST ("playing (0207): the arrangement draws again only what's lit as it changes: a held note asks for nothing but the playhead's strip, and a song of 400 tracks is followed in a moment")
+{
+    RollRig r;
+    if (kf::ui::systemReducesMotion()) return;
+    Id many = 0;
+    r.change ([&] (Project& p)
+    {
+        for (int t = 0; t < 400; ++t)
+        {
+            many = edit::addTrack (p, TrackKind::Track, "Many");
+            const Id c = edit::addMidiClip (p, many, 0, PPQ * 4 * 64);
+            for (int i = 0; i < 2000; ++i) { Note n; n.id = p.newId(); n.start = (Tick) i * PPQ / 8; n.length = PPQ / 10; n.pitch = 40 + i % 40; p.clip (c)->midi.notes.push_back (n); }
+        }
+    });
+    r.go (500);
+    r.c.engine.locate (4.03);
+    r.c.engine.play();
+    const auto frames = [&] { const double from = kf::time::msCounterHiRes(); for (int i = 0; i < 50; ++i) r.main->window.eachFrame(); return (kf::time::msCounterHiRes() - from) / 50.0; };
+    frames();
+    const double playing = frames();
+    r.c.engine.stop();
+    r.go (500);
+    const double stopped = frames();
+    std::printf ("    a frame's following: %.2f ms playing, %.2f stopped\n", playing, stopped);
+    CHECK (playing < 8.0);
+    // Still as the song stands still: what's asked to be drawn again is nothing.
+    r.c.engine.play();
+    r.go (400);
+    r.screen.asked = 0;
+    r.go (100);
+    CHECK_EQ (r.screen.asked, 0);
+    r.arrange().repaint();
+    CHECK (r.screen.asked > 0);   // it does hear what's asked
+}
+
+TEST ("playing (0207): a lit note's name is still 7:1 on it in every theme, and a lit note is lighter than it was")
+{
+    testing::TheLook look;
+    const int was = theme::currentPalette();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        for (auto colour : { theme::Colour (theme::accent), theme::underWords (kf::draw::Colour (0xff3366aa), 0.8f, theme::ink), theme::underWords (kf::draw::Colour (0xffaa4433), 1.0f, theme::ink), theme::underWords (kf::draw::Colour (0xff66bb66), 0.55f, theme::ink) })
+        {
+            const auto lit = theme::lit (colour, 1.0f);
+            CHECK (theme::contrast (lit, theme::ink) >= 7.0);
+            CHECK (brightness (lit.getARGB()) > brightness (colour.getARGB()));
+        }
+    }
+    theme::usePalette (was);
 }

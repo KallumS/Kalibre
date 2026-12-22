@@ -89,6 +89,8 @@ private:
     void showFileAsMenu();
 
     int getNumRows() override { return (int) rows.size(); }
+    std::uint64_t rowKey (int row) override { const auto& r = rows[(size_t) row]; return theme::keyFor ((r.format + "|" + r.file + "|" + r.name).toStdString()); }
+    kf::String shownFor;   // the search, kind and order the rows were last found with
     void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;
     void selectedRowsChanged (int) override;
     void listBoxItemClicked (int row, const uikf::Event&) override;

@@ -34,6 +34,7 @@ private:
     uikf::Children jucePart { *this };
 
     int getNumRows() override;
+    std::uint64_t rowKey (int) override;
     void paintListBoxItem (int, Pen&, int, int, bool) override;
     void selectedRowsChanged (int) override { removeButton.setEnabled (list.getSelectedRow() >= 0); }
     void timerCallback() override { repaint(); }

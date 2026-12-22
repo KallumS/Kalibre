@@ -39,6 +39,7 @@ public:
         bool inLibrary = false, inSong = false;
     };
     const std::vector<Row>& shownRows() const { return rows; }
+    theme::ListBox& mapList() { return maps; }   // tests
     void choose (int row);
     void chooseArticulation (int row) { arts.selectRow (row); }
     void typeDelay (const kf::String& ms) { delayField.setText (ms, false); applyDelay(); }   // tests
@@ -52,6 +53,7 @@ private:
         ArticulationManagerView& owner;
         explicit Maps (ArticulationManagerView& o) : owner (o) {}
         int getNumRows() override { return (int) owner.rows.size(); }
+        std::uint64_t rowKey (int row) override { const auto& m = owner.rows[(size_t) row].map; return theme::keyFor (m.folder + "/" + m.name); }
         void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;
         void selectedRowsChanged (int) override { owner.chosenChanged(); }
         kf::String getTooltipForRow (int row) override;
@@ -65,6 +67,7 @@ private:
         void selectedRowsChanged (int) override { owner.articulationsChosen(); }
     } artsModel { *this };
     theme::ListBox maps, arts;
+    kf::String searched;   // what the rows were last found with
     theme::HouseButton importButton { kf::String::fromUTF8 ("Import\xe2\x80\xa6"), "Read Cubase expression maps (.expressionmap), Logic articulation sets (.plist) or Reaticulate banks (.reabank) into the library." };
     theme::HouseButton importFolderButton { kf::String::fromUTF8 ("Import Folder\xe2\x80\xa6"), "Read every map in a folder and the folders inside it, such as Art Conductor's. "
                                                                                                 "Each map keeps its folder, shown beside it and in the piano roll's menu." };

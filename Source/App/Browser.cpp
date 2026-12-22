@@ -45,10 +45,12 @@ struct Browser::PluginList : public theme::ListBoxModel
         std::vector<browse::Entry> entries;
         std::vector<int> which;
         entries.reserve (types.size());
+        typeKeys.clear();
         for (int i = 0; i < (int) types.size(); ++i)
         {
             const auto& d = types[(size_t) i];
             entries.push_back ({ d.name.toStdString(), d.manufacturerName.trim().toStdString(), (int) c.engine.plugins().roleOf (d), keyOf (d), {} });
+            typeKeys.push_back (theme::keyFor (entries.back().key));
             if (text.isEmpty() || d.name.containsIgnoreCase (text) || d.manufacturerName.containsIgnoreCase (text)
                 || d.pluginFormatName.containsIgnoreCase (text) || d.category.containsIgnoreCase (text))
                 which.push_back (i);
@@ -91,6 +93,13 @@ struct Browser::PluginList : public theme::ListBoxModel
     }
 
     int getNumRows() override { return (int) lines.size(); }
+    std::uint64_t rowKey (int row) override
+    {
+        const auto& line = lines[(size_t) row];
+        if (line.heading >= 0) return theme::keyFor ("heading " + headingName (line.heading).toStdString());
+        return typeKeys[(size_t) line.type] + (std::uint64_t) (line.slice + 1) * 2;
+    }
+    std::vector<std::uint64_t> typeKeys;   // each plug-in's, by its place among them all
 
     static kf::String roleName (int role)
     {
@@ -349,6 +358,13 @@ struct Browser::PatchList : public theme::ListBoxModel
     }
 
     int getNumRows() override { return (int) lines.size() + (lines.empty() ? 1 : 0); }
+    std::uint64_t rowKey (int row) override
+    {
+        if (row >= (int) lines.size()) return theme::keyFor ("none");
+        if (lines[(size_t) row].heading >= 0) return theme::keyFor ("heading " + headingName (lines[(size_t) row].heading).toStdString());
+        const auto* p = at (row);
+        return p != nullptr ? theme::keyFor (patchmaps::keyOf (*p)) : theme::keyFor ("none");
+    }
 
     static int pillWidth() { return theme::px (58); }
 
@@ -661,6 +677,8 @@ struct Browser::PresetList : public theme::ListBoxModel
     }
 
     int getNumRows() override { return (int) entries.size(); }
+    std::uint64_t rowKey (int row) override { const auto& e = entries[(size_t) row]; return theme::keyFor (std::to_string (e.device) + e.file.getFullPathName().toStdString()); }
+    Id shownTrack = 0;   // the track whose devices' presets they are
 
     void paintListBoxItem (int row, Pen& g, int w, int h, bool selected) override
     {
@@ -785,7 +803,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     presetBox.setTitle ("Presets");
     jucePart.add (presetBox, false);
     patches = std::make_unique<PatchList> (c, lists.patches, patchBox);
-    patches->onToggled = [this] { patches->filter (search.getText()); patchBox.updateContent(); patchBox.repaint(); };
+    patches->onToggled = [this] { patches->filter (search.getText()); patchBox.rowsChanged(); patchBox.repaint(); };
     patches->onChanged = plugins->onChanged;
     patches->readAgain = [this] { readPatches(); };
     patchBox.setModel (patches.get());
@@ -821,7 +839,7 @@ void Browser::refreshPlugins()
     // those still shown are read again as they're drawn.
     pictures::letGo();
     plugins->filter (search.getText());
-    pluginBox.updateContent();
+    pluginBox.rowsChanged();
     pluginBox.repaint();
 }
 
@@ -948,7 +966,13 @@ void Browser::changeListenerCallback (kf::ChangeBroadcaster* from)
 {
     if (from == &c)
     {
-        if (tab == Tab::Presets) { presets->refresh (search.getText()); presetBox.updateContent(); presetBox.repaint(); }
+        if (tab == Tab::Presets)
+        {
+            presets->refresh (search.getText());
+            // One saved or deleted comes and goes; another track's are there at once.
+            if (std::exchange (presets->shownTrack, c.focusTrack) == c.focusTrack) presetBox.rowsChanged(); else presetBox.updateContent();
+            presetBox.repaint();
+        }
         return;
     }
     refreshPlugins();

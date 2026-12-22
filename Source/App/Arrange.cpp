@@ -551,7 +551,7 @@ void Arrange::scrollBarMoved (kf::ui::ScrollBar* bar, double v)
 
 int Arrange::rulerHeight() const
 {
-    return theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0) + (c.showTempoLane ? theme::px (48) : 0);
+    return theme::px (36) + sectionLaneHeight() + chordLaneHeight() + tempoLaneHeight();
 }
 
 kf::draw::IntRect Arrange::laneArea() const
@@ -641,7 +641,7 @@ void Arrange::openAndClose()
     {
         const float t = rowsMove.now();
         // Not for another song's rows, nor when nobody would see it, nor for thousands at once.
-        const bool moves = ! rowsSeen.empty() && c.history.size() > 0 && isShowing() && kf::ui::motionOn() && rows.size() + rowsSeen.size() < 4000;
+        const bool moves = ! rowsSeen.empty() && ! anotherSong() && isShowing() && kf::ui::motionOn() && rows.size() + rowsSeen.size() < 4000;
         std::map<RowKey, float> wasOpen;
         std::map<RowKey, int> wasClosing;
         if (rowsMove.isMoving())
@@ -719,12 +719,185 @@ void Arrange::changeListenerCallback (kf::ChangeBroadcaster*)
         capturedComes.jump (0.0f);
         capturedComes.to (1.0f, theme::style::arrive);
     }
+    comeAndGo();
     layoutRows();
     repaint();
 }
 
+void Arrange::comeAndGo()
+{
+    const bool atOnce = anotherSong();
+    const auto open = [atOnce] (kf::ui::Motion& m, bool on) { if (atOnce) m.jump (on ? 1.0f : 0.0f); else m.to (on ? 1.0f : 0.0f, theme::style::slide); };
+    open (sectionLane, c.showSectionLane);
+    open (chordLane, c.showChordLane);
+    open (tempoLane, c.showTempoLane);
+    open (loopOn, c.project.loop.on);
+    open (punchOn, c.project.punch.on);
+
+    // Clips, and their warp markers. Not in a song of thousands of them.
+    std::map<Id, ClipSeen> clips;
+    std::map<std::pair<Id, Tick>, char> warps;
+    size_t many = 0;
+    for (auto& t : c.project.tracks) many += t.clips().size();
+    const auto& seen = clipsCome.present();
+    if (many <= 4000)
+        for (auto& t : c.project.tracks)
+            for (auto& clip : t.clips())
+            {
+                clips[clip.id] = { t.id, clip.start, clip.end(), clip.colour, clip.muted, clip.name };
+                if (! clip.isMidi()) for (auto& m : clip.audio.markers) warps[{ clip.id, m.tick }] = 0;
+            }
+    // A clip cut in two, joined to the next or put in another's place: what was there and what's
+    // there now lie in the same place, so it's simply there.
+    std::set<Id> still;
+    std::vector<std::pair<Id, const ClipSeen*>> came, went;
+    for (auto& [id, clip] : clips) if (seen.count (id) == 0) came.push_back ({ id, &clip });
+    for (auto& [id, clip] : seen) if (clips.count (id) == 0) went.push_back ({ id, &clip });
+    const bool tooMany = came.size() + went.size() > 200 || (seen.empty() && many > 200);
+    if (! atOnce && ! tooMany)
+    {
+        const auto meet = [] (const ClipSeen& a, const ClipSeen& b) { return a.track == b.track && a.start < b.end && b.start < a.end; };
+        const auto took = [&meet] (const ClipSeen& one, const std::map<Id, ClipSeen>& there, const std::map<Id, ClipSeen>& other)
+        {
+            for (auto& [id, clip] : there)
+                if (meet (one, clip))
+                    if (const auto it = other.find (id); it == other.end() || ! meet (one, it->second)) return true;
+            return false;
+        };
+        for (auto& [id, clip] : came)
+        {
+            const auto* t = c.project.track (clip->track);
+            if (copiesLanded || (id == captured && capturedComes.isMoving()) || (takeSeen && t != nullptr && t->armed) || took (*clip, seen, clips)) still.insert (id);
+        }
+        for (auto& [id, clip] : went) if (took (*clip, clips, seen)) still.insert (id);
+    }
+    if (! came.empty()) copiesLanded = false;
+    if (c.recordingTake().first < 0 && ! came.empty()) takeSeen = false;
+    clipsCome.now (std::move (clips), atOnce || tooMany, still);
+
+    // A drag changes a point's place at every move: it follows the hand.
+    const bool dragging = drag != Drag::None || toolDrag.has_value();
+    const bool warpMoved = dragging && warps.size() == warpsCome.present().size();
+    warpsCome.now (std::move (warps), atOnce || tooMany || warpMoved);
+
+    std::map<Id, Marker> markers;
+    for (auto& m : c.project.markers) markers[m.id] = m;
+    markersCome.now (std::move (markers), atOnce);
+    std::map<Id, std::pair<Section, size_t>> sections;
+    for (size_t i = 0; i < c.project.sections.size(); ++i) sections[c.project.sections[i].id] = { c.project.sections[i], i };
+    sectionsCome.now (std::move (sections), atOnce);
+    std::map<std::tuple<Tick, Tick, std::string>, char> named;
+    if (c.showChordLane) for (auto& ch : chords) if (! ch.name.empty()) named[{ ch.start, ch.end, ch.name }] = 0;
+    chordsCome.now (std::move (named), atOnce);
+
+    // The tempo's line and points, and each shown automation lane's.
+    const auto points = [] (const TempoMap& t) { std::map<Tick, double> out; for (auto& p : t.tempos()) out[p.tick] = p.bpm; return out; };
+    if (! (tempoSeen.tempos() == c.project.tempo.tempos()))
+    {
+        auto now = points (c.project.tempo);
+        const bool follows = dragging && now.size() == temposCome.present().size();
+        temposCome.now (std::move (now), atOnce || follows || ! c.showTempoLane);
+        tempoFrom = std::exchange (tempoSeen, c.project.tempo);
+        tempoMoves.jump (atOnce || dragging ? 1.0f : 0.0f);
+        tempoMoves.to (1.0f, { 160 });
+    }
+    std::map<std::pair<Id, Tick>, double> automation;
+    std::map<Id, AutomationLane> lines;
+    for (auto& t : c.project.tracks)
+        for (auto& lane : t.automation)
+            if (lane.shown)
+            {
+                for (auto& p : lane.points) automation[{ lane.id, p.tick }] = p.value;
+                lines[lane.id] = lane;
+            }
+    const bool follows = dragging && automation.size() == pointsCome.present().size();
+    pointsCome.now (std::move (automation), atOnce || follows);
+    std::map<Id, AutomationLane> changed;
+    for (auto& [id, lane] : lines)
+        if (const auto was = linesSeen.find (id); was != linesSeen.end() && ! (was->second.points == lane.points)) changed[id] = was->second;
+    linesSeen = std::move (lines);
+    if (! changed.empty())
+    {
+        linesFrom = std::move (changed);
+        // While it's drawn by hand, or written as it plays, it's where it's put.
+        linesMove.jump (atOnce || dragging || c.engine.isPlaying() ? 1.0f : 0.0f);
+        linesMove.to (1.0f, { 160 });
+    }
+}
+
+// How lit a note is, in the pass of its clip whose content begins at `base`: what's played of it,
+// as playback::compile has it.
+float Arrange::litOf (const Clip& clip, const Note& n, Tick base) const
+{
+    if (n.muted || (clip.loopLength > 0 && n.start >= clip.loopLength)) return 0.0f;
+    const Tick from = base + n.start;
+    if (from < clip.start || from >= clip.end()) return 0.0f;
+    const Tick to = std::min (from + n.length, clip.end());
+    return playing.lit (from, clip.loopLength > 0 ? std::min (to, base + clip.loopLength) : to);
+}
+
+void Arrange::followLit()
+{
+    playing.at (c.project.tempo, c.playheadExact(), c.engine.isPlaying());
+    std::map<Id, Lit> now;
+    if (playing.any())
+    {
+        const auto lanes = laneArea();
+        const Tick at = (Tick) playing.tick(), still = (Tick) playing.fades();
+        for (auto& row : rows)
+        {
+            const float y = (float) (lanes.getY() + row.y - scrollY);
+            if (! row.isClips() || y + (float) row.h < (float) lanes.getY() || y > (float) lanes.getBottom()) continue;
+            const auto* t = c.project.track (row.track);
+            if (t == nullptr || t->isFx() || ! c.isHeard (t->id)) continue;
+            for (auto& clip : t->clips())
+            {
+                if (clip.muted || clip.start > at || clip.end() < still) continue;
+                Lit lit;
+                float x0 = 1.0e9f, x1 = -1.0e9f;
+                const auto add = [&] (Tick a, Tick b, float howMuch, std::uint64_t which)
+                {
+                    if (howMuch <= 0.0f) return;
+                    lit.howMuch += howMuch;
+                    lit.which += (which + 1) * 0x9e3779b97f4a7c15ull;
+                    x0 = kf::smallest (x0, xOf (a));
+                    x1 = kf::largest (x1, xOf (b));
+                };
+                if (clip.isMidi())
+                {
+                    const Tick content = clip.loopLength > 0 ? clip.loopLength : 0;
+                    Tick base = clip.start - clip.offset;
+                    if (content > 0) base += std::max<Tick> (0, (still - base) / content) * content;
+                    for (; base <= at; base += content)
+                    {
+                        for (auto& n : clip.midi.notes)
+                            if (base + n.start <= at) add (base + n.start, base + n.start + n.length, litOf (clip, n, base), (std::uint64_t) n.id);
+                        if (content <= 0) break;
+                    }
+                }
+                else add (clip.start, clip.end(), playing.lit (clip.start, clip.end()), 0);
+                if (lit.howMuch <= 0) continue;
+                lit.where = kf::draw::Rect::leftTopRightBottom (kf::largest (x0 - 4.0f, (float) lanes.getX()), y, kf::smallest (x1 + 4.0f, (float) lanes.getRight()), y + (float) row.h);
+                now[clip.id] = lit;
+            }
+        }
+    }
+    const auto drawAgain = [this] (const Lit& l) { if (l.where.getWidth() > 0) repaint (l.where); };
+    for (auto& [id, was] : litNow) if (now.count (id) == 0) drawAgain (was);
+    for (auto& [id, l] : now)
+    {
+        const auto was = litNow.find (id);
+        const bool same = was != litNow.end() && was->second.howMuch == l.howMuch && was->second.which == l.which && was->second.where == l.where;
+        if (same) continue;
+        if (was != litNow.end()) drawAgain (was->second);
+        drawAgain (l);
+    }
+    litNow = std::move (now);
+}
+
 void Arrange::timerCallback()
 {
+    followLit();
     // Follow playback: page along when the playhead leaves the view.
     if (c.engine.isPlaying() && c.followPlayback && drag == Drag::None)
     {
@@ -765,7 +938,10 @@ void Arrange::timerCallback()
     {
         // While recording, all between, where the take grows.
         if (c.recordingTake().first >= 0)
+        {
+            takeSeen = true;
             repaint ((int) std::floor (kf::smallest (x, lastPlayheadX)) - 2, 0, (int) std::ceil (std::abs (x - lastPlayheadX)) + 6, getHeight());
+        }
         const int top = 0;
         repaint ((int) std::floor (lastPlayheadX) - 2, top, 6, getHeight());
         repaint ((int) std::floor (x) - 2, top, 6, getHeight());
@@ -807,12 +983,13 @@ void Arrange::drawRuler (Pen& g, kf::draw::IntRect r)
     // Loop range: a band along the lower half.
     const auto& loop = c.project.loop;
     auto band = kf::draw::Rect (xOf (loop.start), (float) r.getBottom() - theme::px (12), xOf (loop.end) - xOf (loop.start), (float) theme::px (10));
-    g.setColour (loop.on ? theme::accent.withAlpha (0.9f) : theme::edge.withAlpha (0.6f));
+    const auto offCol = theme::edge.withAlpha (0.6f), onCol = theme::accent.withAlpha (0.9f);
+    g.setColour (loopOn.isMoving() ? offCol.interpolatedWith (onCol, loopOn.now()) : loop.on ? onCol : offCol);
     g.fillRoundedRectangle (band, 3.0f);
-    if (c.project.punch.on)
+    if (c.project.punch.on || punchOn.isMoving())
     {
         auto pr = kf::draw::Rect (xOf (c.project.punch.start), (float) r.getY() + 2, xOf (c.project.punch.end) - xOf (c.project.punch.start), 4.0f);
-        g.setColour (theme::warn);
+        g.setColour (punchOn.isMoving() ? theme::warn.withAlpha (punchOn.now()) : theme::Colour (theme::warn));
         g.fillRect (pr);
     }
 
@@ -838,17 +1015,19 @@ void Arrange::drawRuler (Pen& g, kf::draw::IntRect r)
                 g.drawText (kf::String (m.numerator) + "/" + kf::String (m.denominator), (int) x + 4, r.getY() + theme::px (18), 40, theme::px (12), kf::draw::centredLeft, false);
             }
     }
-    // Markers.
-    for (auto& mk : c.project.markers)
+    // Markers, their flags growing from the ruler's line as they come.
+    const auto drawMarker = [&] (const Marker& mk, float there)
     {
-        const float x = xOf (mk.tick);
+        const float x = xOf (mk.tick), mid = (float) r.getY() + (float) theme::px (14), h = (float) theme::px (6) * there;
         g.setColour (theme::control);
         kf::draw::Path p;
-        p.addTriangle (x, (float) r.getY() + theme::px (20), x + 6, (float) r.getY() + theme::px (14), x, (float) r.getY() + theme::px (8));
+        p.addTriangle (x, mid + h, x + 6 * there, mid, x, mid - h);
         g.fillPath (p);
-        g.setColour (theme::text);
+        g.setColour (there < 1.0f ? theme::text.withAlpha (there) : theme::Colour (theme::text));
         g.drawText (kf::String (mk.name), markerNameArea (mk).withY (r.getY() + theme::px (8)), kf::draw::centredLeft, true);
-    }
+    };
+    for (auto& mk : c.project.markers) drawMarker (mk, markersCome.come (mk.id));
+    for (auto& [id, mk] : markersCome.going()) drawMarker (mk, markersCome.there (id));
     g.restoreState();
     g.setColour (theme::rule);
     g.fillRect (r.getX(), r.getBottom() - 1, r.getWidth(), 1);
@@ -883,7 +1062,9 @@ kf::draw::IntRect Arrange::markerNameArea (const Marker& mk) const
     return { x, theme::px (8), w, theme::px (14) };
 }
 
-int Arrange::sectionLaneHeight() const { return c.showSectionLane ? theme::px (20) : 0; }
+int Arrange::sectionLaneHeight() const { return kf::roundToInt ((float) theme::px (20) * sectionLane.now()); }
+int Arrange::chordLaneHeight() const { return kf::roundToInt ((float) theme::px (24) * chordLane.now()); }
+int Arrange::tempoLaneHeight() const { return kf::roundToInt ((float) theme::px (48) * tempoLane.now()); }
 
 void Arrange::drawSectionLane (Pen& g, kf::draw::IntRect r)
 {
@@ -894,9 +1075,8 @@ void Arrange::drawSectionLane (Pen& g, kf::draw::IntRect r)
     g.drawText (c.project.sections.empty() ? "Sections (right-click)" : "Sections", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     g.saveState();
     g.reduceClipRegion (r.withLeft (headerWidth()));
-    for (size_t i = 0; i < c.project.sections.size(); ++i)
+    const auto drawOne = [&] (const Section& sec, size_t i, float there)
     {
-        const auto& sec = c.project.sections[i];
         const auto box = kf::draw::Rect (xOf (sec.start) + 1, (float) r.getY() + 2, xOf (sec.end) - xOf (sec.start) - 2, (float) r.getHeight() - 4);
         const auto col = sec.colour ? kf::draw::Colour (sec.colour) : theme::trackColours()[(int) (i % (size_t) theme::trackColours().size())];
         g.setColour (theme::underWords (col));
@@ -905,7 +1085,10 @@ void Arrange::drawSectionLane (Pen& g, kf::draw::IntRect r)
         g.fillRect (box.withWidth (3.0f));
         g.setColour (theme::text);
         g.drawText (kf::String (sec.name), box.toNearestInt().withTrimmedLeft (8), kf::draw::centredLeft, true);
-    }
+        if (there < 1.0f) { g.setColour (theme::sunken.withAlpha (1.0f - there)); g.fillRect (box); }
+    };
+    for (auto& [id, was] : sectionsCome.going()) drawOne (was.first, was.second, sectionsCome.there (id));
+    for (size_t i = 0; i < c.project.sections.size(); ++i) drawOne (c.project.sections[i], i, sectionsCome.come (c.project.sections[i].id));
     // A section being Shift-dragged: where it would land.
     if (drag == Drag::Section)
         for (auto& sec : c.project.sections)
@@ -1031,6 +1214,16 @@ void Arrange::drawChordLane (Pen& g, kf::draw::IntRect r)
     g.drawText ("Chords", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     g.saveState();
     g.reduceClipRegion (r.withLeft (laneArea().getX()));
+    for (auto& [ch, nothing] : chordsCome.going())
+    {
+        const auto& [start, end, name] = ch;
+        const auto box = kf::draw::Rect (xOf (start), (float) r.getY() + 3, kf::largest (2.0f, xOf (end) - xOf (start) - 2.0f), (float) r.getHeight() - 6);
+        const float there = chordsCome.there (ch);
+        g.setColour (theme::raised.withAlpha (there));
+        g.fillRoundedRectangle (box, 3.0f);
+        g.setColour (theme::text.withAlpha (there));
+        g.drawFittedText (kf::String (name), box.toNearestInt().reduced (4, 0), kf::draw::centredLeft, 1, 0.7f);
+    }
     for (size_t i = 0; i < chords.size(); ++i)
     {
         const auto& ch = chords[i];
@@ -1047,6 +1240,11 @@ void Arrange::drawChordLane (Pen& g, kf::draw::IntRect r)
         }
         g.setColour (sounding ? theme::ink : theme::text);
         g.drawFittedText (kf::String (ch.name), box.toNearestInt().reduced (4, 0), kf::draw::centredLeft, 1, 0.7f);
+        if (const float there = chordsCome.come ({ ch.start, ch.end, ch.name }); there < 1.0f)
+        {
+            g.setColour (theme::sunken.withAlpha (1.0f - there));
+            g.fillRect (box);
+        }
     }
     if (drag == Drag::ChordEdge)
     {
@@ -1064,23 +1262,42 @@ void Arrange::drawTempoLane (Pen& g, kf::draw::IntRect r)
     g.setFont (theme::font (theme::smallPoints));
     g.drawText ("Tempo", r.withWidth (headerWidth()).reduced (8, 0), kf::draw::centredLeft, false);
     const auto& tempo = c.project.tempo;
-    double lo = 1e9, hi = 0;
-    for (auto& tp : tempo.tempos()) { lo = std::min (lo, tp.bpm); hi = std::max (hi, tp.bpm); }
-    lo = std::floor (lo - 10); hi = std::ceil (hi + 10);
-    auto yOf = [&] (double bpm) { return (float) r.getBottom() - 4 - (float) ((bpm - lo) / (hi - lo)) * (float) (r.getHeight() - 8); };
+    const auto range = [] (const TempoMap& t)
+    {
+        double lo = 1e9, hi = 0;
+        for (auto& tp : t.tempos()) { lo = std::min (lo, tp.bpm); hi = std::max (hi, tp.bpm); }
+        return std::pair { std::floor (lo - 10), std::ceil (hi + 10) };
+    };
+    auto [lo, hi] = range (tempo);
+    // From the line it had (0207): its scale, and where it is at each place.
+    const bool passes = tempoMoves.isMoving() && ! tempoFrom.tempos().empty();
+    const float on = tempoMoves.now();
+    if (passes)
+    {
+        const auto [lo0, hi0] = range (tempoFrom);
+        lo = lo0 + (lo - lo0) * on;
+        hi = hi0 + (hi - hi0) * on;
+    }
+    auto yOf = [&, lo = lo, hi = hi] (double bpm) { return (float) r.getBottom() - 4 - (float) ((bpm - lo) / (hi - lo)) * (float) (r.getHeight() - 8); };
+    const auto bpmAt = [&] (Tick t) { const double now = tempo.bpmAt (t); return passes ? tempoFrom.bpmAt (t) + (now - tempoFrom.bpmAt (t)) * on : now; };
     g.saveState();
     g.reduceClipRegion (r.withLeft (laneArea().getX()));
     kf::draw::Path p;
     const auto lanes = laneArea();
-    p.startNewSubPath ((float) lanes.getX(), yOf (tempo.bpmAt (tickAt ((float) lanes.getX()))));
-    for (float x = (float) lanes.getX(); x < (float) lanes.getRight(); x += 3.0f) p.lineTo (x, yOf (tempo.bpmAt (tickAt (x))));
+    p.startNewSubPath ((float) lanes.getX(), yOf (bpmAt (tickAt ((float) lanes.getX()))));
+    for (float x = (float) lanes.getX(); x < (float) lanes.getRight(); x += 3.0f) p.lineTo (x, yOf (bpmAt (tickAt (x))));
     g.setColour (theme::control);
     g.strokePath (p, kf::draw::Stroke (1.5f));
+    for (auto& [tick, bpm] : temposCome.going())
+    {
+        const float d = 3.5f * temposCome.there (tick);
+        g.fillEllipse (xOf (tick) - d, yOf (passes ? bpmAt (tick) : bpm) - d, d * 2.0f, d * 2.0f);
+    }
     for (auto& tp : tempo.tempos())
     {
-        const float x = xOf (tp.tick);
-        g.fillEllipse (x - 3.5f, yOf (tp.bpm) - 3.5f, 7.0f, 7.0f);
-        g.setColour (theme::text);
+        const float x = xOf (tp.tick), there = temposCome.come (tp.tick), d = 3.5f * there;
+        g.fillEllipse (x - d, yOf (passes ? bpmAt (tp.tick) : tp.bpm) - d, d * 2.0f, d * 2.0f);
+        g.setColour (there < 1.0f ? theme::text.withAlpha (there) : theme::Colour (theme::text));
         // Kept inside the lane: at small text sizes the top value was cut off.
         g.setFont (theme::font (theme::smallPoints));
         const int labelH = theme::px (12);
@@ -1088,6 +1305,16 @@ void Arrange::drawTempoLane (Pen& g, kf::draw::IntRect r)
         g.setColour (theme::control);
     }
     g.restoreState();
+}
+
+// A clip that's come or going: opening from its middle, out of the lane's ground (0207).
+void Arrange::drawComing (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen, float there)
+{
+    if (there < 1.0f) r = r.withSizeKeepingCentre (r.getWidth(), r.getHeight() * (0.5f + 0.5f * there));
+    drawClip (g, t, clip, r, chosen);
+    if (there >= 1.0f) return;
+    g.setColour (theme::roll.withAlpha (1.0f - there));
+    g.fillRect (r);
 }
 
 void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen)
@@ -1128,6 +1355,14 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
 
     g.saveState();
     g.reduceClipRegion (r.toNearestInt());
+    const bool lighting = playing.any() && ! clip.muted && ! t.isFx() && c.isHeard (t.id);
+    // A sample the playhead's on: lighter under its name.
+    const float litSample = lighting && ! clip.isMidi() ? playing.lit (clip.start, clip.end()) : 0.0f;
+    if (litSample > 0.0f)
+    {
+        g.setColour (kf::draw::Colour (0xffffffff).withAlpha (0.14f * litSample));
+        g.fillRoundedRectangle (r.withTop (r.getY() - 6.0f).reduced (1.0f), 3.5f);
+    }
     if (t.isFx())
     {
         // An FX clip (0172): its track's effects, on over the master while it lasts.
@@ -1154,6 +1389,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
         const Tick content = clip.loopLength > 0 ? clip.loopLength : std::numeric_limits<Tick>::max() / 4;
         // Only what can be seen (0196): a clip of 100,000 notes drew every one.
         const auto seen = laneArea();
+        const bool darkNotes = lighting && theme::contrast (theme::text, kf::draw::Colour (0xffffffff)) > 4.5;
         for (Tick base = clip.start - clip.offset; base < clip.end(); base += content)
         {
             for (auto& n : clip.midi.notes)
@@ -1162,7 +1398,19 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
                 if (a + n.length < clip.start || a >= clip.end()) continue;
                 const float x0 = xOf (a), x1 = xOf (std::min (a + n.length, clip.end()));
                 if (x0 > (float) seen.getRight() + 1.0f || x0 + kf::largest (1.0f, x1 - x0 - 1.0f) < (float) seen.getX() - 1.0f) continue;
-                g.fillRect (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, kf::largest (1.0f, x1 - x0 - 1.0f), kf::largest (1.0f, rowH - 0.5f));
+                const kf::draw::Rect note (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, kf::largest (1.0f, x1 - x0 - 1.0f), kf::largest (1.0f, rowH - 0.5f));
+                if (const float lit = lighting ? litOf (clip, n, base) : 0.0f; lit > 0.0f)
+                {
+                    // The playhead's on it: lighter, with a little light round it. In a light theme
+                    // the notes are dark, and stay so, or they'd be lost in it.
+                    g.setColour (kf::draw::Colour (0xffffffff).withAlpha ((darkNotes ? 0.9f : 0.4f) * lit));
+                    g.fillRoundedRectangle (note.expanded (2.0f), 2.0f);
+                    g.setColour (darkNotes ? theme::text : theme::lit (theme::text, lit));
+                    g.fillRect (note);
+                    g.setColour (theme::text.withAlpha (0.9f));
+                    continue;
+                }
+                g.fillRect (note);
             }
             if (clip.loopLength <= 0) break;
             g.setColour (theme::text.withAlpha (0.25f));
@@ -1178,7 +1426,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
             const double rate = c.engine.sampleRate();
             const float mid = r.getCentreY(), half = r.getHeight() * 0.5f;
             const double gain = std::pow (10.0, clip.audio.gainDb / 20.0);
-            g.setColour (theme::text.withAlpha (clip.muted ? 0.35f : 0.85f));
+            g.setColour (theme::text.withAlpha (clip.muted ? 0.35f : 0.85f + 0.15f * litSample));
             const auto& tempo = c.project.tempo;
             const double clipStartSec = tempo.secondsAt (clip.start);
             // The first time it's seen, each part rises as the reading passes it.
@@ -1199,16 +1447,18 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
             }
         }
         // Warp markers: drag one to move that moment of the audio.
-        for (auto& m : clip.audio.markers)
+        const auto drawWarp = [&] (Tick tick, float there)
         {
-            const float x = xOf (clip.start - clip.offset + m.tick);
-            if (x < r.getX() - 1 || x > r.getRight() + 1) continue;
+            const float x = xOf (clip.start - clip.offset + tick);
+            if (x < r.getX() - 1 || x > r.getRight() + 1) return;
             g.setColour (theme::control);
-            g.fillRect (x - 0.5f, r.getY() - 16.0f, 1.5f, r.getHeight() + 16.0f);
+            g.fillRect (x - 0.5f, r.getY() - 16.0f, 1.5f, (r.getHeight() + 16.0f) * there);
             kf::draw::Path tri;
-            tri.addTriangle (x - 4.0f, r.getY() - 16.0f, x + 4.0f, r.getY() - 16.0f, x, r.getY() - 10.0f);
+            tri.addTriangle (x - 4.0f * there, r.getY() - 16.0f, x + 4.0f * there, r.getY() - 16.0f, x, r.getY() - 16.0f + 6.0f * there);
             g.fillPath (tri);
-        }
+        };
+        for (auto& m : clip.audio.markers) drawWarp (m.tick, warpsCome.come ({ clip.id, m.tick }));
+        for (auto& [which, nothing] : warpsCome.going()) if (which.first == clip.id) drawWarp (which.second, warpsCome.there (which));
     }
     // Fades: shaded over, with a handle at the top to drag (decision 0030); an FX
     // clip's are how its effects come in and go out (0172).
@@ -1268,18 +1518,30 @@ void Arrange::drawAutomation (Pen& g, const Track& t, const AutomationLane& lane
     auto yOf = [&] (double v) { return (float) r.getBottom() - 3 - (float) v * (float) (r.getHeight() - 6); };
     kf::draw::Path p;
     bool first = true;
+    const auto before = linesFrom.find (lane.id);
+    const auto* was = linesMove.isMoving() && before != linesFrom.end() ? &before->second : nullptr;   // from the line it had (0207)
+    const auto valueAt = [&] (Tick t)
+    {
+        const double v = edit::valueAt (lane, t, 0.5);
+        if (was == nullptr) return v;
+        const double v0 = edit::valueAt (*was, t, 0.5);
+        return v0 + (v - v0) * linesMove.now();
+    };
     for (float x = (float) r.getX(); x <= (float) r.getRight(); x += 2.0f)
     {
-        const float y = yOf (edit::valueAt (lane, tickAt (x), 0.5));
+        const float y = yOf (valueAt (tickAt (x)));
         if (first) { p.startNewSubPath (x, y); first = false; } else p.lineTo (x, y);
     }
     g.setColour (trackColour (t));
     g.strokePath (p, kf::draw::Stroke (1.5f));
-    for (auto& pt : lane.points)
+    const auto drawPoint = [&] (Tick tick, double value, float there)
     {
+        const float d = 3.5f * there;
         g.setColour (theme::control);
-        g.fillEllipse (xOf (pt.tick) - 3.5f, yOf (pt.value) - 3.5f, 7.0f, 7.0f);
-    }
+        g.fillEllipse (xOf (tick) - d, yOf (was != nullptr ? valueAt (tick) : value) - d, d * 2.0f, d * 2.0f);   // on the line as it goes
+    };
+    for (auto& pt : lane.points) drawPoint (pt.tick, pt.value, pointsCome.come ({ lane.id, pt.tick }));
+    for (auto& [which, value] : pointsCome.going()) if (which.first == lane.id) drawPoint (which.second, value, pointsCome.there (which));
     g.restoreState();
 }
 
@@ -1344,9 +1606,18 @@ void Arrange::draw (Pen& g)
     int top = 0;
     drawRuler (g, { 0, top, getWidth(), theme::px (36) });
     top += theme::px (36);
-    if (sectionLaneHeight() > 0) { drawSectionLane (g, { 0, top, getWidth(), sectionLaneHeight() }); top += sectionLaneHeight(); }
-    if (c.showChordLane) { drawChordLane (g, { 0, top, getWidth(), theme::px (24) }); top += theme::px (24); }
-    if (c.showTempoLane) { drawTempoLane (g, { 0, top, getWidth(), theme::px (48) }); top += theme::px (48); }
+    // One that's opening or shutting is drawn whole, and as much of it seen as it's open.
+    const auto lane = [&] (int h, int whole, void (Arrange::*drawLane) (Pen&, kf::draw::IntRect))
+    {
+        if (h <= 0) return;
+        Pen::ScopedSaveState keep (g);
+        if (h < whole) g.reduceClipRegion (kf::draw::IntRect (0, top, getWidth(), h));
+        (this->*drawLane) (g, { 0, top, getWidth(), whole });
+        top += h;
+    };
+    lane (sectionLaneHeight(), theme::px (20), &Arrange::drawSectionLane);
+    lane (chordLaneHeight(), theme::px (24), &Arrange::drawChordLane);
+    lane (tempoLaneHeight(), theme::px (48), &Arrange::drawTempoLane);
 
     g.saveState();
     g.reduceClipRegion (kf::draw::IntRect (0, lanes.getY(), getWidth(), lanes.getHeight()));
@@ -1366,9 +1637,9 @@ void Arrange::draw (Pen& g)
             g.fillRect (xOf (t), (float) lanes.getY(), 1.0f, (float) lanes.getHeight());
         }
     }
-    if (c.project.loop.on)
+    if (c.project.loop.on || loopOn.isMoving())
     {
-        g.setColour (theme::accent.withAlpha (0.04f));
+        g.setColour (theme::accent.withAlpha (loopOn.isMoving() ? 0.04f * loopOn.now() : 0.04f));
         g.fillRect (kf::draw::Rect (xOf (c.project.loop.start), (float) lanes.getY(), xOf (c.project.loop.end) - xOf (c.project.loop.start), (float) lanes.getHeight()));
     }
 
@@ -1428,9 +1699,17 @@ void Arrange::draw (Pen& g)
                 uncovered.emplace (g);
                 g.reduceClipRegion (kf::draw::Rect (x0, (float) rr.getY(), kf::largest (1.0f, (x1 - x0) * capturedComes.now()), (float) rr.getHeight()).toNearestInt());
             }
-            drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, kf::largest (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
-                      c.selectedClips.count (clip.id) > 0);
+            drawComing (g, *t, clip, { x0, (float) rr.getY() + 2, kf::largest (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
+                        c.selectedClips.count (clip.id) > 0, clipsCome.come (clip.id));
         }
+        for (auto& [id, was] : clipsCome.going())
+            if (was.track == t->id)
+            {
+                Clip ghost;
+                ghost.name = was.name; ghost.start = was.start; ghost.length = was.end - was.start; ghost.colour = was.colour; ghost.muted = was.muted;
+                drawComing (g, *t, ghost, { xOf (was.start), (float) rr.getY() + 2, kf::largest (3.0f, xOf (was.end) - xOf (was.start)), (float) rr.getHeight() - 4 },
+                            false, clipsCome.there (id));
+            }
         // Doubling the note pointed at in the piano roll (0157): lit where it plays it.
         for (auto& d : c.doubling)
             if (d.track == t->id)
@@ -1686,7 +1965,7 @@ void Arrange::mouseDown (const kf::ui::Mouse& mouse)
     }
     if (c.showTempoLane)
     {
-        const int tt = theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0);
+        const int tt = theme::px (36) + sectionLaneHeight() + chordLaneHeight();
         if (e.y >= tt && e.y < tt + theme::px (48) && e.x >= lanes.getX())
         {
             drag = Drag::Tempo;
@@ -2013,7 +2292,7 @@ void Arrange::mouseDrag (const kf::ui::Mouse& mouse)
             break;
         case Drag::Tempo:
         {
-            const int tt = theme::px (36) + sectionLaneHeight() + (c.showChordLane ? theme::px (24) : 0);
+            const int tt = theme::px (36) + sectionLaneHeight() + chordLaneHeight();
             const double v = 1.0 - kf::limit (0.0, 1.0, (double) (e.y - tt) / theme::px (48));
             double lo = 1e9, hi = 0;
             for (auto& tp : c.project.tempo.tempos()) { lo = std::min (lo, tp.bpm); hi = std::max (hi, tp.bpm); }
@@ -2133,6 +2412,7 @@ void Arrange::mouseUp (const kf::ui::Mouse& mouse)
         const auto together = movingTogether();
         if (clip && ! together.empty() && (previewStart != clip->start || previewTrack != dragTrack || copying))
         {
+            copiesLanded = copying;
             // Every chosen clip, one undo step.
             if (copying)
             {
@@ -2157,6 +2437,7 @@ void Arrange::mouseUp (const kf::ui::Mouse& mouse)
         {
             const Id id = dragClip, to = previewTrack;
             const Tick start = previewStart;
+            copiesLanded = copying;
             if (copying)
             {
                 Clip copy = *clip;

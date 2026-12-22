@@ -224,6 +224,7 @@ private:
 
 double luminance (Colour);
 double contrast (Colour, Colour);
+Colour lit (Colour, float howMuch);   // a note or a sample as the playhead's on it (0207): so much lighter, 0 to 1
 
 float scale();                 // the Text Size, 1.0 = 100%
 // View > Text Size's choices, in percent, smallest first (50% to 200%).
@@ -455,6 +456,9 @@ public:
     void listBoxItemClicked (int, const kf::ui::Mouse&) final;
     void listBoxItemDoubleClicked (int, const kf::ui::Mouse&) final;
 };
+
+// A row's key (ListBoxModel::rowKey), from words only that row has; never 0.
+inline std::uint64_t keyFor (const std::string& words) { return (std::uint64_t) std::hash<std::string>() (words) | 1u; }
 
 class ListBox : public AppControl<kf::ui::ListBox>
 {

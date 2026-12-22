@@ -44,6 +44,8 @@ private:
     notation::Value value = notation::Value::Quarter;
     std::vector<notation::Bar> bars;
     notation::Clef clef = notation::Clef::Treble;
+    Id barsOf = 0;                        // the clip they're of
+    theme::Passing passing { *this };     // from the staff as it was to as it is, a note added or gone (0207)
 
     struct Placed { Tick start; int pitch; kf::draw::Rect r; };
     std::vector<Placed> placed;

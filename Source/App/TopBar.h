@@ -150,6 +150,7 @@ private:
     // What the message offers to do (Load Again, 0192), when it offers something.
     theme::HouseButton actMessage { "Load Again", "Start the stopped plug-in again, with its settings as last kept." };
     kf::String line;          // what the message line shows now
+    kf::ui::Motion lineComes { *this, 1.0f };   // a message coming in (0207)
     bool lineIsMessage = false;
 
     // The CPU reading: the highest of the last few seconds, changed only that often.

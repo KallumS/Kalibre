@@ -332,6 +332,11 @@ Colour underWords (Colour c, float depth, Colour words)
     return reach (fade (c, depth), words, 7.1);
 }
 
+Colour lit (Colour c, float howMuch)
+{
+    return howMuch <= 0.0f ? c : c.interpolatedWith (Colour (0xffffffff).withAlpha (c.getFloatAlpha()), 0.5f * howMuch);
+}
+
 void usePalette (int index)
 {
     const auto& all = palettes();

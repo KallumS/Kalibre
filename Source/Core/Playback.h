@@ -30,6 +30,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <set>
 #include <vector>
 
 namespace kal::playback
@@ -120,5 +121,9 @@ inline double fadeGain (double into, double length)
 
 // The first message at or after `seconds` (binary search).
 size_t firstAtOrAfter (const std::vector<MidiMessage>&, double seconds);
+
+// The tracks not heard as the song stands: muted, in a muted folder, or not among those soloed
+// (as the engine plays them: Engine::sync).
+std::set<Id> silentTracks (const Project&);
 
 } // namespace kal::playback

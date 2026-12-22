@@ -172,6 +172,7 @@ void TopBar::showNow()
     repaint();
     if (auto* own = kf::ui::Window::holding (*this))
     {
+        lineComes.jump (1.0f);   // no frames to come in by while it's busy
         if (auto* system = own->getSystem()) system->drawNow();   // Kalibre's own window (0197 layer 7)
     }
 }
@@ -193,7 +194,8 @@ void TopBar::paint (kf::draw::Canvas& canvas)
     if (line.isNotEmpty())
     {
         auto r = uikf::area (*this).withTop (barsHeight).reduced (theme::px (12), 0);
-        g.setColour (lineIsMessage ? (c.messageIsWarning ? theme::warnText : theme::text) : theme::textSecondary);
+        const theme::Colour words = lineIsMessage ? (c.messageIsWarning ? theme::warnText : theme::text) : theme::textSecondary;
+        g.setColour (lineComes.isMoving() ? words.withAlpha (lineComes.now()) : words);
         g.setFont (theme::font (theme::smallPoints));
         auto textArea = r.withTrimmedRight ((undoMessage.isVisible() ? undoMessage.getWidth() + theme::px (12) : 0)
                                             + (actMessage.isVisible() ? actMessage.getWidth() + theme::px (12) : 0));
@@ -365,7 +367,8 @@ void TopBar::update()
 
     // The message line: a message until things move on, then what's chosen or pointed at.
     c.retireMessage();
-    lineIsMessage = c.message.isNotEmpty();
+    const bool wasMessage = std::exchange (lineIsMessage, c.message.isNotEmpty());
+    if (lineIsMessage && ! wasMessage) { lineComes.jump (0.0f); lineComes.to (1.0f, theme::style::arrive); }
     line = lineIsMessage ? c.message : c.infoLine();
     const bool undoable = lineIsMessage && c.messageCanUndo && c.history.canUndo();
     if (undoMessage.isVisible() != undoable) { undoMessage.setVisible (undoable); resized(); }

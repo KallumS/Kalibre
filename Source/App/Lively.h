@@ -8,8 +8,13 @@
 #pragma once
 
 #include "Image.h"
+#include "TempoMap.h"
 #include "Theme.h"
 
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <set>
 #include <vector>
 
 namespace kal::theme
@@ -96,6 +101,97 @@ private:
     kf::ui::Motion left;    // how much of it still shows
     kf::draw::Point from;
     bool taken = false, dragging = false;
+};
+
+// Things that come and go, each known by a key (its id, its place): one that's come has more of it
+// there at each frame, one that's gone less, and one changed on its way goes on from where it is.
+// The thing itself is kept for when it's gone, so it can still be drawn.
+template <class Key, class Thing>
+class Comings
+{
+public:
+    explicit Comings (kf::ui::View& v, std::function<void()> onStep = {}) : move (v, 1.0f, std::move (onStep)) {}
+
+    // All that's there now. `atOnce`: something else altogether (another clip, another song), so
+    // nothing moves. `still`: these few are simply there, or gone.
+    void now (std::map<Key, Thing> all, bool atOnce = false, const std::set<Key>& still = {})
+    {
+        const bool same = all.size() == here.size()
+                       && std::equal (all.begin(), all.end(), here.begin(), [] (auto& a, auto& b) { return a.first == b.first; });
+        if (same && ! atOnce) { here = std::move (all); return; }
+        std::map<Key, Thing> left;
+        std::map<Key, float> starts;
+        bool moves = false;
+        if (! atOnce)
+        {
+            for (auto* was : { &here, &gone })
+                for (auto& [which, thing] : *was)
+                {
+                    const float t = there (which);
+                    const bool stays = all.count (which) > 0;
+                    if (still.count (which) > 0) { if (stays) starts[which] = 1.0f; continue; }
+                    if (! stays && t > 0.0f) left[which] = thing;
+                    starts[which] = t;
+                    moves = moves || t != (stays ? 1.0f : 0.0f);
+                }
+            for (auto& [which, thing] : all)
+                if (starts.try_emplace (which, still.count (which) > 0 ? 1.0f : 0.0f).second) moves = moves || still.count (which) == 0;
+        }
+        here = std::move (all);
+        gone = std::move (left);
+        from = std::move (starts);
+        move.jump (moves ? 0.0f : 1.0f);
+        if (moves) move.to (1.0f, { 160 });
+    }
+    float there (const Key& which) const   // how much of it there is, 0 to 1
+    {
+        const float end = here.count (which) > 0 ? 1.0f : 0.0f;
+        if (! move.isMoving()) return end;
+        const auto at = from.find (which);
+        return at == from.end() ? end : at->second + (end - at->second) * move.now();
+    }
+    // One that's coming: how much of it; 1 for all others, one never told of included.
+    float come (const Key& which) const { return move.isMoving() && here.count (which) > 0 ? there (which) : 1.0f; }
+    const std::map<Key, Thing>& present() const { return here; }
+    // Those still to be seen going.
+    const std::map<Key, Thing>& going() const { static const std::map<Key, Thing> none; return move.isMoving() ? gone : none; }
+    bool isMoving() const { return move.isMoving(); }
+
+protected:
+    std::map<Key, Thing> here, gone;
+
+private:
+    std::map<Key, float> from;
+    kf::ui::Motion move;
+};
+
+// Things in places that don't move (a drum hit, a step), each known by a number, with a value it's
+// drawn by (a velocity, a pitch).
+class Cells : public Comings<int, float>
+{
+public:
+    using Comings::Comings;
+    float value (int which) const;   // as it is, or as it was when it went
+};
+
+// What the playhead's on (0207), for a view that lights it: a note is lit from its start to its
+// end, and fades in the quarter of a second after. A thing of the song's time alone, so it's the
+// same however often it's asked; what ended before playing began, or before a jump, isn't lit.
+class Playing
+{
+public:
+    explicit Playing (kf::ui::View& v) : left (v) {}
+    // Each frame: where the song is. Stopped, what's lit fades (the view drawn again as it does).
+    void at (const TempoMap&, double tick, bool playing);
+    float lit (Tick start, Tick end) const;   // 0 to 1
+    bool any() const { return on || left.now() > 0.0f; }
+    double tick() const { return now; }
+    double fades() const { return now - fade; }   // nothing that ended before this is still lit
+
+private:
+    double now = 0, since = 0, fade = 0;
+    bool on = false;
+    kf::ui::Motion left;    // how much is left of it all, once stopped
 };
 
 } // namespace kal::theme

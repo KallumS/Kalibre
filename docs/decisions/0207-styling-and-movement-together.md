@@ -65,6 +65,42 @@ function inside Kalibre's devices?"
 - Devices made of Kalibre's own buttons had it from the main window already.
 - Another maker's plug-in is left alone.
 
+## Everything that comes and goes
+
+The musician, the same evening: "Can we add animations when adding or removing
+notes in the drum sequencer and euclidean sequencer? Basically, everything that
+gets added or removed in Kalibre should be animated".
+
+- One way for all of them, `theme::Comings`: told what's there now, each known by
+  a key, it finds what's new and what's gone. Nothing that edits the song knows
+  of it, so Undo, an agent and a script move as a click does.
+- A clip that's come into a place another left (a split, Glue, a take's clip
+  where it was seen being recorded) is simply there, as is a copy dragged.
+- A line (automation, tempo) passes from the one it was to the one it is; while
+  it's dragged, drawn or written as it plays, it's where it's put.
+- Past 4,000 clips, or 200 come and gone at once, they're there at once.
+- **Not moved**: showing and hiding the browser and the lower zone (each frame
+  would lay out everything again, plug-ins' own windows with it), and values
+  drawn by hand in a controller lane, which follow the hand.
+
+## What's playing, lighter
+
+"When a track is playing and the playhead moves over a midi note or sample, the
+midi note or sample should get a little lighter, similar to those scrolling piano
+videos on Youtube".
+
+- **A thing of the song's time alone** (`theme::Playing`): lit from its start to
+  its end, gone a quarter of a second after. So it's right after a jump or a
+  loop, and at any frame rate.
+- **Only what's heard**: nothing muted, in a muted folder or left out by a Solo
+  (`playback::silentTracks`, the engine's own rule).
+- Lighter by up to half way to white, so its name is still 7:1 on it in every
+  theme; in a light theme the arrangement's notes stay dark and the light's
+  round them.
+- The arrangement draws again only what's lit, as that changes.
+- With Reduce Motion on it's lit while the playhead's on it, with no fade.
+- Not in Notation or the Sample Editor, which show the playhead itself.
+
 ## Seen on the way
 
 - Midular, the one script that never says `gfx_ext_retina`, was given a sharp
@@ -95,3 +131,6 @@ and with no movement; a drag.
 Then "lower zone", "piano roll", "arrangement", "retrospective record", "device
 rack", "transport" and "buttons (0207)", the same way, and one that a song of 400
 tracks and a clip of 100,000 notes are changed about as fast with movement as without.
+"drums and steps", "Euclidean", "coming and going" (five) and "playing (0207)"
+(four, one of them the time it takes), and the core's "motion (0207): a list's
+rows" and "playback (0207)", which tracks aren't heard.

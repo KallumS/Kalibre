@@ -58,6 +58,7 @@ LowerZone::LowerZone (Controller& ctrl)
     drumsView.setViewedComponent (&drums);
     euclidView.setViewedComponent (&euclid);
     drums.onTaller = euclid.onTaller = [this] { resized(); };
+    euclid.onAdded = [this] { euclidView.setViewPosition (0, euclid.getHeight()); };   // it was added out of sight
     for (auto* v : { &drumsView, &euclidView }) v->setScrollBarsShown (true, false);
 
     devicesTab.onClick = [this] { c.zoneTab = ZoneTab::Devices; show(); };

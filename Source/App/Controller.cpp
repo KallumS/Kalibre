@@ -1236,6 +1236,15 @@ Tick Controller::playhead() const
     return engine.isPlaying() ? project.tempo.tickAt (const_cast<Engine&> (engine).heardPosition()) : cursor;
 }
 
+bool Controller::isHeard (Id track) const
+{
+    std::uint64_t now = 1469598103934665603ull;
+    for (auto& t : project.tracks)
+        now = (now ^ (((std::uint64_t) t.id << 32) ^ ((std::uint64_t) t.parent << 3) ^ (t.mute ? 1u : 0u) ^ (t.solo ? 2u : 0u) ^ (t.enabled ? 4u : 0u))) * 1099511628211ull;
+    if (now != silentFor) { silent = playback::silentTracks (project); silentFor = now; }
+    return silent.count (track) == 0;
+}
+
 double Controller::playheadExact() const
 {
     return engine.isPlaying() ? project.tempo.ticksAt (engine.smoothPosition()) : (double) cursor;

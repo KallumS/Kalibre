@@ -2215,7 +2215,8 @@ TEST ("devices (0205): every change Kalibre makes to its copies of the family's 
         if (! engine.contains ("edits")) continue;
         for (const auto& [path, edits] : engine.at ("edits").items())
         {
-            const auto now = root.getChildFile (String (path)).loadFileAsString().toStdString();
+            // Windows' git gives the scripts CR LF.
+            const auto now = root.getChildFile (String (path)).loadFileAsString().replace ("\r\n", "\n").toStdString();
             for (const auto& e : edits)
             {
                 ++checked;

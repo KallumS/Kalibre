@@ -120,6 +120,7 @@ private:
     void timerCallback() override;
     kf::String status() const;
     std::unique_ptr<theme::ListBox> makeList();
+    kf::String shownFor;   // what was looked for when the rows were last found
     friend struct Model;
     friend struct List;
     uikf::Children jucePart { *this };

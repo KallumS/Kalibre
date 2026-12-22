@@ -158,6 +158,8 @@ public:
             k->onDragEnd = [this, k, sendTarget] { if (! (before == c.project)) c.history.push (before, "Send"); c.writeAutomation (id, sendTarget(), (k->getValue() + 60.0) / 66.0, 2); };
             jucePart.add (*k);
         }
+        if (sendsOpen.target() < 0.0f) sendsOpen.jump ((float) sends.size());
+        else sendsOpen.to ((float) sends.size(), theme::style::slide);
         resized();
         repaint();
     }
@@ -231,7 +233,7 @@ public:
         const auto* t = c.project.track (id);
         const bool hasVersions = t && t->holdsClips();
         return theme::px (22) + theme::px (40) + theme::px (24) + theme::px (22) + (hasVersions ? theme::px (22) : 0)
-             + (int) sends.size() * theme::px (28);
+             + kf::roundToInt (kf::largest (0.0f, sendsOpen.now()) * (float) theme::px (28));
     }
 
     void resized() override
@@ -259,7 +261,12 @@ public:
             vr = vr.withSizeKeepingCentre (side * 4 + 3 * 2, side);
             for (auto* b : versions) { b->setBounds (vr.removeFromLeft (side)); vr.removeFromLeft (2); }
         }
-        for (auto* s : sends) s->setBounds (r.removeFromTop (theme::px (28)).withSizeKeepingCentre (theme::px (28), theme::px (28)));
+        auto knobsArea = r.removeFromTop (kf::roundToInt (kf::largest (0.0f, sendsOpen.now()) * (float) theme::px (28)));
+        for (int i = 0; i < sends.size(); ++i)
+        {
+            const int side = kf::roundToInt ((float) theme::px (28) * kf::limit (0.0f, 1.0f, sendsOpen.now() - (float) i));
+            sends[i]->setBounds (knobsArea.removeFromTop (side).withSizeKeepingCentre (side, side));
+        }
         r.removeFromRight (theme::px (12));
         r.removeFromBottom (theme::px (16));   // the CPU reading
         fader.setBounds (r);
@@ -306,6 +313,7 @@ public:
     theme::HouseButton mono { "Mono", "Mono: both sides play the two mixed together.", true };
     kf::OwnedArray<theme::HouseButton> versions;
     kf::OwnedArray<theme::Slider> sends;
+    kf::ui::Motion sendsOpen { *this, -1.0f, [this] { resized(); repaint(); } };   // how many there's room for: one added opens, one gone closes up (0207)
     float meter[2] {}, rms[2] {};
     float held = 0;
     double cpu = 0;
@@ -434,9 +442,10 @@ Mixer::~Mixer() { c.removeChangeListener (this); }
 
 void Mixer::rebuild()
 {
-    // The strips already made are kept, by track (unless its sends changed, which
-    // shapes the strip): adding one track to thousands makes one strip (0175).
+    // The strips already made are kept, by track: adding one track to thousands makes one strip (0175).
     std::map<Id, std::unique_ptr<Strip>> kept;
+    std::map<Id, float> wereAt;
+    for (auto* x : strips) if (x->parent() == &strip) wereAt[x->id] = x->bounds().x;
     while (! strips.isEmpty())
     {
         std::unique_ptr<Strip> s (strips.removeAndReturn (strips.size() - 1));
@@ -449,9 +458,7 @@ void Mixer::rebuild()
     const auto take = [&] (const Track& t) -> Strip*
     {
         auto it = kept.find (t.id);
-        const bool same = it != kept.end() && sendsOf.count (t.id) && sendsOf[t.id] == (int) t.sends.size();
-        sendsOf[t.id] = (int) t.sends.size();
-        if (same) { auto* s = it->second.release(); kept.erase (it); stale.insert (t.id); return s; }
+        if (it != kept.end()) { auto* s = it->second.release(); kept.erase (it); stale.insert (t.id); return s; }
         return new Strip (c, t.id);
     };
     for (auto& t : c.project.tracks)
@@ -467,6 +474,18 @@ void Mixer::rebuild()
     for (auto& t : c.project.cue) { jucePart.add (*strips.add (take (t))); shape << "cue"; }
     kept.clear();   // tracks gone
     for (auto* s : strips) s->onChosen = [this] (Id id, kf::ui::Modifiers mods) { choose (id, mods); };
+    std::set<Id> now, before;
+    for (auto* s : strips) if (s->parent() == &strip) now.insert (s->id);
+    for (auto& [id, x] : wereAt) before.insert (id);
+    if (now != before)
+    {
+        arriving.clear();
+        slidFrom = std::move (wereAt);
+        const bool another = before.empty() || (! c.history.canUndo() && ! c.history.canRedo());   // another song: nothing slides
+        if (! another) for (auto id : now) if (! before.count (id)) arriving.insert (id);
+        slide.jump (another ? 1.0f : 0.0f);
+        slide.to (1.0f, theme::style::slide);
+    }
     resized();
     for (auto* s : strips) if (stale.count (s->id) && inSight (*s)) { s->update(); stale.erase (s->id); }
 }
@@ -508,14 +527,10 @@ void Mixer::choose (Id id, kf::ui::Modifiers mods)
 void Mixer::timerCallback()
 {
     // Only the strips in sight meter; those scrolled into sight catch up first.
-    const auto area = viewport.getViewArea();
-    const std::pair<int, int> seen { area.getX(), area.getRight() };
-    const bool moved = seen != lastSeen;
-    lastSeen = seen;
     for (auto* s : strips)
     {
         if (! inSight (*s)) continue;
-        if (moved && stale.count (s->id)) { s->update(); stale.erase (s->id); }
+        if (stale.count (s->id)) { s->update(); stale.erase (s->id); }
         s->tick();
     }
     loudness.tick();
@@ -553,14 +568,31 @@ void Mixer::resized()
         area.removeFromRight (theme::px (12));   // each stands apart
     }
     viewport.setBounds (area);
+    placeStrips();
+}
+
+void Mixer::placeStrips()
+{
+    const int w = theme::px (84);
+    const int h = kf::largest (theme::px (200), getHeight() - theme::px (6) * 2 - viewport.getScrollBarThickness());
+    const float t = slide.now();
     int x = 0;
     for (auto* s : strips)
     {
         if (s->parent() != &strip) continue;
-        s->setBounds (x, 0, w, h);
+        const auto from = slidFrom.find (s->id);
+        s->setBounds (t < 1.0f && from != slidFrom.end() ? kf::roundToInt (from->second + ((float) x - from->second) * t) : x, 0, w, h);
         x += w + theme::px (4);
     }
     strip.setSize (kf::largest (x, viewport.getWidth()), h);
+}
+
+void Mixer::paintOver (kf::draw::Canvas& canvas)
+{
+    if (! slide.isMoving()) return;
+    Pen g (canvas);
+    g.setColour (theme::ground.withAlpha (1.0f - slide.now()));
+    for (auto id : arriving) g.fillRect (stripShown (id));
 }
 
 } // namespace kal

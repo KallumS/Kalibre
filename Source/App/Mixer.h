@@ -14,6 +14,7 @@
 #include <set>
 
 #include "Controller.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -49,6 +50,7 @@ public:
     explicit Mixer (Controller&);
     ~Mixer() override;
     void paint (kf::draw::Canvas&) override;
+    void paintOver (kf::draw::Canvas&) override;
     void resized() override;
     // Where a track's strip can be seen in the mixer: clipped to the scrolling
     // part when it's in it (tests: the master's is always all there, the UAT).
@@ -64,11 +66,14 @@ private:
     kf::String shape;
     // Thousands of tracks (0175): strips are kept by track and made only for new ones;
     // only those in sight are updated and metered, the rest when scrolled to.
-    std::map<Id, int> sendsOf;                 // each strip's sends when it was made
     std::set<Id> stale;                        // out of sight when the song changed
-    std::pair<int, int> lastSeen;   // the strip's part seen, left to right
     bool inSight (const Strip&) const;
     void rebuild();
+    // A strip added makes room and fades in, and those after one taken away close up (0207).
+    std::map<Id, float> slidFrom;
+    std::set<Id> arriving;
+    kf::ui::Motion slide { *this, 1.0f, [this] { placeStrips(); repaint(); } };
+    void placeStrips();
     void choose (Id, kf::ui::Modifiers);
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;

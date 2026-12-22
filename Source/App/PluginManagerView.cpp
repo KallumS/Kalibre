@@ -231,7 +231,9 @@ void PluginManagerView::refresh()
     midiKind.setToggleState (showKind == DeviceRole::MidiFx, false);
     instrumentKind.setToggleState (showKind == DeviceRole::Instrument, false);
     effectKind.setToggleState (showKind == DeviceRole::AudioFx, false);
-    list.updateContent();
+    // Found, turned off or gone since: they come and go. Another search, kind or order: there at once.
+    const kf::String asked = text + "|" + kf::String (showKind ? (int) *showKind : -1) + "|" + kf::String (sortColumn) + (sortUp ? "+" : "-") + (onlyOff.getToggleState() ? "off" : "");
+    if (std::exchange (shownFor, asked) == asked) list.rowsChanged(); else list.updateContent();
     kf::ui::RowSet sel;
     for (int i = 0; i < (int) rows.size(); ++i)
         if (keep.count (rows[(size_t) i].format + "|" + rows[(size_t) i].file + "|" + rows[(size_t) i].name) > 0) sel.addRange (i, i + 1);

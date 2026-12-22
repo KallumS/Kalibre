@@ -25,7 +25,7 @@ LibraryFoldersView::~LibraryFoldersView() { list.setModel (nullptr); }
 
 void LibraryFoldersView::refresh()
 {
-    list.updateContent();
+    list.rowsChanged();
     removeButton.setEnabled (list.getSelectedRow() >= 0);
     repaint();
 }
@@ -43,6 +43,7 @@ void LibraryFoldersView::remove (int row)
 }
 
 int LibraryFoldersView::getNumRows() { return (int) library.settings().folders.size(); }
+std::uint64_t LibraryFoldersView::rowKey (int row) { return theme::keyFor (library.settings().folders[(size_t) row]); }
 
 void LibraryFoldersView::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {

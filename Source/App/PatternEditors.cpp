@@ -7,6 +7,8 @@
 #include "Ideas.h"
 #include "Pen.h"
 
+#include <utility>
+
 namespace kal
 {
 
@@ -119,6 +121,36 @@ static int playingStep (Controller& c, Tick stepTicks, int steps)
     return (int) ((rel % (stepTicks * steps)) / stepTicks);
 }
 
+// Told where the song is, for what's lit in the chosen clip; true while its pattern is to be
+// drawn again: its playhead is in it, or what it lit is still fading.
+static bool follow (Controller& c, theme::Playing& playing, const kf::ui::View& view)
+{
+    const Track* owner = nullptr;
+    const auto* clip = c.project.clip (c.selectedClip, &owner);
+    playing.at (c.project.tempo, c.playheadExact(), c.engine.isPlaying() && clip != nullptr && ! clip->muted && owner != nullptr && c.isHeard (owner->id));
+    return playing.any() && clip != nullptr && playing.tick() >= (double) clip->start && playing.fades() < (double) clip->end() && view.isShowing();
+}
+
+// How lit a step of a pattern `steps` long is (0207): while it's played, and fading after, this
+// time round or the last.
+static float litStep (Controller& c, const theme::Playing& playing, Tick stepTicks, int steps, int step)
+{
+    const auto* clip = c.project.clip (c.selectedClip);
+    if (! playing.any() || clip == nullptr || steps <= 0 || stepTicks <= 0) return 0.0f;
+    // Counted as playingStep counts.
+    const Tick at = (Tick) playing.tick(), from = clip->start - clip->offset + patterns::windowOf (*clip).from;
+    Tick rel = at - from;
+    if (clip->loopLength > 0) rel = (at - clip->start + clip->offset) % clip->loopLength;
+    const Tick whole = stepTicks * steps, pass = at - ((rel % whole) + whole) % whole;
+    float most = 0.0f;
+    for (const Tick round : { pass, pass - whole })
+    {
+        const Tick a = std::max (round + step * stepTicks, clip->start), b = std::min (round + (step + 1) * stepTicks, clip->end());
+        if (b > a) most = std::max (most, playing.lit (a, b));
+    }
+    return most;
+}
+
 // The column being played: lit behind its cells.
 static void lightColumn (Pen& g, kf::draw::Rect column)
 {
@@ -149,7 +181,7 @@ DrumGrid::~DrumGrid() { c.removeChangeListener (this); }
 void DrumGrid::timerCallback()
 {
     const int now = playingStep (c, grid.stepTicks, grid.steps);
-    if (now != lit) { lit = now; repaint(); }
+    if (follow (c, light, *this) || now != lit) { lit = now; repaint(); }
 }
 
 int DrumGrid::stepsFor (const Clip& clip) const
@@ -183,10 +215,28 @@ void DrumGrid::read()
     grid.lanes = kitLanes (grid.steps);
     grid = patterns::readGrid (clip->midi, grid, patterns::windowOf (*clip).from, NoteFrom::Drums);
     feel.set (clip->drumsFeel);
+    settle();
+}
+
+// The hits as they are now: those that have come grow in and those gone shrink out, if it's still
+// the same clip's grid.
+void DrumGrid::settle()
+{
+    std::map<int, float> all;
+    std::vector<std::int64_t> of { (std::int64_t) c.selectedClip, grid.steps, grid.stepTicks };
+    for (size_t l = 0; l < grid.lanes.size(); ++l)
+    {
+        of.push_back (grid.lanes[l].pitch);
+        for (size_t i = 0; i < grid.lanes[l].velocity.size(); ++i)
+            if (const int v = grid.lanes[l].velocity[i]; v > 0) all[(int) (l * 64 + i)] = (float) v;
+    }
+    const bool other = std::exchange (hitsOf_, of) != of;
+    hits.now (std::move (all), other);
 }
 
 void DrumGrid::write (const kf::String& label)
 {
+    settle();
     const Id id = c.selectedClip;
     auto g = grid;
     auto doWrite = [id, g] (Project& p)
@@ -338,10 +388,18 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
             auto cell = kf::draw::Rect ((float) area.getX() + (float) s * colW, y, colW, rowH).reduced (1.5f);
             const int v = lane.velocity[(size_t) s];
             const bool beat = s % stepsPerBeat == 0;
-            g.setColour (v > 0 ? theme::fade (theme::accent, 0.55f + 0.45f * (float) v / 127.0f)
-                               : (beat ? theme::raised : theme::sunken));
+            const auto hitColour = [] (float velocity) { return theme::fade (theme::accent, 0.55f + 0.45f * velocity / 127.0f); };
+            const float here = hits.there (l * 64 + s);
+            const float litBy = v > 0 ? litStep (c, light, grid.stepTicks, grid.steps, s) : 0.0f;
+            g.setColour (here >= 1.0f ? theme::lit (hitColour ((float) v), litBy) : beat ? theme::raised : theme::sunken);
             g.fillRoundedRectangle (cell, 3.0f);
-            if (v > 0)
+            if (here > 0.0f && here < 1.0f)
+            {
+                // On its way in or out: from its middle.
+                g.setColour (hitColour (hits.value (l * 64 + s)).withAlpha (here));
+                g.fillRoundedRectangle (cell.withSizeKeepingCentre (cell.getWidth() * (0.4f + 0.6f * here), cell.getHeight() * (0.4f + 0.6f * here)), 3.0f);
+            }
+            if (v > 0 && here >= 1.0f)
             {
                 // The chosen option's value, as a bar (velocity, as a shape too), and in figures where there's room.
                 const double value = valueAt (l, s);
@@ -465,7 +523,7 @@ StepSequencer::~StepSequencer() { c.removeChangeListener (this); }
 void StepSequencer::timerCallback()
 {
     const int now = playingStep (c, seq.stepTicks, (int) seq.steps.size());
-    if (now != lit) { lit = now; repaint(); }
+    if (follow (c, light, *this) || now != lit) { lit = now; repaint(); }
 }
 
 void StepSequencer::read()
@@ -478,10 +536,22 @@ void StepSequencer::read()
     gateSetting = clip->stepsFeel.gate;
     for (auto& s : seq.steps) if (! s.on) s.gate = gateSetting;
     feel.set (clip->stepsFeel);
+    settle();
+}
+
+// The steps that are on now, each with its note: those that have come rise, those gone sink away.
+void StepSequencer::settle()
+{
+    std::map<int, float> all;
+    for (size_t i = 0; i < seq.steps.size(); ++i) if (seq.steps[i].on) all[(int) i] = (float) seq.steps[i].pitch;
+    std::vector<std::int64_t> of { (std::int64_t) c.selectedClip, (std::int64_t) seq.steps.size(), seq.stepTicks };
+    const bool other = std::exchange (barsOf, of) != of;
+    bars.now (std::move (all), other);
 }
 
 void StepSequencer::write (const kf::String& label)
 {
+    settle();
     const Id id = c.selectedClip;
     auto s = seq;
     const double gt = gateSetting;
@@ -582,12 +652,24 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             g.setColour (theme::playhead);
             g.drawRoundedRectangle (cell, 4.0f, 1.5f);
         }
-        if (s.on)
+        // Height is pitch; the bar inside is velocity.
+        const auto barOf = [&cell] (float pitch)
         {
-            // Height is pitch; the bar inside is velocity.
-            const float h = cell.getHeight() * (0.15f + 0.85f * (float) (s.pitch - 24) / 84.0f);
-            auto bar = cell.withTop (cell.getBottom() - kf::limit (8.0f, cell.getHeight(), h));
-            g.setColour (theme::accent);
+            const float h = cell.getHeight() * (0.15f + 0.85f * (pitch - 24.0f) / 84.0f);
+            return cell.withTop (cell.getBottom() - kf::limit (8.0f, cell.getHeight(), h));
+        };
+        if (const float here = bars.there (i); here > 0.0f && here < 1.0f)
+        {
+            // On its way in or out: up from its foot, or back down.
+            auto bar = barOf (bars.value (i));
+            bar = bar.withTop (bar.getBottom() - bar.getHeight() * here);
+            g.setColour (theme::accent.withAlpha (here));
+            g.fillRoundedRectangle (bar, 4.0f);
+        }
+        else if (s.on)
+        {
+            auto bar = barOf ((float) s.pitch);
+            g.setColour (theme::lit (theme::accent, litStep (c, light, seq.stepTicks, n, i)));
             g.fillRoundedRectangle (bar, 4.0f);
             // The chosen option's value, as a bar inside (velocity unless another is chosen), and in figures.
             const float share = (float) (stepValue (s, kind) / noteopt::highest (kind));
@@ -733,6 +815,9 @@ EuclidEditor::EuclidEditor (Controller& ctrl) : c (ctrl)
         rows.push_back (std::move (r));
         build();
         if (onTaller) onTaller();
+        if (onAdded) onAdded();
+        rowComes.jump (0.0f);
+        rowComes.to (1.0f, theme::style::arrive);
     };
     // Kick, snare and hat to start.
     for (auto [p, steps, pulses, rot] : { std::tuple { 36, 16, 4, 0 }, { 38, 16, 2, 4 }, { 42, 16, 7, 0 } })
@@ -762,7 +847,7 @@ std::vector<int> EuclidEditor::litSteps() const
 void EuclidEditor::timerCallback()
 {
     auto now = litSteps();
-    if (now != lit) { lit = std::move (now); repaint(); }
+    if (follow (c, light, *this) || now != lit) { lit = std::move (now); repaint(); }
 }
 
 void EuclidEditor::build()
@@ -784,7 +869,7 @@ void EuclidEditor::build()
                 s->setTooltip (name);
                 s->setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (40), theme::px (16));
                 s->onDragEnd = [this, &r] { apply (r); };
-                s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = kf::smallest ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); repaint(); };
+                s->onValueChange = [this, &r] { r.steps = (int) r.stepsKnob->getValue(); r.pulses = kf::smallest ((int) r.pulsesKnob->getValue(), r.steps); r.rotation = (int) r.rotationKnob->getValue(); settle(); repaint(); };
                 jucePart.add (*s);
                 return s;
             };
@@ -802,8 +887,35 @@ void EuclidEditor::build()
             jucePart.add (*r.drum);
         }
     }
+    settle();
     resized();
     repaint();
+}
+
+// Every circle on its way from how it's drawn to how its rhythm is now (0207).
+void EuclidEditor::settle()
+{
+    std::map<int, float> all;
+    for (size_t k = 0; k < rows.size(); ++k)
+    {
+        auto& r = *rows[k];
+        auto now = patterns::euclid (r.steps, r.pulses, r.rotation);
+        for (size_t i = 0; i < now.size(); ++i) if (now[i]) all[(int) (k * 64 + i)] = 1.0f;
+        if (! r.count)
+        {
+            r.count = std::make_unique<kf::ui::Motion> (*this, (float) r.steps);
+            r.shape = std::make_unique<kf::ui::Motion> (*this, 1.0f);
+        }
+        r.count->to ((float) r.steps, { 160 });
+        std::vector<bool> hits (now.begin(), now.end());
+        if (hits != r.hits)
+        {
+            r.hitsBefore = std::exchange (r.hits, hits);
+            r.shape->jump (0.0f);
+            r.shape->to (1.0f, { 160 });
+        }
+    }
+    dots.now (std::move (all));
 }
 
 // Every drum's rhythm rolled afresh (decision 0062), written as one undo step.
@@ -821,6 +933,7 @@ void EuclidEditor::random()
         rp->pulsesKnob->setValue (e.pulses, kf::ui::Slider::Notify::none);
         rp->rotationKnob->setValue (e.rotation, kf::ui::Slider::Notify::none);
     }
+    settle();
     applyAll ("Random Rhythms");
     c.say ("Random: new rhythms for every drum. Click Random again for others.", false, true);
     repaint();
@@ -928,19 +1041,25 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
         g.setFont (theme::font (theme::smallPoints));
         for (auto* k : { rp->stepsKnob.get(), rp->pulsesKnob.get(), rp->rotationKnob.get() })
             if (k) g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (16), k->getWidth(), theme::px (16), kf::draw::centred, false);
-        const auto hits = patterns::euclid (rp->steps, rp->pulses, rp->rotation);
         const auto centre = circle.getCentre();
         const float radius = circle.getWidth() * 0.5f;
+        // Steps that come open the circle out for themselves, and those that go close it up.
+        const float count = rp->count->now();
+        const auto placeOf = [&] (int i)
+        {
+            const float a = kf::twoPi<float> * (float) i / count - kf::halfPi<float>;
+            return kf::draw::Point (centre.x + radius * std::cos (a), centre.y + radius * std::sin (a));
+        };
         g.setColour (theme::rule);
         g.drawEllipse (circle, 1.0f);
-        kf::draw::Path poly;
-        bool first = true;
-        for (int i = 0; i < (int) hits.size(); ++i)
+        for (int i = 0; (float) i < count; ++i)
         {
-            const float a = kf::twoPi<float> * (float) i / (float) hits.size() - kf::halfPi<float>;
-            const kf::draw::Point p (centre.x + radius * std::cos (a), centre.y + radius * std::sin (a));
-            g.setColour (hits[(size_t) i] ? theme::accent : theme::edge);
-            const float d = hits[(size_t) i] ? 7.0f : 4.0f;
+            const auto p = placeOf (i);
+            const float hit = dots.there ((int) (row - 1) * 64 + i), room = kf::smallest (1.0f, count - (float) i);
+            g.setColour (hit >= 1.0f ? theme::accent : hit <= 0.0f ? theme::edge : theme::edge.interpolatedWith (theme::accent, hit));
+            const float litBy = hit >= 1.0f ? litStep (c, light, c.grid, rp->steps, i) : 0.0f;
+            if (litBy > 0.0f) g.setColour (theme::lit (theme::accent, litBy));
+            const float d = (4.0f + 3.0f * hit + 2.0f * litBy) * room;
             g.fillEllipse (p.x - d / 2, p.y - d / 2, d, d);
             if (i == now)
             {
@@ -949,12 +1068,31 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
                 g.drawEllipse (p.x - 7.0f, p.y - 7.0f, 14.0f, 14.0f, 1.5f);
                 g.drawLine (kf::draw::Line (centre, p), 1.0f);
             }
-            if (hits[(size_t) i]) { if (first) { poly.startNewSubPath (p); first = false; } else poly.lineTo (p); }
         }
-        poly.closeSubPath();
-        g.setColour (theme::accent.withAlpha (0.4f));
-        g.strokePath (poly, kf::draw::Stroke (1.0f));
+        const auto shape = [&] (const std::vector<bool>& hits, float shown)
+        {
+            kf::draw::Path poly;
+            bool first = true;
+            for (int i = 0; i < (int) hits.size() && (float) i < count; ++i)
+                if (hits[(size_t) i]) { if (first) { poly.startNewSubPath (placeOf (i)); first = false; } else poly.lineTo (placeOf (i)); }
+            poly.closeSubPath();
+            g.setColour (theme::accent.withAlpha (0.4f * shown));
+            g.strokePath (poly, kf::draw::Stroke (1.0f));
+        };
+        const float passed = rp->shape->now();
+        if (passed < 1.0f) shape (rp->hitsBefore, 1.0f - passed);
+        shape (rp->hits, passed);
     }
+}
+
+// A drum just added, coming out of the ground: its dials and its button too.
+void EuclidEditor::paintOver (kf::draw::Canvas& canvas)
+{
+    if (! rowComes.isMoving() || rows.empty()) return;
+    Pen g (canvas);
+    g.setColour (theme::roll.withAlpha (1.0f - rowComes.now()));
+    const int rowH = theme::px (90);
+    g.fillRect (0, theme::px (12) + theme::px (28) + theme::px (8) + ((int) rows.size() - 1) * rowH, getWidth(), rowH);
 }
 
 } // namespace kal

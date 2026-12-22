@@ -1298,6 +1298,7 @@ void DeviceRack::rebuild()
     std::map<Id, std::unique_ptr<RackPanel>> keep;
     std::map<Id, float> wereAt;
     for (auto* p : panels) wereAt[p->id] = (float) p->getX();
+    for (auto* m : modulators) wereAt[m->id] = m->bounds().x;
     if (! panels.isEmpty() || ! modulators.isEmpty()) wereAt[0] = (float) addButton.getX();
     while (! panels.isEmpty())
     {
@@ -1341,6 +1342,7 @@ void DeviceRack::rebuild()
     // Another device than before on the same track, or one fewer: they slide.
     std::set<Id> now, before;
     for (auto* p : panels) now.insert (p->id);
+    for (auto* m : modulators) now.insert (m->id);
     for (auto& [id, x] : wereAt) if (id != 0) before.insert (id);
     if (! sameTrack) { slide.jump (1.0f); slidFrom.clear(); arriving.clear(); }
     else if (now != before)
@@ -1358,12 +1360,7 @@ void DeviceRack::rebuild()
 void DeviceRack::layoutStrip()
 {
     const int h = kf::largest (theme::px (120), viewport.getHeight() - viewport.getScrollBarThickness());
-    int x = 0;
-    for (auto* m : modulators)
-    {
-        m->setBounds (x, 0, theme::px (220), h);
-        x += theme::px (220) + theme::px (8);
-    }
+    int x = modulators.size() * (theme::px (220) + theme::px (8));
     // Where each belongs; the strip's width and what's scrolled into view go by that.
     std::map<Id, kf::draw::IntRect> places;
     for (auto* p : panels)
@@ -1383,6 +1380,8 @@ void DeviceRack::layoutStrip()
         const auto from = slidFrom.find (id);
         return t < 1.0f && from != slidFrom.end() ? kf::roundToInt (from->second + ((float) to - from->second) * t) : to;
     };
+    for (int i = 0; i < modulators.size(); ++i)
+        modulators[i]->setBounds (sliding (modulators[i]->id, i * (theme::px (220) + theme::px (8))), 0, theme::px (220), h);
     for (auto* p : panels)
     {
         const auto to = places[p->id];
@@ -1411,6 +1410,9 @@ kf::draw::IntRect DeviceRack::panelArea (Id device) const
     for (auto* p : panels)
         if (p->id == device)
             return p->getBounds().translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY());
+    for (auto* m : modulators)
+        if (m->id == device)
+            return m->bounds().getSmallestIntegerContainer().translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY());
     return {};
 }
 

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace kal::theme
 {
@@ -148,6 +149,36 @@ void Passing::released()
 {
     if (! dragging) take();
     dragging = false;
+}
+
+float Cells::value (int which) const
+{
+    if (const auto at = here.find (which); at != here.end()) return at->second;
+    const auto at = gone.find (which);
+    return at == gone.end() ? 0.0f : at->second;
+}
+
+void Playing::at (const TempoMap& tempo, double tick, bool playing)
+{
+    if (! playing)
+    {
+        if (std::exchange (on, false)) left.to (0.0f, { 200 });
+        return;
+    }
+    const double seconds = tempo.secondsAt ((Tick) tick);
+    // Begun, or gone somewhere else (a loop, a click on the ruler): a frame is never a second.
+    if (! on || tick < now || seconds - tempo.secondsAt ((Tick) now) > 1.0) since = tick;
+    on = true;
+    left.jump (1.0f);
+    now = tick;
+    fade = kf::ui::motionOn() ? tick - tempo.ticksAt (seconds - 0.25) : 0.0;
+}
+
+float Playing::lit (Tick start, Tick end) const
+{
+    if (left.now() <= 0.0f || (double) start > now || (double) end <= since) return 0.0f;
+    if ((double) end > now) return left.now();
+    return fade <= 0.0 ? 0.0f : left.now() * (float) kf::largest (0.0, 1.0 - (now - (double) end) / fade);
 }
 
 } // namespace kal::theme

@@ -127,6 +127,8 @@ public:
     // DAW Battle Pass (0111) reads these as REAPER's change count and its keyboard: each
     // change to the song (an undo step, Undo, Redo), and anything noted as activity.
     std::uint32_t changeCount = 0, activityCount = 0;
+    mutable std::set<Id> silent;               // isHeard's, and what it was worked out from
+    mutable std::uint64_t silentFor = 0;
     void tickWorkClock (double nowSeconds);
     void beginWorkClock();      // a song opened or started: its own time so far
     const Project& stampedForSaving();
@@ -276,6 +278,8 @@ public:
     // Where the playhead is to draw it, between ticks and between audio blocks, so it moves
     // evenly (0121); the cursor while stopped.
     double playheadExact() const;
+    // Whether a track's heard as the song stands (0207: what isn't isn't lit as it plays).
+    bool isHeard (Id track) const;
     void tapTempo();
 
     //==========================================================================

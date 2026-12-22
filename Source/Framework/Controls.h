@@ -20,6 +20,7 @@
 #include "Messages.h"
 #include "Ui.h"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -780,6 +781,8 @@ public:
     virtual String getTooltipForRow (int) { return {}; }
     // What a screen reader calls the row.
     virtual String getNameForRow (int row) { return "Row " + String (row + 1); }
+    // What the row is, wherever it is in the list (0: the model doesn't say): ListBox::rowsChanged.
+    virtual std::uint64_t rowKey (int) { return 0; }
 };
 
 // A list of rows, chosen by clicks and keys, scrolled, dragged from. Its rows are
@@ -795,6 +798,9 @@ public:
     const String& getName() const { return listName; }
     // The model's rows changed: asked again.
     void updateContent();
+    // The same, for rows added, taken away or moved: in a lively view those that are new fade in,
+    // and the rest slide from where they were (0207). Known by the model's rowKey.
+    void rowsChanged();
 
     void setMultipleSelectionEnabled (bool b) { multipleSelection = b; }
     void setClickingTogglesRowSelection (bool b) { alwaysFlipSelection = b; }
@@ -877,6 +883,8 @@ private:
     Moving* moving();
     void pointedAt (int row);          // -1: none
     void chosenNow (int row);
+    std::vector<std::uint64_t> rowKeys;   // as last told, for rowsChanged; none in a list of thousands
+    std::vector<std::uint64_t> keysNow() const;
 
     void selectRowInternal (int row, bool dontScroll, bool deselectOthersFirst, bool isMouseClick);
     void tellChosen (int last);

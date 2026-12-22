@@ -234,6 +234,18 @@ inline int offFromJuce (const kf::String& name, const kf::draw::Image& ours, con
     show (name + "-juce", juce);
     const int far = pixelsFarApart (ours, juce, 96), all = std::max (1, ours.getWidth() * ours.getHeight());
     if (far > 0) std::printf ("    %s: %d of %d pixels far from JUCE's\n", name.toRawUTF8(), far, all);
+    if (far * 1000 >= all * perThousand && ours.getWidth() == juce.getWidth() && ours.getHeight() == juce.getHeight())
+    {
+        // Where: how many in each strip across, for a system whose pictures aren't at hand.
+        for (int y = 0; y < ours.getHeight(); y += 20)
+        {
+            int n = 0, from = ours.getWidth(), to = 0;
+            for (int py = y; py < std::min (y + 20, ours.getHeight()); ++py)
+                for (int x = 0; x < ours.getWidth(); ++x)
+                    if (channelsApart (ours.pixel (x, py), juce.pixel (x, py)) > 96) { ++n; from = std::min (from, x); to = std::max (to, x); }
+            if (n > 0) std::printf ("      %d to %d down: %d, from %d to %d across\n", y, y + 20, n, from, to);
+        }
+    }
     const int colours = coloursApart (ours, juce);
     if (colours > 16) std::printf ("    %s: its ground or strongest ink %d of 255 from JUCE's\n", name.toRawUTF8(), colours);
     return far * 1000 < all * perThousand && colours <= 16 ? 0 : 1;
