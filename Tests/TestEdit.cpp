@@ -1,3 +1,4 @@
+#include <cmath>
 #include <random>
 #include "Check.h"
 #include "Edit.h"
@@ -532,4 +533,31 @@ TEST ("undo: a plug-in's saved settings are shared by the song's copies, never c
     CHECK_EQ (back->device (d)->state.size(), (size_t) (4 << 20));
     CHECK (back->device (d)->state == original);
     CHECK_EQ (back->device (d)->stateB, std::string ("B-settings"));
+}
+
+TEST ("automation: a lane read place after place gives what reading each afresh does, to the bit: bends, steps, points together, jumps back")
+{
+    std::mt19937 dice (206);
+    int wrong = 0;
+    for (int round = 0; round < 200; ++round)
+    {
+        AutomationLane lane;
+        const int points = round % 9;
+        Tick at = (Tick) (dice() % 500);
+        for (int i = 0; i < points; ++i)
+        {
+            const double value = dice() % 3 == 0 && i > 0 ? lane.points.back().value : (double) (dice() % 1001) / 1000.0;
+            lane.points.push_back ({ at, value, dice() % 2 ? ((double) (dice() % 2001) - 1000.0) / 1000.0 : 0.0, dice() % 5 == 0 });
+            at += (Tick) (dice() % 4 == 0 ? 0 : dice() % 300);
+        }
+        size_t hint = 0;
+        edit::LaneReader reader (lane, 0.37, hint);
+        double tick = 0;
+        for (int i = 0; i < 3000; ++i)
+        {
+            tick = dice() % 200 == 0 ? (double) (dice() % 2000) : dice() % 7 == 0 ? std::ceil (tick) : tick + (double) (dice() % 100) / 90.0;
+            wrong += reader.at (tick) != edit::valueAtTicks (lane, tick, 0.37);
+        }
+    }
+    CHECK_EQ (wrong, 0);
 }

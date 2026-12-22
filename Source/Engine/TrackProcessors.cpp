@@ -485,6 +485,8 @@ void TrackSource::drawAutomation (const Data& d, int n)
         // The first point after the block's first sample, as a walk from the lane's start
         // would find it (layer 4: not walked to from the start every block).
         size_t next = (size_t) (std::upper_bound (pts.begin(), pts.end(), ticks[0], [] (double t, const AutoPoint& p) { return t < (double) p.tick; }) - pts.begin());
+        // None in this block, as nearly always (a sixteenth is some fifty blocks long): nothing to look for.
+        if (place.goesOn (host->automationDelay.load()) && (next >= pts.size() || (double) pts[next].tick > ticks[(size_t) n - 1])) continue;
         for (int i = 1; i < n; ++i)
         {
             const double a = ticks[(size_t) i - 1], b = ticks[(size_t) i];
@@ -501,11 +503,12 @@ void TrackSource::drawAutomation (const Data& d, int n)
         if (! host || ! pl.param || n > host->curveCapacity() || host->curveOwner != this || host->curveSerial != drawn) continue;
         if (pl.curve < 0 || pl.curve >= host->curveCount) continue;
         auto& curve = host->curves[(size_t) pl.curve];
-        const float now = pl.param->getValue();
+        const float now = pl.lane.points.empty() ? pl.param->getValue() : 0.0f;   // asked for only when it'll be used
         const auto& ticks = place.ticksFor (d.tempo, host->automationDelay.load(), n);
+        edit::LaneReader lane (pl.lane, now, pl.hint);
         for (int from = 0; from < n;)
         {
-            curve.values[(size_t) from] = (float) edit::valueAtTicks (pl.lane, ticks[(size_t) from], now, pl.hint);
+            curve.values[(size_t) from] = (float) lane.at (ticks[(size_t) from]);
             int to = kf::smallest (n, from + TimedPlugin::rampPiece);
             for (int i = from + 1; i < to; ++i) if (host->breaks[(size_t) i] != 0) { to = i; break; }
             from = to;
@@ -552,19 +555,26 @@ void LanePlace::draw (const TempoMap& tempo, int n)
     // by the last bit of the seconds-to-ticks sums.
     clock.eachStretch (n, [&] (int at, int length, double from, double, bool)
     {
-        for (int i = 0; i < length; ++i)
-            blockTicks[(size_t) (at + i)] = std::round (tempo.ticksAt (from + i / clock.rate) * 1.0e6) / 1.0e6;
+        tempo.ticksAlong (from, 0.0, clock.rate, length, blockTicks.data() + at);
     });
+    blockGoesOn = ! (clock.wrapAt >= 0 && clock.wrapAt < n);
     lateFor = -1;
+}
+
+// The span a sample is in: the newest that began by then.
+int LanePlace::spanOf (std::int64_t sample) const
+{
+    int k = spanNewest;
+    for (int left = spanCount; left > 1 && spans[(size_t) k].from > sample; --left)
+        k = (k - 1 + (int) spans.size()) % (int) spans.size();
+    return k;
 }
 
 double LanePlace::secondsAt (std::int64_t sample) const
 {
     if (spanNewest < 0) return clock.start;
     const double rate = kf::largest (1.0, clock.rate);
-    int k = spanNewest;
-    for (int left = spanCount; left > 1 && spans[(size_t) k].from > sample; --left)
-        k = (k - 1 + (int) spans.size()) % (int) spans.size();
+    const int k = spanOf (sample);
     // Before the oldest span (or the start): the song as if it had been playing up to it.
     return spans[(size_t) k].seconds + (double) (sample - spans[(size_t) k].from) / rate;
 }
@@ -574,8 +584,14 @@ const std::vector<double>& LanePlace::ticksFor (const TempoMap& tempo, int delay
     if (delay <= 0 || n > (int) lateTicks.size()) return blockTicks;
     if (lateFor != delay)
     {
-        for (int i = 0; i < n; ++i)
-            lateTicks[(size_t) i] = std::round (tempo.ticksAt (secondsAt (played + i - delay)) * 1.0e6) / 1.0e6;
+        const auto first = played - delay;
+        const int k = spanNewest < 0 ? -1 : spanOf (first);
+        lateGoesOn = k >= 0 && k == spanOf (first + n - 1);
+        if (lateGoesOn)
+            tempo.ticksAlong (spans[(size_t) k].seconds, (double) (first - spans[(size_t) k].from), kf::largest (1.0, clock.rate), n, lateTicks.data());
+        else
+            for (int i = 0; i < n; ++i)
+                lateTicks[(size_t) i] = std::round (tempo.ticksAt (secondsAt (first + i)) * 1.0e6) / 1.0e6;
         lateFor = delay;
     }
     return lateTicks;
@@ -624,24 +640,28 @@ void TrackSource::playMix (const Clock& c, int n)
         const auto& ticks = mixPlace.ticksFor (d.tempo, f ? f->automationDelay.load() : 0, n);
         if (f && d.hasVolume && n <= (int) f->volumeCurve.size())
         {
-            for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (edit::valueAtTicks (d.volume, ticks[(size_t) i], 0.9, d.volumeHint) * 66.0 - 60.0);
+            edit::LaneReader lane (d.volume, 0.9, d.volumeHint);
+            for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (lane.at (ticks[(size_t) i]) * 66.0 - 60.0);
             f->volumeCurveSamples = n;
         }
         if (f && d.hasPan && n <= (int) f->panCurve.size())
         {
-            for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) kf::limit (-1.0, 1.0, edit::valueAtTicks (d.pan, ticks[(size_t) i], 0.5, d.panHint) * 2.0 - 1.0);
+            edit::LaneReader lane (d.pan, 0.5, d.panHint);
+            for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) kf::limit (-1.0, 1.0, lane.at (ticks[(size_t) i]) * 2.0 - 1.0);
             f->panCurveSamples = n;
         }
         if (f && d.hasMute && n <= (int) f->muteCurve.size())
         {
-            for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = edit::valueAtTicks (d.mute, ticks[(size_t) i], 0.0, d.muteHint) >= 0.5 ? 1 : 0;
+            edit::LaneReader lane (d.mute, 0.0, d.muteHint);
+            for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = lane.at (ticks[(size_t) i]) >= 0.5 ? 1 : 0;
             f->muteCurveSamples = n;
         }
         for (auto& sl : d.sends)
             if (auto* send = sl.send; send && n <= (int) send->curve.size())
             {
                 const auto& at = mixPlace.ticksFor (d.tempo, send->automationDelay.load(), n);
-                for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (edit::valueAtTicks (sl.lane, at[(size_t) i], 0.9, sl.hint) * 66.0 - 60.0);
+                edit::LaneReader lane (sl.lane, 0.9, sl.hint);
+                for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (lane.at (at[(size_t) i]) * 66.0 - 60.0);
                 send->curveSamples = n;
             }
     }

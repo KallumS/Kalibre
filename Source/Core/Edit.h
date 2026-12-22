@@ -13,6 +13,7 @@
 
 #include "Model.h"
 
+#include <cmath>
 #include <functional>
 #include <set>
 #include <string>
@@ -170,6 +171,30 @@ double valueAtTicks (const AutomationLane&, double ticks, double fallback);
 // lane read sample by sample finds its place at once, not by a search each sample
 // (stage 2, layer 4). Exactly the value above; a hint from anywhere is safe.
 double valueAtTicks (const AutomationLane&, double ticks, double fallback, size_t& hint);
+// The same, to the bit, for reading a lane place after place (a block's samples): the stretch
+// between two points is looked up once, and its bend worked out once, until a place is outside it.
+class LaneReader
+{
+public:
+    LaneReader (const AutomationLane& l, double f, size_t& h) : lane (l), fallback (f), hint (h) {}
+    double at (double tick)
+    {
+        if (! (tick >= from && tick < to)) find (tick);
+        if (flat) return value;
+        double f = (tick - from) / length;
+        if (bent) f = std::pow (f, bend);
+        return value + rise * f;
+    }
+
+private:
+    void find (double tick);
+    const AutomationLane& lane;
+    const double fallback;
+    size_t& hint;
+    double from = 1, to = 0;   // nothing read yet
+    double value = 0, rise = 0, length = 1, bend = 1;
+    bool flat = true, bent = false;
+};
 void addPoint (AutomationLane&, AutoPoint);
 void removePointsIn (AutomationLane&, Tick from, Tick to);
 // Writes a value at a tick as a performer would: Touch and Latch replace what

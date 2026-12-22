@@ -86,6 +86,9 @@ public:
     double secondsAt (Tick) const;
     Tick tickAt (double seconds) const;
     double ticksAt (double seconds) const;   // unrounded, for the audio thread's clock
+    // The same for `n` places, to the bit, each to a millionth of a tick: `start` + (`first` + i) / `rate`
+    // seconds. Which stretch of the map they're in is worked out once, not for each.
+    void ticksAlong (double start, double first, double rate, int n, double* out) const;
 
     std::int64_t sampleAt (Tick, double sampleRate) const;
 

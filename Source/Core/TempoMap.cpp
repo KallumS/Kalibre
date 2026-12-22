@@ -224,6 +224,31 @@ double TempoMap::ticksAt (double seconds) const
     return 0;
 }
 
+void TempoMap::ticksAlong (double start, double first, double rate, int n, double* out) const
+{
+    if (n <= 0) return;
+    const auto secondsOf = [&] (int i) { return start + (first + i) / rate; };
+    const auto rounded = [] (double t) { return std::round (t * 1.0e6) / 1.0e6; };
+    const double from = secondsOf (0), to = secondsOf (n - 1);
+    double s = 0;
+    for (size_t i = 0; from > 0 && i < tempoPoints.size(); ++i)
+    {
+        const auto& p = tempoPoints[i];
+        const bool last = i + 1 >= tempoPoints.size();
+        const double segSeconds = last ? 1e300 : secondsOfSegment (i, p.tick, tempoPoints[i + 1].tick);
+        if (from <= s + segSeconds)
+        {
+            // All in one stretch at one tempo, as nearly every block is: the same sum for each.
+            if (to > s + segSeconds || (p.rampToNext && ! last)) break;
+            const double tick = static_cast<double> (p.tick), bpm = p.bpm;
+            for (int k = 0; k < n; ++k) out[k] = rounded (tick + (secondsOf (k) - s) * bpm / 60.0 * PPQ);
+            return;
+        }
+        s += segSeconds;
+    }
+    for (int k = 0; k < n; ++k) out[k] = rounded (ticksAt (secondsOf (k)));
+}
+
 Tick TempoMap::tickAt (double seconds) const { return static_cast<Tick> (std::llround (ticksAt (seconds))); }
 
 std::int64_t TempoMap::sampleAt (Tick tick, double sampleRate) const

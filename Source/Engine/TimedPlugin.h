@@ -78,8 +78,9 @@ public:
     // Its parameters' automation for this block (decision 0089), drawn by the track's
     // Source, which plays before it: each value at every sample, and where a lane's
     // point falls. The block is played in pieces, cut at every point and every 16
-    // samples along a ramp, each piece with the values at its start: plug-ins take
-    // a parameter's value once a call, so this is how a change lands on its sample.
+    // samples along a ramp, wherever a value changes there, each piece with the values
+    // at its start: plug-ins take a parameter's value once a call, so this is how a
+    // change lands on its sample.
     struct AutoCurve { kf::audio::Parameter* param = nullptr; std::vector<float> values; };   // the device's own parameter
     std::array<AutoCurve, 16> curves;
     std::vector<std::uint8_t> breaks;
@@ -230,7 +231,8 @@ private:
             auto& c = curves[(size_t) k];
             if (c.param == nullptr) continue;
             const float now = c.param->getValue();
-            for (int i = 0; i < n && ! stirred; ++i) stirred = std::abs (c.values[(size_t) i] - now) > 1.0e-7f;
+            // Only where a piece starts: the rest hold whatever an earlier block left there.
+            for (int i = 0; i < n && ! stirred; i = cutAfter (i, n)) stirred = std::abs (c.values[(size_t) i] - now) > sameValue;
         }
         const bool rests = resting.rests (audio, totalChannels (true), midi, n, stirred, getPlayHead());
         restingNow.store (rests, std::memory_order_relaxed);
@@ -267,6 +269,28 @@ private:
         device->processBlock (audio, midi);
     }
 
+    static constexpr float sameValue = 1.0e-7f;
+    // Where the lanes were next read after `from`: sixteen samples on, or at a point before that.
+    int cutAfter (int from, int n) const
+    {
+        const int to = kf::smallest (n, from + rampPiece);
+        for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) return i;
+        return to;
+    }
+    // Where the plug-in is next to be called afresh: the first place a value isn't the one it was
+    // last given (`given`). Lanes standing still, or all of them for now, cut nothing: called every
+    // sixteen samples whatever its lanes did, a plug-in cost several times what it does.
+    std::array<float, 16> given {};
+    int pieceEnd (int from, int n) const
+    {
+        for (int to = cutAfter (from, n); ; to = cutAfter (to, n))
+        {
+            if (to >= n) return n;
+            for (int k = 0; k < curveCount; ++k)
+                if (curves[(size_t) k].param != nullptr && std::abs (curves[(size_t) k].values[(size_t) to] - given[(size_t) k]) > sameValue) return to;
+        }
+    }
+
     // The block in pieces, each with its parameters' values at its start (0089).
     // A plug-in apart is called once, with where each piece starts and what changes
     // there: its helper cuts the block in the same places (layer 5: a call per piece
@@ -289,10 +313,14 @@ private:
             {
                 auto& c = curves[(size_t) k];
                 const float v = c.values[(size_t) from];
-                if (c.param && std::abs (c.param->getValue() - v) > 1.0e-7f) c.param->setValue (v);
+                if (c.param == nullptr) continue;
+                // What it has is asked at the block's start alone: after that, it's what it was last
+                // given (not what it was nearly given, or a slow fade would never arrive).
+                if (from == 0) given[(size_t) k] = c.param->getValue();
+                if (std::abs (given[(size_t) k] - v) > sameValue) { c.param->setValue (v); given[(size_t) k] = v; }
             }
-            int to = kf::smallest (n, from + rampPiece);
-            for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
+            const int to = pieceEnd (from, n);
+            if (from == 0 && to == n) { playInner (audio, midi, &pieces); return; }   // nothing changes in it
             pieceMidi.clear();
             for (const auto m : midi)
                 if (m.samplePosition >= from && m.samplePosition < to && fits (pieceMidi, m.numBytes)) pieceMidi.addEvent (m.data, m.numBytes, m.samplePosition - from);
@@ -310,7 +338,7 @@ private:
     {
         const int n = audio.getNumSamples();
         const int room = (int) changeSamples.size();
-        std::array<float, 16> last {};
+        auto& last = given;
         for (int k = 0; k < curveCount; ++k) last[(size_t) k] = curves[(size_t) k].param ? curves[(size_t) k].param->getValue() : 0.0f;
         int count = 0;
         int from = 0;
@@ -325,14 +353,12 @@ private:
             {
                 auto& c = curves[(size_t) k];
                 const float v = c.values[(size_t) from];
-                if (c.param == nullptr || std::abs (last[(size_t) k] - v) <= 1.0e-7f) continue;
+                if (c.param == nullptr || std::abs (last[(size_t) k] - v) <= sameValue) continue;
                 if (count >= room) return false;
                 last[(size_t) k] = v;
                 changeSamples[(size_t) count] = from; changeParams[(size_t) count] = c.param->getParameterIndex(); changeValues[(size_t) count] = v; ++count;
             }
-            int to = kf::smallest (n, from + rampPiece);
-            for (int i = from + 1; i < to; ++i) if (breaks[(size_t) i] != 0) { to = i; break; }
-            from = to;
+            from = pieceEnd (from, n);
         }
         apart->processBlockWithChanges (audio, midi, changeSamples.data(), changeParams.data(), changeValues.data(), count);
         return true;

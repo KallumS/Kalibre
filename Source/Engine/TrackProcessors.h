@@ -325,6 +325,8 @@ public:
     // The song's ticks at each sample of the block for sound arriving `delay` samples after it
     // was played here: the block's own when there's no delay.
     const std::vector<double>& ticksFor (const TempoMap&, int delay, int n);
+    // Whether those go on without a break: no loop's wrap or jump among them.
+    bool goesOn (int delay) const { return delay > 0 && lateFor == delay ? lateGoesOn : blockGoesOn; }
     // The same at the block's first sample.
     Tick tickAt (const TempoMap& t, int delay) const { return t.tickAt (delay > 0 ? secondsAt (played - delay) : clock.start); }
     void end (int n) { played += n; }
@@ -338,6 +340,8 @@ private:
     std::vector<double> blockTicks;   // the song's ticks at each sample of the block (0089)
     std::vector<double> lateTicks;    // a lane's ticks for sound arriving late
     int lateFor = -1;                 // the delay lateTicks was made for, this block
+    bool blockGoesOn = false, lateGoesOn = false;
+    int spanOf (std::int64_t sample) const;
     int spanCount = 0, spanNewest = -1;
     std::int64_t played = 0;
     std::array<Span, 64> spans {};

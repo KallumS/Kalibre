@@ -43,6 +43,15 @@ have a piece's length to do each piece in: macOS runs whoever's due first, so
 the block's own always go before them. They play whichever track is least
 ahead.
 
+**Out of the block's way** (the same day, later). Flat out, with no time
+between blocks, these threads made a song of 128 tracks slower (16 to 17% where
+it was 11%, its slowest blocks three times as long): the block waited for a
+track they had just begun, and for the lock on their list. Now a track with
+nothing in hand is begun only between blocks; the list has no lock for them;
+and a block that comes to a track they're at plays the others first. With no
+time between blocks nothing goes ahead, and it costs what it did without them
+(11 to 12% either way).
+
 **The same to the bit.** Within a piece, a track's source still goes a block at
 a time (notes, clips, curves' cuts), as a note that falls exactly on a sample
 goes to it or the one before by the rounding of the block's own start. A

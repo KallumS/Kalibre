@@ -93,6 +93,8 @@ public:
     bool claim() { return ! busy.load (std::memory_order_relaxed) && ! busy.exchange (true, std::memory_order_acquire); }
     void workAhead();                         // claimed already: one piece added, and let go of
     bool isBusy() const { return busy.load(); }
+    bool wouldWait (int n) const { return ready() < n && busy.load (std::memory_order_relaxed); }
+    int blockLength() const { return block; }
 
     // Everything it holds dropped, to start again from the block (nothing playing, and no thread at it).
     void forget (bool linesToo);

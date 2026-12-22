@@ -11,6 +11,12 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **Automation costs less** (0206): a plug-in is called again within a block
+  only where one of its lanes changes, and the engine reads lanes and tempo a
+  stretch at a time; the same sound to the bit. 128 tracks with six lanes and
+  two LFOs each: 22 to 25% where it was 31 to 35%.
+- **Playing ahead keeps out of the block's way** (0204): with no time to spare
+  it had made a big song slower; now it costs nothing then.
 - **Every device follows the theme** (0205): Instant Virtual Instrument and
   ScaleView, which stayed in Kalibre's first colours, take the theme's; what's
   chosen in the family's scripts is the theme's accent itself (it was washed

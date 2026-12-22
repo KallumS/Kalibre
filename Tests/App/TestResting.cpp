@@ -301,3 +301,95 @@ TEST ("resting (0202): four minutes of notes, sounds and knobs at random come ou
     CHECK_EQ (calls[0], 24000);
     CHECK (calls[1] < 15000);
 }
+
+namespace
+{
+// A lane drawn for the plug-in's level as the track's source draws it: `value (i)` at sample i,
+// read only where a piece starts; `cut` is where a point falls, or -1.
+void drawLane (Played& p, const std::function<float (int)>& value, int cut = -1)
+{
+    auto& t = *p.timed;
+    std::fill (t.breaks.begin(), t.breaks.end(), (std::uint8_t) 0);
+    if (cut > 0) t.breaks[(size_t) cut] = 1;
+    auto& c = t.curves[0];
+    c.param = p.plugin->level;
+    t.curveCount = 1;
+    for (int from = 0; from < block;)
+    {
+        c.values[(size_t) from] = value (from);
+        int to = std::min (block, from + TimedPlugin::rampPiece);
+        if (cut > from && cut < to) to = cut;
+        from = to;
+    }
+    t.curveSamples = block;
+}
+} // namespace
+
+TEST ("resting (0202): a plug-in whose lane has moved and stands still again rests like any other")
+{
+    Told told;
+    Played p (told);
+    // A ramp with a point in its middle: its pieces start at samples a still lane's don't.
+    drawLane (p, [] (int i) { return 0.5f + 0.4f * (float) i / (float) block; }, 101);
+    CHECK (p.play() > 1);
+    int calls = 0;
+    for (int b = 0; b < 1500; ++b)   // fifteen seconds of a still lane
+    {
+        drawLane (p, [] (int) { return 0.9f; });
+        const int n = p.play();
+        if (b >= 1200) calls += n;
+    }
+    CHECK (p.timed->isResting());
+    CHECK_EQ (calls, 0);
+}
+
+TEST ("automation: a plug-in is called afresh only where a lane's value changes, and sounds the same to the bit as in pieces of sixteen")
+{
+    std::mt19937 dice (7);
+    Told told, toldToo;
+    told.instrument = toldToo.instrument = true;
+    Played p (told);
+    Counted other (toldToo);
+    other.setBuses ({ 0 }, { 2 });
+    other.prepareToPlay (::rate, block);
+    int calls = 0, pieces = 0, wrong = 0;
+    float now = 1.0f;
+    for (int b = 0; b < 400; ++b)
+    {
+        // Still most of the time; a ramp, or a step where a point falls, now and then.
+        const int kind = (int) (dice() % 6), cut = kind == 1 || kind == 2 ? 1 + (int) (dice() % (block - 1)) : -1;
+        const float to = kind == 0 || kind == 1 || kind == 2 ? (float) (dice() % 1000) / 1000.0f : now;
+        const auto value = [=] (int i)
+        {
+            if (kind == 0) return now + (to - now) * (float) i / (float) block;   // a ramp throughout
+            if (kind == 1) return i < cut ? now : to;                             // a step
+            if (kind == 2) return i < cut ? now : now + (to - now) * (float) (i - cut) / (float) (block - cut);
+            return now;
+        };
+        const bool on = b % 40 == 0, off = b % 40 == 30;
+        const int at = 0;   // the test plug-in starts a note at the start of what it's handed
+        drawLane (p, value, cut);
+        const auto notes = [&] (kf::midi::Buffer& m, int first, int end) { if ((on || off) && at >= first && at < end) note (m, 60, on, at - first); };
+        calls += p.play ([&] (auto&, auto& m) { notes (m, 0, block); });
+        // The same by hand, in pieces of sixteen, cut at the point.
+        for (int from = 0; from < block;)
+        {
+            int end = std::min (block, from + TimedPlugin::rampPiece);
+            if (cut > from && cut < end) end = cut;
+            other.level->setValue (value (from));
+            kf::audio::Buffer<float> piece (2, end - from);
+            piece.clear();
+            kf::midi::Buffer m;
+            notes (m, from, end);
+            other.processBlock (piece, m);
+            for (int i = from; i < end; ++i) wrong += piece.getSample (0, i - from) != p.audio.getSample (0, i);
+            ++pieces;
+            from = end;
+        }
+        now = value (block - 1);
+        if (kind <= 2) now = to;
+    }
+    CHECK_EQ (wrong, 0);
+    std::printf ("  %d calls where there were %d\n", calls, pieces);
+    CHECK (calls < pieces / 2);
+}

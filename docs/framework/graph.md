@@ -180,7 +180,9 @@ change, not the song.
 
 ## History
 
-- 22 December 2026 (0204): tracks nobody's touching played ahead of the block.
+- 22 December 2026 (0204): tracks nobody's touching played ahead of the block; then its
+  threads kept out of the block's way (an empty track begun only between blocks, no lock on
+  their list, a track they're at put back once: `Part::putBack`).
 - 22 December 2026 (0203): silence left out of sums and delay lines, a track played through on one thread.
 
 - 17 December 2026: no longer JUCE's graph (0199 layer 7, piece 5c, part 4):

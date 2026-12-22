@@ -1072,6 +1072,28 @@ double valueAtTicks (const AutomationLane& lane, double tick, double fallback, s
     return between (pts[b - 1], pts[b], tick);
 }
 
+void LaneReader::find (double tick)
+{
+    const auto& pts = lane.points;
+    value = valueAtTicks (lane, tick, fallback, hint);
+    flat = true;
+    from = tick;
+    to = tick;   // this place alone, unless it's found below
+    if (pts.empty()) { from = -1e300; to = 1e300; return; }
+    if (tick <= (double) pts.front().tick) { from = -1e300; to = (double) pts.front().tick; return; }
+    if (tick >= (double) pts.back().tick) { from = (double) pts.back().tick; to = 1e300; return; }
+    const auto& a = pts[hint - 1];
+    const auto& b = pts[hint];
+    from = (double) a.tick;
+    to = (double) b.tick;
+    value = a.value;
+    rise = b.value - a.value;
+    flat = a.step || b.tick == a.tick || rise == 0.0;
+    length = static_cast<double> (b.tick - a.tick);
+    bent = std::abs (a.curve) > 1e-6;
+    bend = bent ? std::pow (2.0, a.curve * 3.0) : 1.0;
+}
+
 void addPoint (AutomationLane& lane, AutoPoint pt)
 {
     pt.value = std::clamp (pt.value, 0.0, 1.0);

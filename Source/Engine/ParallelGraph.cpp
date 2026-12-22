@@ -94,7 +94,7 @@ struct ParallelGraph::Plan
     std::vector<Item> items;
     std::vector<Line> lines;
     std::vector<int> roots;
-    std::unique_ptr<std::atomic<int>[]> pending, slots;
+    std::unique_ptr<std::atomic<int>[]> pending, slots;   // slots: twice the items, as one may be put back once a block
     std::atomic<int> head { 0 }, tail { 0 }, remaining { 0 };
     // Helpers with nothing to do sleep here rather than spin (0142): `signal` moves on
     // when a node is ready and when the block is done; `parked` says whether anyone's asleep.
@@ -176,8 +176,9 @@ struct ParallelGraph::Plan
         for (size_t i = 0; i < items.size(); ++i)
         {
             pending[i].store (items[i].indegree, std::memory_order_relaxed);
-            slots[i].store (-1, std::memory_order_relaxed);
+            items[i].putBack = false;
         }
+        for (size_t i = 0; i < items.size() * 2; ++i) slots[i].store (-1, std::memory_order_relaxed);
         head.store (0, std::memory_order_relaxed);
         tail.store (0, std::memory_order_relaxed);
         remaining.store ((int) items.size(), std::memory_order_relaxed);
@@ -197,11 +198,19 @@ struct ParallelGraph::Plan
         int played = 0;
         while (index >= 0)
         {
+            // A thread ahead is at this track, which has nothing in hand: others first, once (0204).
+            if (auto& it = items[(size_t) index]; it.kind == Ahead && ! it.putBack && it.ahead->wouldWait (numSamples)
+                && head.load (std::memory_order_relaxed) < tail.load (std::memory_order_relaxed))
+            {
+                it.putBack = true;
+                push (index);
+                break;
+            }
             index = run (index);
             ++played;
             if (index >= 0 && helper && audioWaits.load (std::memory_order_relaxed)) { push (index); break; }
         }
-        finished (played);
+        if (played > 0) finished (played);
     }
 
     // So many parts played, told once for a whole track: every thread counts on the same number,
@@ -381,7 +390,8 @@ private:
 class ParallelGraph::Ahead
 {
 public:
-    ~Ahead() { stop(); }
+    explicit Ahead (const std::atomic<int>& block) : blockPlaying (block) {}
+    ~Ahead() { stop(); delete list.load(); }
 
     void start (int count, double pieceMs)
     {
@@ -414,14 +424,14 @@ public:
     {
         {
             const std::lock_guard<std::mutex> l (lock);
-            tracks.swap (next);
             leaving.swap (going);
+            swapIn (std::move (next));
         }
         wake();
     }
-    int size() { const std::lock_guard<std::mutex> l (lock); return (int) tracks.size(); }
-    int blocks() { const std::lock_guard<std::mutex> l (lock); int n = 0; for (auto& t : tracks) n += t->fromRing.load(); return n; }
-    int waits() { const std::lock_guard<std::mutex> l (lock); int n = 0; for (auto& t : tracks) n += t->waits.load(); return n; }
+    int size() { const std::lock_guard<std::mutex> l (lock); return (int) list.load()->size(); }
+    int waits() { const std::lock_guard<std::mutex> l (lock); int n = 0; for (auto& t : *list.load()) n += t->waits.load(); return n; }
+    int blocks() { const std::lock_guard<std::mutex> l (lock); int n = 0; for (auto& t : *list.load()) n += t->fromRing.load(); return n; }
 
     // Held off, and what they were at finished; `resume` as many times as `pause`.
     void pause()
@@ -434,12 +444,12 @@ public:
     void retireAll()
     {
         const std::lock_guard<std::mutex> l (lock);
-        for (auto& t : tracks) t->retire();
+        for (auto& t : *list.load()) t->retire();
         for (auto& w : leaving) if (auto t = w.lock()) t->retire();
-        tracks.clear();
         leaving.clear();
+        swapIn ({});
     }
-    void forgetAll() { const std::lock_guard<std::mutex> l (lock); for (auto& t : tracks) t->forget (true); }
+    void forgetAll() { const std::lock_guard<std::mutex> l (lock); for (auto& t : *list.load()) t->forget (true); }
 
     // The audio thread: something's to be done (told once a block at most).
     std::atomic<bool> wanted { false };
@@ -450,7 +460,7 @@ private:
     class Thread : public kf::Thread
     {
     public:
-        Thread (Ahead& a, int i) : kf::Thread ("Kalibre ahead " + kf::String (i + 1)), owner (a) {}
+        Thread (Ahead& a, int i) : kf::Thread ("Kalibre ahead " + kf::String (i + 1)), owner (a), index (i) {}
         ~Thread() override { stopThread (-1); }
         void run() override
         {
@@ -460,27 +470,44 @@ private:
                 // Read before asking whether to stop, so a stop said between the two is heard.
                 const int seen = owner.signal.load();
                 if (owner.quitting.load() || threadShouldExit()) return;
-                if (! owner.playOne()) owner.signal.wait (seen);
+                if (! owner.playOne (index)) owner.signal.wait (seen);
             }
         }
     private:
         Ahead& owner;
+        const int index;
     };
 
     // One piece of the track that's least ahead. False when there's none to play.
-    bool playOne()
+    //
+    // One with nothing in hand is begun only between blocks: during one, the block is about to
+    // play it itself, and would have to wait. During one they add only to those it won't come to
+    // the end of. So with no time between blocks nothing goes ahead, and it's as if there were
+    // no such threads; with some, each block that finds a track ready leaves more.
+    bool playOne (int who)
     {
         playing.fetch_add (1);
         AheadTrack* next = nullptr;
+        bool taken = false;
         if (paused.load() == 0)
         {
-            // Claimed under the lock: a track taken off the list is let go of only once it isn't.
-            const std::lock_guard<std::mutex> l (lock);
+            // No lock: the list is let go of once nobody's looking through it, and a track in it
+            // once nobody has claimed it (its destructor waits).
+            looking.fetch_add (1);
+            const auto& tracks = *list.load();
+            const int count = (int) tracks.size(), first = count * who / kf::largest (1, count_.load (std::memory_order_relaxed));
             int least = std::numeric_limits<int>::max();
-            for (auto& t : tracks)
-                if (! t->isBusy() && t->nextPiece() > 0)
-                    if (const int r = t->ready(); r < least) { least = r; next = t.get(); }
-            if (next != nullptr && ! next->claim()) { playing.fetch_sub (1); return true; }   // the block took it: look again
+            for (int i = 0; i < count; ++i)
+            {
+                auto& t = *tracks[(size_t) ((first + i) % count)];
+                const int ready = t.ready();
+                if (ready >= least || t.isBusy() || t.nextPiece() <= 0) continue;
+                if (ready < 2 * t.blockLength() && blockPlaying.load (std::memory_order_relaxed) != 0) continue;
+                least = ready;
+                next = &t;
+            }
+            if (next != nullptr && ! next->claim()) { next = nullptr; taken = true; }   // someone was quicker: look again
+            looking.fetch_sub (1);
         }
         if (next != nullptr)
         {
@@ -489,12 +516,20 @@ private:
             busyTicks.fetch_add (kf::time::ticks() - began, std::memory_order_relaxed);
         }
         playing.fetch_sub (1);
-        return next != nullptr;
+        return next != nullptr || taken;
     }
     void wake() { signal.fetch_add (1); signal.notify_all(); }
 
-    std::mutex lock;
-    std::vector<std::shared_ptr<AheadTrack>> tracks;
+    using List = std::vector<std::shared_ptr<AheadTrack>>;
+    void swapIn (List next)   // with the lock
+    {
+        const std::unique_ptr<const List> was (list.exchange (new List (std::move (next))));
+        while (looking.load() > 0) kf::Thread::yield();
+    }
+    const std::atomic<int>& blockPlaying;
+    std::mutex lock;                               // between those that change the list: never the threads
+    std::atomic<const List*> list { new List };
+    std::atomic<int> looking { 0 };
     std::vector<std::weak_ptr<AheadTrack>> leaving;
     std::vector<std::unique_ptr<Thread>> threads;
     std::atomic<int> signal { 0 }, paused { 0 }, playing { 0 }, count_ { 0 };
@@ -545,7 +580,7 @@ int ParallelGraph::coresToUse()
     return kf::limit (1, 12, cores);
 }
 
-ParallelGraph::ParallelGraph() : ahead (std::make_unique<Ahead>())
+ParallelGraph::ParallelGraph() : ahead (std::make_unique<Ahead> (busy))
 {
     startTimerHz (10);
 }
@@ -1333,7 +1368,7 @@ void ParallelGraph::buildPlan (int version)
     }
     for (size_t k = 0; k < plan->items.size(); ++k) if (plan->items[k].indegree == 0) plan->roots.push_back ((int) k);
     plan->pending = std::make_unique<std::atomic<int>[]> (plan->items.size());
-    plan->slots = std::make_unique<std::atomic<int>[]> (plan->items.size() + 1);
+    plan->slots = std::make_unique<std::atomic<int>[]> (plan->items.size() * 2 + 1);
     for (size_t k = 0; k < plan->items.size(); ++k)
         if (plan->items[k].kind == Plan::AudioOut) plan->latency = inLatency[(size_t) itemOf[k]];
     plan->out.setSize (kf::largest (1, getTotalNumOutputChannels()), block);

@@ -53,6 +53,7 @@ struct Part
     std::vector<int> zeroFor;
     int leftOut = 0;                        // its inputs that brought only silence, so weren't added
     std::shared_ptr<AheadTrack> ahead;      // a track's plug-ins, played ahead of the block (0204)
+    bool putBack = false;                   // this block: left for later, a thread ahead being at it
     int leaving = -1;                       // one of a track's that was, and has to catch up first
 
     // Its channels' buffers, `most` samples long; or none, when they're given to it (AheadTrack).
