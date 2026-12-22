@@ -74,13 +74,15 @@ public:
             sends.push_back (row ({ space(), sendKnob (t->sends[i]).wide (high), space() }).high (high));
         }
 
+        // Which argument is worked out first is the compiler's choice: asked before it's given away.
+        const bool switches = ! four.empty();
         return column ({ gap (px (22)),   // its name
                          std::move (knobs).high (px (40)),
                          row ({ third (std::move (mute)),
                                 when (solos, third (switched ("S", "Solo.", "Solo", &Track::solo, t->solo))),
                                 when (! cue, third (switched (ui::u8 ("\xc3\x98"), "Invert the polarity.", "Invert Polarity", &Track::phaseInvert, t->phaseInvert))) }).high (px (24)),
                          button (switched ("Mono", cue ? "Mono, heard only: exports stay stereo." : "Mono: both sides play the two mixed together.", "Mono", &Track::mono, t->mono)).inset (1, 1).high (px (22)),
-                         when (! four.empty(), centred (row (std::move (four)), side * 4 + 3 * 2, side, px (22)).high (px (22))),
+                         when (switches, centred (row (std::move (four)), side * 4 + 3 * 2, side, px (22)).high (px (22))),
                          column (std::move (sends)).high (kf::roundToInt (open * (float) px (28))),
                          row ({ faderOf (*t).rest(), gap (px (12)) }).rest(),   // the meter beside it
                          gap (px (16)) });   // the CPU reading
