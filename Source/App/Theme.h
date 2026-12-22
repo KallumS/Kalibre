@@ -135,6 +135,9 @@ Colour fade (Colour, float depth);
 // hue, light or dark enough to read on the theme's ground; their yellow, Kalibre's
 // first accent, is the theme's accent. In Midnight Yellow, very nearly as they were.
 Colour deviceColour (Colour);
+// The same for a script whose other yellows and oranges mean something (DAW Battle Pass's coins and
+// rarities): only Kalibre's yellow itself, and its shades, is the theme's accent.
+Colour deviceColourKeepingGolds (Colour);
 // One opaque colour (0xffRRGGBB) as deviceColours turns it (its cache, this thread's).
 uint32_t deviceColourOpaque (uint32_t argb);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.

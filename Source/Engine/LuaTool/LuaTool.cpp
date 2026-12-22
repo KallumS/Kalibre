@@ -29,7 +29,7 @@ std::function<bool (DeviceInstance&, const ToolBlock&)> insertToolBlock;
 LuaToolSpec& battlePassSpec()
 {
     static LuaToolSpec spec { "daw-battle-pass", "DAW Battle Pass", "DAW Battle Pass.lua",
-                              "A battle pass that rewards you for making music" };
+                              "A battle pass that rewards you for making music", false, nullptr, true };
     return spec;
 }
 
@@ -437,16 +437,17 @@ struct Tinted
 };
 } // namespace
 
-void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const kf::draw::Image &atlas)
+void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const kf::draw::Image &atlas, bool keepGolds)
 {
     if (!dd || !atlas.isValid()) return;
     static Tinted tinted;   // the message thread's
     const ImVec2 white = ImGui::GetIO().Fonts->TexUvWhitePixel;
     const float aw = (float)atlas.getWidth(), ah = (float)atlas.getHeight();
     // The tool's own colours in the theme now (theme::deviceColour).
-    auto colour = [](ImU32 c) {
-        return theme::deviceColour(kf::draw::Colour::fromRGBA((uint8_t)(c & 255), (uint8_t)((c >> 8) & 255),
-                                                              (uint8_t)((c >> 16) & 255), (uint8_t)((c >> 24) & 255))).getARGB();
+    auto colour = [keepGolds](ImU32 c) {
+        const auto its = kf::draw::Colour::fromRGBA((uint8_t)(c & 255), (uint8_t)((c >> 8) & 255),
+                                                    (uint8_t)((c >> 16) & 255), (uint8_t)((c >> 24) & 255));
+        return (keepGolds ? theme::deviceColourKeepingGolds(its) : theme::deviceColour(its)).getARGB();
     };
     for (int l = 0; l < dd->CmdListsCount; ++l) {
         const ImDrawList *list = dd->CmdLists[l];
@@ -546,7 +547,7 @@ public:
     {
         g.setColour(kf::draw::Colour(theme::ground.getARGB()));
         g.fillAll();
-        if (ToolSession *s = m_proc.session()) drawImGui(g, s->drawData(), s->atlas());
+        if (ToolSession *s = m_proc.session()) drawImGui(g, s->drawData(), s->atlas(), m_proc.spec.keepsGolds);
     }
 
     void resized() override

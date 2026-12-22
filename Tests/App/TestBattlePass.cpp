@@ -329,3 +329,69 @@ TEST ("battle pass (UAT 16 December): Command-W closes its window after a click 
     CHECK (! bp.isShown());
     bp.hide();
 }
+
+TEST ("battle pass (0205): it follows the theme while it's open, and its coins and rarities keep the colours that say what they are")
+{
+    testing::TheLook look;
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    testing::MainHeld main (c);
+    BattlePass bp (c);
+    bp.show();
+    auto* w = bp.window();
+    CHECK (w != nullptr);
+    if (w == nullptr) return;
+    bp.frameNow();
+    CHECK_EQ (bp.run (reach), String ("true"));
+    const auto folder = File (String (std::getenv ("KALIBRE_TEST_PICTURES") != nullptr ? std::getenv ("KALIBRE_TEST_PICTURES") : ""));
+    // The welcome, put away before the first picture.
+    bp.run ("ui.modals = {}; return 'ok'");
+    kf::messages::runDispatchLoopUntil (600);
+    // Of each picture: pixels of the theme's ground, of what's chosen, and by hue (gold: the coins; orange: Legendary's crate).
+    struct Seen { int ground = 0, chosen = 0, gold = 0, orange = 0; };
+    const auto see = [] (const kf::draw::Image& im)
+    {
+        Seen s;
+        const auto on = theme::deviceColour (theme::palettes().front().accent), under = theme::deviceColour (theme::palettes().front().ground);
+        for (int y = 0; y < im.getHeight(); ++y)
+            for (int x = 0; x < im.getWidth(); ++x)
+            {
+                const theme::Colour c (im.pixel (x, y));
+                if (c.getARGB() == on.getARGB()) { ++s.chosen; continue; }
+                if (c.getARGB() == under.getARGB()) { ++s.ground; continue; }
+                if (c.getSaturation() < 0.6f || c.getBrightness() < 0.4f) continue;
+                const float h = c.getHue();
+                if (h > 0.105f && h < 0.135f) ++s.gold;
+                if (h > 0.065f && h < 0.095f) ++s.orange;
+            }
+        return s;
+    };
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        main->setTheme (i);
+        const auto& p = theme::palettes()[(size_t) i];
+        for (auto* page : { "pass", "shop", "loot" })
+        {
+            bp.run (String ("ui.modals = {}; ui.tab = '") + page + "'; return 'ok'");
+            kf::messages::runDispatchLoopUntil (120);
+            const auto im = w->snapshot (1.0f);
+            const auto s = see (im);
+            std::printf ("    %s, %s: ground %d, chosen %d, gold %d, orange %d\n", p.name, page, s.ground, s.chosen, s.gold, s.orange);
+            CHECK (s.ground > 20000);
+            CHECK (s.chosen > 400);     // the page's own button
+            CHECK (s.gold > 300);       // the coin, and how many: gold in a light theme too, not nearly black
+            if (String (page) == "pass") CHECK (s.orange > 100);   // the season's track is Legendary's orange
+            if (std::getenv ("KALIBRE_TEST_PICTURES") != nullptr)
+            {
+                const auto f = folder.getChildFile (String ("bp-") + page + "-" + String (p.name).replaceCharacter (' ', '-') + ".png");
+                f.deleteFile();
+                im.writePng (f);
+            }
+        }
+    }
+    main->setTheme (0);
+    bp.hide();
+}

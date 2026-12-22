@@ -80,6 +80,6 @@ private:
 int embeddedDofile (lua_State*);
 
 // Draws a finished ImGui frame on Kalibre's own canvas (0197 layer 2).
-void drawImGui (kf::draw::Canvas&, ImDrawData*, const kf::draw::Image& atlas);
+void drawImGui (kf::draw::Canvas&, ImDrawData*, const kf::draw::Image& atlas, bool keepGolds = false);
 
 } // namespace kal::tools

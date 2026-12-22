@@ -16,6 +16,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   chosen in the family's scripts is the theme's accent itself (it was washed
   out nearly to white in most themes, and nearly black in Porcelain); a
   device in a window of its own changes with the theme too.
+- **DAW Battle Pass follows the theme** (0205), also while it's open. Its
+  coins stay gold and its rarities keep their colours, whichever theme it is.
 - **No line under a chosen button in the devices** (0205): the colour says
   it. MIDI Production Center's chosen tab is red, as its chosen buttons are.
 - The full UAT of Build 935, the first Kalibre with no JUCE and under the

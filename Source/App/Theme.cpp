@@ -163,7 +163,7 @@ Colour fade (Colour c, float depth)
 namespace
 {
 // A device's colour in the theme now, worked out once (deviceColour keeps them).
-Colour themedForDevice (Colour c)
+Colour themedForDevice (Colour c, bool keepGolds)
 {
     const auto& house = palettes().front();
     const auto& now = palettes()[(size_t) paletteNow];
@@ -215,7 +215,7 @@ Colour themedForDevice (Colour c)
     // brightness another accent was washed out to nothing (Crimson Night's coral came out a pale
     // pink, 0205). In a light theme, where a script's words on it come out light, no darker than
     // a clear blue is: as dark as yellow is bright, it was nearly black.
-    if (dh < 0.08f && sat >= 0.3f)
+    if (dh < (keepGolds ? 0.01f : 0.08f) && sat >= 0.3f)
     {
         float ah, asat, al;
         now.accent.getHSL (ah, asat, al);
@@ -223,6 +223,8 @@ Colour themedForDevice (Colour c)
         sat *= asat;
         target = now.light ? std::max (target, 0.13) : std::min (target, luminance (now.accent));
     }
+    // A gold kept gold, in a light theme: as dark as it was bright, it was nearly black.
+    else if (keepGolds && now.light && dh < 0.06f && sat >= 0.3f) target = 0.13 + target * 0.5;
     float a = 0, b = 1;
     for (int k = 0; k < 20; ++k)
     {
@@ -237,6 +239,7 @@ Colour themedForDevice (Colour c)
 
 struct DeviceColours
 {
+    bool keepGolds = false;
     int palette = -1;
     std::unordered_map<std::uint32_t, std::uint32_t> made;
     // In front of it, a table of the last colour met at each of 64K places (a frame
@@ -257,7 +260,7 @@ struct DeviceColours
         if (made.size() > 65536) made.clear();
         std::uint32_t out;
         if (auto it = made.find (argb); it != made.end()) out = it->second;
-        else made.emplace (argb, out = themedForDevice (Colour (argb)).getARGB());
+        else made.emplace (argb, out = themedForDevice (Colour (argb), keepGolds).getARGB());
         quick[slot] = ((std::uint64_t) argb << 32) | out;
         return out;
     }
@@ -283,6 +286,14 @@ Colour deviceColour (Colour c)
     if (c.getAlpha() == 0) return c;
     // Kept without their alpha, which stays as it was.
     auto& cache = deviceColourCache();
+    cache.fresh();
+    return Colour (cache.get (c.getARGB() | 0xff000000u)).withAlpha (c.getAlpha());
+}
+
+Colour deviceColourKeepingGolds (Colour c)
+{
+    if (c.getAlpha() == 0) return c;
+    thread_local DeviceColours cache { true };
     cache.fresh();
     return Colour (cache.get (c.getARGB() | 0xff000000u)).withAlpha (c.getAlpha());
 }

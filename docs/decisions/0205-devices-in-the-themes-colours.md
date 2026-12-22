@@ -35,6 +35,14 @@ isn't told by colour alone. Kalibre's own buttons lost theirs in November.
   dark theme. In a light theme, where a script's words on it come out light,
   they're no darker than a clear blue is (a luminance of 0.13).
 - `MainView` tells the devices in windows of their own of a new theme too.
+- **DAW Battle Pass** (0111) follows the theme too, open or not. Its golds and
+  oranges mean something (a coin, Legendary, the season's track), and turning
+  every yellow-to-orange to the accent made coins lilac in Obsidian and every
+  rarity from Legendary down harder to tell. So it's drawn with
+  `theme::deviceColourKeepingGolds` (`LuaToolSpec::keepsGolds`): only
+  Kalibre's yellow itself, and its shades, is the theme's accent. In a light
+  theme a kept gold is no darker than a luminance of 0.13, or a coin was
+  nearly black.
 - **No line under a chosen button** in any device: Instant Virtual
   Instrument's, and fifteen of the family's scripts'. Reese Basser's chosen
   tab and segments lose the bar along their foot; MIDI Production Center's
@@ -56,3 +64,5 @@ isn't told by colour alone. Kalibre's own buttons lost theirs in November.
   (0205): no line under a chosen button..." (every device's picture looked
   over for one, in a dark theme and a light one), "devices (0205): every
   change Kalibre makes to its copies...", "themes (0205): ..." (four).
+  And `Tests/App/TestBattlePass.cpp`, "battle pass (0205): it follows the
+  theme while it's open...": three pages in all eleven themes.
