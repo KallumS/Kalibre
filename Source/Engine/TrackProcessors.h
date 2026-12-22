@@ -146,6 +146,7 @@ private:
     bool fresh = true;   // the first block after preparing starts at the level set, not a fade to it
 
     // Last, as they're big (64 KB): what's used every block stays together in memory (0203).
+public:   // KalibreRender draws a sound of its own in them
     std::array<std::atomic<float>, tapSize> tapL {}, tapR {};
 };
 
