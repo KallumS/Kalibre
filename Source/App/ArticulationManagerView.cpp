@@ -5,6 +5,7 @@
 
 #include "Articulations.h"
 #include "Browse.h"
+#include "Parts.h"
 #include "Pen.h"
 
 #include <map>
@@ -20,75 +21,59 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     maps.setMultipleSelectionEnabled (true);
     maps.setTitle ("Articulation maps");
     arts.setTitle ("Articulations");
-    for (auto* l : { &maps, &arts })
-    {
-        l->setRowHeight (theme::px (24));
-        l->setCorner (theme::style::cornerPanel);
-        jucePart.add (*l);
-    }
-    for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton }) jucePart.add (*b);
-    searchField.setTextToShowWhenEmpty ("Search");
-    searchField.setTitle ("Search the maps by name or folder");
-    searchField.onTextChange = [this] { refresh(); };
-    jucePart.add (searchField);
-    importFolderButton.onClick = [this]
-    {
-        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Import a Folder of Articulation Maps", kf::File::getSpecialLocation (kf::File::userHomeDirectory), {}, true },
-                              [this] (const kf::ui::FilePanel::Chosen& fc)
-        {
-            std::vector<kf::File> folders;
-            for (auto& f : fc.getResults()) if (f.isDirectory()) folders.push_back (f);
-            if (! folders.empty()) importFolders (folders);
-        });
-    };
     arts.setMultipleSelectionEnabled (true);
-    delayLabel.setFont (theme::font (theme::smallPoints));
+    for (auto* l : { &maps, &arts }) l->setCorner (theme::style::cornerPanel);
     delayLabel.setJustificationType (kf::draw::centredRight);
-    jucePart.add (delayLabel);
-    delayField.setInputRestrictions (6, "-0123456789.");
-    delayField.setTooltip ("The chosen articulations' delay in milliseconds: how much later they play (negative: earlier), "
-                           "for a library whose notes speak late. Kept in the library and in this song. Press " + kf::String (ui::words().returnKey) + " to set it.");
-    delayField.setTitle ("Delay of the chosen articulations, in milliseconds");
-    delayField.setJustification (kf::draw::centredRight);
-    delayField.onReturnKey = [this] { applyDelay(); };
-    delayField.onFocusLost = [this] { applyDelay(); };
-    jucePart.add (delayField);
-    importButton.onClick = [this]
-    {
-        chooser.open ({ kf::ui::FilePanel::Kind::open, "Import Articulation Maps", kf::File::getSpecialLocation (kf::File::userHomeDirectory), "*.expressionmap;*.plist;*.reabank", true },
-                              [this] (const kf::ui::FilePanel::Chosen& fc)
-        {
-            if (fc.getResults().empty()) return;
-            c.importArticulationMaps (fc.getResults());
-            refresh();
-        });
-    };
-    useButton.onClick = [this]
-    {
-        if (auto* r = chosenRow(); r && c.focus())
-        {
-            c.useArticulationMap (c.focusTrack, r->map);
-            c.say ("The track " + kf::String (c.focus()->name).quoted() + " uses " + kf::String (r->map.name).quoted()
-                   + ". Give notes articulations in the piano roll's articulation lane.", false, true);
-            refresh();
-        }
-    };
-    removeButton.onClick = [this]
-    {
-        auto library = c.articulationLibrary();
-        int n = 0;
-        for (int i = 0; i < (int) rows.size(); ++i)
-            if (maps.isRowSelected (i) && rows[(size_t) i].inLibrary)
-            {
-                const auto name = rows[(size_t) i].map.name;
-                library.erase (std::remove_if (library.begin(), library.end(), [&] (const ArticulationMap& m) { return m.name == name; }), library.end());
-                ++n;
-            }
-        if (n == 0) return;
-        c.saveArticulationLibrary (library);
-        refresh();
-    };
     c.addChangeListener (this);
+    refresh();
+}
+
+void ArticulationManagerView::chooseFolders()
+{
+    chooser.open ({ kf::ui::FilePanel::Kind::folder, "Import a Folder of Articulation Maps", kf::File::getSpecialLocation (kf::File::userHomeDirectory), {}, true },
+                          [this] (const kf::ui::FilePanel::Chosen& fc)
+    {
+        std::vector<kf::File> folders;
+        for (auto& f : fc.getResults()) if (f.isDirectory()) folders.push_back (f);
+        if (! folders.empty()) importFolders (folders);
+    });
+}
+
+void ArticulationManagerView::chooseMaps()
+{
+    chooser.open ({ kf::ui::FilePanel::Kind::open, "Import Articulation Maps", kf::File::getSpecialLocation (kf::File::userHomeDirectory), "*.expressionmap;*.plist;*.reabank", true },
+                          [this] (const kf::ui::FilePanel::Chosen& fc)
+    {
+        if (fc.getResults().empty()) return;
+        c.importArticulationMaps (fc.getResults());
+        refresh();
+    });
+}
+
+void ArticulationManagerView::useOnTrack()
+{
+    if (auto* r = chosenRow(); r && c.focus())
+    {
+        c.useArticulationMap (c.focusTrack, r->map);
+        c.say ("The track " + kf::String (c.focus()->name).quoted() + " uses " + kf::String (r->map.name).quoted()
+               + ". Give notes articulations in the piano roll's articulation lane.", false, true);
+        refresh();
+    }
+}
+
+void ArticulationManagerView::removeFromLibrary()
+{
+    auto library = c.articulationLibrary();
+    int n = 0;
+    for (int i = 0; i < (int) rows.size(); ++i)
+        if (maps.isRowSelected (i) && rows[(size_t) i].inLibrary)
+        {
+            const auto name = rows[(size_t) i].map.name;
+            library.erase (std::remove_if (library.begin(), library.end(), [&] (const ArticulationMap& m) { return m.name == name; }), library.end());
+            ++n;
+        }
+    if (n == 0) return;
+    c.saveArticulationLibrary (library);
     refresh();
 }
 
@@ -105,8 +90,7 @@ void ArticulationManagerView::importFolders (const std::vector<kf::File>& folder
     auto go = [this, folders, count]
     {
         importing = true;
-        importFolderButton.setEnabled (false);
-        importButton.setEnabled (false);
+        update();
         c.say ("Reading " + kf::String (count) + " articulation maps" + kf::String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
         // Read off the message thread: a folder like Art Conductor's holds thousands.
         kf::Thread::launch ([this, alive = alive, folders]
@@ -117,8 +101,6 @@ void ArticulationManagerView::importFolders (const std::vector<kf::File>& folder
                 if (! *alive) return;
                 c.addToArticulationLibrary (*read);
                 importing = false;
-                importFolderButton.setEnabled (true);
-                importButton.setEnabled (true);
                 refresh();
             });
         });
@@ -141,7 +123,7 @@ void ArticulationManagerView::refresh()
     if (auto* r = chosenRow()) { keep = r->map.name; keepFolder = r->map.folder; }
     rows.clear();
     // Only those with every word searched for in their name or folder (0185).
-    auto words = kf::fromTokens (searchField.getText(), " ", "");
+    auto words = kf::fromTokens (sought, " ", "");
     kf::removeEmptyStrings (words);
     auto wanted = [&words] (const ArticulationMap& m)
     {
@@ -170,12 +152,11 @@ void ArticulationManagerView::refresh()
         return browse::before (a.map.name, b.map.name);
     });
     // Imported or taken out: they come and go. Found by typing: there at once.
-    if (std::exchange (searched, searchField.getText()) == searched) maps.rowsChanged(); else maps.updateContent();
+    if (std::exchange (searched, sought) == searched) maps.rowsChanged(); else maps.updateContent();
     int sel = rows.empty() ? -1 : 0;
     for (int i = 0; i < (int) rows.size(); ++i) if (rows[(size_t) i].map.name == keep && rows[(size_t) i].map.folder == keepFolder) sel = i;
     if (sel >= 0) maps.selectRow (sel);
     chosenChanged();
-    repaint();
 }
 
 void ArticulationManagerView::choose (int row) { maps.selectRow (row); }
@@ -186,25 +167,14 @@ const ArticulationManagerView::Row* ArticulationManagerView::chosenRow() const
     return r >= 0 && r < (int) rows.size() ? &rows[(size_t) r] : nullptr;
 }
 
-void ArticulationManagerView::articulationsChosen()
-{
-    // The field shows the first chosen articulation's delay.
-    const auto* r = chosenRow();
-    const int first = arts.getSelectedRow();
-    const bool any = r != nullptr && first >= 0 && first < (int) r->map.articulations.size();
-    delayField.setEnabled (any);
-    delayLabel.setEnabled (any);
-    delayField.setText (any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : kf::String(), false);
-}
-
-void ArticulationManagerView::applyDelay()
+void ArticulationManagerView::applyDelay (const kf::String& typed)
 {
     const auto* r = chosenRow();
-    if (! r || ! delayField.isEnabled()) return;
+    if (! r) return;
     std::set<int> which;
     for (int i = 0; i < (int) r->map.articulations.size(); ++i) if (arts.isRowSelected (i)) which.insert (i);
     if (which.empty()) return;
-    const double ms = delayField.getText().trim().getDoubleValue();
+    const double ms = typed.trim().getDoubleValue();
     bool same = true;
     for (int i : which) same = same && r->map.articulations[(size_t) i].delayMs == ms;
     if (same) return;
@@ -219,13 +189,7 @@ void ArticulationManagerView::chosenChanged()
 {
     arts.updateContent();
     arts.repaint();
-    articulationsChosen();
-    const auto* r = chosenRow();
-    useButton.setEnabled (r != nullptr && c.focus() != nullptr && c.focus()->holdsClips());
-    bool anyLibrary = false;
-    for (int i = 0; i < (int) rows.size(); ++i) anyLibrary |= maps.isRowSelected (i) && rows[(size_t) i].inLibrary;
-    removeButton.setEnabled (anyLibrary);
-    repaint (infoArea.getX(), infoArea.getY(), infoArea.getWidth(), infoArea.getHeight());
+    update();
 }
 
 void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
@@ -297,42 +261,87 @@ void ArticulationManagerView::paint (kf::draw::Canvas& canvas)
 {
     Pen g (canvas);
     g.fillAll (theme::ground);
+}
+
+kf::String ArticulationManagerView::about() const
+{
     kf::String info;
     if (auto* r = chosenRow())
         info = kf::String (r->map.name) + (r->map.folder.empty() ? kf::String() : " (" + kf::String (articulations::folderWords (r->map.folder)) + ")")
                + ": " + kf::String ((int) r->map.articulations.size()) + " articulations, what each sends before its note. "
                "Choose articulations to set their delay.";
     else
-        info = searchField.getText().isNotEmpty() ? kf::String ("No map has those words in its name or folder.")
+        info = sought.isNotEmpty() ? kf::String ("No map has those words in its name or folder.")
                                                   : kf::String ("No articulation maps yet. Import a Cubase expression map, a Logic articulation set or a Reaticulate bank, or a folder of them.");
     if (auto* t = c.focus())
         info << " The chosen track is " << kf::String (t->name).quoted() << ".";
-    g.setColour (theme::textSecondary);
-    g.setFont (theme::font (theme::smallPoints));
-    g.drawFittedText (info, infoArea, kf::draw::centredLeft, 2);
+    return info;
 }
 
-void ArticulationManagerView::resized()
+kf::draw::IntRect ArticulationManagerView::room() const { return kf::draw::IntRect (0, 0, getWidth(), getHeight()).reduced (theme::px (8), theme::px (6)); }
+
+kf::ui::Part ArticulationManagerView::shows()
 {
-    for (auto* l : { &maps, &arts }) if (l->getRowHeight() != theme::px (24)) l->setRowHeight (theme::px (24));   // as the text size is now
-    auto r = uikf::area (*this).reduced (theme::px (8), theme::px (6));
-    auto bar = r.removeFromTop (theme::px (24));
-    for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton })
+    using namespace parts;
+    for (auto* l : { &maps, &arts }) l->setRowHeight (theme::px (24));   // as the text size is now
+    delayLabel.setFont (theme::font (theme::smallPoints));
+
+    const auto* r = chosenRow();
+    bool anyLibrary = false;
+    for (int i = 0; i < (int) rows.size(); ++i) anyLibrary |= maps.isRowSelected (i) && rows[(size_t) i].inLibrary;
+    // The box shows the first chosen articulation's delay.
+    const int first = arts.getSelectedRow();
+    const bool any = r != nullptr && first >= 0 && first < (int) r->map.articulations.size();
+    delayLabel.setEnabled (any);
+
+    Field search;
+    search.text = sought;
+    search.title = "Search the maps by name or folder";
+    search.hint = "Search";
+    search.onType = [this] (const kf::String& t) { sought = t; refresh(); };
+    Field delay;
+    delay.text = any ? ui::number (r->map.articulations[(size_t) first].delayMs, 0) : kf::String();
+    delay.title = "Delay of the chosen articulations, in milliseconds";
+    delay.tip = "The chosen articulations' delay in milliseconds: how much later they play (negative: earlier), "
+                "for a library whose notes speak late. Kept in the library and in this song. Press " + kf::String (ui::words().returnKey) + " to set it.";
+    delay.most = 6;
+    delay.only = "-0123456789.";
+    delay.justify = kf::draw::centredRight;
+    delay.enabled = any;
+    delay.onDone = [this] (const kf::String& t) { applyDelay (t); };
+
+    const auto press = [&] (const char* text, const char* tip, void (ArticulationManagerView::* what)(), bool can)
     {
-        b->setBounds (bar.removeFromLeft (b->idealWidth (theme::smallControl)));
-        bar.removeFromLeft (theme::px (6));
-    }
-    searchField.setBounds (bar.removeFromRight (kf::smallest (bar.getWidth(), theme::px (220))));
-    r.removeFromTop (theme::px (4));
-    infoArea = r.removeFromTop (theme::px (30));
-    maps.setBounds (r.removeFromLeft (r.getWidth() * 2 / 5));
-    r.removeFromLeft (theme::px (8));
-    auto field = r.removeFromBottom (theme::px (26));
-    r.removeFromBottom (theme::px (4));
-    delayField.setBounds (field.removeFromRight (theme::px (70)));
-    field.removeFromRight (theme::px (6));
-    delayLabel.setBounds (field.removeFromRight (theme::px (90)));
-    arts.setBounds (r);
+        return button ({ kf::String::fromUTF8 (text), tip, [this, what] { (this->*what)(); }, can }).ownWidth();
+    };
+    const int space6 = theme::px (6);
+    return column ({ row ({ press ("Import\xe2\x80\xa6", "Read Cubase expression maps (.expressionmap), Logic articulation sets (.plist) or Reaticulate banks (.reabank) into the library.",
+                                   &ArticulationManagerView::chooseMaps, ! importing),
+                            gap (space6),
+                            press ("Import Folder\xe2\x80\xa6", "Read every map in a folder and the folders inside it, such as Art Conductor's. "
+                                                                "Each map keeps its folder, shown beside it and in the piano roll's menu.",
+                                   &ArticulationManagerView::chooseFolders, ! importing),
+                            gap (space6),
+                            press ("Use on Track", "Use the chosen map on the chosen track: its notes can then be given articulations in the piano roll.",
+                                   &ArticulationManagerView::useOnTrack, r != nullptr && c.focus() != nullptr && c.focus()->holdsClips()),
+                            gap (space6),
+                            press ("Remove from Library", "Take the chosen maps out of the library. Songs that use them keep their own copies.",
+                                   &ArticulationManagerView::removeFromLibrary, anyLibrary),
+                            gap (space6),
+                            space(),
+                            field (std::move (search)).named ("search").wide (theme::px (220)) }).high (theme::px (24)),
+                     gap (theme::px (4)),
+                     small (about()).high (theme::px (30)),
+                     row ({ held (maps).wide (room().getWidth() * 2 / 5),
+                            gap (theme::px (8)),
+                            column ({ held (arts).rest(),
+                                      gap (theme::px (4)),
+                                      row ({ space(),
+                                             held (delayLabel).wide (theme::px (90)),
+                                             gap (space6),
+                                             // One for each articulation: what's typed and not set stays with its own.
+                                             field (std::move (delay)).named ("delay " + (any ? r->map.folder + "/" + r->map.name + "/" + std::to_string (first) : std::string()))
+                                                 .wide (theme::px (70)) }).high (theme::px (26)) }).rest() }).rest() });
 }
 
 //==============================================================================

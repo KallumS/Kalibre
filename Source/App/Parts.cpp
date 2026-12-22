@@ -1,0 +1,128 @@
+#include "Parts.h"
+#include "Pen.h"
+
+namespace kal::parts
+{
+
+using kf::ui::Link;
+
+class Words::Made : public kf::ui::View
+{
+public:
+    Made() { setInterceptsMouseClicks (false, false); }
+    void say (const Words& w)
+    {
+        if (w == now) return;
+        now = w;
+        describe (now.text.isEmpty() ? kf::ui::Role::none : kf::ui::Role::text, now.text);
+        repaint();
+    }
+    void paint (kf::draw::Canvas& canvas) override
+    {
+        if (now.text.isEmpty()) return;
+        Pen g (canvas);
+        g.setColour (now.ink == Ink::main ? theme::text : theme::textSecondary);
+        g.setFont (theme::font (now.points, now.bold));
+        const kf::draw::IntRect r (0, 0, getWidth(), getHeight());
+        if (now.cut) g.drawText (now.text, r, now.justify, true);
+        else g.drawFittedText (now.text, r, now.justify, now.lines);
+    }
+    Words now;
+};
+
+std::unique_ptr<Words::Made> Words::make() { return std::make_unique<Made>(); }
+void Words::bring (Made& v, const Words& now, const Words*) { v.say (now); }
+int Words::width (Made&, const Words& now, int) { return kf::draw::textWidthInt (now.text, theme::font (now.points, now.bold)) + 1; }
+Part words (Words w) { return Part::of (std::move (w)); }
+Part small (const kf::String& t) { Words w; w.text = t; return words (std::move (w)); }
+Part heading (const kf::String& t)
+{
+    Words w;
+    w.text = t;
+    w.ink = Words::Ink::main;
+    w.points = theme::bodyPoints;
+    w.bold = true;
+    return words (std::move (w));
+}
+
+//==============================================================================
+std::unique_ptr<Tick::Made> Tick::make() { return std::make_unique<Made>(); }
+void Tick::join (Made& v, Link<Tick> link)
+{
+    v.onClick = [&v, link] { link.tell (&Tick::onChange, v.getToggleState()); };
+}
+void Tick::bring (Made& v, const Tick& now, const Tick* before)
+{
+    v.setButtonText (now.text);
+    if (before == nullptr || before->tip != now.tip) v.setTooltip (theme::wrapTip (now.tip));
+    v.setToggleState (now.on, false);
+    v.setEnabled (now.enabled);
+}
+int Tick::width (Made& v, const Tick&, int height) { return kf::roundToInt (v.kf::ui::Button::idealWidth ((float) height)); }
+Part tick (Tick t) { return Part::of (std::move (t)); }
+
+//==============================================================================
+std::unique_ptr<Choice::Made> Choice::make() { return std::make_unique<Made>(); }
+void Choice::join (Made& v, Link<Choice> link)
+{
+    v.onChange = [&v, link] { link.tell (&Choice::onChange, v.getSelectedItemIndex()); };
+}
+void Choice::bring (Made& v, const Choice& now, const Choice* before)
+{
+    using Notify = kf::ui::ComboBox::Notify;
+    if (before == nullptr || before->title != now.title) v.setTitle (now.title);
+    if (before == nullptr || before->tip != now.tip) v.setTooltip (theme::wrapTip (now.tip));
+    if (before == nullptr || before->items != now.items)
+    {
+        v.clear (Notify::none);
+        v.addItemList (now.items, 1);
+    }
+    if (v.getSelectedItemIndex() != now.chosen) v.setSelectedItemIndex (now.chosen, Notify::none);
+    v.setEnabled (now.enabled);
+}
+int Choice::width (Made&, const Choice&, int) { return theme::px (120); }
+Part choice (Choice c) { return Part::of (std::move (c)); }
+
+//==============================================================================
+std::unique_ptr<Field::Made> Field::make() { return std::make_unique<Made>(); }
+void Field::join (Made& v, Link<Field> link)
+{
+    v.onReturnKey = [&v, link] { link.tell (&Field::onDone, v.getText()); };
+    v.onFocusLost = [&v, link] { link.tell (&Field::onDone, v.getText()); };
+    v.onTextChange = [&v, link] { if (link.now().onType) link.tell (&Field::onType, v.getText()); };
+}
+void Field::bring (Made& v, const Field& now, const Field* before)
+{
+    if (before == nullptr || before->title != now.title) v.setTitle (now.title);
+    if (before == nullptr || before->tip != now.tip) v.setTooltip (theme::wrapTip (now.tip));
+    if (before == nullptr || before->hint != now.hint) v.setTextToShowWhenEmpty (now.hint);
+    if (before == nullptr || before->most != now.most || before->only != now.only) v.setInputRestrictions (now.most, now.only);
+    if (before == nullptr || before->justify != now.justify) v.setJustification (now.justify);
+    // Being typed in, it's only changed if what's said has.
+    if (v.getText() != now.text && (before == nullptr || before->text != now.text || ! v.hasKeyboardFocus (true))) v.setText (now.text, false);
+    v.setEnabled (now.enabled);
+}
+int Field::width (Made&, const Field&, int) { return theme::px (120); }
+Part field (Field f) { return Part::of (std::move (f)); }
+
+//==============================================================================
+std::unique_ptr<Press::Made> Press::make() { return std::make_unique<Made> (kf::String()); }
+void Press::join (Made& v, Link<Press> link)
+{
+    v.onClick = [link] { link.tell (&Press::onClick); };
+}
+void Press::bring (Made& v, const Press& now, const Press* before)
+{
+    if (before == nullptr || before->text != now.text || before->tip != now.tip)
+    {
+        v.setButtonText (now.text);
+        v.setTip (now.tip.isEmpty() ? now.text : now.tip);
+    }
+    if (v.getClickingTogglesState() != now.switches) v.setClickingTogglesState (now.switches);
+    v.setToggleState (now.on, false);
+    v.setEnabled (now.enabled);
+}
+int Press::width (Made& v, const Press& now, int) { return v.idealWidth (now.size); }
+Part button (Press p) { return Part::of (std::move (p)); }
+
+} // namespace kal::parts

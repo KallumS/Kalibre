@@ -201,6 +201,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/GpuView.cpp
     Source/Framework/Ui.cpp
     Source/Framework/Motion.cpp
+    Source/Framework/Declared.cpp
     Source/Framework/Menu.cpp
     Source/Framework/Question.cpp
     Source/Framework/Controls.cpp
@@ -340,6 +341,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestText.cpp
         Tests/Framework/TestThreads.cpp
         Tests/Framework/TestUi.cpp
+        Tests/Framework/TestDeclared.cpp
         Tests/Framework/TestWindow.cpp
         Tests/Framework/TestXml.cpp
         Tests/TestTempo.cpp

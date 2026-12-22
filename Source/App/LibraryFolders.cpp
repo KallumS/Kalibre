@@ -1,5 +1,6 @@
 #include "LibraryFolders.h"
 #include "OwnTypes.h"
+#include "Parts.h"
 #include "Pen.h"
 
 namespace kal
@@ -9,15 +10,9 @@ LibraryFoldersView::LibraryFoldersView (LibraryView& v) : library (v)
 {
     describe (kf::ui::Role::none, "Library Folders");
     list.setModel (this);
-    list.setRowHeight (theme::px (30));
     list.setCorner (theme::style::cornerPanel);
     list.setTitle ("Folders");
-    jucePart.add (list);
-    for (auto* b : { &add, &removeButton, &again }) jucePart.add (*b);
-    add.onClick = [this] { library.chooseFolders ([this] { refresh(); }); };
-    removeButton.onClick = [this] { remove (list.getSelectedRow()); };
-    again.onClick = [this] { library.rescan(); };
-    removeButton.setEnabled (false);
+    update();
     startTimer (250);
 }
 
@@ -26,8 +21,8 @@ LibraryFoldersView::~LibraryFoldersView() { list.setModel (nullptr); }
 void LibraryFoldersView::refresh()
 {
     list.rowsChanged();
-    removeButton.setEnabled (list.getSelectedRow() >= 0);
-    repaint();
+    list.repaint();
+    update();
 }
 
 void LibraryFoldersView::remove (int row)
@@ -61,34 +56,41 @@ void LibraryFoldersView::paint (kf::draw::Canvas& canvas)
 {
     Pen g (canvas);
     g.fillAll (theme::ground);
-    g.setColour (theme::text);
-    g.setFont (theme::font());
-    auto r = uikf::area (*this).reduced (theme::px (16));
-    g.drawFittedText ("Kalibre looks through these folders, and every folder inside them, for samples and MIDI files to list in the browser's "
-                      "Sounds tab. Nothing else on this " + kf::String (ui::words().computer) + " is looked through.",
-                      r.removeFromTop (theme::px (40)), kf::draw::topLeft, 3);
-    g.setColour (theme::textSecondary);
-    g.setFont (theme::font (theme::smallPoints));
-    const auto& sc = library.scanner();
-    const kf::String state = sc.scanning() ? (sc.filesToRead() > 0 ? "Reading new sounds: " + kf::String (sc.filesRead()) + " of " + kf::String (sc.filesToRead())
-                                                               : "Checking " + kf::String (sc.filesFound()) + " sounds for changes")
-                                       : kf::String ((int) sc.index().items.size()) + " sounds found";
-    g.drawText (state, again.getRight() + theme::px (12), again.getY(), getWidth() - again.getRight() - theme::px (28), again.getHeight(), kf::draw::centredLeft, true);
 }
 
-void LibraryFoldersView::resized()
+kf::draw::IntRect LibraryFoldersView::room() const { return kf::draw::IntRect (0, 0, getWidth(), getHeight()).reduced (theme::px (16)); }
+
+kf::ui::Part LibraryFoldersView::shows()
 {
-    if (list.getRowHeight() != theme::px (30)) list.setRowHeight (theme::px (30));   // as the text size is now
-    auto r = uikf::area (*this).reduced (theme::px (16));
-    r.removeFromTop (theme::px (48));
-    auto buttons = r.removeFromBottom (theme::px (28));
-    r.removeFromBottom (theme::px (10));
-    list.setBounds (r);
-    for (auto* b : { &add, &removeButton, &again })
-    {
-        b->setBounds (buttons.removeFromLeft (b->idealWidth()));
-        buttons.removeFromLeft (theme::px (8));
-    }
+    using namespace parts;
+    list.setRowHeight (theme::px (30));   // as the text size is now
+    Words what;
+    what.text = "Kalibre looks through these folders, and every folder inside them, for samples and MIDI files to list in the browser's "
+                "Sounds tab. Nothing else on this " + kf::String (ui::words().computer) + " is looked through.";
+    what.ink = Words::Ink::main;
+    what.points = theme::bodyPoints;
+    what.justify = kf::draw::topLeft;
+    what.lines = 3;
+    const auto& sc = library.scanner();
+    Words state;
+    state.text = sc.scanning() ? (sc.filesToRead() > 0 ? "Reading new sounds: " + kf::String (sc.filesRead()) + " of " + kf::String (sc.filesToRead())
+                                                       : "Checking " + kf::String (sc.filesFound()) + " sounds for changes")
+                               : kf::String ((int) sc.index().items.size()) + " sounds found";
+    state.cut = true;
+    const int full = theme::controlHeight;
+    return column ({ words (std::move (what)).high (theme::px (48)),
+                     held (list).rest(),
+                     gap (theme::px (10)),
+                     row ({ button ({ kf::String::fromUTF8 ("Add Folder\xe2\x80\xa6"), "Choose another folder to look in for sounds.",
+                                      [this] { library.chooseFolders ([this] { refresh(); }); }, true, false, full }).ownWidth(),
+                            gap (theme::px (8)),
+                            button ({ "Remove", "Stop looking in the chosen folder. Its files aren't touched.",
+                                      [this] { remove (list.getSelectedRow()); }, list.getSelectedRow() >= 0, false, full }).ownWidth(),
+                            gap (theme::px (8)),
+                            button ({ "Look Again", "Look through every folder again for sounds added or changed since.",
+                                      [this] { library.rescan(); }, true, false, full }).ownWidth(),
+                            gap (theme::px (12)),
+                            words (std::move (state)).rest() }).high (theme::px (28)) });
 }
 
 LibraryFoldersWindow::LibraryFoldersWindow (LibraryView& v)

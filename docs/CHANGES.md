@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **The settings windows made the new way** (0209): each says what it shows in
+  one place, and the framework keeps the screen matching. They look and
+  work as they did.
+- **A MIDI port that's unplugged stays chosen in the Studio window** (0209):
+  changing anything else there used to forget it. It's shown as Not Plugged In.
+- **A screen reader hears the settings windows' words** (0209), not only their
+  controls.
 - **What's playing lights up** (0207): a note gets a little lighter while the
   playhead's on it and fades just after, as in the scrolling piano videos: in
   the piano roll, the drum, step and Euclidean sequencers, and the

@@ -2413,6 +2413,9 @@ this Mac, not to a song.
 - **Control surfaces**: **Mackie Control** and **HUI** (choose their ports),
   and **OSC**.
 
+A port you chose that isn't plugged in now says **Not Plugged In**: it's still
+chosen, and used again once it's back (**Look Again** finds it).
+
 Everything each one does is in [CONTROL.md](CONTROL.md).
 
 **Scripts**: Lua scripts in the **Scripts** menu. **Show the Scripts Folder**
