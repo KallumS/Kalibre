@@ -271,7 +271,8 @@ end, Builds 917 to 920, and the after-stage-6 order), then
 `docs/sessions/2026-12-21-gpl-v3-chat-history.md` (the libraries, the
 GPL v3 rewrite and the switch) and `docs/sessions/2026-12-22-uat-chat-history.md`
 (the UAT).
-The next session starts from [`docs/sessions/2026-12-22-after-uat-prompt.md`](docs/sessions/2026-12-22-after-uat-prompt.md): the UAT's fixes, then the speed tests.
+The work after the UAT is in `docs/sessions/2026-12-22-after-uat-chat-history.md`.
+The next session starts from [`docs/sessions/2026-12-22-devices-repos-prompt.md`](docs/sessions/2026-12-22-devices-repos-prompt.md): what goes to the devices' repositories ([`docs/research/DEVICE-REPOS.md`](docs/research/DEVICE-REPOS.md), nothing pushed until the musician says), then dead code.
 
 ## Working in it
 

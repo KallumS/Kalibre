@@ -189,6 +189,7 @@ int main (int argc, char** argv)
     // JUCE's before), and Kalibre's look.
     kf::app::useSystemLoop (argc, const_cast<const char**> (argv));
     uikf::setUpSystem();
+    kf::ui::setMotionOn (false);   // each picture as things end up, not caught on the way (0207)
     theme::LookAndFeel look;
     const kf::File out = argc > 1 ? kf::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : kf::File::getCurrentWorkingDirectory();
     const float scale = argc > 2 ? (float) atof (argv[2]) : 1.0f;
@@ -705,6 +706,7 @@ int main (int argc, char** argv)
         for (int i = 0; i < 100 && window->browserPanel().patchList().getListBoxModel()->getNumRows() <= 1; ++i)
             kf::messages::runDispatchLoopUntil (50);
         shoot ("10b-patches");
+        c.say ({});   // how many of each player's this computer has isn't for the pictures after
         // The studio and the keys: windows of their own (0110).
         auto shootWindow = [&] (SettingsWindow& w, const kf::String& name)
         {
