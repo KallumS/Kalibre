@@ -474,7 +474,6 @@ function gen_bell(s, key) local(set, k, r, n, m, f0)
     term_set(s, k, r, set == 0 ? rnd_in(0.3, 1) : 1 / (k + 1) ^ 1.5, 0.001, mat_dec(m, f0 * r));
     k += 1;
   );
-  bell_mat = m;
   sndb(s)[F_GAIN] = set == 0 ? 0.35 : 0.6;
 );
 

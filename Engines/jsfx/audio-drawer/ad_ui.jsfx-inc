@@ -21,7 +21,7 @@ C_GROUND = $x23272E;  C_SUNKEN = $x1A1D23;        C_RULE = $x3A404A;
 C_INK = $x14171C;     C_TEXT = $xDDE1E7;          C_DIM = $xB0B6C0;
 C_DISABLED = $x8A919C; C_ROLL = $x111419;         C_BEAT = $x1E2228;
 C_MENU = $x2A2F37;    C_BAR = $x1B1F25;           C_RING = $xF2F4F7;
-C_WARN_TEXT = $xFF9E96; C_THUMB = $x6D7581;
+C_WARN_TEXT = $xFF9E96;
 
 UIMEM = 7864320;      // after SCR2
 CTL = UIMEM;          // this frame's controls, 6 each, up to 256
@@ -396,7 +396,6 @@ function ui_slider(id, label, x, y, w, val, lo, hi, step, fmt, tip) local(h, ty,
   ui_focus == id && nav_on ? focus_ring(x, ty, w, h);
   tip_for(id, tip);
   ctl_add(id, x, ty, w, h, 3);
-  slider_h = gfx_texth + px(4) + h;
   nv;
 );
 
@@ -1220,7 +1219,6 @@ function library_panel(x, y, w, bottom) local(k, cw, col, row, cx, cy, id, first
   b = bw("Sounds"); button(301, "Sounds", flow_next(b), flow_y, b, lib_tab == 1, 1, "One-shot sounds: drums, a pluck, a bell and more, played as samples.") ? lib_tab = 1; flow_done(last_w);
   b = bw("Mine"); button(302, "Mine", flow_next(b), flow_y, b, lib_tab == 2, 1, "Waves you have kept with Keep Wave in Library.") ? lib_tab = 2; flow_done(last_w);
   yy = flow_y + px(28) + px(12);
-  lib_top = yy; lib_bottom = bottom;
   cw = floor((w - px(12)) / 2);
   first = lib_tab == 0 ? 0 : lib_tab == 1 ? 16 : LIBN;
   n = lib_tab == 0 ? 16 : lib_tab == 1 ? 10 : USERN;
@@ -1273,7 +1271,6 @@ function library_panel(x, y, w, bottom) local(k, cw, col, row, cx, cy, id, first
 
 function tools_panel(x, y, w, bottom) local(k, col, row, bx, by, tw2, yy, nv, hint_h)
 (
-  tools_top = y; tools_bottom = bottom;
   yy = y - tools_scroll;
   yy >= y && yy + gfx_texth <= bottom ? text_at("Tools", x, yy, C_DIM);
   yy += gfx_texth + px(6);

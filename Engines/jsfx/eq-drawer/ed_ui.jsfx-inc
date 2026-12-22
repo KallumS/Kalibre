@@ -973,7 +973,6 @@ function canvas_input() local(p, v, over, r, f, dbl, b, t)
         band_add(p, v); drag_on = 0;
       ) : b >= 0 ? (
         sel_band = b; drag_kind = 200;
-        d_f = b_freq(b); d_g = b_gain(b);
         d_ox = mx - dot_x(b); d_oy = my - dot_y(b);
       ) : (
         sel_band = -1; drag_on = 0;
@@ -1279,7 +1278,6 @@ function library_panel(x, y, w, bottom) local(k, cw, col, row, cx, cy, id, first
   b = bw("Starts"); button(300, "Starts", flow_next(b), flow_y, b, lib_tab == 0, 1, "EQs to start from, set as an engineer would set them: cuts, shelves, a vocal, a kick and more.") ? lib_tab = 0; flow_done(last_w);
   b = bw("Mine"); button(302, "Mine", flow_next(b), flow_y, b, lib_tab == 1, 1, "EQs you have kept with Keep EQ in Library.") ? lib_tab = 1; flow_done(last_w);
   yy = flow_y + px(28) + px(12);
-  lib_top = yy; lib_bottom = bottom;
   cw = floor((w - px(12)) / 2);
   first = lib_tab == 0 ? 0 : LIBN;
   n = lib_tab == 0 ? LIBN : USERN;
@@ -1429,7 +1427,6 @@ function band_panel(x, y, w, top, bottom) local(yy, t, b, k, lab, nv, sh, cut, s
 
 function tools_panel(x, y, w, bottom) local(k, col, row, bx, by, tw2, yy, nv, hint_h, sh, i)
 (
-  tools_top = y; tools_bottom = bottom;
   sh = slider_h();
   yy = y - tools_scroll;
   yy >= y && yy + gfx_texth <= bottom ? text_at("Tools", x, yy, C_DIM);

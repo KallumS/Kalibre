@@ -1,6 +1,6 @@
 # The devices' own repositories, and dead code (22 December 2026)
 
-From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned (0211).
+From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211).
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-4 messages from you, 51 replies, 265 tool calls.
+6 messages from you, 56 replies, 278 tool calls.
 
 ## Claude (2026-12-22 18:38)
 
@@ -613,3 +613,69 @@ Kalibre's before and after results match. But the three devices' automatic build
 - *Bash*: head -2 /private/tmp/claude-501/-Users-kal-Documents-Kalibre-Share/cabe68e7-4886-4557-983d-d9276db4061a/tasks/bqvggzuz1.output; cd "/User...
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; python3 - <<'E' def ed(p,*rs):     s=open(p,encoding='utf-8').read()     for a,b in ...
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; O=docs/sessions/2026-12-22-devices-repos-chat-history.md; python3 -I tools/export-ch...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; git commit -q -F - <<'E' Dead code taken out (0211): what nothing reaches any more, ...
+- *mcp__ccd_turn__update_plan*: 7
+- *Bash*: cat > "/Users/kal/.claude/projects/-Users-kal-Documents-Kalibre-Share/memory/kalibre-devices-dead-code-waiting.md" <<'E' --- name: kalibr...
+- *mcp__ccd_turn__wrap_up*: Push the devices' dead-code changes to their repositories?
+
+## Claude (2026-12-22 21:24)
+
+All the devices' themes and fades are now on GitHub, and Kalibre's dead code is out. The same clean-up for the devices is ready, but I haven't pushed it: your "Push all now" was for the themes.
+
+**The push:** I read back all 76 files that ReaPack hands out, and they match what I tested. I haven't tried any of them in REAPER itself.
+
+**Kalibre's dead code**
+- I removed about forty leftovers that nothing used, mostly from the JUCE days. Nothing should look or sound different.
+- I ran the same tests before and after and got the same results; the only failures are ones we already knew about.
+- Where I wasn't sure, I left it. That includes a count of sound dropouts and a "loudest moment" reading, which Kalibre measures but never shows.
+- **Build 944** is now checking this on GitHub. I expect two failures there, the two tests in the questions below.
+
+**The devices' dead code (not pushed)**
+- It's a few lines in each of 18 devices: values that were stored but never read, and functions that were never called. Midi Catalogue and Orchestration Helper needed nothing.
+- All 75 of their test suites pass as before.
+- Of the 15 JSFX windows, 13 draw exactly the same picture. The other two have parts that move by themselves, and they vary about as much with the old version.
+- You won't see a ReaPack update, because nothing changes for anyone using them.
+
+**Mac apps not being made:** GitHub has retired the kind of Mac that Orchestration Helper, Starting Blocks and Starting Blocks Notation ask for. Their tests passed, but the Mac apps weren't built. The fix should be one line in each.
+
+**Questions for you**
+1. May I make that one-line fix in those three?
+2. One test expects at least 18 changes in Kalibre's copies of your devices. There are none now, because the devices carry those changes themselves. May I remove that minimum?
+3. Another test compares device colours with how they looked before your theme request. May I update it to today's colours?
+
+## You (2026-12-22 21:33)
+
+Push them
+
+## Claude (2026-12-22 21:33)
+
+Pushing the 18 devices now, after checking that nothing on GitHub has moved since.
+
+- *mcp__ccd_turn__update_plan*: I'll push the devices' clean-up, check what arrived, then bring the same versions into Kalibre and test it.
+- *Bash*: S=/private/tmp/claude-501/s/658162238073/scratchpad; cat > $S/dead/pushdev.py <<'E' import subprocess,os from concurrent.futures import T...
+
+## Claude (2026-12-22 21:34)
+
+All 20 branches arrived at the right commits. Now I'll bring the same versions into Kalibre.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; cp Engines/engines.json /private/tmp/claude-501/s/658162238073/scratchpad/engines-be...
+- *mcp__ccd_turn__update_plan*: 3
+
+## You (2026-12-22 21:34, while Claude was working)
+
+Open pull requests for Kalibre and each device repo afterwards
+
+## Claude (2026-12-22 21:35)
+
+Noted: pull requests come after Kalibre's side is done. Next I'll build and test with the new versions, and make the same two-line change in Kalibre's own version of DAW Battle Pass.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; F="Engines/tools/daw-battle-pass/DAW Battle Pass.lua"; grep -nw "SECTION\|GRAB" "$F"...
+- *mcp__ccd_turn__update_plan*: I'll finish Kalibre's side of the clean-up, then open the pull requests you asked for.
+
+## Claude (2026-12-22 21:43)
+
+Only the one expected failure, which is waiting for your answer. Now I'll see what each repository's branch has that isn't on its main branch.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; git diff HEAD --stat -- . ':!tools/__pycache__' | tail -1; for r in Audio-Drawer Leg...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; python3 - <<'E' import re def ed(p,*rs):     s=open(p,encoding='utf-8').read()     f...
+- *mcp__ccd_turn__update_plan*: 6

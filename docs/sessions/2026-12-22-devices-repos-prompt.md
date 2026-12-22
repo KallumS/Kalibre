@@ -13,7 +13,7 @@ Where things are:
 
 What to do, in order:
 1. The last CI run on the pull request: read it once, and mend what it found. Two failures are expected, both waiting for my word (below).
-2. The devices' dead code (0211): if I've said yes and it isn't pushed, push it (no new versions, nothing for ReaPack), then python3 tools/update_engines.py update all, build, and run the "devices (0205)", "devices (0210)", "tool", "JSFX" and "Orchestration" tests. The changes are patches in "/Users/kal/Documents/Kalibre Share/device-changes-not-pushed", one for each repository (git am).
+2. The devices' dead code (0211) is pushed and Kalibre carries it: nothing left to do there.
 3. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
 4. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
 5. Before you stop: "To try on the Mac" up to date, the chat backed up, and the next prompt.

@@ -165,9 +165,6 @@ function kt_turn() local(r, g, b, chroma, gr, gg, gb, want, ah, as, hr, hg, hb, 
 
 function kt_set(r, g, b, a) ( gfx_set(r, g, b, a); kt_turn(); );
 
-// What gfx_clear wants, of the colour set now.
-function kt_clear() ( gfx_clear = floor(gfx_r * 255 + 0.5) + floor(gfx_g * 255 + 0.5) * 256 + floor(gfx_b * 255 + 0.5) * 65536; );
-
 KT_WAS = 126; KT_SHOWN = 127; // images
 function kt_copy(from, to) local(x, y, a, d, m)
 (
@@ -286,8 +283,6 @@ function md_field(dst, src, n) local(i, l, f, c)
   );
   dst;
 );
-
-function md_ctl_val(ci) ( slider(CTLS[ci * C_STRIDE + C_SL]) );
 
 function md_ctl_set(ci, v) local(c, sl, st)
 (
@@ -674,7 +669,6 @@ function md_ui_mouse() local(ci, c, dy, rng, t, i, x, w)
   md_s = max(1, gfx_ext_retina); md_mx = mouse_x / md_s; md_my = mouse_y / md_s;
   // ---- press ----
   (mouse_cap & 1) && !(md_lastcap & 1) ? (
-    md_click_t = time_precise();
     // file button
     (md_my >= 6 && md_my < 32 && md_mx >= 300 && md_mx < (kt_host ? 640 : 556)) ? md_file_menu() :
     (!kt_host && md_my >= 6 && md_my < 32 && md_mx >= 564 && md_mx < 640) ? md_options() :

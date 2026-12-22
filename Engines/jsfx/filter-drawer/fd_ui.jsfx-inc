@@ -1118,7 +1118,6 @@ function library_panel(x, y, w, bottom) local(k, cw, col, row, cx, cy, id, first
   b = bw("Curves"); button(300, "Curves", flow_next(b), flow_y, b, lib_tab == 0, 1, "Filters to start from: cuts, shelves, a telephone, vowels and more.") ? lib_tab = 0; flow_done(last_w);
   b = bw("Mine"); button(302, "Mine", flow_next(b), flow_y, b, lib_tab == 1, 1, "Curves you have kept with Keep Curve in Library.") ? lib_tab = 1; flow_done(last_w);
   yy = flow_y + px(28) + px(12);
-  lib_top = yy; lib_bottom = bottom;
   cw = floor((w - px(12)) / 2);
   first = lib_tab == 0 ? 0 : LIBN;
   n = lib_tab == 0 ? LIBN : USERN;
@@ -1169,7 +1168,6 @@ function library_panel(x, y, w, bottom) local(k, cw, col, row, cx, cy, id, first
 
 function tools_panel(x, y, w, bottom) local(k, col, row, bx, by, tw2, yy, nv, hint_h, sh)
 (
-  tools_top = y; tools_bottom = bottom;
   sh = slider_h();
   yy = y - tools_scroll;
   yy >= y && yy + gfx_texth <= bottom ? text_at("Tools", x, yy, C_DIM);

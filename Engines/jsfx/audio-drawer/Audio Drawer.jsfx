@@ -45,7 +45,6 @@ voice_setup();
   mips_build();
   ui_welcome();
 );
-thumbs_srate = 0;
 
 @slider
 

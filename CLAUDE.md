@@ -250,7 +250,7 @@ musician's order (21 December): hundreds
 of tracks at a low buffer (done, 0202 to 0204 and 0206); styling and animations together, on one panel first
 (0207: done in every panel, `kf::ui::Motion`, `theme::style` and `Lively.h`, everything that comes and goes, and what's playing lighter; to try on the Mac); per-note expression for CLAP
 and VST3 (0208: done, `kf::midi::PerNote`, tried on Serum 2); then declarative views, a panel at a time (0209: `kf::ui::Declared`, `Source/App/Parts.h`; done for the settings windows, the browser, the mixer and the device rack; the rest left as they are, 0209 says why); staying in C++
-(`docs/research/OWN-FRAMEWORK.md`, "After JUCE"); then the devices' own repositories (0210: done, pushed on 22 December; the scripts have the themes and fades of their own for REAPER, and Kalibre tells them, `kt_host`, that it does both), then dead code pruned (0211: Kalibre's done; the devices' shown to the musician before any push). The session record's
+(`docs/research/OWN-FRAMEWORK.md`, "After JUCE"); then the devices' own repositories (0210: done, pushed on 22 December; the scripts have the themes and fades of their own for REAPER, and Kalibre tells them, `kt_host`, that it does both), then dead code pruned (0211: done, Kalibre's and the devices', pushed). The session record's
 "Left, in order" says the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the

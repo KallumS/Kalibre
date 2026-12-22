@@ -21,7 +21,7 @@ you're not sure about something, just leave it as is".
   bus code), by a test that went, or by a
   feature made another way. Nothing seen or heard changes.
 - **Taken out of the devices**: variables written and never read, and
-  functions never called. They're shown to the musician before anything's pushed.
+  functions never called, in 18 repositories. Shown to the musician, then pushed ("Push them").
 - **Left**, being used, or not surely dead:
   - the framework's own public functions (`kf`): it's meant for other
     programs too (its manual names many), so what Kalibre happens not to call isn't dead;

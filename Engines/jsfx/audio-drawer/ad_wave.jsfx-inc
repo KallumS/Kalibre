@@ -525,7 +525,6 @@ function op_copy(a, b)
 (
   clen = b - a;
   memcpy(CLIP, WAVE + a, clen);
-  cmode = wmode;
 );
 
 // Paste: the clipboard put in at a (replacing [a, b) when b > a).
@@ -605,7 +604,6 @@ function falloff(d, r) local(t)
 function stroke_begin()
 (
   memcpy(SCR, WAVE, wlen);
-  stroke_on = 1;
 );
 
 // Pencil: a straight run from (p0, v0) to (p1, v1), every sample on it.
