@@ -15,6 +15,7 @@
 #include "AudioBuffer.h"
 #include "Messages.h"
 #include "Controller.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -29,6 +30,7 @@ public:
     ~SampleEditor() override;
 
     void paint (kf::draw::Canvas&) override;
+    void paintOver (kf::draw::Canvas&) override;
     void resized() override;
     void mouseDown (const kf::ui::Mouse&) override;
     void mouseDrag (const kf::ui::Mouse&) override;
@@ -42,6 +44,7 @@ private:
     Controller& c;
     theme::HouseButton waveButton { "Waveform", "The file as a waveform.", true };
     theme::HouseButton spectrumButton { "Spectrum", "The file as a spectrogram: pitch up, loudness as brightness.", true };
+    theme::Tabs views { *this, { &waveButton, &spectrumButton } };
     theme::HouseButton normalise { "Normalise", "Raise or lower the clip's gain so its loudest peak is at -0.3 dB. The file isn't changed." };
     theme::HouseButton gainButton { ui::u8 ("Gain\xe2\x80\xa6"), "Make the chosen range louder or quieter." };
     theme::HouseButton silenceButton { "Silence", "Make the chosen range silent." };

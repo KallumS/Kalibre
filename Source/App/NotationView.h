@@ -14,6 +14,7 @@
 #include "CcLanes.h"
 #include "Controller.h"
 #include "Notation.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Ui.h"
 #include "Uikf.h"
@@ -29,12 +30,14 @@ public:
     explicit NotationView (Controller&);
     ~NotationView() override;
     void paint (kf::draw::Canvas&) override;
+    void paintOver (kf::draw::Canvas&) override;
     void resized() override;
     void mouseDown (const kf::ui::Mouse&) override;
 
 private:
     Controller& c;
     kf::OwnedArray<theme::HouseButton> values;
+    theme::Tabs valueTabs { *this, {} };
     theme::HouseButton dotted { ".", "Dotted: half as long again.", true };
     theme::HouseButton triplet { "3", "Triplet: two-thirds as long.", true };
     theme::HouseButton rest { "Rest", "Move the cursor on by the value, leaving a rest." };

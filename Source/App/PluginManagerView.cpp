@@ -362,8 +362,9 @@ void PluginManagerView::paintListBoxItem (int row, Pen& g, int w, int h, bool se
 {
     if (row < 0 || row >= (int) rows.size()) return;
     const auto& r = rows[(size_t) row];
-    if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
-    else if (row % 2 == 1) { g.setColour (theme::lane); g.fillRect (0, 0, w, h); }
+    if (row % 2 == 1) { g.setColour (theme::lane); g.fillRect (0, 0, w, h); }
+    theme::drawRowWash (g, w, h, list.overness (row), list.chosenness (row));
+    (void) selected;
     const auto x = columnEdges (w);
     const kf::String cells[] { r.name, r.maker.isEmpty() ? ui::u8 ("\xe2\x80\x94") : r.maker, r.format,
                            r.kind.isEmpty() ? ui::u8 ("\xe2\x80\x94") : r.kind, status (r), r.file };
@@ -437,6 +438,7 @@ void PluginManagerView::paint (kf::draw::Canvas& canvas)
 
 void PluginManagerView::resized()
 {
+    if (list.getRowHeight() != theme::px (24)) list.setRowHeight (theme::px (24));   // as the text size is now
     auto r = uikf::area (*this).reduced (theme::px (8), theme::px (6));
     auto bar = r.removeFromTop (theme::px (24));
     auto place = [&] (theme::HouseButton& b) { b.setBounds (bar.removeFromLeft (b.idealWidth (theme::smallControl))); bar.removeFromLeft (theme::px (4)); };

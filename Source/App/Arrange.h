@@ -28,9 +28,14 @@
 #include "Pen.h"
 #include "Controller.h"
 #include "Harmony.h"
+#include "Motion.h"
 #include "Theme.h"
 #include "Timeline.h"
 #include "Uikf.h"
+
+#include <map>
+#include <memory>
+#include <tuple>
 
 namespace kal
 {
@@ -56,8 +61,12 @@ public:
     kf::String footnote() const;
 
     Id id;
+    // Laid out this tall, however much of it can be seen while its row opens (0207).
+    int whole = 0;
+    void setWhole (int);
 
 private:
+    kf::draw::IntRect full() const { return { 0, 0, getWidth(), kf::largest (whole, getHeight()) }; }
     Arrange& arrange;
     Controller& c;
     theme::HouseButton version { "1", "This track's versions: choose one, or make a new one." };
@@ -76,7 +85,16 @@ private:
     ArmButton arm { "R", "Arm for recording.", true };
     // Loading and freezing as needed (0167): lit, the track is never unloaded or frozen for you.
     theme::HouseButton keep { "L", "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.", true };
-    theme::HouseButton fold { kf::String::fromUTF8 ("\xe2\x96\xbe"), "Fold the folder shut, or open it." };
+    // Its arrow turns as the folder opens and shuts (0207).
+    struct FoldButton : theme::HouseButton
+    {
+        using HouseButton::HouseButton;
+        void setOpen (bool);
+        void paint (kf::draw::Canvas&) override;
+        bool open = true, told = false;
+        kf::ui::Motion turn { *this, 1.0f };
+    };
+    FoldButton fold { "", "Fold the folder shut, or open it." };
     theme::Label name;
     int depth = 0;
     bool dragging = false;
@@ -160,10 +178,26 @@ private:
     struct Row
     {
         Id track; int y, h; int automation = -1; int take = -1;
+        int whole = 0;   // its height once it's open: more than h while it opens (0207)
         bool isClips() const { return automation < 0 && take < 0; }
     };
     std::vector<Row> rows;
     int contentHeight = 0;
+    // Rows that come open out, and where rows went closes up, those below moving with them (0207):
+    // a track added or deleted, a folder opened or shut, automation or takes shown.
+    using RowKey = std::tuple<Id, int, int>;
+    static RowKey keyOf (const Row& r) { return { r.track, r.automation, r.take }; }
+    std::vector<std::pair<RowKey, int>> rowsSeen;    // as they were last laid out, and each one's height then
+    std::map<RowKey, float> opening;                 // how open each was when this began
+    std::map<RowKey, int> closing;                   // under this row (or {}: at the top), so much still to close
+    kf::ui::Motion rowsMove { *this, 1.0f, [this] { layoutRows(); repaint(); } };
+    void openAndClose();
+    // A captured clip uncovered from its start, and a file's waveform drawn along each clip of it
+    // as it's first read (0207).
+    int capturesSeen = 0;
+    Id captured = 0;
+    kf::ui::Motion capturedComes { *this, 1.0f };
+    std::map<kf::String, std::unique_ptr<kf::ui::Motion>> drawingIn;
 
     std::vector<harmony::ChordSpan> chords;
     std::uint32_t chordsFor = 0;

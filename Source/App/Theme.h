@@ -186,7 +186,7 @@ inline constexpr float arriveFrom = 14.0f;                          // how far a
 }
 // A set of tabs (flat buttons): the sunken strip they're on; and over them, wherever it is on its
 // way to the one that's on, the accent, with the names it's over in the ink.
-void drawTabGround (Pen&, kf::draw::Rect, float corner = cornerRadius);
+void drawTabGround (Pen&, kf::draw::Rect, float corner = cornerRadius, bool onSunken = false);   // onSunken: darker still
 void drawTabPill (Pen&, kf::draw::Rect, const std::vector<const kf::ui::Button*>&, float corner = cornerRadius);
 // A list's row, chosen or under the pointer, by how much of each it is (0 to 1): a rounded wash
 // inside the row's edges.
@@ -205,6 +205,20 @@ public:
 private:
     kf::String which;
     kf::ui::Motion turn;
+};
+
+// A favourite's star, `on` (0 to 1) of the way to filled in: it swells a little on its way.
+void drawFavouriteStar (Pen&, kf::draw::Rect, float on);
+// The star just clicked in a lively list, filling in or emptying.
+class Starring
+{
+public:
+    explicit Starring (kf::ui::View& v) : fill (v, 1.0f) {}
+    void toggled (const kf::String& what, bool on) { which = what; fill.jump (on ? 0.0f : 1.0f); fill.to (on ? 1.0f : 0.0f, style::arrive); }
+    float filled (const kf::String& what, bool on) const { return fill.isMoving() && what == which ? fill.now() : on ? 1.0f : 0.0f; }
+private:
+    kf::String which;
+    kf::ui::Motion fill;
 };
 
 double luminance (Colour);

@@ -500,7 +500,7 @@ void TransportBar::update()
     playButton.setToggleState (c.engine.isPlaying(), false);
     playButton.setTitle ("Play");   // always ▶, lit while playing: Stop (■) is its own button (0107)
     const bool recording = c.engine.isRecording();
-    if (recordButton.getToggleState() != recording) { recordButton.setToggleState (recording, false); repaint(); }
+    if (recordButton.getToggleState() != recording) { recordButton.setToggleState (recording, false); ring.to (recording ? 1.0f : 0.0f, theme::style::arrive); repaint(); }
     loop.setToggleState (p.loop.on, false);
     punch.setToggleState (p.punch.on, false);
     click.setToggleState (p.metronome.on, false);
@@ -518,10 +518,10 @@ void TransportBar::paint (kf::draw::Canvas& canvas)
     g.setColour (theme::rule);
     g.fillRect (0, 0, getWidth(), 1);
     // The record button is red while recording: shape (a ring) and colour.
-    if (c.engine.isRecording())
+    if (const float shown = ring.now(); shown > 0.0f)
     {
-        g.setColour (theme::warn);
-        g.drawRoundedRectangle (recordButton.getBounds().toFloat().expanded (1.5f), 6.0f, 2.0f);
+        g.setColour (theme::warn.withAlpha (shown));
+        g.drawRoundedRectangle (recordButton.getBounds().toFloat().expanded (1.5f + 4.0f * (1.0f - shown)), 6.0f, 2.0f);
     }
 }
 

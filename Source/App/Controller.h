@@ -502,6 +502,9 @@ public:
     //==========================================================================
     // Capture (decision 0017).
     void captureMidi();
+    // The clip it last made, and how many it has: a view that hasn't shown it yet has it arrive (0207).
+    struct Captured { Id clip = 0; int count = 0; };
+    Captured captured;
     void captureAudio (double seconds = 30);
 
     //==========================================================================

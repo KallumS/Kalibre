@@ -10,7 +10,7 @@ LibraryFoldersView::LibraryFoldersView (LibraryView& v) : library (v)
     describe (kf::ui::Role::none, "Library Folders");
     list.setModel (this);
     list.setRowHeight (theme::px (30));
-    list.setOutlineThickness (1);
+    list.setCorner (theme::style::cornerPanel);
     list.setTitle ("Folders");
     jucePart.add (list);
     for (auto* b : { &add, &removeButton, &again }) jucePart.add (*b);
@@ -48,7 +48,8 @@ void LibraryFoldersView::paintListBoxItem (int row, Pen& g, int w, int h, bool s
 {
     const auto& folders = library.settings().folders;
     if (row < 0 || row >= (int) folders.size()) return;
-    if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+    theme::drawRowWash (g, w, h, list.overness (row), list.chosenness (row));
+    (void) selected;
     const kf::File f (folders[(size_t) row]);
     g.setColour (f.isDirectory() ? theme::text : theme::textSecondary);
     g.setFont (theme::font());
@@ -76,6 +77,7 @@ void LibraryFoldersView::paint (kf::draw::Canvas& canvas)
 
 void LibraryFoldersView::resized()
 {
+    if (list.getRowHeight() != theme::px (30)) list.setRowHeight (theme::px (30));   // as the text size is now
     auto r = uikf::area (*this).reduced (theme::px (16));
     r.removeFromTop (theme::px (48));
     auto buttons = r.removeFromBottom (theme::px (28));

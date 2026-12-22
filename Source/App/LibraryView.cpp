@@ -26,15 +26,6 @@ kf::String duration (double seconds)
     return kf::String (s / 60) + ":" + kf::String (s % 60).paddedLeft ('0', 2);
 }
 
-void drawStar (Pen& g, kf::draw::Rect r, bool on)
-{
-    kf::draw::Shape p;   // a star's points, as JUCE's addStar
-    const float size = kf::smallest (r.getWidth(), r.getHeight()) * 0.42f;
-    p.addStar (r.getCentre(), 5, size * 0.45f, size, 0);
-    if (on) { g.setColour (theme::accent); g.fillPath (p); }
-    else { g.setColour (theme::edge); g.strokePath (p, kf::draw::Stroke (1.2f)); }
-}
-
 // The waveform, or the notes, of an item, in `r`: onto JUCE's Graphics (the list's
 // rows) or a Pen (the strip, Kalibre's own view).
 template <typename G>
@@ -154,13 +145,12 @@ struct LibraryView::Strip : public kf::ui::View   // Kalibre's own view (0197)
     LibraryView& view;
 };
 
-void drawFavouriteStar (Pen& g, kf::draw::Rect r, bool on) { drawStar (g, r, on); }
-
 //==============================================================================
 struct LibraryView::Model : public theme::ListBoxModel
 {
-    explicit Model (LibraryView& v) : folding (v.listBox), view (v) {}
+    explicit Model (LibraryView& v) : folding (v.listBox), starring (v.listBox), view (v) {}
     theme::Folding folding;
+    theme::Starring starring;
 
     int getNumRows() override { return (int) view.rows.size(); }
 
@@ -185,11 +175,11 @@ struct LibraryView::Model : public theme::ListBoxModel
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
             g.drawText (kf::String (r.count), w - countW - starWidth(), 0, countW - 4, h, kf::draw::centredRight, false);
-            if (fav) drawStar (g, kf::draw::IntRect (w - starWidth(), 0, starWidth(), h).toFloat(), true);
+            if (const float on = starring.filled (kf::String (r.path), fav); on > 0.0f) theme::drawFavouriteStar (g, kf::draw::IntRect (w - starWidth(), 0, starWidth(), h).toFloat(), on);
             return;
         }
         const auto* it = view.item (r.path);
-        drawStar (g, kf::draw::IntRect (x, 0, starWidth(), h).toFloat(), library::isFavourite (view.s, r.path));
+        theme::drawFavouriteStar (g, kf::draw::IntRect (x, 0, starWidth(), h).toFloat(), starring.filled (kf::String (r.path), library::isFavourite (view.s, r.path)));
         const int thumbW = kf::smallest (theme::px (64), w / 4);
         const int textX = x + starWidth() + 2;
         const int textW = w - textX - thumbW - 8;
@@ -513,6 +503,7 @@ void LibraryView::toggleFavourite (const std::string& path)
     else s.favourites.insert (path);
     saveSettings();
     refreshRows();
+    model->starring.toggled (kf::String (path), s.favourites.count (path) > 0);
 }
 
 void LibraryView::orderMenu()

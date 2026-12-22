@@ -2015,7 +2015,8 @@ namespace
 {
 // How many lines lie across a chosen button: 14 pixels or more of one colour, one to four high,
 // the chosen button's own colour above and below them all the way along (0205). Words are
-// never so long without a gap.
+// never so long without a gap, and a chosen card's thin frame over the curve in it isn't a
+// button's colour (Build 940, where the pictures are crisper than the Mac's).
 int linesAcross (const kf::draw::Image& im, kf::draw::Colour chosen)
 {
     const auto is = [&] (int x, int y)
@@ -2025,11 +2026,11 @@ int linesAcross (const kf::draw::Image& im, kf::draw::Colour chosen)
             && std::abs ((int) c.getBlue() - (int) chosen.getBlue()) <= 12;
     };
     int found = 0;
-    for (int y = 1; y + 5 < im.getHeight(); ++y)
+    for (int y = 3; y + 5 < im.getHeight(); ++y)
         for (int x = 0; x < im.getWidth(); ++x)
         {
             int run = 0;
-            while (x + run < im.getWidth() && ! is (x + run, y) && is (x + run, y - 1)
+            while (x + run < im.getWidth() && ! is (x + run, y) && is (x + run, y - 1) && is (x + run, y - 2) && is (x + run, y - 3)
                    && (is (x + run, y + 1) || is (x + run, y + 2) || is (x + run, y + 3) || is (x + run, y + 4))) ++run;
             if (run >= 14) ++found;
             x += run;

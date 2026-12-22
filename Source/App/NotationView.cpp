@@ -21,8 +21,9 @@ NotationView::NotationView (Controller& ctrl) : c (ctrl), lanes (ctrl)
         auto* b = values.add (new theme::HouseButton (names[i], tips[i], false));
         b->setRadioGroupId (77);
         b->setClickingTogglesState (true);
-        b->onClick = [this, i] { value = (Value) i; };
+        b->onClick = [this, i] { value = (Value) i; valueTabs.settle (values[i]); repaint(); };
         jucePart.add (*b);
+        valueTabs.add (*b);
     }
     values[2]->setToggleState (true, false);
     for (auto* b : { &dotted, &triplet, &rest }) jucePart.add (*b);
@@ -109,7 +110,10 @@ Tick NotationView::clipTickAt (float x) const
 void NotationView::resized()
 {
     auto top = uikf::area (*this).reduced (theme::px (8)).removeFromTop (theme::px (24));
-    for (auto* b : values) { b->setBounds (top.removeFromLeft (theme::px (40))); top.removeFromLeft (4); }
+    valueTabs.start();
+    valueTabs.row ({ values.begin(), values.end() }, top.removeFromLeft (theme::px (40) * values.size()));
+    valueTabs.settle (values[(int) value]);
+    top.removeFromLeft (4);
     top.removeFromLeft (8);
     for (auto* b : { &dotted, &triplet }) { b->setBounds (top.removeFromLeft (theme::px (30))); top.removeFromLeft (4); }
     rest.setBounds (top.removeFromLeft (rest.idealWidth (theme::smallControl)));
@@ -144,10 +148,13 @@ Tick NotationView::tickAtX (float x) const
     return best;
 }
 
+void NotationView::paintOver (kf::draw::Canvas& canvas) { Pen g (canvas); valueTabs.paintPill (g); }
+
 void NotationView::paint (kf::draw::Canvas& canvas)
 {
     Pen g (canvas);
     g.fillAll (theme::roll);
+    valueTabs.paintGround (g);
     placed.clear();
     tickX.clear();
     const auto* clip = c.project.clip (c.selectedClip);

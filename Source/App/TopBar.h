@@ -19,6 +19,7 @@
 #include "Messages.h"
 #include "BattlePass.h"
 #include "Controller.h"
+#include "Motion.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -68,6 +69,7 @@ private:
     Controller& c;
     void changeListenerCallback (kf::ChangeBroadcaster*) override { update(); }
     void timerCallback() override { update(); }
+    kf::ui::Motion ring { *this };   // round Record while it records, closing in on it
     uikf::Children jucePart { *this };
 };
 

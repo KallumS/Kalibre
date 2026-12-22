@@ -25,6 +25,7 @@
 #include "Controller.h"
 #include "LibraryView.h"
 #include "AudioSetup.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -116,18 +117,14 @@ private:
                                                   "Off: everything on one core, as before.", true };
     theme::ListBox pluginBox;
     Tab tab = Tab::Plugins;
-    // The tabs: names on one sunken strip, the accent under the one shown sliding from one to the
-    // next, and the page coming in from that side (0207).
+    // The tabs: names on one sunken strip (two when it's narrow), the accent under the one shown
+    // sliding from one to the next, and the page coming in from that side (0207).
     std::array<theme::HouseButton*, 5> tabButtons() { return { &pluginsTab, &presetsTab, &patchesTab, &filesTab, &audioTab }; }
     theme::HouseButton& buttonOf (Tab);
-    std::vector<kf::draw::Rect> tabGrounds;   // one strip, or two when it's too narrow for one
-    kf::draw::Rect pillFrom, pillTo;
-    kf::draw::Rect pillNow() const;
-    kf::ui::Motion pill { *this, 1.0f };
-    float pageSide = 1.0f;                    // from the right, or the left
+    theme::Tabs tabs { *this, { &pluginsTab, &presetsTab, &patchesTab, &filesTab, &audioTab } };
+    theme::Page page { *this, [this] (float dx) { placePage (dx); } };
     int pageTop = 0;                          // under the tabs
-    kf::ui::Motion page { *this, 1.0f, [this] { placePage(); repaint(); } };
-    void placePage();
+    void placePage (float dx);
 
     void refreshPlugins();
     void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller, the plug-in list and the pictures

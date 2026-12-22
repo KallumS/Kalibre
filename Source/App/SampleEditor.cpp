@@ -19,8 +19,8 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
         b->setClickingTogglesState (true);
     }
     waveButton.setToggleState (true, false);
-    waveButton.onClick = [this] { spectral = false; repaint(); };
-    spectrumButton.onClick = [this] { spectral = true; if (spectrogram == nullptr) makeSpectrogram(); repaint(); };
+    waveButton.onClick = [this] { spectral = false; views.settle (&waveButton); repaint(); };
+    spectrumButton.onClick = [this] { spectral = true; if (spectrogram == nullptr) makeSpectrogram(); views.settle (&spectrumButton); repaint(); };
     for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
         jucePart.add (*b);
@@ -192,10 +192,13 @@ void SampleEditor::run (const kf::String& label, std::function<void (kf::audio::
     c.editAudio (c.selectedClip, label, a, b, std::move (op));
 }
 
+void SampleEditor::paintOver (kf::draw::Canvas& canvas) { Pen g (canvas); views.paintPill (g); }
+
 void SampleEditor::paint (kf::draw::Canvas& canvas)
 {
     Pen g (canvas);
     g.fillAll (theme::sunken);
+    views.paintGround (g, true);
     const auto area = waveArea();
     g.setColour (theme::roll);
     g.fillRect (area);
@@ -253,13 +256,17 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
 void SampleEditor::resized()
 {
     auto bar = uikf::area (*this).removeFromTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
-    for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
+    views.start();
+    views.row ({ &waveButton, &spectrumButton }, bar.removeFromLeft (theme::Tabs::width ({ &waveButton, &spectrumButton })));
+    views.settle (spectral ? &spectrumButton : &waveButton);
+    bar.removeFromLeft (theme::px (12));
+    for (auto* b : { &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
     {
         const int w = b->idealWidth (theme::smallControl);
         b->setVisible (bar.getWidth() >= w);
         b->setBounds (bar.removeFromLeft (w));
-        bar.removeFromLeft (theme::px (b == &spectrumButton || b == &normalise || b == &dcButton || b == &quantiseButton ? 12 : 4));
+        bar.removeFromLeft (theme::px (b == &normalise || b == &dcButton || b == &quantiseButton ? 12 : 4));
     }
     peaksWidth = 0;
 }

@@ -90,6 +90,30 @@ LowerZone::LowerZone (Controller& ctrl)
     show();
 }
 
+theme::HouseButton* LowerZone::shownTabButton()
+{
+    switch (c.zoneTab)
+    {
+        case ZoneTab::Editor: return &editorTab;
+        case ZoneTab::Mixer: return &mixerTab;
+        case ZoneTab::Meters: return &metersTab;
+        case ZoneTab::Video: return &videoTab;
+        default: return &devicesTab;
+    }
+}
+
+theme::HouseButton* LowerZone::shownEditorButton()
+{
+    switch (c.editor)
+    {
+        case EditorKind::Drums: return &drumsTab;
+        case EditorKind::Steps: return &stepsTab;
+        case EditorKind::Euclid: return &euclidTab;
+        case EditorKind::Notation: return &notationTab;
+        default: return &rollTab;
+    }
+}
+
 LowerZone::~LowerZone() { c.removeChangeListener (this); }
 
 void LowerZone::changeListenerCallback (kf::ChangeBroadcaster*)
@@ -126,6 +150,7 @@ bool LowerZone::audioChosen() const
 
 void LowerZone::show()
 {
+    const bool another = shownTab != c.zoneTab || (c.zoneTab == ZoneTab::Editor && (shownEditor != c.editor || shownAudio != audioChosen()));
     shownTab = c.zoneTab;
     shownEditor = c.editor;
     shownAudio = audioChosen();
@@ -193,6 +218,8 @@ void LowerZone::show()
     }
     gridButton.setButtonText (label);
     resized();
+    // Not the devices: a plug-in's own window can't be faded, so it would stand there alone.
+    if (another && c.zoneTab != ZoneTab::Devices) page.arrive (1.0f);
     repaint();
 }
 
@@ -266,6 +293,16 @@ void LowerZone::paint (kf::draw::Canvas& canvas)
     g.fillAll (theme::ground);
     g.setColour (theme::rule);
     g.fillRect (0, barHeight - 1, getWidth(), 1);
+    zoneTabs.paintGround (g);
+    editorTabs.paintGround (g);
+}
+
+void LowerZone::paintOver (kf::draw::Canvas& canvas)
+{
+    Pen g (canvas);
+    zoneTabs.paintPill (g);
+    editorTabs.paintPill (g);
+    page.paintVeil (g, { 0, barHeight, getWidth(), getHeight() - barHeight });
 }
 
 void LowerZone::resized()
@@ -290,7 +327,7 @@ void LowerZone::resized()
         for (auto* b : bs) w += b->idealWidth (theme::smallControl) + gap;
         return w;
     };
-    const int all = widthOf (tabs) + part + widthOf (editors) + part + widthOf (tools)
+    const int all = theme::Tabs::width (tabs) + part + theme::Tabs::width (editors) + part + widthOf (tools)
                   + (lanes ? part + ccLanes.idealWidth (theme::smallControl) + gap + autoCc.idealWidth (theme::smallControl) : 0);
     // Too wide for one row (a 1440-point window with the browser open): the
     // editor's tools go on a second row, none pushed off the end (the UAT, 0133).
@@ -298,11 +335,15 @@ void LowerZone::resized()
     barHeight = twoRows ? 2 * rowH : rowH;
     auto bar = r.removeFromTop (rowH).reduced (theme::px (8), theme::px (4));
     auto place = [&] (theme::HouseButton& b) { const int w = b.idealWidth (theme::smallControl); b.setBounds (bar.removeFromLeft (w)); bar.removeFromLeft (gap); };
-    for (auto* b : tabs) place (*b);
+    zoneTabs.start();
+    editorTabs.start();
+    const auto strip = [&] (theme::Tabs& t, const std::vector<theme::HouseButton*>& bs) { t.row (bs, bar.removeFromLeft (theme::Tabs::width (bs))); };
+    strip (zoneTabs, tabs);
+    zoneTabs.settle (shownTabButton());
     bar.removeFromLeft (part);
     if (editing)
     {
-        for (auto* b : editors) place (*b);
+        strip (editorTabs, editors);
         if (twoRows) bar = r.removeFromTop (rowH).reduced (theme::px (8), theme::px (4));
         else bar.removeFromLeft (part);
         for (auto* b : tools) place (*b);
@@ -313,6 +354,7 @@ void LowerZone::resized()
             place (autoCc);
         }
     }
+    editorTabs.settle (editing ? shownEditorButton() : nullptr);
     uikf::place (devices, r);
     for (auto* v : { &drumsView, &euclidView }) uikf::place (*v, r);
     for (auto* v : std::initializer_list<kf::ui::View*> { &roll, &steps, &notation, &mixer, &sample, &offline, &meters, &videoView })

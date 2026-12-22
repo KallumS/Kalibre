@@ -27,6 +27,7 @@
 #include "NoteOptions.h"
 #include "Roll.h"
 #include "Theme.h"
+#include "Motion.h"
 #include "Timeline.h"
 #include "Messages.h"
 #include "Uikf.h"
@@ -102,9 +103,22 @@ private:
     bool pastThreshold = false;
     // Where each note was when last seen, so notes moved or added out of view
     // can be scrolled to (the UAT, decision 0169).
-    std::map<Id, std::pair<Tick, int>> seen;
+    std::map<Id, Note> seen;
     Id seenClip = 0;
     void followChanges();
+    // Notes that have just come grow into their places, and those taken away fade where they were
+    // (0207). Captured ones come in the order they were played.
+    std::map<Id, float> arriving;       // when in the movement each begins, 0 to 1
+    bool inTurn = false;                // one after another, not all at once
+    std::vector<Note> leaving;
+    kf::ui::Motion come { *this, 1.0f, [this] { repaint (noteArea().toFloat()); } };
+    kf::ui::Motion go { *this, 1.0f, [this] { repaint (noteArea().toFloat()); } };
+    enum class Added { grow, underWay, there };
+    Added nextAdded = Added::grow;      // a note drawn by hand is on its way since the press; copies dragged are there
+    int capturesSeen = 0;
+    float arrived (Id) const;           // how much of a note has come, 0 to 1
+    kf::draw::Rect arrivedIn (kf::draw::Rect whole, float arrived) const;
+    kf::draw::Colour noteFill (const Note&, kf::draw::Colour track) const;
 
     int keyboardWidth() const { return theme::px (56); }
     int rulerHeight() const { return theme::px (20); }

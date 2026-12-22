@@ -1,7 +1,7 @@
 # 0207. Styling and movement together, a panel at a time
 
 Status: accepted (22 December). The browser first; the musician likes it ("I
-like the animations"), so the other panels follow, one at a time.
+like the animations"), so the other panels followed the same day.
 
 ## Context
 
@@ -31,6 +31,25 @@ everything changed in one jump: a tab's highlight was here, then there.
 - The pointer now shows which row it's over in the browser's lists. It didn't
   before.
 
+## The rest of Kalibre
+
+The musician asked for (22 December) "small animations for things like adding/
+deleting midi notes, scanning a waveform, applying retrospective record, adding
+a track/ deleting a track, opening and closing folders", then "adding or removing
+devices, favouriting something in the browser, and clicking any of the buttons
+such as play, record, solo, et cetera". The same rules, and:
+
+- **The edit is made first**, as it always was; what's drawn catches up. A second
+  edit on the way goes on from where things are.
+- Notes copied by dragging are simply there: they were seen being dragged.
+- A waveform is drawn along its clip only the first time its file is read.
+- Opening another song, or another clip or track, moves nothing in it.
+- With 4,000 rows or more the arrangement changes at once.
+- **A plug-in's own window can't be faded** (it's the plug-in's), so in the rack
+  it slides with its panel, and Kalibre's part of a new one fades in.
+- A button lights from its middle outwards; armed for audio and MIDI both, in
+  both colours.
+
 ## Seen on the way
 
 - The text size changed the words in the browser's lists but not the height of
@@ -40,6 +59,9 @@ everything changed in one jump: a tab's highlight was here, then there.
   the headings have a chevron.
 
 - The word in an empty search box kept the theme Kalibre was opened in.
+- The settings windows' lists kept their rows' height as the text grew, too.
+- The rack scrolled to a new device by where it was on its way, not where it was
+  going; and the rest jumped as it scrolled.
 
 ## Proved by
 
@@ -48,3 +70,6 @@ picture to the pixel as with no movement and no frames are asked for; turned
 off, it's there at once; in every theme a tab's words are 7:1 on both grounds;
 rows as tall as the text size wants; the theme changed while it's open, it's
 the same picture as one opened in that theme) and "motion (0207)" (two, the core's).
+Then "lower zone", "piano roll", "arrangement", "retrospective record", "device
+rack", "transport" and "buttons (0207)", the same way, and one that a song of 400
+tracks and a clip of 100,000 notes are changed about as fast with movement as without.

@@ -110,7 +110,21 @@ void PianoRoll::showClip()
     const float rows = (float) area.getHeight() / rowHeight;
     scrollPitch = kf::limit (rows, 127.0f, (float) (lo + hi) * 0.5f + rows * 0.5f);
     seenClip = 0;
+    arriving.clear();
+    leaving.clear();
+    come.jump (1.0f);
+    go.jump (1.0f);
     followChanges();   // remembers where the notes are, without scrolling
+    if (std::exchange (capturesSeen, c.captured.count) != c.captured.count && c.captured.clip == clip->id)
+    {
+        // What was just captured comes in as it was played, first to last.
+        Tick first = std::numeric_limits<Tick>::max(), last = 0;
+        for (auto& n : clip->midi.notes) { first = std::min (first, n.start); last = std::max (last, n.start); }
+        for (auto& n : clip->midi.notes) arriving[n.id] = last > first ? 0.6f * (float) (n.start - first) / (float) (last - first) : 0.0f;
+        come.jump (0.0f);
+        inTurn = true;
+        come.to (1.0f, { theme::style::arrive.ms, kf::ui::Timing::Curve::even });
+    }
     repaint();
 }
 
@@ -123,19 +137,38 @@ void PianoRoll::followChanges()
     const auto* clip = c.project.clip (c.selectedClip);
     if (! clip) { seen.clear(); seenClip = 0; return; }
     const bool same = seenClip == clip->id;
-    std::map<Id, std::pair<Tick, int>> now;
+    std::map<Id, Note> now;
+    std::vector<Id> added;
+    size_t kept = 0;
     Tick lo = std::numeric_limits<Tick>::max(), hi = std::numeric_limits<Tick>::min();
     int low = 128, high = -1;
     for (auto& n : clip->midi.notes)
     {
-        const std::pair<Tick, int> at { n.start, n.pitch };
-        now[n.id] = at;
+        auto& as = now[n.id];
+        as.id = n.id; as.start = n.start; as.length = n.length; as.pitch = n.pitch; as.velocity = n.velocity; as.muted = n.muted;
         if (! same) continue;
-        if (auto it = seen.find (n.id); it != seen.end() && it->second == at) continue;
+        const auto it = seen.find (n.id);
+        if (it == seen.end()) added.push_back (n.id); else ++kept;
+        if (it != seen.end() && it->second.start == n.start && it->second.pitch == n.pitch) continue;
         lo = std::min (lo, n.start);
         hi = std::max (hi, n.start + std::min<Tick> (n.length, PPQ / 2));
         low = std::min (low, n.pitch);
         high = std::max (high, n.pitch);
+    }
+    if (same && kept < seen.size())
+    {
+        leaving.clear();
+        for (auto& [id, n] : seen) if (! now.count (id)) leaving.push_back (n);
+        go.jump (0.0f);
+        go.to (1.0f, { 160 });
+    }
+    if (! added.empty())
+    {
+        const auto how = std::exchange (nextAdded, Added::grow);
+        arriving.clear();
+        inTurn = false;
+        if (how != Added::there) for (auto id : added) arriving[id] = 0.0f;
+        if (how == Added::grow) { come.jump (0.0f); come.to (1.0f, { 160 }); }
     }
     seen = std::move (now);
     seenClip = clip->id;
@@ -180,6 +213,30 @@ void PianoRoll::timerCallback()
 }
 
 //==============================================================================
+float PianoRoll::arrived (Id id) const
+{
+    if (! come.isMoving()) return 1.0f;
+    const auto it = arriving.find (id);
+    if (it == arriving.end()) return 1.0f;
+    // One after another: each has 0.4 of the whole to itself, from where it begins.
+    return inTurn ? kf::limit (0.0f, 1.0f, (come.now() - it->second) / 0.4f) : come.now();
+}
+
+kf::draw::Rect PianoRoll::arrivedIn (kf::draw::Rect r, float t) const
+{
+    const float h = r.getHeight() * (0.4f + 0.6f * t);
+    return { r.getX(), r.getCentreY() - h * 0.5f, kf::largest (3.0f, r.getWidth() * (0.5f + 0.5f * t)), h };
+}
+
+// Coloured by its track, its velocity or its pitch (View > Note Colours, 0157).
+kf::draw::Colour PianoRoll::noteFill (const Note& n, kf::draw::Colour trackCol) const
+{
+    const auto col = c.noteColours == Controller::NoteColours::Velocity ? theme::velocityColour (n.velocity)
+                   : c.noteColours == Controller::NoteColours::Pitch ? theme::pitchColour (n.pitch) : trackCol;
+    const float shade = 0.55f + 0.45f * (float) n.velocity / 127.0f;
+    return theme::underWords (col, c.noteColours == Controller::NoteColours::Track ? shade : 0.85f, theme::ink);
+}
+
 void PianoRoll::paint (kf::draw::Canvas& canvas)
 {
     Pen pen (canvas);
@@ -291,14 +348,18 @@ void PianoRoll::draw (Pen& g)
             // Only what can be seen (0196): a clip of 100,000 notes drew every one, a
             // frame a second. Two points spare for the outline's half outside the note.
             if (! r.expanded (2.0f).intersects (area.toFloat())) continue;
-            const float shade = 0.55f + 0.45f * (float) shown.velocity / 127.0f;
             // A muted note (decision 0092) is hollow: its outline only.
             const bool hollow = shown.muted && ! chosen && ! doomed;
-            // Coloured by its track, its velocity or its pitch (View > Note Colours, 0157).
-            const auto noteCol = c.noteColours == Controller::NoteColours::Velocity ? theme::velocityColour (shown.velocity)
-                               : c.noteColours == Controller::NoteColours::Pitch ? theme::pitchColour (shown.pitch) : trackCol;
-            const float depth = c.noteColours == Controller::NoteColours::Track ? shade : 0.85f;
-            g.setColour (hollow ? theme::roll : doomed ? theme::warn.withAlpha (0.5f) : chosen ? theme::accent : theme::underWords (noteCol, depth, theme::ink));
+            // On its way in: its shape alone, growing into its place.
+            if (const float here = arrived (n.id); here < 1.0f)
+            {
+                if (here <= 0.0f) continue;
+                g.setColour ((hollow ? trackCol : chosen ? theme::accent : noteFill (shown, trackCol)).withAlpha (here));
+                if (hollow) g.drawRoundedRectangle (arrivedIn (r, here), 2.0f, 1.5f);
+                else g.fillRoundedRectangle (arrivedIn (r, here), 2.0f);
+                continue;
+            }
+            g.setColour (hollow ? theme::roll : doomed ? theme::warn.withAlpha (0.5f) : chosen ? theme::accent : noteFill (shown, trackCol));
             g.fillRoundedRectangle (r, 2.0f);
             g.setColour (hollow ? trackCol : theme::ink);
             g.drawRoundedRectangle (r, 2.0f, hollow ? 1.5f : 1.0f);
@@ -329,6 +390,16 @@ void PianoRoll::draw (Pen& g)
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}
         }
+        // Those just taken away, fading where they were.
+        if (go.isMoving())
+            for (auto& n : leaving)
+            {
+                const auto r = kf::draw::Rect (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f);
+                if (! r.intersects (area.toFloat())) continue;
+                const float left = 1.0f - go.now();
+                g.setColour (noteFill (n, trackCol).withAlpha (left * (n.muted ? 0.4f : 1.0f)));
+                g.fillRoundedRectangle (arrivedIn (r, left).withX (r.getX()), 2.0f);
+            }
         // A looped clip's repeats, faint: what plays again (Loop Its Content).
         if (clip->loopLength > 0)
         {
@@ -359,8 +430,9 @@ void PianoRoll::draw (Pen& g)
         if (preview.action == roll::Action::AddNote && gesture)
         {
             auto& n = preview.added;
-            g.setColour (theme::accent);
-            g.fillRoundedRectangle (kf::draw::Rect (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), 2.0f);
+            const float here = come.isMoving() ? come.now() : 1.0f;
+            g.setColour (theme::accent.withAlpha (here));
+            g.fillRoundedRectangle (arrivedIn (kf::draw::Rect (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), here), 2.0f);
         }
         g.restoreState();
         paintRuns (g);
@@ -641,6 +713,7 @@ void PianoRoll::mouseDown (const kf::ui::Mouse& m)
     notesCopy = clip->midi.notes;
     gesture = std::make_unique<roll::Gesture> (notesCopy, c.selectedNotes, settings(), noteAnchor);
     preview = gesture->press (pointerFor (e));
+    if (preview.action == roll::Action::AddNote) { arriving.clear(); inTurn = false; come.jump (0.0f); come.to (1.0f, { 160 }); }
     if (preview.audition && preview.auditionPitch >= 0) c.engine.audition (c.focusTrack, preview.auditionPitch, 100, 0.25);
     if (preview.selectionChanged) { c.selectedNotes = preview.selection; c.viewChanged(); }
     repaint();
@@ -691,6 +764,7 @@ void PianoRoll::mouseUp (const kf::ui::Mouse& m)
 
 void PianoRoll::commit (const roll::Outcome& o)
 {
+    nextAdded = o.action == roll::Action::AddNote ? Added::underWay : o.action == roll::Action::CopyNotes ? Added::there : Added::grow;
     const Id clip = c.selectedClip;
     switch (o.action)
     {

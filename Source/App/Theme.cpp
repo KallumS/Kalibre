@@ -415,9 +415,9 @@ LookAndFeel::~LookAndFeel()
 // A button (0197 layer 4): rounded, its fill the theme's control (the accent, or its own
 // colour, when on; a second "on" colour in its right half), lighter under the pointer and
 // darker held; its words centred, smaller in a short button.
-void drawTabGround (Pen& g, kf::draw::Rect r, float corner)
+void drawTabGround (Pen& g, kf::draw::Rect r, float corner, bool onSunken)
 {
-    g.setColour (sunken);
+    g.setColour (onSunken ? roll : sunken);
     g.fillRoundedRectangle (r, corner);
 }
 
@@ -439,7 +439,7 @@ void drawTabPill (Pen& g, kf::draw::Rect r, const std::vector<const kf::ui::Butt
     {
         const auto at = b->bounds();
         if (at.right() <= r.x || at.x >= r.right() || at.bottom() <= r.y || at.y >= r.bottom()) continue;
-        g.setFont (font (b->getHeight() < px (26) ? smallPoints : bodyPoints));
+        g.setFont (font (b->getHeight() < px (24) ? smallPoints : bodyPoints));
         g.setColour (ink);
         g.drawText (b->getButtonText(), at.toNearestInt().reduced (2, 0), kf::draw::centred, true);
         if (b->hasKeyboardFocus()) drawFocusRing (g, at.reduced (1.0f), cornerRadius);
@@ -452,6 +452,21 @@ void drawRowWash (Pen& g, int w, int h, float over, float chosen)
     const auto r = kf::draw::Rect (0.0f, 0.0f, (float) w, (float) h).reduced ((float) style::tight, 1.0f);
     if (over > 0.0f && chosen < 1.0f) { g.setColour (frameHover.interpolatedWith (rule, 0.35f).withAlpha (over)); g.fillRoundedRectangle (r, style::cornerSmall); }
     if (chosen > 0.0f) { g.setColour (rule.withAlpha (chosen)); g.fillRoundedRectangle (r, style::cornerSmall); }
+}
+
+void drawFavouriteStar (Pen& g, kf::draw::Rect r, float on)
+{
+    const auto star = [&] (float size)
+    {
+        kf::draw::Shape p;   // a star's points, as JUCE's addStar
+        p.addStar (r.getCentre(), 5, size * 0.45f, size, 0);
+        return p;
+    };
+    const float size = kf::smallest (r.getWidth(), r.getHeight()) * 0.42f;
+    // Halfway there it's a fifth larger, and back to its size as it arrives.
+    const float swell = 1.0f + 0.2f * 4.0f * on * (1.0f - on);
+    if (on < 1.0f) { g.setColour (edge); g.strokePath (star (size * swell), kf::draw::Stroke (1.2f)); }
+    if (on > 0.0f) { g.setColour (accent); g.fillPath (star (size * swell * on)); }
 }
 
 void drawFold (Pen& g, kf::draw::Point c, float size, float open, Colour colour)
@@ -490,13 +505,28 @@ void drawLivelyButton (Pen& g, const kf::ui::Button& b)
     }
     else
     {
-        auto off = control.interpolatedWith (controlHover, s.over).interpolatedWith (controlHeld, s.down);
-        auto lit = onIs.interpolatedWith (onOver, s.over).interpolatedWith (onHeld, s.down);
-        g.setColour (enabled ? off.interpolatedWith (lit, s.on) : rule);
+        g.setColour (enabled ? control.interpolatedWith (controlHover, s.over).interpolatedWith (controlHeld, s.down) : rule);
         g.fillRoundedRectangle (area, radius);
+        // Lit from its middle outwards.
+        if (enabled && s.on > 0.0f)
+        {
+            const auto light = [&] (Colour is, Colour over, Colour held) { g.setColour (is.interpolatedWith (over, s.over).interpolatedWith (held, s.down).withAlpha (s.on)); };
+            const auto lit = area.reduced (area.getWidth() * 0.5f * (1.0f - s.on), 0.0f);
+            light (onIs, onOver, onHeld);
+            g.fillRoundedRectangle (lit, radius);
+            if (b.onFill.has_value() && b.onFillRight.has_value())
+            {
+                const Colour two (b.onFillRight->argb);
+                g.saveState();
+                g.reduceClipRegion (area.withLeft (area.getCentreX()).toNearestInt());
+                light (two, two.brighter (0.08f), two.darker (0.2f));
+                g.fillRoundedRectangle (lit, radius);
+                g.restoreState();
+            }
+        }
     }
     if (b.hasKeyboardFocus()) drawFocusRing (g, area, radius);
-    g.setFont (font (b.getHeight() < px (26) ? smallPoints : bodyPoints));
+    g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (enabled ? words : edge);
     g.drawText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
 }

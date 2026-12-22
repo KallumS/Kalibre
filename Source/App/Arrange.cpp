@@ -101,10 +101,29 @@ void TrackHeader::update (const Track& t)
     keep.setToggleState (t.keepLoaded, false);
     keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen for you. Click to let them be again."
                               : "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.");
-    fold.setButtonText (t.collapsed ? kf::String::fromUTF8 ("\xe2\x96\xb8") : kf::String::fromUTF8 ("\xe2\x96\xbe"));
+    fold.setOpen (! t.collapsed);
     depth = c.project.depth (t.id);
     resized();
     repaint();
+}
+
+void TrackHeader::FoldButton::setOpen (bool now)
+{
+    if (std::exchange (told, true) && open == now) return;
+    open = now;
+    turn.to (open ? 1.0f : 0.0f, theme::style::slide);
+}
+
+void TrackHeader::FoldButton::paint (kf::draw::Canvas& canvas)
+{
+    HouseButton::paint (canvas);
+    Pen g (canvas);
+    theme::drawFold (g, { (float) getWidth() * 0.5f, (float) getHeight() * 0.5f }, (float) theme::px (9), turn.now(), theme::ink);
+}
+
+void TrackHeader::setWhole (int h)
+{
+    if (std::exchange (whole, h) != h) resized();
 }
 
 void TrackHeader::paint (kf::draw::Canvas& canvas)
@@ -126,14 +145,14 @@ void TrackHeader::paint (kf::draw::Canvas& canvas)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText (words, uikf::area (*this).reduced (6, 2).withTrimmedLeft (depth * theme::px (10) + theme::px (t->isFolder() ? 30 : 10)),
+        g.drawText (words, full().reduced (6, 2).withTrimmedLeft (depth * theme::px (10) + theme::px (t->isFolder() ? 30 : 10)),
                     kf::draw::bottomLeft, false);
     }
     if (t->delayMs != 0)
     {
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", uikf::area (*this).reduced (6, 2), kf::draw::bottomRight, false);
+        g.drawText ((t->delayMs > 0 ? "+" : "") + ui::number (t->delayMs, 0) + " ms", full().reduced (6, 2), kf::draw::bottomRight, false);
     }
     g.setColour (theme::rule);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
@@ -146,7 +165,7 @@ kf::String TrackHeader::footnote() const
 
 void TrackHeader::resized()
 {
-    auto r = uikf::area (*this).reduced (theme::px (4), theme::px (4)).withTrimmedLeft (depth * theme::px (10) + theme::px (6));
+    auto r = full().reduced (theme::px (4), theme::px (4)).withTrimmedLeft (depth * theme::px (10) + theme::px (6));
     auto top = r.removeFromTop (theme::px (theme::smallControl));
     if (fold.isVisible()) { fold.setBounds (top.removeFromLeft (theme::px (22))); top.removeFromLeft (2); }
     const int b = theme::px (22);
@@ -563,23 +582,24 @@ void Arrange::layoutRows()
         if (t.hidden || under) continue;
         shown.insert (t.id);
         const int h = laneHeightOf (t);
-        rows.push_back ({ t.id, y, h, -1 });
+        rows.push_back ({ t.id, y, h, -1, -1, h });
         y += h;
         for (size_t i = 0; i < t.automation.size(); ++i)
             if (t.automation[i].shown)
             {
-                rows.push_back ({ t.id, y, theme::px (48), (int) i });
+                rows.push_back ({ t.id, y, theme::px (48), (int) i, -1, theme::px (48) });
                 y += theme::px (48);
             }
         // Takes, oldest first, when shown (decision 0029).
         if (t.holdsClips() && t.version().takesShown)
             for (size_t i = 0; i < t.version().takes.size(); ++i)
             {
-                rows.push_back ({ t.id, y, theme::px (32), -1, (int) i });
+                rows.push_back ({ t.id, y, theme::px (32), -1, (int) i, theme::px (32) });
                 y += theme::px (32);
             }
     }
     contentHeight = y;
+    openAndClose();
 
     // Headers: one per track row on screen, made or reused; those scrolled out of
     // view are hidden, not updated (5000 tracks, 0175: only what's seen is worked on).
@@ -600,6 +620,7 @@ void Arrange::layoutRows()
         if (! onScreen) { if (h) h->setVisible (false); continue; }
         if (! h) { h = headers.add (new TrackHeader (*this, c, r.track)); headerColumn.add (*h); byTrack[r.track] = h; }
         h->setBounds (0.0f, (float) (r.y - scrollY), (float) headerWidth(), (float) r.h);
+        h->setWhole (r.whole);
         h->setVisible (true);
         if (auto t = trackById.find (r.track); t != trackById.end()) h->update (*t->second);
     }
@@ -609,6 +630,68 @@ void Arrange::layoutRows()
     const double end = (double) kf::largest (c.project.endTick(), c.project.tempo.barStart (8)) + c.project.tempo.barStart (8);
     hbar.setRangeLimits (0, end);
     hbar.setCurrentRange (timeline.startTick, lanes.getWidth() / timeline.pixelsPerTick, kf::ui::ScrollBar::Notify::none);
+}
+
+// Rows that weren't here a moment ago open from nothing, and the place of those gone closes (0207).
+void Arrange::openAndClose()
+{
+    const bool same = rowsSeen.size() == rows.size()
+                      && std::equal (rows.begin(), rows.end(), rowsSeen.begin(), [] (const Row& r, const auto& was) { return keyOf (r) == was.first; });
+    if (! same)
+    {
+        const float t = rowsMove.now();
+        // Not for another song's rows, nor when nobody would see it, nor for thousands at once.
+        const bool moves = ! rowsSeen.empty() && c.history.size() > 0 && isShowing() && kf::ui::motionOn() && rows.size() + rowsSeen.size() < 4000;
+        std::map<RowKey, float> wasOpen;
+        std::map<RowKey, int> wasClosing;
+        if (rowsMove.isMoving())
+        {
+            for (auto& [key, open] : opening) wasOpen[key] = open + (1.0f - open) * t;
+            for (auto& [key, h] : closing) wasClosing[key] = kf::roundToInt ((float) h * (1.0f - t));
+        }
+        opening.clear();
+        closing.clear();
+        if (moves)
+        {
+            std::set<RowKey> here, before;
+            for (auto& r : rows) here.insert (keyOf (r));
+            RowKey above {};
+            if (const auto it = wasClosing.find (above); it != wasClosing.end()) closing[above] += it->second;
+            for (auto& [key, h] : rowsSeen)
+            {
+                before.insert (key);
+                const auto open = wasOpen.find (key);
+                const float shown = open != wasOpen.end() ? open->second : 1.0f;
+                if (here.count (key)) { above = key; if (shown < 1.0f) opening[key] = shown; }
+                else closing[above] += kf::roundToInt ((float) h * shown);
+                if (const auto it = wasClosing.find (key); it != wasClosing.end()) closing[above] += it->second;
+            }
+            for (auto& r : rows) if (! before.count (keyOf (r))) opening[keyOf (r)] = 0.0f;
+        }
+        rowsMove.jump (1.0f);
+        if (! opening.empty() || ! closing.empty())
+        {
+            rowsSeen.clear();
+            for (auto& r : rows) rowsSeen.push_back ({ keyOf (r), r.whole });
+            rowsMove.jump (0.0f);      // lays the rows out again, as they begin
+            rowsMove.to (1.0f, theme::style::slide);
+        }
+    }
+    rowsSeen.clear();
+    for (auto& r : rows) rowsSeen.push_back ({ keyOf (r), r.whole });
+    const float t = rowsMove.now();
+    if (t >= 1.0f || (opening.empty() && closing.empty())) return;
+    int y = 0;
+    const auto still = [&] (const RowKey& key) { const auto it = closing.find (key); return it != closing.end() ? kf::roundToInt ((float) it->second * (1.0f - t)) : 0; };
+    y += still ({});
+    for (auto& r : rows)
+    {
+        const auto key = keyOf (r);
+        if (const auto it = opening.find (key); it != opening.end()) r.h = kf::roundToInt ((float) r.whole * (it->second + (1.0f - it->second) * t));
+        r.y = y;
+        y += r.h + still (key);
+    }
+    contentHeight = y;
 }
 
 void Arrange::resized()
@@ -629,6 +712,12 @@ void Arrange::changeListenerCallback (kf::ChangeBroadcaster*)
         // What's typed on the harmony lane over what's heard (0158); heard only in the clips asked for (0071).
         chords = c.laneChords (harmony::chordsAlong (c.project, 0, c.project.endTick(), true));
         chordSounding = -1;   // found again on the next refresh
+    }
+    if (std::exchange (capturesSeen, c.captured.count) != c.captured.count)
+    {
+        captured = c.captured.clip;
+        capturedComes.jump (0.0f);
+        capturedComes.to (1.0f, theme::style::arrive);
     }
     layoutRows();
     repaint();
@@ -698,6 +787,10 @@ const std::vector<float>& Arrange::peaksFor (const kf::String& file)
         for (int i = 0; i < b.getNumSamples(); i += step)
             out.push_back (kf::largest (b.getMagnitude (0, i, kf::smallest (step, b.getNumSamples() - i)),
                                  b.getMagnitude (1, i, kf::smallest (step, b.getNumSamples() - i))));
+        // Drawn along its clips now that it's been read (0207).
+        auto& along = drawingIn[file];
+        along = std::make_unique<kf::ui::Motion> (*this, 0.0f);
+        along->to (1.0f, theme::style::arrive);
     }
     return out;
 }
@@ -1088,6 +1181,10 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
             g.setColour (theme::text.withAlpha (clip.muted ? 0.35f : 0.85f));
             const auto& tempo = c.project.tempo;
             const double clipStartSec = tempo.secondsAt (clip.start);
+            // The first time it's seen, each part rises as the reading passes it.
+            const auto along = drawingIn.find (kf::String (clip.audio.renderedFile.empty() ? clip.audio.file : clip.audio.renderedFile));
+            const bool rising = along != drawingIn.end() && along->second->isMoving();
+            const auto risen = [&] (float x) { return kf::limit (0.0f, 1.0f, (along->second->now() * 1.3f - (x - r.getX()) / kf::largest (1.0f, r.getWidth())) / 0.3f); };
             for (float x = kf::largest (r.getX(), (float) laneArea().getX()); x < kf::smallest (r.getRight(), (float) laneArea().getRight()); x += 1.0f)
             {
                 double src;
@@ -1097,7 +1194,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
                     src = clip.audio.sourceStart + tempo.secondsAt (tickAt (x)) - clipStartSec + (tempo.secondsAt (clip.start) - tempo.secondsAt (clip.start - clip.offset));
                 const int i = (int) (src * rate / 256.0);
                 if (i < 0 || i >= (int) pk.size()) continue;
-                const float h = kf::smallest (1.0f, (float) (pk[(size_t) i] * gain)) * half;
+                const float h = kf::smallest (1.0f, (float) (pk[(size_t) i] * gain)) * half * (rising ? risen (x) : 1.0f);
                 g.fillRect (x, mid - h, 1.0f, kf::largest (1.0f, h * 2.0f));
             }
         }
@@ -1282,6 +1379,15 @@ void Arrange::draw (Pen& g)
         if (rr.getBottom() < lanes.getY() || rr.getY() > lanes.getBottom()) continue;
         const auto* t = c.project.track (row.track);
         if (! t) continue;
+        // A row that's opening is drawn whole, and as much of it seen as it's open.
+        std::optional<Pen::ScopedSaveState> cut;
+        if (row.h < row.whole)
+        {
+            if (row.h <= 0) continue;
+            cut.emplace (g);
+            g.reduceClipRegion (rr);
+            rr = rr.withHeight (row.whole);
+        }
         if (row.automation >= 0)
         {
             drawAutomation (g, *t, t->automation[(size_t) row.automation], rr);
@@ -1316,6 +1422,12 @@ void Arrange::draw (Pen& g)
             if (drag == Drag::MoveClip && ! copying && dragClip != 0 && c.selectedClips.count (dragClip) && c.selectedClips.count (clip.id)) continue;
             const float x0 = xOf (clip.start), x1 = xOf (clip.end());
             if (x1 < (float) lanes.getX() || x0 > (float) lanes.getRight()) continue;
+            std::optional<Pen::ScopedSaveState> uncovered;
+            if (clip.id == captured && capturedComes.isMoving())
+            {
+                uncovered.emplace (g);
+                g.reduceClipRegion (kf::draw::Rect (x0, (float) rr.getY(), kf::largest (1.0f, (x1 - x0) * capturedComes.now()), (float) rr.getHeight()).toNearestInt());
+            }
             drawClip (g, *t, clip, { x0, (float) rr.getY() + 2, kf::largest (3.0f, x1 - x0), (float) rr.getHeight() - 4 },
                       c.selectedClips.count (clip.id) > 0);
         }
@@ -1349,7 +1461,7 @@ void Arrange::draw (Pen& g)
                 g.drawText ("Recording", take.reduced (6, 2).toNearestInt(), kf::draw::topLeft, false);
             }
         g.setColour (theme::lane);
-        g.fillRect (lanes.getX(), rr.getBottom() - 1, lanes.getWidth(), 1);
+        g.fillRect (lanes.getX(), lanes.getY() + row.y - scrollY + row.h - 1, lanes.getWidth(), 1);
     }
 
     // The others chosen with it, where they'd land.
@@ -1387,6 +1499,7 @@ void Arrange::draw (Pen& g)
 
     // The header column's ground under the headers' gaps.
     g.setColour (theme::ground);
+    if (rowsMove.isMoving()) g.fillRect (0, lanes.getY(), headerWidth(), lanes.getHeight());   // and where one's closing up
     g.fillRect (0, lanes.getY() + contentHeight - scrollY, headerWidth(), kf::largest (0, lanes.getBottom() - (lanes.getY() + contentHeight - scrollY)));
     g.setColour (theme::rule);
     g.fillRect (headerWidth() - 1, rulerHeight(), 1, getHeight());

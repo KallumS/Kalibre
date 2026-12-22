@@ -50,6 +50,7 @@ struct SettingsWindow::Ground : public kf::ui::View
     explicit Ground (kf::ui::View& v) : content (v)
     {
         setOpaque (true);
+        setLively (true);   // the new style and its movement (0207)
         add (content);
     }
     ~Ground() override { remove (content); }

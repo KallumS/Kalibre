@@ -1296,6 +1296,9 @@ void DeviceRack::rebuild()
     // Panels whose plug-in is still here are kept, with their windows: making a
     // plug-in's window again each time another is added left some blank.
     std::map<Id, std::unique_ptr<RackPanel>> keep;
+    std::map<Id, float> wereAt;
+    for (auto* p : panels) wereAt[p->id] = (float) p->getX();
+    if (! panels.isEmpty() || ! modulators.isEmpty()) wereAt[0] = (float) addButton.getX();
     while (! panels.isEmpty())
     {
         std::unique_ptr<RackPanel> p (panels.removeAndReturn (panels.size() - 1));
@@ -1335,6 +1338,19 @@ void DeviceRack::rebuild()
     shownTrack = t ? t->id : 0;
     // Its window may take its size a moment later, so it's kept in view for a little while.
     if (fresh != 0) { reveal = fresh; revealUntil = kf::time::msCounter() + 1500; }
+    // Another device than before on the same track, or one fewer: they slide.
+    std::set<Id> now, before;
+    for (auto* p : panels) now.insert (p->id);
+    for (auto& [id, x] : wereAt) if (id != 0) before.insert (id);
+    if (! sameTrack) { slide.jump (1.0f); slidFrom.clear(); arriving.clear(); }
+    else if (now != before)
+    {
+        slidFrom = std::move (wereAt);
+        arriving.clear();
+        for (auto id : now) if (! before.count (id)) arriving.insert (id);
+        slide.jump (0.0f);
+        slide.to (1.0f, theme::style::slide);
+    }
     layoutStrip();
     repaint();
 }
@@ -1348,37 +1364,46 @@ void DeviceRack::layoutStrip()
         m->setBounds (x, 0, theme::px (220), h);
         x += theme::px (220) + theme::px (8);
     }
+    // Where each belongs; the strip's width and what's scrolled into view go by that.
+    std::map<Id, kf::draw::IntRect> places;
     for (auto* p : panels)
     {
-        const int w = p->widthFor (h);
-        p->setBounds (x, 0, w, h);
-        x += w + theme::px (8);
+        places[p->id] = { x, 0, p->widthFor (h), h };
+        x = places[p->id].getRight() + theme::px (8);
     }
+    const int scrolled = viewport.getViewPositionX();
+    strip.setSize (kf::largest (x + sideWidth(), viewport.getWidth()), h);
+    if (const auto it = places.find (reveal); it != places.end()) revealNew (it->second);
+    // Where each is on its way there, from where it was seen, though the rack has scrolled since.
+    const float t = slide.now();
+    if (const int by = viewport.getViewPositionX() - scrolled; by != 0 && t < 1.0f)
+        for (auto& [id, from] : slidFrom) from += (float) by / (1.0f - t);
+    const auto sliding = [&] (Id id, int to)
+    {
+        const auto from = slidFrom.find (id);
+        return t < 1.0f && from != slidFrom.end() ? kf::roundToInt (from->second + ((float) to - from->second) * t) : to;
+    };
+    for (auto* p : panels)
+    {
+        const auto to = places[p->id];
+        p->setBounds (sliding (p->id, to.getX()), 0, to.getWidth(), h);
+    }
+    x = sliding (0, x);
     addButton.setBounds (x, theme::px (4), addButton.idealWidth(), theme::px (28));
     random.setBounds (x, addButton.getBottom() + theme::px (6), kf::largest (addButton.idealWidth(), random.idealWidth()), theme::px (28));
     random.setVisible (c.focusTrack != c.project.master.id);   // not offered on the master (0102)
-    x += sideWidth();
-    strip.setSize (kf::largest (x, viewport.getWidth()), h);
-    revealNew();
     placeEditors();
 }
 
 // A device just added is shown whole (the UAT, 3 December: Waveshape Drawer and
 // EQ Drawer arrived off the right of the rack); one wider than the rack, from its left.
-void DeviceRack::revealNew()
+void DeviceRack::revealNew (kf::draw::IntRect r)
 {
-    if (reveal == 0) return;
     if (kf::time::msCounter() > revealUntil) { reveal = 0; return; }
-    for (auto* p : panels)
-        if (p->id == reveal)
-        {
-            const int viewW = viewport.getViewWidth(), left = viewport.getViewPositionX();
-            const auto r = p->getBounds();
-            if (r.getX() >= left && r.getRight() <= left + viewW) return;
-            const int to = r.getWidth() > viewW ? r.getX() : r.getRight() - viewW;
-            viewport.setViewPosition (kf::limit (0, kf::largest (0, strip.getWidth() - viewW), to), 0);
-            return;
-        }
+    const int viewW = viewport.getViewWidth(), left = viewport.getViewPositionX();
+    if (r.getX() >= left && r.getRight() <= left + viewW) return;
+    const int to = r.getWidth() > viewW ? r.getX() : r.getRight() - viewW;
+    viewport.setViewPosition (kf::limit (0, kf::largest (0, strip.getWidth() - viewW), to), 0);
 }
 
 kf::draw::IntRect DeviceRack::panelArea (Id device) const
@@ -1480,9 +1505,16 @@ void DeviceRack::dropped (const kf::ui::DragItem& d)
 
 void DeviceRack::paintOver (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
+    // Kalibre's part of a device just added fades in (its plug-in's own window can't be).
+    if (slide.isMoving())
+        for (auto id : arriving)
+        {
+            g.setColour (theme::ground.withAlpha (1.0f - slide.now()));
+            g.fillRect (panelArea (id).getIntersection (viewport.getBounds()));
+        }
     // While a plug-in is dragged over: the rack outlined, where it will go.
     if (! dropping) return;
-    Pen g (canvas);
     g.setColour (theme::control);
     g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (2.0f), 5.0f, 2.0f);
 }

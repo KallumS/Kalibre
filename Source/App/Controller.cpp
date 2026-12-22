@@ -2846,6 +2846,7 @@ void Controller::captureMidi()
     Id made = 0;
     const Id tid = t->id;
     apply ("Capture MIDI", [&] (Project& p) { made = edit::addClip (p, tid, c); });
+    captured = { made, captured.count + 1 };
     selectClip (made);
     say ("Captured " + kf::String ((int) r.notes.size()) + " notes" + (r.wasPlaying ? " where they were played." : " at the cursor."), false, true);
 }

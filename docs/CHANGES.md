@@ -15,7 +15,20 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   tabs are one strip, with the accent sliding to the one chosen; pages come in
   from that side; headings turn and open; rows and buttons light up as the
   pointer passes. A fifth of a second at most, and none of it with the Mac's
-  Reduce Motion on. Every other panel is as it was.
+  Reduce Motion on.
+- **The rest of Kalibre has the browser's look and movement** (0207): the
+  lower zone's tabs, the Sample Editor's and Notation's, the settings windows,
+  and every button in the main window.
+- **What you add, delete, open and close is seen to** (0207), a fifth of a
+  second at most, the edit itself made at once: notes grow in and fade out;
+  a waveform is drawn along its clip the first time it's read; Retrospective
+  Record's clip comes in from its first note to its last; tracks, folders,
+  takes and automation lanes open out and close up; devices in the rack slide
+  along to make room or close a gap; a favourite's star fills in; Play, Record,
+  Loop, Mute, Solo and the rest light up from their middle and give a little
+  when pressed.
+- **The settings windows' lists grow with the text size** (0207), as the
+  browser's do.
 - **The word in an empty search box follows the theme** (0207): it kept the
   first theme's grey until Kalibre was opened again, all but unseen in
   Porcelain; in the browser, the Plug-in Manager and the Articulation Manager.

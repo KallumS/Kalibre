@@ -479,7 +479,7 @@ add_library(KalibreApp STATIC
     Source/App/NotationView.cpp
     Source/App/DeviceRack.cpp
     Source/App/Mixer.cpp
-    Source/App/LowerZone.cpp
+    Source/App/LowerZone.cpp Source/App/Lively.cpp
     Source/App/Browser.cpp
     Source/App/LibraryScanner.cpp
     Source/App/PreviewPlayer.cpp

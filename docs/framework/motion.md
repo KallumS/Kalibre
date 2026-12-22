@@ -14,12 +14,28 @@ page still has to come. It runs on the frames of the window showing the view,
 so nothing runs while nothing moves.
 
 A view, and everything in it, is drawn the new way when it's **lively**
-(`View::setLively`). Only the browser is, so far. In a lively view:
+(`View::setLively`). The main window and the settings windows are; a view on its
+own, as in a test, isn't. In a lively view:
 
 - a `Button` fades between resting, under the pointer, held and on
   (`Button::shown()`); one that's `flat` has no ground of its own (a tab);
 - a `ListBox` passes its highlight from row to row (`overness`,
   `chosenness`), and rows that have just come fade in (`rowsArrive`).
+
+In the app, on top of it:
+
+| What moves | Where |
+| --- | --- |
+| Tabs' strip and sliding highlight, a page coming in | `theme::Tabs`, `theme::Page` (`Source/App/Lively.*`) |
+| A folding heading's chevron, a favourite's star | `theme::Folding`, `theme::Starring` (`Theme.h`) |
+| Notes added and deleted, and captured ones one after another | `PianoRoll`: `come`, `go`, `arrived` |
+| Tracks, folders, takes and lanes opening out and closing up | `Arrange`: `rowsMove`, `openAndClose` |
+| A waveform the first time it's read, a captured clip | `Arrange`: `drawingIn`, `capturedComes` |
+| Devices sliding along the rack, a new one fading in | `DeviceRack`: `slide`, `layoutStrip` |
+| The ring round Record | `TransportBar`: `ring` |
+
+Each of these is told of a change after it's made, sees what's new against what
+it last drew, and only draws it differently for a moment: nothing waits for it.
 
 How it all looks, the spaces, corners and times, is in one place:
 `theme::style` in `Source/App/Theme.h`, beside the colours.
@@ -50,7 +66,7 @@ the Mac's **Reduce Motion** (`ScreensMac.mm`), Windows' **Animation effects**
 ## Switches and settings
 
 `setMotionOn (false)` turns it all off. `setMotionClock` gives a test its own
-clock. `KALIBRE_TEST_FILM=<folder>` with the "browser (0207)" tests keeps each
+clock. `KALIBRE_TEST_FILM=<folder>` with the "(0207)" app tests keeps each
 frame as a picture, to make a film from.
 
 ## When it goes wrong
@@ -68,9 +84,12 @@ was, held by the same kept pictures.
 
 ## Measures
 
-None yet of its own. The tests hold it to ending at the same picture, to the
+A song of 400 tracks with a clip of 100,000 notes, a note and a track added and
+the five frames after, debug build on the musician's Mac: 854 ms with no
+movement, 869 with (the app test holds it to 1.6 times). The tests hold it to ending at the same picture, to the
 pixel, as with no movement, and to asking for no frames once it's there.
 
 ## History
 
-- 22 December, 0207: made, with the browser the first panel to use it.
+- 22 December, 0207: made, with the browser the first panel to use it; then every
+  panel, and what's added, deleted, opened and closed.

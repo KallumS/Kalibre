@@ -37,6 +37,7 @@ static kf::PropertiesFile* settings()
 
 MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), arrange (ctrl), lower (ctrl), browser (ctrl), surfaces (ctrl)
 {
+    setLively (true);   // every panel in the new style, with its movement (0207)
     ui::placeFilePanelsAtTop();   // Open and Save near the top, over plug-ins' windows
     // The graphics card made ready once the window is up, not on the first heavy
     // frame (its shaders compiled: 30 ms or so, 0196 layer 6).

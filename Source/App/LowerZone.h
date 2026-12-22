@@ -19,6 +19,7 @@
 #include "PatternEditors.h"
 #include "PianoRoll.h"
 #include "SampleEditor.h"
+#include "Lively.h"
 #include "Theme.h"
 
 namespace kal
@@ -31,6 +32,7 @@ public:
     explicit LowerZone (Controller&);
     ~LowerZone() override;
     void paint (kf::draw::Canvas&) override;
+    void paintOver (kf::draw::Canvas&) override;
     void resized() override;
 
     PianoRoll& pianoRoll() { return roll; }
@@ -85,6 +87,13 @@ private:
 
     ZoneTab shownTab = ZoneTab::Devices;
     EditorKind shownEditor = EditorKind::PianoRoll;
+    // Its tabs, and an editor's, each on a strip with the accent sliding to the one shown, and the
+    // page fading in (0207).
+    theme::Tabs zoneTabs { *this, { &devicesTab, &editorTab, &mixerTab, &metersTab, &videoTab } };
+    theme::Tabs editorTabs { *this, { &rollTab, &drumsTab, &stepsTab, &euclidTab, &notationTab } };
+    theme::Page page { *this };
+    theme::HouseButton* shownTabButton();
+    theme::HouseButton* shownEditorButton();
     void show();
     void gridMenu();
     void selectMenu();

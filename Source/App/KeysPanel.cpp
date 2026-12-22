@@ -12,6 +12,7 @@ KeysPanel::KeysPanel (Keys& k) : keys (k)
     setWantsKeyboardFocus (true);
     list.setModel (this);
     list.setRowHeight (theme::px (24));
+    list.setCorner (theme::style::cornerPanel);
     list.setTitle ("Commands and their keys");
     list.setWantsKeyboardFocus (false);
     jucePart.add (list);
@@ -36,7 +37,8 @@ void KeysPanel::paintListBoxItem (int row, Pen& g, int w, int h, bool selected)
 {
     if (row < 0 || row >= (int) keys.all().size()) return;
     const auto& c = keys.all()[(size_t) row];
-    if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+    theme::drawRowWash (g, w, h, list.overness (row), list.chosenness (row));
+    (void) selected;
     g.setColour (theme::text);
     g.setFont (theme::font());
     g.drawText (c.name, 8, 0, w - 90, h, kf::draw::centredLeft, true);
@@ -77,6 +79,7 @@ void KeysPanel::paint (kf::draw::Canvas& canvas)
 
 void KeysPanel::resized()
 {
+    if (list.getRowHeight() != theme::px (24)) list.setRowHeight (theme::px (24));   // as the text size is now
     auto r = uikf::area (*this);
     r.removeFromTop (theme::px (36));
     auto bottom = r.removeFromBottom (theme::px (28));

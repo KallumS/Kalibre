@@ -23,6 +23,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
     for (auto* l : { &maps, &arts })
     {
         l->setRowHeight (theme::px (24));
+        l->setCorner (theme::style::cornerPanel);
         jucePart.add (*l);
     }
     for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton }) jucePart.add (*b);
@@ -230,7 +231,8 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
 {
     if (row < 0 || row >= (int) owner.rows.size()) return;
     const auto& r = owner.rows[(size_t) row];
-    if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+    theme::drawRowWash (g, w, h, owner.maps.overness (row), owner.maps.chosenness (row));
+    (void) selected;
     g.setColour (theme::text);
     g.setFont (theme::font());
     const int nameW = r.map.folder.empty() ? w * 6 / 10 - 8 : w * 4 / 10 - 8;
@@ -276,7 +278,8 @@ void ArticulationManagerView::Arts::paintListBoxItem (int row, Pen& g, int w, in
     auto* r = owner.chosenRow();
     if (! r || row < 0 || row >= (int) r->map.articulations.size()) return;
     const auto& a = r->map.articulations[(size_t) row];
-    if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+    theme::drawRowWash (g, w, h, owner.arts.overness (row), owner.arts.chosenness (row));
+    (void) selected;
     g.setColour (a.colour ? kf::draw::Colour (a.colour) : theme::control);
     g.fillRoundedRectangle (6.0f, (float) h * 0.25f, 6.0f, (float) h * 0.5f, 2.0f);
     g.setColour (theme::text);
@@ -310,6 +313,7 @@ void ArticulationManagerView::paint (kf::draw::Canvas& canvas)
 
 void ArticulationManagerView::resized()
 {
+    for (auto* l : { &maps, &arts }) if (l->getRowHeight() != theme::px (24)) l->setRowHeight (theme::px (24));   // as the text size is now
     auto r = uikf::area (*this).reduced (theme::px (8), theme::px (6));
     auto bar = r.removeFromTop (theme::px (24));
     for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton })

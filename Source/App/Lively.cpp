@@ -1,0 +1,94 @@
+#include "Lively.h"
+
+#include "Pen.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace kal::theme
+{
+
+Tabs::Tabs (kf::ui::View& p, std::vector<HouseButton*> all) : panel (p), tabs (std::move (all)), slide (p, 1.0f)
+{
+    for (auto* b : tabs) b->flat = true;
+}
+
+void Tabs::add (HouseButton& b) { b.flat = true; tabs.push_back (&b); }
+
+int Tabs::width (const HouseButton& b) { return kf::draw::textWidthInt (b.getButtonText(), font (bodyPoints)) + 2 * px (6); }
+int Tabs::width (const std::vector<HouseButton*>& bs) { int w = 0; for (auto* b : bs) w += width (*b); return w; }
+
+void Tabs::row (const std::vector<HouseButton*>& bs, kf::draw::IntRect strip)
+{
+    grounds.push_back (strip.toFloat());
+    const int spare = strip.getWidth() - width (bs), n = (int) bs.size();
+    for (int i = 0; i < n; ++i)
+        bs[(size_t) i]->setBounds (i + 1 == n ? strip : strip.removeFromLeft (width (*bs[(size_t) i]) + spare * (i + 1) / n - spare * i / n));
+}
+
+void Tabs::settle (HouseButton* on)
+{
+    const auto place = on != nullptr ? on->bounds() : kf::draw::Rect();
+    if (on != nullptr && shown != nullptr && on != shown)
+    {
+        from = now();
+        to = place;
+        shown = on;
+        slide.jump (0.0f);
+        slide.to (1.0f, style::slide);
+        return;
+    }
+    shown = on;
+    to = place;   // still on its way: to where the tab is now
+    if (! slide.isMoving()) from = to;
+}
+
+kf::draw::Rect Tabs::now() const
+{
+    const float t = slide.now();
+    const auto between = [t] (float a, float b) { return a + (b - a) * t; };
+    return { between (from.x, to.x), between (from.y, to.y), between (from.w, to.w), between (from.h, to.h) };
+}
+
+float Tabs::side (const HouseButton* a, const HouseButton* b) const
+{
+    return std::find (tabs.begin(), tabs.end(), b) < std::find (tabs.begin(), tabs.end(), a) ? -1.0f : 1.0f;
+}
+
+void Tabs::paintGround (Pen& g, bool onSunken) const
+{
+    if (panel.isLively()) for (auto& r : grounds) drawTabGround (g, r, cornerRadius, onSunken);
+}
+
+void Tabs::paintPill (Pen& g) const
+{
+    if (shown == nullptr || ! panel.isLively()) return;
+    std::vector<const kf::ui::Button*> seen;
+    for (auto* b : tabs) if (b->isVisible()) seen.push_back (b);
+    drawTabPill (g, now().reduced (2.0f), seen, cornerRadius - 1.0f);
+}
+
+Page::Page (kf::ui::View& p, std::function<void (float)> f)
+    : panel (p), placed (std::move (f)), come (p, 1.0f, [this]
+      {
+          if (placed) placed (std::round ((1.0f - come.now()) * side * style::arriveFrom * 2.0f) * 0.5f);
+          panel.repaint();
+      })
+{
+}
+
+void Page::arrive (float fromSide)
+{
+    side = fromSide;
+    come.jump (0.0f);
+    come.to (1.0f, style::arrive);
+}
+
+void Page::paintVeil (Pen& g, kf::draw::IntRect area) const
+{
+    if (come.now() >= 1.0f) return;
+    g.setColour (ground.withAlpha (1.0f - come.now()));
+    g.fillRect (area);
+}
+
+} // namespace kal::theme
