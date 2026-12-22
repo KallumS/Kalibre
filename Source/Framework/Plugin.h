@@ -108,7 +108,7 @@ public:
         const float s = child.shrunkTo();
         const auto near = [] (float a, float b) { return a > b - 2.0f && a < b + 2.0f; };
         if (s < 0.99f && near ((float) w, (float) width() * s) && near ((float) h, (float) height() * s)) return true;
-        return child.hadRoomBelow (h);
+        return h < height() && child.hadRoomBelow (h);   // growing to that height cuts nothing off (Build 937)
     }
     // Zoomed by Kalibre (the rack's, a bounce's view): false if it can't be, and its holder scales it.
     virtual bool setScale (float) { return false; }

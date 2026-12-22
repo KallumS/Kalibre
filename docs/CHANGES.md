@@ -59,6 +59,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     longer crashes Kalibre.
   - An Audio Unit's window closed and opened again at once is its own
     again, not the Mac's plain panel.
+- Build 937, failed on all three, read and mended, each fault from a test
+  that failed first:
+  - A plug-in that says its window's size only once it's shown (Kontakt 8)
+    could be held at 10 by 10 on some screens: the rule that refuses HALion's
+    cut-off height now refuses only a shorter window, not a taller one.
+  - On Windows a VST3 known by its folder and by the file inside it was
+    started twice, and told to end twice; now once, whichever way its path
+    is written.
+  - On Linux the test of HALion's window expects it whole at its own size, as
+    a plug-in's window can't be shrunk there (0139).
 
 ## 21 December 2026
 

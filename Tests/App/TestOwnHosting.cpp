@@ -1558,8 +1558,12 @@ TEST ("UAT 22 December: a plug-in whose window stays wide however short it's mad
         std::printf ("  in the rack %d x %d, shown at %.3f\n", editor->getWidth(), editor->getHeight(), shown.scale);
         CHECK_EQ (editor->getWidth(), 400);
         CHECK_EQ (editor->getHeight(), 300);
+       #if KF_LINUX
+        CHECK_EQ (shown.scale, 1.0f);   // an X window, which nothing can shrink (0139): whole, the part that fits seen
+       #else
         CHECK (shown.scale < 0.95f);
         CHECK (shown.scale > 0.2f);
+       #endif
     }
     window.setVisible (false);
 }
@@ -1586,6 +1590,20 @@ TEST ("UAT 22 December: as Kalibre ends each VST3's file is told so (bundleExit)
     CHECK (started != nullptr);
     if (started == nullptr) return;
     CHECK_EQ (started(), 1);
+    // The same file written another way is the same file: not started a second time (Build 937).
+    const auto file = kf::File (d.fileOrIdentifier);
+    auto otherwise = d;
+    otherwise.fileOrIdentifier = file.getParentDirectory().getFullPathName() + "//" + file.getFileName();
+    CHECK (byKalibre (otherwise) != nullptr);
+    kal::editors::Retired::letGoOfAll();
+    CHECK_EQ (started(), 1);
+   #if KF_WINDOWS
+    // Nor by the path of its file inside the bundle, as Windows lists it.
+    otherwise.fileOrIdentifier = inside.getFullPathName();
+    CHECK (byKalibre (otherwise) != nullptr);
+    kal::editors::Retired::letGoOfAll();
+    CHECK_EQ (started(), 1);
+   #endif
     CHECK (! vst3::endFiles());   // a plug-in of it still open
     CHECK_EQ (started(), 1);
     own = nullptr;

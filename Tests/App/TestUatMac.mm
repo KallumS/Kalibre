@@ -366,8 +366,9 @@ TEST ("UAT 22 December: in the rack a plug-in asking to be only as tall as the s
 {
     struct Fake final : kf::plugins::PluginView
     {
-        int width() const override { return 1000; }
-        int height() const override { return 700; }
+        int w = 1000, h = 700;
+        int width() const override { return w; }
+        int height() const override { return h; }
         bool resizable() const override { return true; }
         void allowed (int&, int&) override {}
         void resize (int, int) override {}
@@ -401,6 +402,12 @@ TEST ("UAT 22 December: in the rack a plug-in asking to be only as tall as the s
     CHECK (moved != room);
     CHECK (fake.onlyForBeingShrunk (1000, room));
     CHECK (fake.onlyForBeingShrunk (1000, moved));
+    // Growing to that very height is no cutting short: one that says its size only once it's in
+    // its place (Kontakt 8), 10 by 10 till then, on a screen where that's the room (Build 937).
+    fake.w = fake.h = 10;
+    CHECK (! fake.onlyForBeingShrunk (1000, moved));
+    fake.w = 1000;
+    fake.h = 700;
     // Shown at three fifths.
     CHECK (! fake.onlyForBeingShrunk (600, 420));
     fake.area().setTransform (kf::draw::Transform::scaled (0.6f));

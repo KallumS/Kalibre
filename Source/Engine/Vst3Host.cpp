@@ -331,8 +331,37 @@ struct Modules
 };
 Modules& modules() { static auto& m = *new Modules(); return m; }
 
-Module& moduleFor (const kf::String& path)
+// The file the system loads for a VST3's path: a bundle's own one inside it, but on the Mac,
+// which loads the bundle.
+kf::File loadedFile (const kf::String& named)
 {
+    kf::File f (named);
+   #if KF_WINDOWS
+    if (f.isDirectory())
+    {
+       #if defined (_M_ARM64) || defined (__aarch64__)
+        const char* arch = "arm64-win";
+       #else
+        const char* arch = "x86_64-win";
+       #endif
+        f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
+    }
+   #elif ! KF_MAC
+    if (f.isDirectory())
+    {
+        utsname u {};
+        uname (&u);
+        f = f.getChildFile ("Contents").getChildFile (kf::String (u.machine) + "-linux").getChildFile (f.getFileNameWithoutExtension() + ".so");
+    }
+   #endif
+    return f;
+}
+
+// The file at `named`, loaded and started once however its path is written, and whether it's
+// the bundle's or its file's inside (Windows lists both ways; Build 937 started one twice).
+Module& moduleFor (const kf::String& named)
+{
+    const auto path = loadedFile (named).getFullPathName();
     auto& loaded = modules().loaded;
     std::lock_guard<std::mutex> l (modules().lock);
     auto [it, fresh] = loaded.try_emplace (path);
@@ -354,19 +383,8 @@ Module& moduleFor (const kf::String& path)
     if (exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) CFBundleGetFunctionPointerForName (bundle, CFSTR ("GetPluginFactory"));
    #elif KF_WINDOWS
-    kf::File f (path);
-    if (f.isDirectory())
-    {
-       #if defined (_M_ARM64) || defined (__aarch64__)
-        const char* arch = "arm64-win";
-       #else
-        const char* arch = "x86_64-win";
-       #endif
-        f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
-    }
-    const auto full = f.getFullPathName();
-    std::vector<char16_t> wide (full.copyToUTF16 (nullptr, 0) / 2 + 1, 0);
-    full.copyToUTF16 (wide.data(), wide.size() * sizeof (char16_t));
+    std::vector<char16_t> wide (path.copyToUTF16 (nullptr, 0) / 2 + 1, 0);
+    path.copyToUTF16 (wide.data(), wide.size() * sizeof (char16_t));
     HMODULE dll = LoadLibraryW (reinterpret_cast<const wchar_t*> (wide.data()));
     if (dll == nullptr) { m.error = "its file couldn't be loaded"; return m; }
     using Entry = bool (PLUGIN_API*)();
@@ -374,14 +392,7 @@ Module& moduleFor (const kf::String& path)
     if (auto exit = (Entry) GetProcAddress (dll, "ExitDll"); exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) GetProcAddress (dll, "GetPluginFactory");
    #else
-    kf::File f (path);
-    if (f.isDirectory())
-    {
-        utsname u {};
-        uname (&u);
-        f = f.getChildFile ("Contents").getChildFile (kf::String (u.machine) + "-linux").getChildFile (f.getFileNameWithoutExtension() + ".so");
-    }
-    void* so = dlopen (f.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_LOCAL);
+    void* so = dlopen (path.toRawUTF8(), RTLD_LAZY | RTLD_LOCAL);
     if (so == nullptr) { m.error = kf::String ("its file couldn't be loaded: ") + dlerror(); return m; }
     using Entry = bool (*) (void*);
     if (auto entry = (Entry) dlsym (so, "ModuleEntry"); entry != nullptr && ! entry (so)) { m.error = "it wouldn't start (ModuleEntry)"; return m; }

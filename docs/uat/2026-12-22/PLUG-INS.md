@@ -37,6 +37,13 @@ Kalibre stays open.
   their own windows do. All can be used.
 - smartComp 3 crashed once, the first time, as it was put in a window of
   its own; it hasn't since (once more tried).
+- **MIDIMutator** crashes about one time in ten as its window is moved out of
+  the rack (4 of 39 tries).
+  The fault is its own: it puts a change of its window's size off till later
+  (`UIWindowVisage::ResizeTo`), and doesn't look whether that window has
+  closed by then. Kalibre gives it the same calls in the same order when it
+  crashes and when it doesn't, the last change of size 0.9 s before the window
+  closes. It also takes a second to close, waiting for a thread it's holding up.
 - AUMatrixMixer, AUMultiSplitter and AUScheduledSoundPlayer have no window
   but the Mac's one-line panel: there's nothing to show.
 
