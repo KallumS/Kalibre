@@ -16,6 +16,7 @@
 #include "Ideas.h"
 #include "PluginManager.h"
 #include "PluginMenu.h"
+#include "Lively.h"
 #include "Theme.h"
 
 #include <cmath>
@@ -139,6 +140,7 @@ public:
             g.fillRoundedRectangle (cell, 3.0f);
             if (s == lit) { g.setColour (theme::playhead.withAlpha (0.5f)); g.drawRoundedRectangle (cell, 3.0f, 1.5f); }
         }
+        passing.paint (canvas);
     }
 
     void resized() override
@@ -181,7 +183,9 @@ public:
         if (e.mods.isAltDown()) v = v == 0 ? 127 : v >= 120 ? 60 : v <= 70 ? 100 : 127;
         else v = v > 0 ? 0 : 100;
         painting = v;
+        passing.take();
         proc.setKit (k);
+        passing.go();
     }
 
     void mouseDrag (const kf::ui::Mouse& mouse) override
@@ -194,7 +198,9 @@ public:
         auto& v = k.pattern.lanes[(size_t) i].velocity[(size_t) s];
         if (v == painting) return;
         v = painting;
+        passing.take();
         proc.setKit (k);
+        passing.go();
     }
 
     void mouseUp (const kf::ui::Mouse&) override
@@ -326,6 +332,7 @@ public:
     theme::Slider volume, pan;
     drumkit::Kit before;
     int painting = -1;
+    theme::Passing passing { *this, &theme::sunken };   // a step switched on or off (0207)
     bool dropping = false;
     uikf::FilePanels chooser;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
@@ -535,7 +542,9 @@ public:
         place (dragOut, dragOut.idealWidth (theme::smallControl));
         r.removeFromTop (8);
         const int stepsWidth = proc.kit().pattern.steps * theme::px (22);
-        auto list = r.removeFromLeft (kf::smallest (r.getWidth(), theme::px (nameWidth + sourceWidth + 3 * smallWidth) + 16 + stepsWidth));
+        // The steps go across the whole panel; while a pad's plug-in is shown, they make room for it.
+        auto list = r.removeFromLeft (inner == nullptr ? r.getWidth()
+                                                       : kf::smallest (r.getWidth(), theme::px (nameWidth + sourceWidth + 3 * smallWidth) + 16 + stepsWidth));
         // The pads in a list that scrolls when the panel is shorter than they are (the UAT found the 8th hidden).
         uikf::place (rowView, list);
         const int needed = rows.size() * theme::px (rowHeight);

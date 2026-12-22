@@ -32,6 +32,7 @@ In the app, on top of it:
 | Tracks, folders, takes and lanes opening out and closing up | `Arrange`: `rowsMove`, `openAndClose` |
 | A waveform the first time it's read, a captured clip | `Arrange`: `drawingIn`, `capturedComes` |
 | Devices sliding along the rack, a new one fading in | `DeviceRack`: `slide`, `layoutStrip` |
+| A click in a device that draws itself: from its last picture to this one | `theme::Passing` (`Lively.*`), in `JsfxView`, `GfxTool`, `LuaTool`, `ScaleViewPanel`, the Drum Machine's rows, Drum Pads' tiles, the Clip Launcher |
 | The ring round Record | `TransportBar`: `ring` |
 
 Each of these is told of a change after it's made, sees what's new against what

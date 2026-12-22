@@ -11,6 +11,7 @@
 #include "Editors.h"
 #include "PluginManager.h"
 #include "PluginMenu.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 #include "OwnTypes.h"
@@ -72,6 +73,7 @@ public:
     theme::HouseButton mute { "M", "Mute this pad.", true };
     theme::HouseButton solo { "S", "Solo this pad: only soloed pads are heard.", true };
     int lit = 0;          // frames left of its light after a hit
+    theme::Passing passing { *this, &theme::sunken };   // chosen, or another (0207)
     bool dropping = false;
     uikf::Children controls { *this };   // last: lets go of M and S first
 };
@@ -161,8 +163,10 @@ public:
     // What every pad's controls do, here and in its tile.
     void select (int pad)
     {
+        for (auto* t : tiles) t->passing.take();
         proc.selected = kf::limit (0, drumpads::padCount - 1, pad);
         update();
+        for (auto* t : tiles) t->passing.go();
         showPlugin();
     }
 
@@ -624,6 +628,7 @@ void Tile::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::textSecondary);
         g.drawText ("Choke " + kf::String (p.choke), r.removeFromBottom (theme::px (16)).withTrimmedRight (2 * theme::px (22)), kf::draw::centredLeft, false);
     }
+    passing.paint (canvas);
 }
 
 void Tile::resized()

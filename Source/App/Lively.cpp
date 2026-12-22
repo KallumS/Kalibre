@@ -1,4 +1,5 @@
 #include "Lively.h"
+#include "Maths.h"
 
 #include "Pen.h"
 
@@ -89,6 +90,64 @@ void Page::paintVeil (Pen& g, kf::draw::IntRect area) const
     if (come.now() >= 1.0f) return;
     g.setColour (ground.withAlpha (1.0f - come.now()));
     g.fillRect (area);
+}
+
+void Passing::take()
+{
+    taken = false;
+    if (! view.isLively() || ! view.isShowing() || ! kf::ui::motionOn()) { drop(); return; }
+    const auto b = view.bounds();
+    const int w = kf::roundToInt (b.w), h = kf::roundToInt (b.h);
+    if (w <= 0 || h <= 0) return;
+    was = kf::draw::Image::drawn (w, h, kf::largest (1.0f, view.pixelScale()), [this] (kf::draw::Canvas& g)
+    {
+        if (behind != nullptr) { g.setColour (*behind); g.fillAll(); }
+        view.paint (g);
+    });
+    taken = true;
+}
+
+void Passing::go()
+{
+    if (! taken) return;
+    taken = false;
+    left.jump (1.0f);
+    left.to (0.0f, style::pass);
+    view.repaint();
+}
+
+void Passing::drop()
+{
+    taken = false;
+    if (left.now() > 0.0f) { left.jump (0.0f); view.repaint(); }
+    was = {};
+}
+
+void Passing::paint (kf::draw::Canvas& g)
+{
+    if (left.now() <= 0.0f || ! was.isValid()) return;
+    const auto b = view.bounds();
+    g.drawPicture (was.shared(), { 0, 0, (float) kf::roundToInt (b.w), (float) kf::roundToInt (b.h) }, left.now());
+}
+
+void Passing::pressed (kf::draw::Point p)
+{
+    from = p;
+    dragging = false;
+    take();
+}
+
+void Passing::dragged (kf::draw::Point p)
+{
+    if (dragging || std::hypot (p.x - from.x, p.y - from.y) < 3.0f) return;
+    dragging = true;
+    drop();
+}
+
+void Passing::released()
+{
+    if (! dragging) take();
+    dragging = false;
 }
 
 } // namespace kal::theme

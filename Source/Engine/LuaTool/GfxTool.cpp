@@ -9,6 +9,7 @@
 #include "OwnTypes.h"
 #include "Tree.h"
 #include "ToolSession.h"
+#include "Lively.h"
 #include "Theme.h"
 
 #include "lua.h"
@@ -686,6 +687,7 @@ public:
                 canvas.drawFittedText (kf::String (proc.spec.name) + " stopped:\n\n" + s->error(), all.reduced (16), kf::draw::topLeft, 40, 0.0f);
             }
         }
+        passing.paint (canvas);
     }
 
     void resized() override
@@ -696,7 +698,7 @@ public:
 
     void mouseMove (const kf::ui::Mouse& e) override { at (e); }
     void mouseEnter (const kf::ui::Mouse& e) override { at (e); }
-    void mouseDrag (const kf::ui::Mouse& e) override { at (e); }
+    void mouseDrag (const kf::ui::Mouse& e) override { passing.dragged (e.position); at (e); }
     void mouseExit (const kf::ui::Mouse&) override
     {
         if (auto* s = proc.session(); s && s->input.buttons == 0) s->input.x = s->input.y = -10000;
@@ -704,6 +706,7 @@ public:
     void mouseDown (const kf::ui::Mouse& e) override
     {
         grabKeyboardFocus();
+        passing.pressed (e.position);
         at (e);
         if (auto* s = proc.session())
         {
@@ -714,6 +717,7 @@ public:
     }
     void mouseUp (const kf::ui::Mouse& e) override
     {
+        passing.released();
         at (e);
         // A click can come and go between two frames; the button then stays
         // down until a frame has seen it.
@@ -775,6 +779,7 @@ public:
 private:
     GfxProcessor& proc;
     int fresh = 0, letGo = 0;
+    theme::Passing passing { *this };   // a click's change fades in (0207)
 
     double density() const { return pixelScale(); }
 
@@ -819,6 +824,7 @@ private:
         s->input.buttons &= ~letGo;
         letGo = 0;
         fresh = 0;
+        passing.newFrame();
         repaint();
     }
 };

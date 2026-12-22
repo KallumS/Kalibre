@@ -50,8 +50,28 @@ such as play, record, solo, et cetera". The same rules, and:
 - A button lights from its middle outwards; armed for audio and MIDI both, in
   both colours.
 
+## Inside the devices
+
+Asked for the same day: "Can we extend the Kalibre DAW animations to also
+function inside Kalibre's devices?"
+
+- A script (JSFX or Lua) draws its whole window each frame and says nothing of
+  what changed. So **no script is changed**: Kalibre keeps the picture from
+  before a click and lets it pass into the next, 160 ms (`theme::Passing`).
+  A drag stops it at once, so drawing with the mouse follows the hand.
+- That's not in the scripts, so the same scripts elsewhere (REAPER) don't have it.
+- Instant Virtual Instrument draws its own buttons: they pass from colour to
+  colour, lit from the middle, as Kalibre's do.
+- Devices made of Kalibre's own buttons had it from the main window already.
+- Another maker's plug-in is left alone.
+
 ## Seen on the way
 
+- Midular, the one script that never says `gfx_ext_retina`, was given a sharp
+  screen's own pixels and drew itself at half its size. Such a script draws in
+  points now, as in REAPER, and is shown larger (a little softer than the rest,
+  until Midular itself asks for the pixels). Every script device is checked at
+  both kinds of screen. The Drum Machine's steps were a fixed width.
 - The text size changed the words in the browser's lists but not the height of
   their rows until Kalibre was opened again, so at 150% and 200% words were
   cut. The rows change with it now.
@@ -70,6 +90,8 @@ picture to the pixel as with no movement and no frames are asked for; turned
 off, it's there at once; in every theme a tab's words are 7:1 on both grounds;
 rows as tall as the text size wants; the theme changed while it's open, it's
 the same picture as one opened in that theme) and "motion (0207)" (two, the core's).
+"devices (0207)": a click in four devices and the Drum Machine, halfway, at the end,
+and with no movement; a drag.
 Then "lower zone", "piano roll", "arrangement", "retrospective record", "device
 rack", "transport" and "buttons (0207)", the same way, and one that a song of 400
 tracks and a clip of 100,000 notes are changed about as fast with movement as without.

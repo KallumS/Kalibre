@@ -11,6 +11,7 @@
 #include "ToolProcessor.h"
 #include "ToolSession.h"
 #include "GfxTool.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -548,6 +549,7 @@ public:
         g.setColour(kf::draw::Colour(theme::ground.getARGB()));
         g.fillAll();
         if (ToolSession *s = m_proc.session()) drawImGui(g, s->drawData(), s->atlas(), m_proc.spec.keepsGolds);
+        m_passing.paint(g);
     }
 
     void resized() override
@@ -566,12 +568,14 @@ public:
     void mouseDown(const kf::ui::Mouse &e) override
     {
         grabKeyboardFocus();
+        m_passing.pressed(e.position);
         pos(e);
         if (ToolSession *s = m_proc.session()) s->mouseButton(button(e), true);
     }
-    void mouseDrag(const kf::ui::Mouse &e) override { pos(e); }
+    void mouseDrag(const kf::ui::Mouse &e) override { m_passing.dragged(e.position); pos(e); }
     void mouseUp(const kf::ui::Mouse &e) override
     {
+        m_passing.released();
         pos(e);
         if (ToolSession *s = m_proc.session()) s->mouseButton(button(e), false);
     }
@@ -617,6 +621,7 @@ private:
             // The keys held as they change, as JUCE's modifierKeysChanged told it.
             modifiers(s, kf::ui::modifiersNow());
             s->frame((float)getWidth(), (float)getHeight(), pixelScale());
+            m_passing.newFrame();
             repaint();
             const double cost = kf::time::msCounterHiRes() - now;
             m_nextFrameAt = cost > 8.0 ? now + cost * 3.0 : 0.0;
@@ -628,6 +633,7 @@ private:
         m_mods = m.withoutButtons();
         s->modifiers(m);
     }
+    theme::Passing m_passing { *this };   // a click's change fades in (0207)
     double m_nextFrameAt = 0;
     kf::ui::Modifiers m_mods { -1 };
     void pos(const kf::ui::Mouse &e)

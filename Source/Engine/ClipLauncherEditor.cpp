@@ -9,6 +9,7 @@
 #include "OwnTypes.h"
 
 #include "Platform.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Pen.h"
 
@@ -172,6 +173,7 @@ public:
                     g.fillRect (kf::draw::Rect (box.getX(), box.getBottom() - 3.0f, x - box.getX(), 2.0f));
                 }
             }
+        passing.paint (canvas);
     }
 
 
@@ -250,7 +252,9 @@ public:
         auto g = proc.grid();
         fn (g);
         if (g == proc.grid()) return;
+        passing.take();
         proc.perform (label, [this, g] { proc.setGrid (g); });
+        passing.go();
     }
 
     //==========================================================================
@@ -310,6 +314,7 @@ public:
     uikf::FilePanels chooser;
     bool dropping = false, wasPlaying = false;
     Hit dropAt;
+    theme::Passing passing { *this };   // what plays, chosen (0207)
     kf::draw::IntPoint lastMouse;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };

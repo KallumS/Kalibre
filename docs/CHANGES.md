@@ -27,6 +27,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   along to make room or close a gap; a favourite's star fills in; Play, Record,
   Loop, Mute, Solo and the rest light up from their middle and give a little
   when pressed.
+- **Kalibre's devices move too** (0207): a click in Audio Drawer, Good Idea,
+  MIDI Production Center and the family's other scripts passes from the
+  picture before to the one after; Instant Virtual Instrument's buttons light
+  up as Kalibre's do; drum steps, pads, the Clip Launcher's clips and
+  ScaleView's scales fade from one to the next. Dragging and drawing follow
+  the hand as before. Other makers' plug-ins are as their makers drew them.
+- **Two devices that didn't fill their windows** (the musician, seeing the
+  tests): Midular drew itself at half its size on a sharp (Retina) screen; the
+  Drum Machine's steps stopped partway across, and now go to the edge.
 - **The settings windows' lists grow with the text size** (0207), as the
   browser's do.
 - **The word in an empty search box follows the theme** (0207): it kept the

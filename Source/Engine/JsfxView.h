@@ -34,6 +34,7 @@ struct ysfx_s;
 
 namespace kal
 {
+namespace theme { class Passing; }
 
 class JsfxView : public kf::ui::View, private kf::Timer
 {
@@ -72,6 +73,7 @@ public:
 private:
     void timerCallback() override;
     std::shared_ptr<Impl> impl;
+    std::unique_ptr<theme::Passing> passing;   // a click's change fades in (0207)
 };
 
 } // namespace kal

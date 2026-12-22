@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "Image.h"
 #include "Theme.h"
 
 #include <vector>
@@ -63,6 +64,38 @@ private:
     std::function<void (float)> placed;
     float side = 1.0f;
     kf::ui::Motion come;
+};
+
+// From the picture a view had to the one it has now (0207): for one that draws everything itself
+// in its paint, such as a script's window, which gives no word of what it changed. Only in a
+// lively view; elsewhere, and with no movement, none of it does anything.
+//
+//     mouseDown: passing.take();  ...what the click does...  passing.go();
+//     paint:     ...all of it...  passing.paint (canvas);
+class Passing
+{
+public:
+    // `ground`: what's behind a view that doesn't fill itself, so what stays the same doesn't change on the way.
+    explicit Passing (kf::ui::View& v, const Colour* ground = nullptr) : view (v), behind (ground), left (v) {}
+    void take();            // what's shown now is kept, to pass from
+    void go();              // the view has what it's to show; nothing when nothing's been taken
+    void drop();            // there at once: a drag has begun, and follows the hand
+    void paint (kf::draw::Canvas&);
+    bool isTaken() const { return taken; }
+    // A script's window: a press, the drag after it and the release, each heard before it's handed
+    // on; and each new frame of the script's.
+    void pressed (kf::draw::Point);
+    void dragged (kf::draw::Point);
+    void released();
+    void newFrame() { if (taken) go(); }
+
+private:
+    kf::ui::View& view;
+    const Colour* behind;
+    kf::draw::Image was;
+    kf::ui::Motion left;    // how much of it still shows
+    kf::draw::Point from;
+    bool taken = false, dragging = false;
 };
 
 } // namespace kal::theme

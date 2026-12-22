@@ -1,4 +1,5 @@
 #include "JsfxView.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 #include "Maths.h"
@@ -178,7 +179,7 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         {
             if (auto impl = weak.lock(); impl && impl->self != nullptr)
             {
-                if (mustRepaint) impl->self->repaint();
+                if (mustRepaint) { impl->self->repaint(); impl->self->passing->newFrame(); }
                 if (impl->waited > 0) --impl->waited;
             }
         });
@@ -332,12 +333,14 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
     // The picture's size: the view's (or the JSFX's own, the first time), in the screen's pixels.
     bool updateTarget (int newWidth, int newHeight, int newRetina)
     {
-        const double dpi = (double) kf::largest (1.0f, self->pixelScale());
+        // A script that never says gfx_ext_retina draws in points, as in REAPER, and is shown larger on a
+        // sharp screen: given the screen's own pixels, Midular drew itself at half its size.
+        const bool retina = newRetina == -1 ? target->wantRetina : newRetina != 0;
+        const double dpi = retina ? (double) kf::largest (1.0f, self->pixelScale()) : 1.0;
         const float pixelFactor = (float) dpi / outputScaling;
         const float scaling = 1.0f / (outputScaling > 1.1f ? pixelFactor : 1.0f);
         newWidth = newWidth == -1 ? self->getWidth() : (int) ((float) newWidth * scaling);
         newHeight = newHeight == -1 ? self->getHeight() : (int) ((float) newHeight * scaling);
-        const bool retina = newRetina == -1 ? target->wantRetina : newRetina != 0;
         const int w = (int) ((float) newWidth * pixelFactor), h = (int) ((float) newHeight * pixelFactor);
         const bool changed = target->width != w || target->height != h || target->wantRetina != retina
                              || std::abs (target->bitmapScale - pixelFactor) > 1e-4;
@@ -389,7 +392,7 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
     }
 };
 
-JsfxView::JsfxView() : impl (std::make_shared<Impl>())
+JsfxView::JsfxView() : impl (std::make_shared<Impl>()), passing (std::make_unique<theme::Passing> (*this))
 {
     impl->self = this;
     impl->window.hasFocus = hasKeyboardFocus();
@@ -461,8 +464,9 @@ void JsfxView::paint (kf::draw::Canvas& canvas)
     if (! picture.isValid()) return;
     // In the theme now: a copy (made as it's changed), each colour turned to the theme's.
     theme::deviceColours (picture);
-    const float scale = impl->outputScaling / kf::largest (1.0f, pixelScale());
+    const float scale = 1.0f / (float) impl->target->bitmapScale;
     canvas.drawPicture (picture.shared(), { 0, 0, (float) picture.getWidth() * scale, (float) picture.getHeight() * scale }, 1.0f);
+    passing->paint (canvas);
 }
 
 void JsfxView::resized()
@@ -522,6 +526,7 @@ void JsfxView::visibilityChanged() { impl->window.isVisible = isVisible(); }
 
 void JsfxView::mouseDown (const kf::ui::Mouse& e)
 {
+    passing->pressed (e.position);
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     uint32_t buttons = 0;
@@ -531,10 +536,11 @@ void JsfxView::mouseDown (const kf::ui::Mouse& e)
     impl->input.buttons = buttons;
 }
 
-void JsfxView::mouseDrag (const kf::ui::Mouse& e) { impl->keyModifiersNow(); impl->pointerAt (e.position); }
+void JsfxView::mouseDrag (const kf::ui::Mouse& e) { passing->dragged (e.position); impl->keyModifiersNow(); impl->pointerAt (e.position); }
 
 void JsfxView::mouseUp (const kf::ui::Mouse& e)
 {
+    passing->released();
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     impl->input.buttons = 0;

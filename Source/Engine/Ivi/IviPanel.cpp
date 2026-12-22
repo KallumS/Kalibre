@@ -316,8 +316,22 @@ void IviLook::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool hig
     if (! b.isEnabled())   fill = withAlpha (fill, 0.4f);
     else if (down)         fill = on ? shade (accent, -0.18f) : controlHeld;
     else if (highlighted)  fill = on ? shade (accent, 0.18f) : controlHover;
-    g.setColour (fill);
-    g.fillRoundedRect (r, 3.0f);
+    if (b.isLively() && b.isEnabled())
+    {
+        // One colour passing into the next, lit from its middle, as the rest of Kalibre's (0207).
+        const auto s = b.shown();
+        const auto mix = [&s] (Colour is, Colour over, Colour held) { return interpolated (interpolated (is, over, s.over), held, s.down); };
+        g.setColour (mix (control, controlHover, controlHeld));
+        g.fillRoundedRect (r, 3.0f);
+        fill = withAlpha (mix (accent, shade (accent, 0.18f), shade (accent, -0.18f)), s.on);
+        const float in = r.w * 0.5f * (1.0f - s.on);
+        if (s.on > 0.0f) { g.setColour (fill); g.fillRoundedRect ({ r.x + in, r.y, r.w - in * 2.0f, r.h }, 3.0f); }
+    }
+    else
+    {
+        g.setColour (fill);
+        g.fillRoundedRect (r, 3.0f);
+    }
     g.setColour (ink);
     g.drawRoundedRect (r, 3.0f, 1.0f);
 

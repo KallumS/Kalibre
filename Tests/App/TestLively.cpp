@@ -6,6 +6,11 @@
 #include "AudioFormats.h"
 #include "Browser.h"
 #include "DeviceRack.h"
+#include "DrumMachine.h"
+#include "Editors.h"
+#include "JsfxDevice.h"
+#include "LuaTool.h"
+#include "MadeDevice.h"
 #include "LowerZone.h"
 #include "MainHeld.h"
 #include "Messages.h"
@@ -27,7 +32,9 @@ struct Shown : kf::ui::WindowSystem
 {
     void redraw (kf::draw::Rect) override {}
     void framesWanted (bool) override { ++told; }
+    float pixelScale() const override { return scale; }
     int told = 0;
+    float scale = 1.0f;
 };
 
 struct Rig
@@ -637,4 +644,164 @@ TEST ("buttons (0207): one that's lit fades from its middle; armed for audio and
     CHECK_EQ (theme::Colour (im.pixel (12, 6)).getARGB(), theme::Colour (theme::armAudio).getARGB());
     CHECK_EQ (theme::Colour (im.pixel (48, 6)).getARGB(), theme::Colour (theme::armMidi).getARGB());
     panel.remove (b);
+}
+
+namespace
+{
+// A device's window as it is in the rack, in a lively window with the test's clock.
+struct DeviceRig
+{
+    explicit DeviceRig (testing::Made made, float scale = 1.0f) : device (std::move (made))
+    {
+        screen.scale = scale;
+        if (device == nullptr) return;
+        device->prepareToPlay (48000, 512);
+        kf::ui::setMotionClock ([this] { return now; });
+        panel.reset (editors::open (*device));
+        if (panel == nullptr) return;
+        ground.setLively (true);
+        ground.setSize ((float) panel->getWidth(), (float) panel->getHeight());
+        ground.add (*panel);
+        panel->setVisible (true);
+        window = std::make_unique<kf::ui::Window> (ground);
+        window->setSystem (&screen);
+        window->setSize ((float) panel->getWidth(), (float) panel->getHeight());
+        wait (600);
+    }
+    ~DeviceRig()
+    {
+        if (window) window->setSystem (nullptr);
+        if (panel) ground.remove (*panel);
+        window.reset();
+        panel.reset();
+        kf::ui::setMotionClock ({});
+        kf::ui::setMotionOn (true);
+    }
+    // The script's own frames go by real time; what moves by the test's.
+    void wait (int ms)
+    {
+        for (int t = 0; t < ms; t += 30)
+        {
+            // Played, as the engine would: Instant Virtual Instrument's articulation is the sound's to change.
+            kf::audio::Buffer<float> b (kf::largest (2, device->getTotalNumInputChannels(), device->getTotalNumOutputChannels()), 512);
+            b.clear();
+            kf::midi::Buffer m;
+            device->processBlock (b, m);
+            kf::messages::runDispatchLoopUntil (30);
+            go (0);
+        }
+    }
+    void go (int ms) { for (int t = 0; t <= ms; t += 10) { window->eachFrame(); if (t < ms) now += 10; } }
+    kf::draw::Image picture() { return kf::draw::Image::drawn ((int) ground.bounds().w, (int) ground.bounds().h, 1.0f, [&] (kf::draw::Canvas& g) { window->paint (g, ground.localBounds()); }); }
+    void down (kf::draw::Point p) { window->mouseDown (p, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), now / 1000.0); }
+    void up (kf::draw::Point p) { window->mouseUp (p, {}, now / 1000.0); }
+
+    testing::Made device;
+    Shown screen;
+    double now = 1000;
+    kf::ui::View ground;
+    editors::Owned panel;
+    std::unique_ptr<kf::ui::Window> window;
+};
+
+const JsfxSpec& scriptCalled (const char* id) { for (auto& s : jsfxDevices()) if (String (s.id) == id) return s; return jsfxDevices().front(); }
+const LuaToolSpec& toolCalled (const char* id) { for (auto& s : luaTools()) if (String (s.id) == id) return s; return luaTools().front(); }
+} // namespace
+
+TEST ("devices (0207): a click in a script's window, Instant Virtual Instrument or the Drum Machine passes from how it was to how it is; a drag follows the hand at once; no movement, no fade")
+{
+    testing::TheLook look;
+    if (kf::ui::systemReducesMotion()) return;
+    PluginManager plugins;
+    struct Try { const char* name; std::function<testing::Made()> make; kf::draw::Point at; };
+    const std::vector<Try> tries {
+        { "audio-drawer", [] { return testing::Made (makeJsfx (jsfxRef (scriptCalled ("audio-drawer")))); }, { 59, 373 } },          // the Smooth tool
+        { "good-idea", [] { return testing::Made (makeLuaTool (luaToolRef (toolCalled ("good-idea")))); }, { 181, 81 } },            // Phrase
+        { "orchestration-helper", [] { return testing::Made (makeLuaTool (luaToolRef (toolCalled ("orchestration-helper")))); }, { 96, 287 } },   // Woodwind
+        { "instant-virtual-instrument", [] { return testing::Made (makeInstantVirtualInstrument()); }, { 221, 397 } },              // Legato
+        { "drums", [&] { return testing::Made (std::make_unique<DeviceInstance> (std::make_unique<DrumMachine> (plugins))); }, { 700, 150 } },   // a step
+    };
+    for (auto& t : tries)
+        for (bool moves : { true, false })
+        {
+            DeviceRig r (t.make());
+            CHECK ((r.device != nullptr && r.window != nullptr));
+            if (r.window == nullptr) continue;
+            kf::ui::setMotionOn (moves);
+            r.window->mouseMove (t.at, {}, r.now / 1000.0);
+            r.wait (300);
+            r.go (1000);
+            const auto before = r.picture();
+            r.down (t.at);
+            r.wait (150);
+            r.up (t.at);
+            r.wait (300);
+            r.go (70);
+            const auto halfway = r.picture();
+            r.go (1000);
+            const auto after = r.picture();
+            const int a = Rig::differ (halfway, before), b = Rig::differ (halfway, after);
+            std::printf ("    %s%s: halfway %d pixels from before, %d from after\n", t.name, moves ? "" : ", no movement", a, b);
+            if (moves)
+            {
+                Rig::keep (before, "device-" + String (t.name) + "-1");
+                Rig::keep (halfway, "device-" + String (t.name) + "-2");
+                Rig::keep (after, "device-" + String (t.name) + "-3");
+            }
+            CHECK (a > 300);
+            if (moves) CHECK (b > 300); else CHECK (b < 60);   // a caret may blink
+        }
+    // Drawn with, by a drag: the script's picture itself, all the way.
+    DeviceRig r (testing::Made (makeJsfx (jsfxRef (scriptCalled ("audio-drawer")))));
+    if (r.window == nullptr) return;
+    r.window->mouseMove ({ 300, 400 }, {}, r.now / 1000.0);
+    r.wait (300);
+    r.go (1000);
+    r.down ({ 300, 400 });
+    for (int x = 310; x < 500; x += 10) { r.window->mouseDrag ({ (float) x, 380 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), r.now / 1000.0); r.wait (30); }
+    r.wait (200);
+    const auto drawing = r.picture();
+    r.go (500);
+    Rig::keep (drawing, "drag-1");
+    Rig::keep (r.picture(), "drag-2");
+    CHECK_EQ (Rig::differ (r.picture(), drawing), 0);
+    r.up ({ 500, 380 });
+}
+
+// Asked by the musician: "there are 2 that don't seem to fill the window properly" (22 December).
+// Midular, the one script that doesn't ask for a sharp screen's pixels, was drawn at half its size there.
+TEST ("devices (0205): every script device draws over its whole window, on an ordinary screen and a sharp one")
+{
+    testing::TheLook look;
+    std::vector<std::pair<String, std::function<testing::Made()>>> all;
+    for (auto& s : jsfxDevices()) all.push_back ({ s.id, [&s] { return testing::Made (makeJsfx (jsfxRef (s))); } });
+    for (auto& t : luaTools()) all.push_back ({ t.id, [&t] { return testing::Made (makeLuaTool (luaToolRef (t))); } });
+    for (auto& [id, make] : all)
+        for (const float scale : { 1.0f, 2.0f })
+        {
+            DeviceRig r (make(), scale);
+            CHECK ((r.device != nullptr && r.window != nullptr));
+            if (r.window == nullptr) return;
+            r.wait (900);
+            const auto p = r.picture();
+            // Its last column and row with anything drawn on its ground, as parts of the window.
+            const int w = p.getWidth(), h = p.getHeight();
+            std::map<std::uint32_t, int> colours;
+            for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) ++colours[p.pixel (x, y)];
+            std::uint32_t ground = 0; int most = 0;
+            for (auto& [c, n] : colours) if (n > most) { most = n; ground = c; }
+            const auto drawn = [&] (int x, int y)
+            {
+                const kf::draw::Colour a (p.pixel (x, y)), b (ground);
+                return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) > 24;
+            };
+            int right = 0, bottom = 0;
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
+                    if (drawn (x, y)) { right = kf::largest (right, x); bottom = y; }
+            std::printf ("    %s at %.0f: to %.2f across, %.2f down\n", id.toRawUTF8(), (double) scale, (double) right / w, (double) bottom / h);
+            Rig::keep (p, "fills-" + (id + (scale > 1.0f ? "-sharp" : "-plain")));
+            CHECK ((double) right / w > (id == "legato-creator-midi" ? 0.6 : 0.8));   // that one's two lines of words, no more
+            CHECK ((double) bottom / h > 0.7);
+        }
 }

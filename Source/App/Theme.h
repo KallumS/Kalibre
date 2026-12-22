@@ -182,6 +182,7 @@ inline constexpr int   tight = 4, gap = 8, roomy = 12;             // the spaces
 inline constexpr float cornerSmall = 4.0f, cornerPanel = 8.0f;     // a row, a panel (a button: cornerRadius)
 inline constexpr kf::ui::Timing slide { 180, kf::ui::Timing::Curve::settle };    // something going to another place
 inline constexpr kf::ui::Timing arrive { 200, kf::ui::Timing::Curve::settle };   // a page coming in
+inline constexpr kf::ui::Timing pass { 160, kf::ui::Timing::Curve::both };         // a device's picture after a click
 inline constexpr float arriveFrom = 14.0f;                          // how far a page comes, in points
 }
 // A set of tabs (flat buttons): the sunken strip they're on; and over them, wherever it is on its
