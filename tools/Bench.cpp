@@ -18,6 +18,8 @@
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
+#include "AheadTrack.h"
+#include "Vst3Host.h"
 #include "OwnTypes.h"
 #include "Messages.h"
 #include "App.h"
@@ -421,9 +423,14 @@ void realSong (Results& r, Project song, const kf::String& name, const kf::File&
         });
         while (! warmed) kf::messages::runDispatchLoopUntil (5);
         took (-1);
+        auto& graph = rig.engine.audioGraph();
+        const double aheadWas = graph.aheadBusySeconds();
+        const int waitsWas = graph.aheadWaits();
         go = true;
         while (! measured) kf::messages::runDispatchLoopUntil (5);
         took (1);
+        const double aheadTook = graph.aheadBusySeconds() - aheadWas;
+        const int waits = graph.aheadWaits() - waitsWas, ahead = graph.aheadTracks();
         done = true;
         sound.join();
         const auto s = statsOf (us);
@@ -443,6 +450,10 @@ void realSong (Results& r, Project song, const kf::String& name, const kf::File&
         r.add (called + ".load", s.mean / blockUs * 100.0, "% of real time", kf::String (playing ? "playing" : "stopped") + ", the musician's own plug-ins, at a sound card's pace: the mean block's time over the block's length", d);
         r.add (called + ".p99", s.p99, "us", "the slowest 1 in 100 blocks; a dropout is a block over " + kf::String (blockUs, 0) + " us");
         r.add (called + ".late", late, "blocks", "blocks that took longer than they last, of " + kf::String (count) + ": each a click");
+        // What's played ahead of the block (0204), on the same cores between blocks.
+        const int cores = rig.engine.audioThreads();
+        r.add (called + ".ahead", ahead > 0 ? aheadTook / (seconds * cores) * 100.0 : 0.0, "% of real time", kf::String (ahead) + " tracks played ahead of the block: their time on " + kf::String (cores) + " cores, over the time there was (KALIBRE_AHEAD=off: none)");
+        if (ahead > 0) std::printf ("      %d tracks ahead; %d times a block waited for one\n", ahead, waits);
         int rest = 0;
         for (auto& t : rig.c.project.tracks) for (auto& x : t.devices) rest += rig.engine.isResting (x.id) ? 1 : 0;
         std::printf ("      %d of %d plug-ins resting\n", rest, devices);
@@ -1015,8 +1026,9 @@ void uiTimes (Results& r, const Project& song, int times)
     window.hide();
 }
 
-int main (int argc, char** argv)
+static int benchmark (int argc, char** argv)
 {
+    kal::AheadTrack::allowUnlessTold();   // as the app does (0204)
     // The plug-in scanner runs the program it's in again as its helper (0047).
     if (argc > 1 && std::strcmp (argv[1], PluginManager::workerFlag) == 0)
         return PluginManager::runWorker (argc, argv);
@@ -1201,4 +1213,11 @@ int main (int argc, char** argv)
     scratch.deleteRecursively();
     kf::folders::useInstead ({});
     return 0;
+}
+
+int main (int argc, char** argv)
+{
+    const int answer = benchmark (argc, argv);
+    kal::vst3::endFiles();   // as the app does: Kontakt 8 crashed as each run ended, never told it was
+    return answer;
 }

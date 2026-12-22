@@ -216,11 +216,8 @@ void TrackSource::prepareToPlay (double r, int block)
 {
     rate = r;
     live.setSize (2, block);
-    blockTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
-    lateTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
-    spanCount = 0;
-    spanNewest = -1;
-    samplesPlayed = 0;
+    place.prepare (block);
+    mixPlace.prepare (block);
     mixL.assign ((size_t) kf::largest (block, 8192), 0.0);
     mixR.assign ((size_t) kf::largest (block, 8192), 0.0);
     for (auto& r : runners) r.prepare (rate);
@@ -276,7 +273,7 @@ kf::File TrackSource::stopRecording()
 
 void TrackSource::caught (const kf::midi::Buffer& midi, bool fromOutput)
 {
-    const auto& clock = shared.clock;
+    const auto& clock = shared.now();
     if (! recordOutput.load (std::memory_order_relaxed) || ! clock.recording || ! clock.playing) return;
     for (const auto m : midi)
     {
@@ -366,7 +363,7 @@ void mixRegion (const playback::AudioRegion& r, const kf::audio::Buffer<float>& 
 void TrackSource::playSegment (const Data& d, double from, double to, int offset, int length,
                                kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
-    const double rate = shared.clock.rate > 0 ? shared.clock.rate : this->rate;
+    const double rate = shared.now().rate > 0 ? shared.now().rate : this->rate;
     // MIDI from the compiled list.
     const auto& list = d.compiled.midi;
     if (std::abs (from - lastEnd) > 1e-6)
@@ -454,49 +451,13 @@ void TrackSource::playSegment (const Data& d, double from, double to, int offset
         }
 }
 
-// Every lane, sample by sample (decision 0089): the song's ticks at each sample
-// of the block, then each lane read at them, for the processors after this one
-// in the graph (the fader, the sends, the plug-ins) to use in this block.
+// Every lane of its plug-ins, sample by sample (decision 0089): read at the song's ticks at each
+// sample of the block, for them to use in this block, after this one in the graph.
 void TrackSource::drawAutomation (const Data& d, int n)
 {
-    if (! d.readAutomation || n > (int) blockTicks.size()) return;
-    if (! d.hasVolume && ! d.hasPan && ! d.hasMute && d.sends.empty() && d.params.empty()) return;
-    const auto& clock = shared.clock;
-    for (int i = 0; i < n; ++i)
-    {
-        const double s = clock.wrapAt >= 0 && i >= clock.wrapAt ? clock.wrapTo + (i - clock.wrapAt) / clock.rate
-                                                               : clock.start + i / clock.rate;
-        // To a millionth of a tick: a point that falls exactly on a sample isn't missed
-        // by the last bit of the seconds-to-ticks sums.
-        blockTicks[(size_t) i] = std::round (d.tempo.ticksAt (s) * 1.0e6) / 1.0e6;
-    }
-    lateFor = -1;
-    // The fader and the sends hear the sound after the track's plug-ins: their
-    // lanes are read that much later (0096), so each change lands under its sound.
-    auto* f = d.fader;
-    const auto& faderTicks = ticksFor (d, f ? f->automationDelay.load() : 0, n);
-    if (f && d.hasVolume && n <= (int) f->volumeCurve.size())
-    {
-        for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (edit::valueAtTicks (d.volume, faderTicks[(size_t) i], 0.9, d.volumeHint) * 66.0 - 60.0);
-        f->volumeCurveSamples = n;
-    }
-    if (f && d.hasPan && n <= (int) f->panCurve.size())
-    {
-        for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) kf::limit (-1.0, 1.0, edit::valueAtTicks (d.pan, faderTicks[(size_t) i], 0.5, d.panHint) * 2.0 - 1.0);
-        f->panCurveSamples = n;
-    }
-    if (f && d.hasMute && n <= (int) f->muteCurve.size())
-    {
-        for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = edit::valueAtTicks (d.mute, faderTicks[(size_t) i], 0.0, d.muteHint) >= 0.5 ? 1 : 0;
-        f->muteCurveSamples = n;
-    }
-    for (auto& sl : d.sends)
-        if (auto* send = sl.send; send && n <= (int) send->curve.size())
-        {
-            const auto& ticks = ticksFor (d, send->automationDelay.load(), n);
-            for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (edit::valueAtTicks (sl.lane, ticks[(size_t) i], 0.9, sl.hint) * 66.0 - 60.0);
-            send->curveSamples = n;
-        }
+    if (! d.readAutomation || ! place.fits (n) || d.params.empty()) return;
+    const auto& clock = shared.now();
+    place.draw (d.tempo, n);
     // Plug-ins' parameters: each value at each sample, and where a point of the lane
     // falls (the plug-in's block is cut there, so the change lands on that sample).
     // (`drawn` counts blocks: processBlock moves it on.)
@@ -512,13 +473,14 @@ void TrackSource::drawAutomation (const Data& d, int n)
             host->curveCount = 0;
             std::fill (host->breaks.begin(), host->breaks.begin() + n, (std::uint8_t) 0);
             if (clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
+            for (int i = clock.step; i > 0 && i < n; i += clock.step) host->breaks[(size_t) i] = 1;   // as each block would start (0204)
         }
         if (host->curveCount >= (int) host->curves.size()) continue;
         pl.curve = host->curveCount;
         auto& curve = host->curves[(size_t) host->curveCount++];
         curve.param = pl.param;
         // Read as late as the sound reaching this plug-in: the plug-ins before it (0096).
-        const auto& ticks = ticksFor (d, host->automationDelay.load(), n);
+        const auto& ticks = place.ticksFor (d.tempo, host->automationDelay.load(), n);
         const auto& pts = pl.lane.points;
         // The first point after the block's first sample, as a walk from the lane's start
         // would find it (layer 4: not walked to from the start every block).
@@ -540,7 +502,7 @@ void TrackSource::drawAutomation (const Data& d, int n)
         if (pl.curve < 0 || pl.curve >= host->curveCount) continue;
         auto& curve = host->curves[(size_t) pl.curve];
         const float now = pl.param->getValue();
-        const auto& ticks = ticksFor (d, host->automationDelay.load(), n);
+        const auto& ticks = place.ticksFor (d.tempo, host->automationDelay.load(), n);
         for (int from = 0; from < n;)
         {
             curve.values[(size_t) from] = (float) edit::valueAtTicks (pl.lane, ticks[(size_t) from], now, pl.hint);
@@ -552,31 +514,54 @@ void TrackSource::drawAutomation (const Data& d, int n)
     for (auto& pl : d.params) if (pl.host && pl.host->curveOwner == this && pl.host->curveSerial == drawn) pl.host->curveSamples = n;
 }
 
+//==============================================================================
+void LanePlace::prepare (int block)
+{
+    blockTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
+    lateTicks.assign ((size_t) kf::largest (block, 8192), 0.0);
+    spanCount = 0;
+    spanNewest = -1;
+    played = 0;
+}
+
 // Where the song was: a span from the first sample of each block that didn't
 // carry straight on from the one before (a start, a jump, the loop's wrap).
-void TrackSource::noteSpans (int n)
+void LanePlace::begin (const Clock& c, int n)
 {
-    const auto& clock = shared.clock;
+    clock = c;
+    lateFor = -1;
     auto add = [this] (std::int64_t from, double seconds)
     {
         if (spanNewest >= 0)
         {
             const auto& last = spans[(size_t) spanNewest];
-            const double expected = last.seconds + (double) (from - last.from) / kf::largest (1.0, shared.clock.rate);
-            if (std::abs (expected - seconds) < 0.5 / kf::largest (1.0, shared.clock.rate)) return;   // carries on
+            const double expected = last.seconds + (double) (from - last.from) / kf::largest (1.0, clock.rate);
+            if (std::abs (expected - seconds) < 0.5 / kf::largest (1.0, clock.rate)) return;   // carries on
         }
         spanNewest = (spanNewest + 1) % (int) spans.size();
         spans[(size_t) spanNewest] = { from, seconds };
         spanCount = kf::smallest (spanCount + 1, (int) spans.size());
     };
-    add (samplesPlayed, clock.start);
-    if (clock.wrapAt >= 0 && clock.wrapAt < n) add (samplesPlayed + clock.wrapAt, clock.wrapTo);
+    add (played, clock.start);
+    if (clock.wrapAt >= 0 && clock.wrapAt < n) add (played + clock.wrapAt, clock.wrapTo);
 }
 
-double TrackSource::secondsAt (std::int64_t sample) const
+void LanePlace::draw (const TempoMap& tempo, int n)
 {
-    if (spanNewest < 0) return shared.clock.start;
-    const double rate = kf::largest (1.0, shared.clock.rate);
+    // To a millionth of a tick: a point that falls exactly on a sample isn't missed
+    // by the last bit of the seconds-to-ticks sums.
+    clock.eachStretch (n, [&] (int at, int length, double from, double, bool)
+    {
+        for (int i = 0; i < length; ++i)
+            blockTicks[(size_t) (at + i)] = std::round (tempo.ticksAt (from + i / clock.rate) * 1.0e6) / 1.0e6;
+    });
+    lateFor = -1;
+}
+
+double LanePlace::secondsAt (std::int64_t sample) const
+{
+    if (spanNewest < 0) return clock.start;
+    const double rate = kf::largest (1.0, clock.rate);
     int k = spanNewest;
     for (int left = spanCount; left > 1 && spans[(size_t) k].from > sample; --left)
         k = (k - 1 + (int) spans.size()) % (int) spans.size();
@@ -584,55 +569,95 @@ double TrackSource::secondsAt (std::int64_t sample) const
     return spans[(size_t) k].seconds + (double) (sample - spans[(size_t) k].from) / rate;
 }
 
-// The song's ticks at each sample of the block for sound arriving `delay`
-// samples after it was played here: the block's own when there's no delay.
-const std::vector<double>& TrackSource::ticksFor (const Data& d, int delay, int n)
+const std::vector<double>& LanePlace::ticksFor (const TempoMap& tempo, int delay, int n)
 {
     if (delay <= 0 || n > (int) lateTicks.size()) return blockTicks;
     if (lateFor != delay)
     {
         for (int i = 0; i < n; ++i)
-            lateTicks[(size_t) i] = std::round (d.tempo.ticksAt (secondsAt (samplesPlayed + i - delay)) * 1.0e6) / 1.0e6;
+            lateTicks[(size_t) i] = std::round (tempo.ticksAt (secondsAt (played + i - delay)) * 1.0e6) / 1.0e6;
         lateFor = delay;
     }
     return lateTicks;
 }
 
-void TrackSource::applyAutomation (const Data& d, double seconds)
+//==============================================================================
+// Its fader's and its sends' lanes: they hear the sound after the track's plug-ins, so
+// theirs are read that much later (0096), and each change lands under its sound.
+void TrackSource::playMix (const Clock& c, int n)
 {
-    // Each read for the sound reaching it now, which left here as late as what's before it (0096).
-    auto tickFor = [&] (int delay) { return d.tempo.tickAt (delay > 0 ? secondsAt (samplesPlayed - delay) : seconds); };
+    const Mix* m = mix.take();
+    if (m == nullptr) return;
+    const auto& d = *m;
+    mixPlace.begin (c, n);
     // Where the song is, in ticks, is asked of the tempo map only for a track with a lane (0203).
-    const bool lanes = d.hasVolume || d.hasPan || d.hasMute || ! d.sends.empty() || ! d.params.empty();
-    const Tick tick = d.readAutomation && lanes ? tickFor (d.fader ? d.fader->automationDelay.load() : 0) : Tick {};
+    const bool lanes = d.hasVolume || d.hasPan || d.hasMute || ! d.sends.empty();
+    auto* f = d.fader;
     if (d.readAutomation)
     {
-        for (auto& pl : d.params)
-        {
-            if (! pl.param) continue;
-            const auto v = (float) edit::valueAtTicks (pl.lane, (double) (pl.host ? tickFor (pl.host->automationDelay.load()) : tick), pl.param->getValue(), pl.hint);
-            if (std::abs (v - pl.param->getValue()) > 1.0e-5f) pl.param->setValue (v);
-        }
-        if (d.fader)
+        const Tick tick = lanes ? mixPlace.tickAt (d.tempo, f ? f->automationDelay.load() : 0) : Tick {};
+        if (f)
         {
             // Volume lanes run 0-1 over -60..+6 dB; pan over -1..1.
-            d.fader->automatedVolume = d.hasVolume ? (float) (edit::valueAtTicks (d.volume, (double) tick, 0.9, d.volumeHint) * 66.0 - 60.0)
-                                                   : std::numeric_limits<float>::quiet_NaN();
-            d.fader->automatedPan = d.hasPan ? (float) (edit::valueAtTicks (d.pan, (double) tick, 0.5, d.panHint) * 2.0 - 1.0)
+            f->automatedVolume = d.hasVolume ? (float) (edit::valueAtTicks (d.volume, (double) tick, 0.9, d.volumeHint) * 66.0 - 60.0)
                                              : std::numeric_limits<float>::quiet_NaN();
-            d.fader->automatedMute = d.hasMute ? (edit::valueAtTicks (d.mute, (double) tick, 0.0, d.muteHint) >= 0.5 ? 1 : 0) : -1;
+            f->automatedPan = d.hasPan ? (float) (edit::valueAtTicks (d.pan, (double) tick, 0.5, d.panHint) * 2.0 - 1.0)
+                                       : std::numeric_limits<float>::quiet_NaN();
+            f->automatedMute = d.hasMute ? (edit::valueAtTicks (d.mute, (double) tick, 0.0, d.muteHint) >= 0.5 ? 1 : 0) : -1;
         }
         // Send levels run over -60..+6 dB like the fader.
         for (auto& sl : d.sends)
             if (sl.send) sl.send->automatedDb = (float) (edit::valueAtTicks (sl.lane, (double) tick, 0.9, sl.hint) * 66.0 - 60.0);
     }
-    else if (d.fader)
+    else if (f)
     {
         // Automation off: the controls are as they're set.
-        d.fader->automatedVolume = std::numeric_limits<float>::quiet_NaN();
-        d.fader->automatedPan = std::numeric_limits<float>::quiet_NaN();
-        d.fader->automatedMute = -1;
+        f->automatedVolume = std::numeric_limits<float>::quiet_NaN();
+        f->automatedPan = std::numeric_limits<float>::quiet_NaN();
+        f->automatedMute = -1;
         for (auto& sl : d.sends) if (sl.send) sl.send->automatedDb = std::numeric_limits<float>::quiet_NaN();
+    }
+    // And sample by sample (0089), for them to use in this block.
+    if (d.readAutomation && lanes && mixPlace.fits (n))
+    {
+        mixPlace.draw (d.tempo, n);
+        const auto& ticks = mixPlace.ticksFor (d.tempo, f ? f->automationDelay.load() : 0, n);
+        if (f && d.hasVolume && n <= (int) f->volumeCurve.size())
+        {
+            for (int i = 0; i < n; ++i) f->volumeCurve[(size_t) i] = (float) (edit::valueAtTicks (d.volume, ticks[(size_t) i], 0.9, d.volumeHint) * 66.0 - 60.0);
+            f->volumeCurveSamples = n;
+        }
+        if (f && d.hasPan && n <= (int) f->panCurve.size())
+        {
+            for (int i = 0; i < n; ++i) f->panCurve[(size_t) i] = (float) kf::limit (-1.0, 1.0, edit::valueAtTicks (d.pan, ticks[(size_t) i], 0.5, d.panHint) * 2.0 - 1.0);
+            f->panCurveSamples = n;
+        }
+        if (f && d.hasMute && n <= (int) f->muteCurve.size())
+        {
+            for (int i = 0; i < n; ++i) f->muteCurve[(size_t) i] = edit::valueAtTicks (d.mute, ticks[(size_t) i], 0.0, d.muteHint) >= 0.5 ? 1 : 0;
+            f->muteCurveSamples = n;
+        }
+        for (auto& sl : d.sends)
+            if (auto* send = sl.send; send && n <= (int) send->curve.size())
+            {
+                const auto& at = mixPlace.ticksFor (d.tempo, send->automationDelay.load(), n);
+                for (int i = 0; i < n; ++i) send->curve[(size_t) i] = (float) (edit::valueAtTicks (sl.lane, at[(size_t) i], 0.9, sl.hint) * 66.0 - 60.0);
+                send->curveSamples = n;
+            }
+    }
+    mixPlace.end (n);
+}
+
+void TrackSource::applyAutomation (const Data& d)
+{
+    if (! d.readAutomation) return;
+    // Each read for the sound reaching it now, which left here as late as what's before it (0096).
+    for (auto& pl : d.params)
+    {
+        if (! pl.param) continue;
+        const int delay = pl.host ? pl.host->automationDelay.load() : d.fader ? d.fader->automationDelay.load() : 0;
+        const auto v = (float) edit::valueAtTicks (pl.lane, (double) place.tickAt (d.tempo, delay), pl.param->getValue(), pl.hint);
+        if (std::abs (v - pl.param->getValue()) > 1.0e-5f) pl.param->setValue (v);
     }
 }
 
@@ -641,7 +666,7 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     const int n = audio.getNumSamples();
     const Data* d = data.take();
     ++drawn;   // this block's: curves drawn for a plug-in carry it
-    const auto& clock = shared.clock;
+    const auto& clock = shared.now();
 
     // What comes in live, copied when it's kept (Capture Audio) or recorded. Asked once: either
     // turned on from here on starts with the next block, which has its copy.
@@ -706,7 +731,7 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
         return;
     }
 
-    if (clock.jumped || (! clock.playing && lastEnd >= 0))
+    if (clock.jumped || startOver.exchange (false, std::memory_order_relaxed) || (! clock.playing && lastEnd >= 0))
     {
         stopAll (midi, 0);
         lastEnd = -1;
@@ -715,19 +740,22 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     // A Summing track recording the master doesn't play into it too (decision 0052).
     if (clock.playing && ! (d->summing && d->armed && clock.recording))
     {
-        noteSpans (n);
-        applyAutomation (*d, clock.start);
+        place.begin (clock, n);
+        applyAutomation (*d);
         drawAutomation (*d, n);
-        samplesPlayed += n;
-        if (clock.wrapAt >= 0)
+        place.end (n);
+        if (! clock.ahead) playMix (clock, n);
+        // A piece played ahead (0204) goes a block at a time here, so every note and clip falls
+        // on the sample it would have; anything else is the one block.
+        clock.eachStretch (n, [&] (int at, int length, double from, double to, bool wrapped)
         {
-            playSegment (*d, clock.start, clock.start + clock.wrapAt / clock.rate, 0, clock.wrapAt, audio, midi);
-            stopAll (midi, clock.wrapAt);
-            lastEnd = -1;
-            playSegment (*d, clock.wrapTo, clock.wrapTo + (n - clock.wrapAt) / clock.rate, clock.wrapAt, n - clock.wrapAt, audio, midi);
-        }
-        else
-            playSegment (*d, clock.start, clock.start + n / clock.rate, 0, n, audio, midi);
+            if (wrapped)
+            {
+                stopAll (midi, at);
+                lastEnd = -1;
+            }
+            playSegment (*d, from, to, at, length, audio, midi);
+        });
     }
 
     // Modulators: one value a block, pushed onto their targets.
@@ -767,7 +795,7 @@ bool TrackSource::glide (TimedPlugin* host, kf::audio::Parameter& p, float to, i
         host->curveSerial = drawn;
         host->curveCount = 0;
         std::fill (host->breaks.begin(), host->breaks.begin() + n, (std::uint8_t) 0);
-        const auto& clock = shared.clock;
+        const auto& clock = shared.now();
         if (clock.playing && clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
     }
     for (int k = 0; k < host->curveCount; ++k)

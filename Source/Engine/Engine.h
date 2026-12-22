@@ -80,7 +80,8 @@ public:
     bool isResting (Id device) const;       // left out of the blocks now, having nothing to play (0202)
     // What Match Loudness is doing to a device's output now, in dB (decision 0056).
     float matchingDb (Id device) const;
-    double cpu() { return deviceManager.getCpuUsage(); }
+    // The share of the time there is that's used: the block's, and what's played ahead of it (0204).
+    double cpu();
     // Every performance core (decision 0078), or the audio thread alone.
     void setParallel (bool on) { graph.setParallel (on); }
     bool isParallel() const { return graph.isParallel(); }
@@ -310,6 +311,7 @@ private:
     int blockSize = 512;
 
     std::atomic<bool> playing { false }, recording { false };
+    double aheadShare = 0, aheadSeconds = 0, aheadAsked = 0;   // cpu()'s: the last half-second's
     static constexpr double noJump = -1.0e9;
     std::atomic<double> pos { 0 }, seekTo { noJump };
     // Where a recording begins: after a count-in, where playing was asked

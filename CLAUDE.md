@@ -242,10 +242,10 @@ what it found mended
 ([`docs/uat/2026-12-22/PLUG-INS.md`](docs/uat/2026-12-22/PLUG-INS.md)). Then the
 speed work's first part: silent plug-ins rest (0202) and the engine's own
 work on silent and still tracks cut (0203), measured with loading as
-needed on and off, as it changes every number. Next, the
+needed on and off, as it changes every number; its second, tracks nobody's
+touching played ahead of the block (0204). Next, the
 musician's order (21 December): hundreds
-of tracks at a low buffer (still to do: working
-ahead, cheaper automation); styling and animations together, on one panel first; per-note expression for CLAP
+of tracks at a low buffer (still to do: cheaper automation); styling and animations together, on one panel first; per-note expression for CLAP
 and VST3; then declarative views, a panel at a time; staying in C++
 (`docs/research/OWN-FRAMEWORK.md`, "After JUCE"). The session record's
 "Left, in order" says the rest.

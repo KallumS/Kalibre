@@ -29,6 +29,7 @@
 #include "Playback.h"
 #include "Swap.h"
 #include "FxTracks.h"
+#include "SongClock.h"
 #include "TimedPlugin.h"
 #include "Gain.h"
 
@@ -40,32 +41,12 @@ namespace kal
 {
 
 //==============================================================================
-// What every node needs to know about time, written by the engine at the
-// start of each block on the audio thread, read by the nodes in that block.
-struct Clock
-{
-    bool playing = false;
-    bool recording = false;
-    double start = 0;          // seconds at the block's first sample
-    int samples = 0;
-    int wrapAt = -1;           // the loop wraps at this sample, or -1
-    double wrapTo = 0;         // to this many seconds
-    bool jumped = false;       // the position moved by itself (a locate): stop held notes
-    double rate = 48000;
-    double ppq = 0;            // quarter notes at the block's start
-    double bpm = 120;
-    double recordFrom = -1.0e9; // nothing before this is recorded: a count-in's clicks (decision 0133)
-
-    double secondsAt (int sample) const
-    {
-        if (wrapAt >= 0 && sample >= wrapAt) return wrapTo + (sample - wrapAt) / rate;
-        return start + sample / rate;
-    }
-};
-
 struct Shared
 {
     Clock clock;                                  // audio thread
+    // The time for whoever's playing on this thread: the block's, or a track's own when it's
+    // played ahead of it (0204).
+    const Clock& now() const noexcept { return Clock::here != nullptr ? *Clock::here : clock; }
     std::atomic<bool> anySolo { false };
     capture::Ring<16384> midiCapture;             // every MIDI message from a keyboard
     std::atomic<double> songTicks { -1 };         // for Capture: where the playhead is, -1 stopped
@@ -329,6 +310,38 @@ private:
 void mixRegion (const playback::AudioRegion&, const kf::audio::Buffer<float>&, double rate,
                 long long first, int length, double* l, double* r);
 
+// Where the song was, block by block, so a lane can be read for sound that arrives later than it
+// was played (0096): one for each that reads lanes, as a track's plug-ins may be played ahead of
+// its fader and sends (0204). Used by whoever plays them, one thread at a time.
+class LanePlace
+{
+public:
+    void prepare (int block);
+    // The block's: spans noted, then (for lanes drawn sample by sample) its ticks.
+    void begin (const Clock& c, int n);
+    void draw (const TempoMap&, int n);
+    bool fits (int n) const { return n <= (int) blockTicks.size(); }
+    // The song's ticks at each sample of the block for sound arriving `delay` samples after it
+    // was played here: the block's own when there's no delay.
+    const std::vector<double>& ticksFor (const TempoMap&, int delay, int n);
+    // The same at the block's first sample.
+    Tick tickAt (const TempoMap& t, int delay) const { return t.tickAt (delay > 0 ? secondsAt (played - delay) : clock.start); }
+    void end (int n) { played += n; }
+
+private:
+    // From sample `from` (counted since the start) the song is at `seconds`, moving on in real
+    // time. A new span only where the song jumped or looped; kept in a fixed ring.
+    struct Span { std::int64_t from = 0; double seconds = 0; };
+    double secondsAt (std::int64_t sample) const;
+    Clock clock;
+    std::vector<double> blockTicks;   // the song's ticks at each sample of the block (0089)
+    std::vector<double> lateTicks;    // a lane's ticks for sound arriving late
+    int lateFor = -1;                 // the delay lateTicks was made for, this block
+    int spanCount = 0, spanNewest = -1;
+    std::int64_t played = 0;
+    std::array<Span, 64> spans {};
+};
+
 // Kalibre's own processor (stage 6, 0199 layer 3), held by its DeviceInstance.
 class TrackSource : public kf::audio::Processor, public MidiTap
 {
@@ -367,12 +380,6 @@ public:
         playback::CompiledTrack compiled;
         std::vector<std::shared_ptr<const CachedAudio>> regionAudio;
         std::vector<ParamLane> params;
-        bool hasVolume = false, hasPan = false, hasMute = false;
-        AutomationLane volume, pan, mute;
-        // Where each was last read (stage 2, layer 4): read on from there, block after
-        // block, not searched for again each sample. Only the audio thread touches them.
-        mutable size_t volumeHint = 0, panHint = 0, muteHint = 0;
-        std::vector<SendLane> sends;   // send levels, automated
         std::vector<ModulatorRun> modulators;
         TempoMap tempo;
         bool audible = true;          // false when muted: notes still stop cleanly
@@ -384,7 +391,32 @@ public:
         Fader* fader = nullptr;
     };
 
+    // The lanes of what comes after its plug-ins: its fader and its sends. Apart from the rest,
+    // as they're always played with the block, its plug-ins maybe ahead of it (0204).
+    struct Mix
+    {
+        bool hasVolume = false, hasPan = false, hasMute = false;
+        AutomationLane volume, pan, mute;
+        // Where each was last read (stage 2, layer 4): read on from there, block after
+        // block, not searched for again each sample. Only the audio thread touches them.
+        mutable size_t volumeHint = 0, panHint = 0, muteHint = 0;
+        std::vector<SendLane> sends;   // send levels, automated
+        TempoMap tempo;
+        bool readAutomation = true;
+        Fader* fader = nullptr;
+    };
+
     Swap<Data> data;
+    Swap<Mix> mix;
+    // Its fader's and sends' lanes for the block at `c`: played by itself, or with its plug-ins
+    // ahead by who plays those, before the fader (0204).
+    void playMix (const Clock& c, int n);
+    // The next block starts afresh, as after a jump: what it played last isn't where it is (0204).
+    std::atomic<bool> startOver { false };
+    // One of its modulators follows a sound: that's heard only as it plays, so it can't be ahead.
+    std::atomic<bool> follows { false };
+    std::atomic<bool> steps { false };   // it has modulators: they move once a block
+    bool keepsInput() const { return keeping.load() || writing.load(); }
     // The MIDI room this track's source needs in a block, in bytes, from the busiest
     // stretch of its song (stage 2, layer 5): set with its data, read by the graph.
     std::atomic<int> midiRoom { 0 };
@@ -445,19 +477,7 @@ private:
     double rate = 48000;   // set in prepareToPlay
     kf::audio::Buffer<float> live;
     std::vector<double> mixL, mixR;   // the clips mixed at 64 bits, a block long
-    std::vector<double> blockTicks;   // the song's ticks at each sample of the block (0089)
-    // Where the song was, block by block, so a lane can be read for sound that
-    // arrives later than it was played (0096): from sample `from` (counted since
-    // the start) the song is at `seconds`, moving on in real time. A new span
-    // only where the song jumped or looped; kept in a fixed ring.
-    struct Span { std::int64_t from = 0; double seconds = 0; };
-    int spanCount = 0, spanNewest = -1;
-    std::int64_t samplesPlayed = 0;
-    std::vector<double> lateTicks;    // a lane's ticks for sound arriving late
-    int lateFor = -1;                 // the delay lateTicks was made for, this block
-    void noteSpans (int n);
-    double secondsAt (std::int64_t sample) const;
-    const std::vector<double>& ticksFor (const Data&, int delay, int n);
+    LanePlace place, mixPlace;        // its plug-ins' lanes', and its fader's and sends'
     std::uint32_t drawn = 0;
     bool glide (TimedPlugin*, kf::audio::Parameter&, float to, int n);
     void drawAutomation (const Data&, int samples);
@@ -475,12 +495,11 @@ private:
     void playSegment (const Data&, double from, double to, int offset, int length,
                       kf::audio::Buffer<float>&, kf::midi::Buffer&);
     void stopAll (kf::midi::Buffer&, int at);
-    void applyAutomation (const Data&, double seconds);
+    void applyAutomation (const Data&);
 
     // The big ones last (0203): what every block uses stays together above, a line or two of
     // the processor's memory; spread over half a megabyte a track, hundreds of tracks waited
     // on the Mac's memory at every block.
-    std::array<Span, 64> spans {};
     std::array<modulation::Runner, 32> runners;
     std::array<Id, 32> runnerIds {};
     std::array<Waiting, 256> waiting {};

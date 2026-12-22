@@ -62,6 +62,9 @@ public:
     DeviceInstance& deviceInstance() { return *device; }
     const DeviceInstance& deviceInstance() const { return *device; }
 
+    bool isApart() const noexcept { return apart != nullptr; }
+    std::atomic<bool> stayWithBlock { false };   // never played ahead of it (0204): ARA's
+
     // Audio-thread time spent in the plug-in, in high-resolution ticks.
     std::atomic<std::int64_t> busyTicks { 0 };
 

@@ -1219,6 +1219,13 @@ sound is exactly the same either way. When there's nothing to share out (one
 track's plug-ins play one after another), the other cores rest rather than
 wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
 
+While a song plays with a buffer of 256 samples or less, Kalibre also plays
+the tracks you aren't touching a moment early, so a small buffer has much less
+to do in time. The track you've chosen, any that's armed or monitored, and any
+with a plug-in's window open are played at once, and so are every fader, pan
+and send. The sound is the same; only a change to a track you haven't chosen
+(a note moved, a curve drawn) is heard up to a twentieth of a second later.
+
 ### Using less of the processor and memory
 
 - **Turn off the windows you aren't using** (the eye on each plug-in): a

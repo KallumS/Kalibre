@@ -234,6 +234,7 @@ performance core, each as soon as what feeds it is done (0078).
 - Audio Kalibre writes for itself goes through `audiofile::floatWav` (0079); audio brought in that isn't 32-bit float WAV is copied as one.
 - Rendering one track (`Engine::renderTrack`, freeze and bounce, 0080) wires only it out; an offline plan leaves out what can't reach the output.
 - The graph's nodes play on several threads at once (0078): a processor may not share state with another node unless it's marked `runsAlone`; anything per thread is `thread_local`. Rebuild the graph with `graph.rebuild()` on the message thread, so a plan is made.
+- Tracks nobody's touching are played up to 43 ms ahead, by other threads (0204): a processor reads the time from `shared.now()`, never `shared.clock`; to hold every plug-in still, `graph.suspendProcessing`, not the callback lock.
 - A JSFX's `get_host_placement` is its track's place in the song (from 0, -1 the master), set by `Engine::sync` after every change (0153); on the audio thread it's read from the JSFX running there (`thread_local`), never through a lock. JSFX that share `gmem` by name (Legato Creator's halves) meet only on one track, in its chain's order; across tracks each uses its own slot.
 - Lua is compiled as C++ (0068): include its headers plainly, never inside `extern "C"`, or nothing links.
 - The family's scripts in `Engines/` are copied unchanged: what Kalibre needs differently goes in its own stand-ins (`Engines/tools/sb_place.lua`, `mc_place.lua`, `gi_place.lua`) or the host, and a fix to a script goes to its repo first.

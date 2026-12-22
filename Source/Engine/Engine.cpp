@@ -1,3 +1,4 @@
+#include "AheadTrack.h"
 #include "Clock.h"
 #include "Gain.h"
 #include "Denormals.h"
@@ -109,6 +110,22 @@ Engine::Engine (PluginManager& pm) : pluginManager (pm)
         if (auto* t = kfOf<TimedPlugin> (&p)) t->makeMidiRoom (room);
     };
     graph.runsAlone = [] (DeviceInstance& p) { return mustRunAlone (p); };
+    // Tracks played ahead of the block (0204): not one whose modulator follows a sound, or that
+    // keeps what comes in; nor a plug-in with its window open, whose knobs are heard at once,
+    // or one apart, ARA's, tapped for recording, or sharing the interface.
+    graph.setSong ({ &shared.clock, &playing, &recording, &loopOn, &loopStart, &loopEnd });
+    graph.aheadSource = [] (DeviceInstance& p) -> TrackSource*
+    {
+        auto* s = kfOf<TrackSource> (&p);
+        return s != nullptr && ! s->follows.load() && ! s->keepsInput() ? s : nullptr;
+    };
+    graph.mayPlayAhead = [] (DeviceInstance& p)
+    {
+        if (auto* t = kfOf<TimedPlugin> (&p))
+            return ! t->isApart() && ! t->stayWithBlock.load() && t->tap.load() == nullptr && ! mustRunAlone (p)
+                && t->deviceInstance().getActiveEditor() == nullptr;
+        return kfOf<HeldDelay> (&p) != nullptr;
+    };
     tempo.post (std::make_unique<TempoMap>());
     // After every rebuild: how late each fader, send and plug-in hears its track (0096).
     graph.onRebuilt = [this] { lineUpAutomation(); };
@@ -240,41 +257,11 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
     double next = p;
     if (c.playing)
     {
-        next = p + n / rate;
-        const double le = loopEnd.load(), ls = loopStart.load();
-        // On the first sample at or after the loop's end (0096). Rounded down, a pass
-        // of a one-second loop came out a sample short now and then; and a loop ending
-        // on a block's last sample wrapped one early. Ending just after this block, it
-        // wraps on the next block's first sample.
-        if (loopOn.load() && le > ls && p < le + 0.5 / rate && next > le)
-        {
-            const int w = kf::largest (0, (int) std::ceil ((le - p) * rate - 1.0e-6));
-            if (w < n)
-            {
-                c.wrapAt = w;
-                c.wrapTo = ls;
-                next = ls + (n - w) / rate;
-            }
-        }
+        next = c.carryOn ({ loopOn.load(), loopStart.load(), loopEnd.load() });
     }
     if (map)
     {
-        const double ticks = map->ticksAt (p);
-        c.ppq = ticks / PPQ;
-        c.bpm = map->bpmAt ((Tick) ticks);
-        const auto& m = map->meterAt ((Tick) ticks);
-        info.bpm = c.bpm;
-        info.metre = kf::audio::Position::Metre { m.numerator, m.denominator };
-        info.ppq = c.ppq;
-        const int bar = map->barAt ((Tick) ticks);
-        info.barStartPpq = (double) map->barStart (bar) / PPQ;
-        info.barCount = bar;
-        info.seconds = p;
-        info.samples = (std::int64_t) (p * rate);
-        info.playing = c.playing;
-        info.recording = c.recording && c.playing;
-        info.looping = loopOn.load();
-        info.loop = kf::audio::Position::Loop { map->ticksAt (loopStart.load()) / PPQ, map->ticksAt (loopEnd.load()) / PPQ };
+        const double ticks = c.tellMusic (*map, { loopOn.load(), loopStart.load(), loopEnd.load() }, info);
         shared.songTicks = c.playing ? ticks : -1.0;
     }
     // Hardware inserts (decision 0040) read the inputs and add to the outputs.
@@ -312,6 +299,19 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
 }
 
 //==============================================================================
+double Engine::cpu()
+{
+    const double now = kf::time::msCounterHiRes() / 1000.0;
+    if (const double since = now - aheadAsked; since > 0.5)
+    {
+        const double busy = graph.aheadBusySeconds();
+        aheadShare = graph.aheadThreads() > 0 && since < 5.0 ? (busy - aheadSeconds) / (since * (graph.aheadThreads() + 1)) : 0.0;
+        aheadSeconds = busy;
+        aheadAsked = now;
+    }
+    return kf::smallest (1.0, deviceManager.getCpuUsage() + aheadShare);
+}
+
 void Engine::play()
 {
     if (countInSeconds > 0 && ! playing)
@@ -576,7 +576,8 @@ void Engine::endAra (Id device, bool pluginGoes)
     if (pluginGoes && owner != nullptr && it->second && it->second->leavePlugin()) araLeaving.push_back ({ owner, std::move (it->second) });
     araOwner.erase (device);
     araSessions.erase (it);
-    if (owner != nullptr && ! pluginGoes) owner->prepareToPlay (rate, blockSize);
+    if (auto* tp = owner != nullptr ? kfOf<TimedPlugin> (owner) : nullptr) tp->stayWithBlock = false;
+    if (owner != nullptr && ! pluginGoes) owner->prepareToPlay (rate, graph.preparedBlock());
     graph.suspendProcessing (false);
 }
 
@@ -1292,12 +1293,14 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 graph.suspendProcessing (true);
                 inst->releaseResources();
                 change();
-                inst->prepareToPlay (rate, blockSize);
+                inst->prepareToPlay (rate, graph.preparedBlock());
                 graph.suspendProcessing (false);
             };
             auto& session = araSessions[d.id];
             if (! session) { session = startAra (*inst, d.araState, [this] { if (onAudioReady) onAudioReady(); }, whileStopped); araOwner[d.id] = inst; }
-            if (! session || ! session->ready()) continue;
+            const bool joined = session && session->ready();
+            if (auto* tp = kfOf<TimedPlugin> (inst)) tp->stayWithBlock = joined;   // never ahead of the block (0204)
+            if (! joined) continue;
             session->update (project, *t, folder, whileStopped);
             araTracks.insert (t->id);
         }
@@ -1467,12 +1470,16 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
         data->summing = t->kind == TrackKind::Summing;
         data->readAutomation = t->autoMode != AutoMode::Off;
         data->fader = kfOf<Fader> (nodes.fader->getProcessor());
+        auto mix = std::make_unique<TrackSource::Mix>();   // its fader's and sends' lanes
+        mix->tempo = project.tempo;
+        mix->readAutomation = data->readAutomation;
+        mix->fader = data->fader;
         for (auto& lane : t->automation)
         {
             switch (lane.target.kind)
             {
-                case AutoTarget::Kind::Volume: data->hasVolume = lane.points.size() > 1; data->volume = lane; break;
-                case AutoTarget::Kind::Pan:    data->hasPan = lane.points.size() > 1; data->pan = lane; break;
+                case AutoTarget::Kind::Volume: mix->hasVolume = lane.points.size() > 1; mix->volume = lane; break;
+                case AutoTarget::Kind::Pan:    mix->hasPan = lane.points.size() > 1; mix->pan = lane; break;
                 case AutoTarget::Kind::DeviceParam:
                 case AutoTarget::Kind::MorphX:
                 case AutoTarget::Kind::MorphY:
@@ -1489,10 +1496,10 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                         }
                     break;
                 }
-                case AutoTarget::Kind::Mute: data->hasMute = ! lane.points.empty(); data->mute = lane; break;
+                case AutoTarget::Kind::Mute: mix->hasMute = ! lane.points.empty(); mix->mute = lane; break;
                 case AutoTarget::Kind::SendLevel:
                     if (auto it = nodes.sends.find (lane.target.send); it != nodes.sends.end() && lane.points.size() > 1)
-                        data->sends.push_back ({ lane, kfOf<SendGain> (it->second->getProcessor()) });
+                        mix->sends.push_back ({ lane, kfOf<SendGain> (it->second->getProcessor()) });
                     break;
             }
         }
@@ -1552,7 +1559,10 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 const int room = (int) kf::events::room (2 * kf::events::densest (times.data(), times.size(), window) + 256);
                 if (src->midiRoom.exchange (room) != room) roomChanged = true;
             }
+            src->steps = ! data->modulators.empty();
+            src->follows = std::any_of (data->modulators.begin(), data->modulators.end(), [] (auto& m) { return m.mod.kind == ModKind::EnvelopeFollower; });
             src->data.post (std::move (data));
+            src->mix.post (std::move (mix));
         }
     }
     // The room is made by the graph's plan, which is made again now rather than when the

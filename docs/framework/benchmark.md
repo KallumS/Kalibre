@@ -57,6 +57,7 @@ pace, stopped and then playing. Never on CI, which has none. They read:
 | `KALIBRE_BENCH_WARM=16` | Seconds played before it's timed; ten and a tail for plug-ins to rest |
 | `KALIBRE_BENCH_PACE=off` | Blocks back to back. The Mac runs its cores slower the less there is to do, so this is the one for comparing Kalibre's own work before and after |
 | `KALIBRE_RESTING=off` | Plug-ins with nothing to play played all the same (0202) |
+| `KALIBRE_AHEAD=off` | Every track played in the block, none ahead of it (0204). With it on, `.load` is the block's own time and `.ahead` what's played ahead between blocks, over the same cores: the two together are the work there is |
 
 A song is read, never written; run it on a copy all the same.
 

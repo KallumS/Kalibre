@@ -1,5 +1,6 @@
 // Kalibre: the app, its one window, and opening projects from the Finder.
 
+#include "AheadTrack.h"
 #include "App.h"
 #include "CrashReports.h"
 #include "Editors.h"
@@ -48,6 +49,7 @@ public:
         plugins = std::make_unique<PluginManager>();
         // Plug-ins uninstalled since they were scanned leave the list as Kalibre opens (0186).
         const auto uninstalled = plugins->forgetUninstalled();
+        AheadTrack::allowUnlessTold();   // tracks nobody is touching played ahead of the block (0204)
         engine = std::make_unique<Engine> (*plugins);
         const auto error = engine->startAudio();
         controller = std::make_unique<Controller> (*engine);

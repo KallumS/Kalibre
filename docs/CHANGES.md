@@ -44,6 +44,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
     sound the same to the bit.
   - KalibreBench can measure a real song or a mix of real plug-ins (`--song`,
     `--mix`), with loading as needed on or off.
+- **The second part: tracks nobody's touching are played ahead** (0204). At
+  buffers up to 256 samples, while a song plays, each track you aren't
+  playing, recording or looking into has its plug-ins played up to 43 ms
+  early, by cores with time to spare; faders, sends and the master still
+  answer at once, and the sound is the same to the bit. A mix of 36 tracks
+  with 113 plug-ins at 64 samples: 66% of each buffer's time became 13%, and
+  its late buffers none. The template, playing with every instrument loaded:
+  35% became 10%.
+  - KalibreBench no longer crashes as it closes after playing Kontakt (it
+    tells each VST3 it's ending, as Kalibre does).
 - **Every installed plug-in opened, one at a time** (415 on the musician's
   Mac: in the rack, the rack made taller, in a window of its own, back, and
   taken out while playing): [what was found](uat/2026-12-22/PLUG-INS.md).

@@ -205,3 +205,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0201. Kalibre under the GPL v3: the parts written after JUCE's code, written again](0201-gpl-v3-rewrite.md)
 - [0202. A plug-in with nothing to play rests](0202-silent-plug-ins-rest.md)
 - [0203. The engine's own work, for hundreds of tracks](0203-the-engines-own-work.md)
+- [0204. Tracks nobody's touching are played ahead of the block](0204-tracks-played-ahead.md)
