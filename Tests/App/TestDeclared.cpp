@@ -3,6 +3,7 @@
 #include "Check.h"
 #include "ArticulationManagerView.h"
 #include "Browser.h"
+#include "DeviceRack.h"
 #include "Edit.h"
 #include "Folders.h"
 #include "Held.h"
@@ -10,6 +11,9 @@
 #include "PatchMaps.h"
 #include "PatchSources.h"
 #include "LibraryFolders.h"
+#include "BuiltinInstruments.h"
+#include "MorphProcessor.h"
+#include "NoteSplitter.h"
 #include "Mixer.h"
 #include "PluginManagerView.h"
 #include "SettingsWindows.h"
@@ -45,7 +49,15 @@ V* named (kf::ui::View& in, const String& name)
 
 struct Rig
 {
-    Rig() : engine (plugins), c (engine) { c.project = Project(); c.setStudio ({}); }
+    // Its made-up plug-ins in a folder of its own, not in the other tests' list.
+    static kf::File ownFolder()
+    {
+        const auto f = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreDeclaredTests");
+        f.deleteRecursively();
+        f.createDirectory();
+        return f;
+    }
+    Rig() : plugins (ownFolder()), engine (plugins), c (engine) { c.project = Project(); c.setStudio ({}); }
     ~Rig() { c.setStudio ({}); }
     PluginManager plugins;
     Engine engine;
@@ -556,4 +568,209 @@ TEST ("declared (0209): a mixer of a thousand tracks, how long it takes to open,
     std::sort (all.begin(), all.end());
     std::printf ("    opened in %.0f ms; a change followed in %.2f ms\n", opened, all[15]);
     CHECK (all[15] < 100.0);
+}
+
+namespace
+{
+struct RackRig : Rig
+{
+    RackRig()
+    {
+        kf::ui::setMotionOn (false);
+        t = edit::addTrack (c.project, TrackKind::Track, "Bass");
+        voice = edit::addTrack (c.project, TrackKind::Track, "Violas");
+        c.focusTrack = t;
+        c.refresh();
+    }
+    ~RackRig() { kf::ui::setMotionOn (true); }
+    Id add (const PluginRef& ref, DeviceRole role) { const Id d = edit::addDevice (c.project, t, ref, role); c.refresh(); return d; }
+    Modulator& mod (size_t i) { return c.project.track (t)->modulators[i]; }
+    Id t = 0, voice = 0;
+};
+
+// Every control in a view, by its title; those it shows.
+template <typename V>
+V* titled (kf::ui::View& in, const char* title)
+{
+    V* found = nullptr;
+    every<V> (in, [&] (V& v) { if (found == nullptr && v.isVisible() && v.title() == title) found = &v; });
+    return found;
+}
+
+int over (kf::ui::View& in, const String& name)
+{
+    int n = 0;
+    std::vector<kf::ui::View*> all;
+    every<kf::ui::View> (in, [&] (kf::ui::View& v)
+    {
+        bool shown = v.bounds().w > 0 && v.bounds().h > 0;
+        for (auto* p = &v; p != nullptr; p = p->parent()) shown = shown && p->isVisible();
+        if (shown && (dynamic_cast<kf::ui::Button*> (&v) || dynamic_cast<kf::ui::Slider*> (&v))) all.push_back (&v);
+    });
+    CHECK (all.size() >= 3);
+    for (size_t i = 0; i < all.size(); ++i)
+        for (size_t j = i + 1; j < all.size(); ++j)
+            if (all[j]->parent() == all[i]->parent() && all[i]->bounds().intersects (all[j]->bounds()))
+            {
+                std::printf ("    %s: %s over %s\n", name.toRawUTF8(), all[i]->title().toRawUTF8(), all[j]->title().toRawUTF8());
+                ++n;
+            }
+    return n;
+}
+}
+
+TEST ("declared (0209): the device rack, a modulator of each kind and a panel of each sort, at two heights, two themes, two text sizes: no control over another")
+{
+    RackRig r;
+    const Id synth = r.add (synthRef(), DeviceRole::Instrument);
+    const Id splitter = r.add (noteSplitterRef(), DeviceRole::MidiFx);
+    const Id off = r.add (morphRef(), DeviceRole::Instrument);
+    PluginRef away { "VST3", "/none/Away.vst3", "Away Compressor", "Tests" };
+    r.add (away, DeviceRole::AudioFx);
+    r.c.project.device (off)->active = false;
+    r.c.project.device (splitter)->midiTo = { r.voice, 0, 0 };
+    for (auto k : { ModKind::Lfo, ModKind::Adsr, ModKind::EnvelopeFollower, ModKind::Wavetable }) r.c.addModulator (r.t, k);
+    r.c.addModulatorTarget (r.t, r.mod (0).id, synth, 6, "Cutoff");
+    r.mod (0).targets.front().amount = 0.35;
+    r.mod (1).on = false;
+    r.mod (3).table = std::vector<float> (256, 0.25f);
+    r.c.refresh();
+    wait (100);
+    const auto was = theme::currentPalette();
+    for (int palette : { 0, 6 })
+        for (int big = 0; big < 2; ++big)
+        {
+            theme::usePalette (palette);
+            theme::setScale (big != 0 ? 1.25f : 1.0f);
+            testing::Held<DeviceRack> rack (r.c);
+            for (int height : { 300, 460 })
+            {
+                rack.setSize (4200, height);
+                wait (100);
+                const auto name = String ("rack-") + String (height) + "-" + String (palette) + (big != 0 ? "-big" : "");
+                testing::keptUi::show (name, rack.snapshot (2.0f));
+                CHECK_EQ (over (*rack, name), 0);
+            }
+        }
+    theme::setScale (1.0f);
+    theme::usePalette (was);
+}
+
+TEST ("declared (0209): a modulator's knobs and buttons do what they say, a drag one undo step; and Undo is seen in its panel")
+{
+    RackRig r;
+    const Id synth = r.add (synthRef(), DeviceRole::Instrument);
+    r.c.addModulator (r.t, ModKind::Lfo);
+    r.c.addModulatorTarget (r.t, r.mod (0).id, synth, 6, "Cutoff");
+    r.mod (0).sync = false;
+    wait (50);
+    testing::Held<DeviceRack> rack (r.c);
+    rack.setSize (1600, 460);
+    wait (100);
+    double time = 1;
+    const kf::ui::Modifiers left { kf::ui::Modifiers::leftButton };
+    const auto drag = [&] (const char* title, const std::function<double()>& value)
+    {
+        auto* k = titled<theme::Slider> (*rack, title);
+        CHECK (k != nullptr);
+        if (k == nullptr) return;
+        const double was = value(), shown = k->getValue();
+        auto place = rack.window.areaOf (*k);
+        place.h *= 0.6f;   // the dial, over its box
+        auto at = place.getCentre();
+        rack.window.mouseMove (at, {}, time += 0.02);
+        rack.window.mouseDown (at, left, time += 0.02);
+        double last = was;
+        for (int i = 0; i < 6; ++i)
+        {
+            at.y -= 5.0f;
+            rack.window.mouseDrag (at, left, time += 0.02);
+            wait (10);
+            if (! (value() > last)) std::printf ("    %s stopped at %.3f, after %d of 6 moves\n", title, value(), i);
+            CHECK (value() > last);
+            last = value();
+        }
+        rack.window.mouseUp (at, left, time += 0.02);
+        wait();
+        r.c.undo();
+        wait();
+        CHECK (std::abs (value() - was) < 1.0e-6);
+        k = titled<theme::Slider> (*rack, title);
+        CHECK (k != nullptr);
+        if (k != nullptr && std::abs (k->getValue() - shown) > 0.002) std::printf ("    %s shows %.3f after Undo, not %.3f\n", title, k->getValue(), shown);
+        CHECK ((k != nullptr && std::abs (k->getValue() - shown) <= 0.002));
+        time += 5;
+    };
+    r.mod (0).phase = 0.2;
+    r.mod (0).targets.front().amount = 0.1;
+    r.c.refresh();
+    wait();
+    r.c.setModulatorKind (r.t, r.mod (0).id, ModKind::Adsr);   // made again, so it shows them
+    wait();
+    r.c.setModulatorKind (r.t, r.mod (0).id, ModKind::Lfo);
+    wait();
+    drag ("Rate", [&] { return r.mod (0).rateHz; });
+    drag ("Phase", [&] { return r.mod (0).phase; });
+    drag ("Amount", [&] { return r.mod (0).targets.front().amount; });
+    const auto on = [&] { return titled<theme::HouseButton> (*rack, "Modulator On"); };
+    CHECK ((on() != nullptr && on()->getToggleState()));
+    on()->click();
+    wait();
+    CHECK (! r.mod (0).on);
+    CHECK ((on() != nullptr && ! on()->getToggleState()));
+    titled<theme::HouseButton> (*rack, "Remove")->click();
+    wait();
+    CHECK (r.c.project.track (r.t)->modulators.empty());
+    CHECK (titled<theme::HouseButton> (*rack, "Modulator On") == nullptr);
+}
+
+TEST ("declared (0209): the Note Splitter's outputs come and go by its buttons, each called by its note and its track; and the buttons over a device do what they say")
+{
+    RackRig r;
+    const Id splitter = r.add (noteSplitterRef(), DeviceRole::MidiFx);
+    const Id synth = r.add (synthRef(), DeviceRole::Instrument);
+    r.c.project.device (splitter)->midiTo = { r.voice, 0, 0 };
+    r.c.refresh();
+    testing::Held<DeviceRack> rack (r.c);
+    rack.setSize (2400, 460);
+    wait (100);
+    const auto outputs = [&]
+    {
+        std::vector<std::string> all;
+        every<theme::HouseButton> (*rack, [&] (theme::HouseButton& b) { if (b.isVisible() && b.title().startsWith ("Output ")) all.push_back ((b.title() + "|" + b.getButtonText()).toStdString()); });
+        return all;
+    };
+    const auto dots = String::fromUTF8 ("\xe2\x80\xa6").toStdString();
+    CHECK ((outputs() == std::vector<std::string> { "Output 1, Top note: Violas|Violas", "Output 2, 2nd note down: no track|Choose a Track" + dots,
+                                                    "Output 3, Bottom note: no track|Choose a Track" + dots }));
+    titled<theme::HouseButton> (*rack, "More Outputs")->click();
+    wait();
+    CHECK_EQ (r.c.project.device (splitter)->midiTo.size(), size_t (4));
+    CHECK_EQ (outputs().size(), size_t (4));
+    CHECK_EQ (outputs()[2], "Output 3, 3rd note down: no track|Choose a Track" + dots);
+    for (int i = 0; i < 3; ++i) { titled<theme::HouseButton> (*rack, "Fewer Outputs")->click(); wait(); }
+    CHECK_EQ (outputs().size(), size_t (1));
+    CHECK (! titled<theme::HouseButton> (*rack, "Fewer Outputs")->isEnabled());
+    CHECK (! titled<theme::HouseButton> (*rack, "New Tracks")->isEnabled());   // its one output has a track
+
+    auto& panel = *rack->panelOf (synth);
+    const auto b = [&] (const char* title) { return titled<theme::HouseButton> (panel, title); };
+    CHECK ((b ("Bypass") != nullptr && b ("Settings A") != nullptr && b ("Plug-in On") != nullptr));
+    CHECK (b ("Match Loudness") == nullptr);   // an instrument
+    b ("Bypass")->click();
+    wait();
+    CHECK (r.c.project.device (synth)->bypassed);
+    CHECK (b ("Bypass")->getToggleState());
+    b ("Settings A")->click();
+    wait();
+    CHECK (r.c.project.device (synth)->onB);
+    CHECK ((b ("Settings B") != nullptr && b ("Settings B")->getButtonText() == "Set B"));
+    CHECK (rack->editorOf (synth) != nullptr);
+    b ("Plug-in On")->click();
+    wait();
+    CHECK (! r.c.project.device (synth)->active);
+    auto& now = *rack->panelOf (synth);
+    CHECK (! titled<theme::HouseButton> (now, "Plug-in On")->getToggleState());
+    CHECK (! titled<theme::HouseButton> (now, "Random Settings")->isEnabled());
+    CHECK (rack->editorOf (synth) == nullptr);
 }

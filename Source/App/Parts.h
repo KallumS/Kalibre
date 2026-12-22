@@ -35,6 +35,8 @@ struct Words
     int justify = kf::draw::centredLeft, lines = 2;
     // One line that ends in an ellipsis when it doesn't fit, not squeezed.
     bool cut = false;
+    // The name of a control beside it, which a screen reader says with that.
+    bool unheard = false;
     bool operator== (const Words&) const = default;
 
     class Made;

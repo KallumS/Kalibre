@@ -77,7 +77,8 @@ private:
     theme::Viewport drumsView, euclidView;   // Kalibre's own (0197 layer 4): they scroll when taller than the zone
     NotationView notation;
     Mixer mixer;
-    SampleEditor sample;
+    std::unique_ptr<SampleEditor> samplePtr;   // the biggest of them: apart, so a main view stays small enough for a stack
+    SampleEditor& sample;
     OfflineFxView offline;
     MetersView meters;
     VideoView videoView;

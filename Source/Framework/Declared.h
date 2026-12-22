@@ -148,6 +148,8 @@ public:
     // The height its parts ask for (those with a share of what's left count nothing), as
     // last brought up to date.
     int heightAsked() const { return asked; }
+    // And the width, the same way.
+    int widthAsked() const { return askedWide; }
     // The control said by this name, or nullptr.
     View* find (const std::string& name) const;
     template <typename V> V* findAs (const std::string& name) const { return dynamic_cast<V*> (find (name)); }
@@ -177,7 +179,7 @@ private:
     std::map<const Part*, View*> viewOf;   // while it's being brought up to date
     std::vector<Part::Said::Kept> gone;    // let go of a message later: one may be what was clicked
     std::shared_ptr<int> alive = std::make_shared<int> (0);
-    int asked = 0;
+    int askedWide = 0, asked = 0;
     bool begun = false, busy = false, again = false;
 };
 

@@ -14,6 +14,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **The settings windows made the new way** (0209): each says what it shows in
   one place, and the framework keeps the screen matching. They look and
   work as they did.
+- **Undo is seen on a modulator's knobs** (0209): the sound went back but the knob stayed
+  where it was dragged. The device rack's panels (the buttons over each device, the modulators, the
+  Note Splitter) are made the new way.
 - **A send's knob in the mixer can be dragged** (0209): it let go after the first small
   move, because its strip made it again at every change. The mixer's strips are made
   the new way, which cures it, and a mixer of a thousand tracks opens sooner.

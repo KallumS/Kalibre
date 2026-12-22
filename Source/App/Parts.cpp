@@ -14,7 +14,7 @@ public:
     {
         if (w == now) return;
         now = w;
-        describe (now.text.isEmpty() ? kf::ui::Role::none : kf::ui::Role::text, now.text);
+        describe (now.text.isEmpty() || now.unheard ? kf::ui::Role::none : kf::ui::Role::text, now.unheard ? kf::String() : now.text);
         repaint();
     }
     void paint (kf::draw::Canvas& canvas) override
@@ -116,9 +116,9 @@ void Press::bring (Made& v, const Press& now, const Press* before)
     if (before == nullptr || before->text != now.text || before->tip != now.tip)
     {
         v.setButtonText (now.text);
-        v.setTip (now.tip.isEmpty() ? now.text : now.tip);
+        v.setTip (now.tip.isEmpty() ? now.text : now.tip);   // and called by its words, or its tip when they're short
     }
-    if (before == nullptr ? now.title.isNotEmpty() : before->title != now.title) v.setTitle (now.title);
+    if (now.title.isNotEmpty() && v.getTitle() != now.title) v.setTitle (now.title);
     if (const bool toggles = now.switches || now.group != 0; v.getClickingTogglesState() != toggles) v.setClickingTogglesState (toggles);
     v.setRadioGroupId (now.group);
     v.setToggleState (now.on, false);

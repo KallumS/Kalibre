@@ -4,7 +4,8 @@
 are now, and the framework makes the screen match, changing only what differs.
 
 **Status:** Kalibre's own; in use: the settings windows (Studio, Keys, Library
-Folders, the Plug-in Manager, the Articulation Manager), the browser and its Sounds tab, the mixer's strips.
+Folders, the Plug-in Manager, the Articulation Manager), the browser and its Sounds tab, the mixer's
+strips, and the device rack (the buttons over a device, the modulators, the Note Splitter).
 **Code:** `Source/Framework/Declared.*`, the theme's controls for it
 `Source/App/Parts.*` · **Tests:** `Tests/Framework/TestDeclared.cpp`,
 `Tests/App/TestDeclared.cpp` · **Decision:** 0209
@@ -65,6 +66,8 @@ private:
 - **`named ("…")`**: which one it is. A control without a name is known by its kind and
   its order (the second tick of this column), so one that others of its kind come and go before
   needs a name; `find` and `findAs` give the view by it. Two of one name is a mistake (an assert).
+- **How big it asks to be**: `heightAsked()`, `widthAsked()`, once brought up to date (the rack's
+  panels are never narrower than their buttons).
 - **A control of a new kind**: a struct of what it's told, with `make`, `join`,
   `bring` and `width` (`Declared.h`, above `Link`).
 
@@ -108,4 +111,5 @@ build ("how long a panel of two hundred controls takes" holds it to a frame).
 ## History
 
 - 22 December 2026, 0209: begun, with the five settings windows; then the browser and its
-  Sounds tab (`over`, `shared`, buttons one on at a time), and the mixer's strips (`knob`).
+  Sounds tab (`over`, `shared`, buttons one on at a time), and the mixer's strips (`knob`),
+  and the device rack's panels (`widthAsked`; a button with a picture is said as any other).

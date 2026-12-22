@@ -63,6 +63,7 @@ void Declared::bringUp()
         it = kids.erase (it);
     }
     asked = size (all, true, room().getWidth(), 0);
+    askedWide = size (all, false, room().getHeight(), 0);
     lay (all, room());
     viewOf.clear();
 }

@@ -9,7 +9,7 @@ namespace kal
 {
 
 LowerZone::LowerZone (Controller& ctrl)
-    : c (ctrl), devices (ctrl), roll (ctrl), drums (ctrl), steps (ctrl), euclid (ctrl), notation (ctrl), mixer (ctrl), sample (ctrl), offline (ctrl), meters (ctrl), videoView (ctrl)
+    : c (ctrl), devices (ctrl), roll (ctrl), drums (ctrl), steps (ctrl), euclid (ctrl), notation (ctrl), mixer (ctrl), samplePtr (std::make_unique<SampleEditor> (ctrl)), sample (*samplePtr), offline (ctrl), meters (ctrl), videoView (ctrl)
 {
     for (auto* b : { &devicesTab, &editorTab, &mixerTab, &metersTab, &videoTab })
     {

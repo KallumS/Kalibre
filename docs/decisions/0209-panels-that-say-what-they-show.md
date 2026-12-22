@@ -25,6 +25,9 @@ talked over. Staying in C++.
 
 - A send's knob in the mixer let go after the first small move of a drag: the strip made its send
   knobs again at every change, the one in the hand too. They're kept now. Failed first.
+- A modulator's knobs stayed where they'd been dragged after Undo (the sound went back, the knob
+  didn't). Failed first.
+- Match's tip went on saying what it was adding after it was switched off.
 - A tip's words are wrapped once and kept, not for every button that has them: a mixer of a
   thousand tracks opens in 0.20 s, from 0.35 (debug).
 - The Sounds tab's words for someone who's chosen no folders yet ("Choose the folders with
@@ -47,3 +50,12 @@ The browser's, 120 (five pages, three widths, two heights, two themes, two text 
 same but for those words, and the Sounds tab's status line a point higher in a browser too short for it.
 The mixer's, 16 (two heights, two themes, two text sizes, stereo and surround): the same, all of them;
 its buttons, and its knobs dragged slowly, each one undo step.
+The device rack's, 8 (four kinds of modulator, a device on, one off, one not installed, the Note
+Splitter; two heights, two themes, two text sizes): the same, all of them.
+
+## Left as they are
+
+- The arrangement, the piano roll, the notation, the pattern grids, the Sample Editor and the meters: drawn by hand (above).
+- The top bar, the transport and the lower zone's bars: a few fixed controls that never come or go
+  but by choice, with their own rules for what fits; nothing to gain yet.
+- The Audio tab: its tests need a sound card's lists, so they're CI's; to do only with those.

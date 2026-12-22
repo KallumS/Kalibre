@@ -251,7 +251,7 @@ Kalibre's changes to its copies of the family's scripts are "edits" in
 musician's order (21 December): hundreds
 of tracks at a low buffer (done, 0202 to 0204 and 0206); styling and animations together, on one panel first
 (0207: done in every panel, `kf::ui::Motion`, `theme::style` and `Lively.h`, everything that comes and goes, and what's playing lighter; to try on the Mac); per-note expression for CLAP
-and VST3 (0208: done, `kf::midi::PerNote`, tried on Serum 2); then declarative views, a panel at a time (0209: `kf::ui::Declared`, `Source/App/Parts.h`; the settings windows, the browser and the mixer done); staying in C++
+and VST3 (0208: done, `kf::midi::PerNote`, tried on Serum 2); then declarative views, a panel at a time (0209: `kf::ui::Declared`, `Source/App/Parts.h`; done for the settings windows, the browser, the mixer and the device rack; the rest left as they are, 0209 says why); staying in C++
 (`docs/research/OWN-FRAMEWORK.md`, "After JUCE"); then the devices' own repositories (shown to the musician before any push), then dead code pruned, carefully. The session record's
 "Left, in order" says the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
