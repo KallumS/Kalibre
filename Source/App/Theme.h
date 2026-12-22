@@ -397,7 +397,14 @@ public:
     void setText (const kf::String& t, bool sendTextChangeMessage = true) { kf::ui::TextBox::setText (t, sendTextChangeMessage); }
     kf::String getText() const { return kf::ui::TextBox::getText(); }
     kf::String getHighlightedText() const { return kf::ui::TextBox::getHighlightedText(); }
-    void setTextToShowWhenEmpty (const kf::String& t, Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (t, c); }
+    // In the theme's second grey, whichever theme it is now; or a colour that stays.
+    void setTextToShowWhenEmpty (const kf::String& t) { hintOfTheme = true; kf::ui::TextBox::setTextToShowWhenEmpty (t, textSecondary); }
+    void setTextToShowWhenEmpty (const kf::String& t, Colour c) { hintOfTheme = false; kf::ui::TextBox::setTextToShowWhenEmpty (t, c); }
+    void themeChanged() override
+    {
+        if (hintOfTheme) setTextToShowWhenEmpty (getTextToShowWhenEmpty());
+        kf::ui::TextBox::themeChanged();
+    }
     void setInputRestrictions (int maxLength, const kf::String& allowed = {}) { kf::ui::TextBox::setInputRestrictions (maxLength, allowed); }
     void setJustification (int justify) { kf::ui::TextBox::setJustification (justify); }   // kf::draw::Justify
     void setFont (const kf::draw::Font& f) { kf::ui::TextBox::setFont (f); }
@@ -406,6 +413,9 @@ public:
     bool hasKeyboardFocus (bool) const { return kf::ui::View::hasKeyboardFocus(); }
     // A tip: shown when the pointer rests on it, and a screen reader's help.
     void setTooltip (const kf::String& t) { kf::ui::View::setTooltip (t); }
+
+private:
+    bool hintOfTheme = false;
 };
 
 // A scroll bar and a scroll view, Kalibre's own (kf::ui::ScrollBar and

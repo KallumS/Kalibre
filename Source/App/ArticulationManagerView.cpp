@@ -26,7 +26,7 @@ ArticulationManagerView::ArticulationManagerView (Controller& ctrl) : c (ctrl)
         jucePart.add (*l);
     }
     for (auto* b : { &importButton, &importFolderButton, &useButton, &removeButton }) jucePart.add (*b);
-    searchField.setTextToShowWhenEmpty ("Search", theme::textSecondary);
+    searchField.setTextToShowWhenEmpty ("Search");
     searchField.setTitle ("Search the maps by name or folder");
     searchField.onTextChange = [this] { refresh(); };
     jucePart.add (searchField);

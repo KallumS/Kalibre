@@ -732,7 +732,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     presetsTab.onClick = [this] { showTab (Tab::Presets); };
     patchesTab.onClick = [this] { showTab (Tab::Patches); };
     jucePart.add (search);
-    search.setTextToShowWhenEmpty ("Search", theme::textSecondary);
+    search.setTextToShowWhenEmpty ("Search");
     search.setTitle ("Search");
     search.onTextChange = [this]
     {

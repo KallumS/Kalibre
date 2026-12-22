@@ -236,7 +236,7 @@ TEST ("browser (0207): in every theme and size its tabs fit, and every word on w
     kf::ui::setMotionOn (false);
     for (int i = 0; i < (int) theme::palettes().size(); ++i)
     {
-        theme::usePalette (i);
+        (*r.main)->setTheme (i);
         CHECK (theme::contrast (theme::text, theme::sunken) >= 7.0);        // a tab that isn't on
         CHECK (theme::contrast (theme::ink, theme::accent) >= 7.0);         // and the one that is
         r.browser().showTab (Browser::Tab::Files);
@@ -257,4 +257,27 @@ TEST ("browser (0207): in every theme and size its tabs fit, and every word on w
         }
     }
     theme::setScale (1.0f);
+}
+
+TEST ("browser (0207): the theme changed while it's open, it's the same picture as one opened in that theme, the empty search box's word too")
+{
+    const int before = theme::currentPalette();
+    for (int i : { 1, (int) theme::palettes().size() - 1, 0 })
+    {
+        kf::draw::Image changed, opened;
+        {
+            theme::usePalette (i == 0 ? 1 : 0);
+            Rig r;
+            kf::ui::setMotionOn (false);
+            (*r.main)->setTheme (i);
+            changed = r.picture();
+        }
+        {
+            theme::usePalette (i);
+            Rig r;
+            opened = r.picture();
+        }
+        CHECK_EQ (Rig::differ (changed, opened), 0);
+    }
+    theme::usePalette (before);
 }

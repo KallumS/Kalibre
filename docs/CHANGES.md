@@ -16,6 +16,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   from that side; headings turn and open; rows and buttons light up as the
   pointer passes. A fifth of a second at most, and none of it with the Mac's
   Reduce Motion on. Every other panel is as it was.
+- **The word in an empty search box follows the theme** (0207): it kept the
+  first theme's grey until Kalibre was opened again, all but unseen in
+  Porcelain; in the browser, the Plug-in Manager and the Articulation Manager.
 - **The browser's rows grow with the text size** (0207): at 150% and 200%
   their words were cut until Kalibre was opened again.
 - **Automation costs less** (0206): a plug-in is called again within a block

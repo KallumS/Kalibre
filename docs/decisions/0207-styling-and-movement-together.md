@@ -1,7 +1,7 @@
 # 0207. Styling and movement together, a panel at a time
 
-Status: the browser done (22 December), **waiting for the musician's word on
-it** before any other panel is changed.
+Status: accepted (22 December). The browser first; the musician likes it ("I
+like the animations"), so the other panels follow, one at a time.
 
 ## Context
 
@@ -39,9 +39,12 @@ everything changed in one jump: a tab's highlight was here, then there.
 - A small triangle halfway through turning looks as if it points backwards, so
   the headings have a chevron.
 
+- The word in an empty search box kept the theme Kalibre was opened in.
+
 ## Proved by
 
-"browser (0207)" (four tests: halfway it's between, at the end it's the same
+"browser (0207)" (five tests: halfway it's between, at the end it's the same
 picture to the pixel as with no movement and no frames are asked for; turned
 off, it's there at once; in every theme a tab's words are 7:1 on both grounds;
-rows as tall as the text size wants) and "motion (0207)" (two, the core's).
+rows as tall as the text size wants; the theme changed while it's open, it's
+the same picture as one opened in that theme) and "motion (0207)" (two, the core's).

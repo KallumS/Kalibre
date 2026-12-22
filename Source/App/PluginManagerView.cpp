@@ -37,7 +37,7 @@ PluginManagerView::PluginManagerView (Controller& ctrl) : c (ctrl)
     list.setTitle ("Plug-ins");
     jucePart.add (list);
     search.setTitle ("Search plug-ins");
-    search.setTextToShowWhenEmpty ("Search by name, maker or format", theme::textSecondary);
+    search.setTextToShowWhenEmpty ("Search by name, maker or format");
     search.onTextChange = [this] { refresh(); };
     jucePart.add (search);
     for (auto* b : { &scanNew, &scanAgain, &turnOff, &turnOn, &reveal, &onlyOff, &report, &takePictures, &allKinds, &midiKind, &instrumentKind, &effectKind }) jucePart.add (*b);
