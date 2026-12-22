@@ -1,4 +1,5 @@
 #include "Controls.h"
+#include "Motion.h"
 
 #include "Maths.h"
 #include "Messages.h"
@@ -33,6 +34,33 @@ Button::Button (const String& text) : words (text), alive (std::make_shared<bool
 }
 
 Button::~Button() { *alive = false; }
+
+// ---- its fades (0207) ----
+
+struct Button::Fades
+{
+    explicit Fades (Button& b) : over (b, b.over ? 1.0f : 0.0f), down (b, b.isDown() ? 1.0f : 0.0f), on (b, b.on ? 1.0f : 0.0f) {}
+    Motion over, down, on;
+};
+
+void Button::fade()
+{
+    // Made as it's first drawn, so it's always from what was seen (Button::paint).
+    if (fades != nullptr)
+    {
+        // Quicker to answer than to let go.
+        fades->over.to (over ? 1.0f : 0.0f, { over ? 90.0 : 160.0 });
+        fades->down.to (isDown() ? 1.0f : 0.0f, { isDown() ? 40.0 : 160.0 });
+        fades->on.to (on ? 1.0f : 0.0f, { 160.0 });
+    }
+    repaint();
+}
+
+Button::Shown Button::shown() const
+{
+    if (fades != nullptr) return { fades->over.now(), fades->down.now(), fades->on.now() };
+    return { over ? 1.0f : 0.0f, isDown() ? 1.0f : 0.0f, on ? 1.0f : 0.0f };
+}
 
 void Button::setButtonText (const String& t)
 {
@@ -101,7 +129,7 @@ void Button::setToggleState (bool shouldBeOn, bool notify)
         if (! *stillHere) return;
     }
     on = shouldBeOn;
-    repaint();
+    fade();
     if (notify)
     {
         sendClick();
@@ -144,12 +172,12 @@ void Button::triggerClick()
     {
         if (! *stillHere || ! isEnabled()) return;
         flashing = true;
-        repaint();
+        fade();
         Timer::callAfterDelay (100, [stillHere, this]
         {
             if (! *stillHere) return;
             flashing = false;
-            repaint();
+            fade();
         });
         clicked();
     });
@@ -178,20 +206,20 @@ bool Button::keyPressed (const Key& k)
     return false;
 }
 
-void Button::mouseEnter (const Mouse&) { over = true; repaint(); }
-void Button::mouseExit (const Mouse&) { over = false; down = false; repaint(); }
+void Button::mouseEnter (const Mouse&) { over = true; fade(); }
+void Button::mouseExit (const Mouse&) { over = false; down = false; fade(); }
 
 void Button::mouseDown (const Mouse&)
 {
     over = true;
     down = isEnabled() && isVisible();
-    repaint();
+    fade();
 }
 
 void Button::mouseDrag (const Mouse& m)
 {
     const bool now = hitTest (m.position);
-    if (now != over) { over = now; repaint(); }
+    if (now != over) { over = now; fade(); }
 }
 
 // A click counts when it was pressed here and let go over it (as it was last seen by a drag).
@@ -200,24 +228,26 @@ void Button::mouseUp (const Mouse& m)
     const bool counts = down && over && isEnabled();
     over = hitTest (m.position);
     down = false;
-    repaint();
+    fade();
     if (counts) clicked();
 }
 
 void Button::enablementChanged()
 {
     if (! isEnabled()) down = false;
-    repaint();
+    fade();
 }
 
 void Button::visibilityChanged()
 {
     flashing = false;
     down = false;
+    if (fades != nullptr) fade();
 }
 
 void Button::paint (draw::Canvas& c)
 {
+    if (isLively() != (fades != nullptr)) { if (fades != nullptr) fades.reset(); else fades = std::make_unique<Fades> (*this); }
     if (auto* l = lookFor (*this)) { l->drawButton (c, *this, over, isDown()); return; }
     // Plain: a box and its words.
     c.setColour (draw::Colour (on ? 0xff4a7bd0u : 0xff3a3a3au));
@@ -2143,6 +2173,41 @@ void RowSet::removeRange (int start, int end)
     runs = std::move (kept);
 }
 
+// What's moving in a lively list (0207): the pointer's row and the chosen one each passing from
+// the last to the next, and rows that have just come.
+struct ListBox::Moving
+{
+    struct Pass
+    {
+        explicit Pass (ListBox& l) : list (l), in (l, 1.0f, [this] { drawn(); }), out (l, 0.0f, [this] { drawn(); }) {}
+        void drawn() { if (now >= 0) list.repaintRow (now); if (was >= 0) list.repaintRow (was); }
+        void to (int row, double ms)
+        {
+            if (row == now) return;
+            // Back to the one just left: from as much of it as is still there.
+            const float left = in.now(), back = row >= 0 && row == was ? out.now() : 0.0f;
+            const int before = was;
+            was = now;
+            now = row;
+            out.jump (was >= 0 ? left : 0.0f);
+            in.jump (back);
+            out.to (0.0f, { ms * 1.6 });
+            in.to (1.0f, { ms });
+            if (before >= 0) list.repaintRow (before);
+            drawn();
+        }
+        float of (int row) const { return row < 0 ? 0.0f : row == now ? in.now() : row == was ? out.now() : 0.0f; }
+        ListBox& list;
+        int now = -1, was = -1;
+        Motion in, out;
+    };
+    explicit Moving (ListBox& l) : over (l), chosen (l), coming (l, 1.0f) { chosen.now = l.getLastRowSelected(); }
+    float arrived (int row) const { return row >= first && row < end ? coming.now() : 1.0f; }
+    Pass over, chosen;
+    Motion coming;
+    int first = 0, end = 0;
+};
+
 // A row on screen, showing whichever row it's given. A press on a row not chosen chooses it
 // at once (when the list says so), else on letting go, unless it became a drag.
 class ListBox::Row final : public View
@@ -2154,14 +2219,28 @@ public:
     void show (int newRow, bool nowChosen)
     {
         const bool changed = std::exchange (row, newRow) != newRow;
+        if (changed && pointer) list.pointedAt (row);   // scrolled under a pointer that's still
         const bool choiceChanged = std::exchange (chosen, nowChosen) != nowChosen;
         if (changed || choiceChanged) repaint();
     }
 
     void paint (draw::Canvas& c) override
     {
-        if (auto* m = list.model) m->paintListBoxItem (row, c, getWidth(), getHeight(), chosen);
+        auto* m = list.model;
+        if (m == nullptr) return;
+        const float here = list.passing != nullptr ? list.passing->arrived (row) : 1.0f;
+        if (here >= 1.0f) { m->paintListBoxItem (row, c, getWidth(), getHeight(), chosen); return; }
+        // On its way in: down from a little above, out of the list's own ground.
+        c.save();
+        draw::Transformed moved (c, draw::Transform().translated (0.0f, (here - 1.0f) * (float) getHeight() * 0.3f));
+        m->paintListBoxItem (row, moved, getWidth(), getHeight(), chosen);
+        c.restore();
+        c.setColour (list.backgroundColour().withAlpha (1.0f - here));
+        c.fillRect (localBounds());
     }
+
+    void mouseEnter (const Mouse&) override { pointer = true; list.pointedAt (row); }
+    void mouseExit (const Mouse&) override { pointer = false; list.pointedAt (-1); }
 
     void mouseDown (const Mouse& e) override
     {
@@ -2228,7 +2307,7 @@ public:
 private:
     ListBox& list;
     int row = -1;
-    bool chosen = false, dragging = false, chooseOnUp = false;
+    bool chosen = false, dragging = false, chooseOnUp = false, pointer = false;
 
     void choose (const Mouse& e, bool onUp)
     {
@@ -2399,6 +2478,32 @@ ListBox::~ListBox()
     rows.reset();
 }
 
+ListBox::Moving* ListBox::moving()
+{
+    if (! isLively()) passing.reset();
+    else if (passing == nullptr) passing = std::make_unique<Moving> (*this);
+    return passing.get();
+}
+void ListBox::pointedAt (int row) { if (auto* m = moving()) m->over.to (row < totalItems ? row : -1, 70); }
+void ListBox::chosenNow (int row) { if (auto* m = moving()) m->chosen.to (row, 110); }
+float ListBox::overness (int row) const { return passing != nullptr ? passing->over.of (row) : 0.0f; }
+float ListBox::chosenness (int row) const
+{
+    const bool is = isRowSelected (row);
+    if (passing == nullptr || selected.size() > 1) return is ? 1.0f : 0.0f;
+    if (is) return row == passing->chosen.now ? passing->chosen.in.now() : 1.0f;
+    return row == passing->chosen.was ? passing->chosen.out.now() : 0.0f;
+}
+void ListBox::rowsArrive (int first, int count)
+{
+    auto* m = moving();
+    if (m == nullptr || count <= 0) return;
+    m->first = first;
+    m->end = first + count;
+    m->coming.jump (0.0f);
+    m->coming.to (1.0f, { 200 });
+}
+
 void ListBox::setModel (ListBoxModel* m)
 {
     if (model == m) return;
@@ -2424,8 +2529,10 @@ draw::Colour ListBox::outlineColour() const
 void ListBox::paint (draw::Canvas& c)
 {
     if (! hasDoneInitialUpdate) updateContent();
+    moving();   // made as it's first drawn, if it's lively
     c.setColour (backgroundColour());
-    c.fillRect ({ 0.0f, 0.0f, (float) getWidth(), (float) getHeight() });
+    const draw::Rect all { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() };
+    if (corner > 0) c.fillRoundedRect (all, corner); else c.fillRect (all);
 }
 
 // The outline over the rows: four bars inside the edge, the sides between the top and bottom.
@@ -2455,6 +2562,7 @@ Viewport& ListBox::getViewport() { return *rows; }
 // The model asked again how many rows; rows chosen past the end let go (and told).
 void ListBox::tellChosen (int last)
 {
+    chosenNow (last);
     if (model != nullptr) model->selectedRowsChanged (last);
     if (auto* p = peer()) p->rowsChosenSaid();
 }
@@ -2496,6 +2604,7 @@ void ListBox::selectRowInternal (int row, bool dontScroll, bool deselectOthersFi
     if (getHeight() == 0 || getWidth() == 0) dontScroll = true;
     rows->showChosen (row, dontScroll, lastRowSelected, isMouseClick);
     lastRowSelected = row;
+    chosenNow (row);
     model->selectedRowsChanged (row);
     if (auto* p = peer()) p->rowsChosenSaid();
 }

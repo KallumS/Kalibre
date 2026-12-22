@@ -711,7 +711,7 @@ if(KALIBRE_BUILD_TESTS)
         target_link_options(KalibreAppTests PRIVATE /STACK:8388608)
     endif()
     kalibre_program(KalibreAppTests)
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestLively.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp

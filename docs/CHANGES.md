@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **The browser has a new look, and moves** (0207), the first panel to: its
+  tabs are one strip, with the accent sliding to the one chosen; pages come in
+  from that side; headings turn and open; rows and buttons light up as the
+  pointer passes. A fifth of a second at most, and none of it with the Mac's
+  Reduce Motion on. Every other panel is as it was.
+- **The browser's rows grow with the text size** (0207): at 150% and 200%
+  their words were cut until Kalibre was opened again.
 - **Automation costs less** (0206): a plug-in is called again within a block
   only where one of its lanes changes, and the engine reads lanes and tempo a
   stretch at a time; the same sound to the bit. 128 tracks with six lanes and

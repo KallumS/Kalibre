@@ -35,17 +35,6 @@ void drawStar (Pen& g, kf::draw::Rect r, bool on)
     else { g.setColour (theme::edge); g.strokePath (p, kf::draw::Stroke (1.2f)); }
 }
 
-void drawDisclosure (Pen& g, kf::draw::Rect r, bool open)
-{
-    kf::draw::Shape p;
-    const auto c = r.getCentre();
-    const float k = kf::smallest (r.getWidth(), r.getHeight()) * 0.22f;
-    if (open) p.addTriangle (c.x - k, c.y - k * 0.6f, c.x + k, c.y - k * 0.6f, c.x, c.y + k * 0.8f);
-    else p.addTriangle (c.x - k * 0.6f, c.y - k, c.x - k * 0.6f, c.y + k, c.x + k * 0.8f, c.y);
-    g.setColour (theme::textSecondary);
-    g.fillPath (p);
-}
-
 // The waveform, or the notes, of an item, in `r`: onto JUCE's Graphics (the list's
 // rows) or a Pen (the strip, Kalibre's own view).
 template <typename G>
@@ -123,9 +112,7 @@ struct LibraryView::Strip : public kf::ui::View   // Kalibre's own view (0197)
         Pen g (canvas);
         auto r = uikf::area (*this).toFloat();
         g.setColour (theme::sunken);
-        g.fillRoundedRectangle (r, 4);
-        g.setColour (theme::rule);
-        g.drawRoundedRectangle (r.reduced (0.5f), 4, 1);
+        g.fillRoundedRectangle (r, theme::style::cornerPanel);
         const auto path = view.chosenPath();
         const auto* it = view.item (path);
         auto inner = r.reduced (8, 6);
@@ -172,7 +159,8 @@ void drawFavouriteStar (Pen& g, kf::draw::Rect r, bool on) { drawStar (g, r, on)
 //==============================================================================
 struct LibraryView::Model : public theme::ListBoxModel
 {
-    explicit Model (LibraryView& v) : view (v) {}
+    explicit Model (LibraryView& v) : folding (v.listBox), view (v) {}
+    theme::Folding folding;
 
     int getNumRows() override { return (int) view.rows.size(); }
 
@@ -183,12 +171,13 @@ struct LibraryView::Model : public theme::ListBoxModel
     {
         if (row < 0 || row >= (int) view.rows.size()) return;
         const auto& r = view.rows[(size_t) row];
-        if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+        theme::drawRowWash (g, w, h, view.listBox.overness (row), view.listBox.chosenness (row));
+        (void) selected;
         const int x = indent (r);
         const bool fav = view.s.favourites.count (r.path) > 0;
         if (r.type == library::Row::Type::Folder)
         {
-            drawDisclosure (g, kf::draw::IntRect (x, 0, starWidth(), h).toFloat(), r.open);
+            theme::drawFold (g, kf::draw::IntRect (x, 0, starWidth(), h).toFloat().getCentre(), (float) theme::px (8), folding.openness (kf::String (r.path), r.open), theme::textSecondary);
             g.setColour (theme::text);
             g.setFont (theme::font());
             const int countW = theme::px (40);
@@ -331,7 +320,7 @@ LibraryView::LibraryView (Controller& ctrl)
     listBox.setModel (model.get());
     listBox.setRowHeight (theme::px (34));
     listBox.setTitle ("Sounds");
-    listBox.setOutlineThickness (1);
+    listBox.setCorner (theme::style::cornerPanel);
     jucePart.add (listBox);
 
     for (auto* b : { &foldersView, &flatView })
@@ -505,7 +494,17 @@ void LibraryView::toggleOpen (int row)
     else s.open.insert (path);
     saveSettings();
     refreshRows();
-    for (size_t i = 0; i < rows.size(); ++i) if (rows[i].path == path) { listBox.selectRow ((int) i); break; }
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        if (rows[i].path != path) continue;
+        listBox.selectRow ((int) i);
+        // Its chevron turning, and what's in it coming in under it (0207).
+        model->folding.toggled (kf::String (path), rows[i].open);
+        size_t end = i + 1;
+        while (end < rows.size() && rows[end].depth > rows[i].depth) ++end;
+        if (rows[i].open) listBox.rowsArrive ((int) i + 1, (int) (end - i - 1));
+        break;
+    }
 }
 
 void LibraryView::toggleFavourite (const std::string& path)
@@ -730,6 +729,7 @@ void LibraryView::paint (kf::draw::Canvas& canvas)
 
 void LibraryView::resized()
 {
+    if (listBox.getRowHeight() != theme::px (34)) listBox.setRowHeight (theme::px (34));   // as the text size is now
     auto r = uikf::area (*this);
     auto row = [&] (std::initializer_list<theme::HouseButton*> buttons)
     {

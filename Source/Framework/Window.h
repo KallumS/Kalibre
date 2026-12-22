@@ -296,6 +296,7 @@ private:
     uint64_t pointerSteps = 0;   // each thing the pointer did, so a fake move a moment later knows if it's stale
     bool pointerSeen = false;
     std::set<View*> framed;
+    bool framesAsked = false;
     std::unique_ptr<Typing> typing;
     std::unique_ptr<View> overlay;   // over the content: the box typed into
     struct Tip

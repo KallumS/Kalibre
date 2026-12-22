@@ -302,6 +302,8 @@ public:
     virtual void filesDropped (const std::vector<String>&, draw::Point) = 0;
 };
 
+class Motion;
+
 class View
 {
 public:
@@ -438,6 +440,15 @@ public:
     // VBlankAttachment): a playhead drawn where it is. Empty: none.
     void onEachFrame (std::function<void()>);
     const std::function<void()>& eachFrame() const { return frame; }
+    // A number of its that's moving (Motion.h, 0207): on the same frames, only while it moves.
+    void moves (Motion&, bool);
+    bool wantsFrames() const { return frame != nullptr || ! moving.empty(); }
+    void frameNow();   // a refresh of the screen: eachFrame, and each number on its way
+
+    // Whether its controls fade from one state to another (0207): its own say, or its nearest
+    // parent's that has one. Off until asked for: a panel at a time.
+    void setLively (bool on) { lively = on ? 1 : 0; }
+    bool isLively() const { for (auto* v = this; v != nullptr; v = v->up) if (v->lively >= 0) return v->lively == 1; return false; }
 
     // Drawn, onto any canvas: the view's own place, its top left at 0, 0.
     virtual void paint (draw::Canvas&) {}
@@ -538,6 +549,8 @@ private:
     Role what = Role::none;
     String name, about, more, tip;
     std::function<void()> frame;
+    std::vector<Motion*> moving;
+    int lively = -1;   // -1: as its parent
     Cursor pointer;
 };
 

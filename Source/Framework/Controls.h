@@ -216,6 +216,12 @@ public:
     // The pointer over it; held down.
     bool isOver() const { return over; }
     bool isDown() const { return down || flashing; }
+    // How far into each state it's drawn, 0 to 1 (0207): on its way there in a lively view
+    // (View::setLively), else there already.
+    struct Shown { float over = 0, down = 0, on = 0; };
+    Shown shown() const;
+    // Drawn without a ground of its own: what's behind it shows which of its group is on.
+    bool flat = false;
 
     // The edges it shares with a button beside it, which a look may draw square
     // (these flags, together).
@@ -261,6 +267,9 @@ protected:
     void describeAgain();
 
 private:
+    struct Fades;
+    std::unique_ptr<Fades> fades;   // once it's been drawn in a lively view
+    void fade();                    // a state changed: on its way, and drawn again
     String words, givenTitle, givenDescription;
     bool on = false, clickToggles = false, over = false, down = false, flashing = false;
     int group = 0;
@@ -824,11 +833,18 @@ public:
     void setMinimumContentWidth (int);
     void repaintRow (int);
     Viewport& getViewport();
+    // How much a row shows the pointer over it, and being chosen, 0 to 1 (0207): passing from one
+    // row to the next in a lively view; else 0, and chosen or not.
+    float overness (int row) const;
+    float chosenness (int row) const;
+    // These rows have just come (a heading opened): in a lively view they slide and fade in.
+    void rowsArrive (int first, int count);
     // Its own ground and outline (else the look's).
     void setBackgroundColour (std::optional<draw::Colour> c) { background = c; repaint(); }
     void setOutlineColour (std::optional<draw::Colour> c) { outline = c; repaint(); }
     draw::Colour backgroundColour() const;
     draw::Colour outlineColour() const;
+    void setCorner (float c) { corner = c; repaint(); }   // its ground's corners rounded
 
     void paint (draw::Canvas&) override;
     void paintOver (draw::Canvas&) override;
@@ -854,7 +870,13 @@ private:
     int totalItems = 0, rowHeight = 22, minimumRowWidth = 0, outlineThickness = 0, lastRowSelected = -1;
     bool multipleSelection = false, alwaysFlipSelection = false, hasDoneInitialUpdate = false, selectOnMouseDown = true;
     std::optional<draw::Colour> background, outline;
+    float corner = 0;
     String listName;
+    struct Moving;
+    std::unique_ptr<Moving> passing;   // once it's lively
+    Moving* moving();
+    void pointedAt (int row);          // -1: none
+    void chosenNow (int row);
 
     void selectRowInternal (int row, bool dontScroll, bool deselectOthersFirst, bool isMouseClick);
     void tellChosen (int last);

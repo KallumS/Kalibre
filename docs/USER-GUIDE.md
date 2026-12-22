@@ -1812,11 +1812,14 @@ On the left of the window.
   the bar, and it opens as wide as it was.
 - ⌘B (or View > Browser) shows and hides it too.
 
-Four tabs, in two rows:
+Five tabs, on one strip (on two when the browser's narrow). The accent
+slides to the one you click. If you'd rather nothing moved, turn on **Reduce
+Motion** in the Mac's System Settings > Accessibility > Display (on Windows,
+turn off **Animation effects**): Kalibre follows it.
 
 | Tab | What's in it |
 | --- | --- |
-| **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (▸) and again to open it (▾); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |
+| **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (its arrow points right) and again to open it (down); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |
 | **Sounds** | Your samples and MIDI files, to hear and bring into the song ([below](#the-sounds-tab)). |
 | **Audio** | The audio interface (**Output**, with **Test** to hear a second of tone, and **Input**, with its level meter), the channels in use in pairs, the sample rate (as high as the interface goes: 44.1 to 192 kHz) and buffer size; Kalibre remembers what you choose and opens it again next time. **Active MIDI Inputs**: every MIDI keyboard plugged in is listened to; untick one to stop listening to it until you quit Kalibre. **Bluetooth MIDI** (on the Mac) opens the Mac's own window for pairing a Bluetooth MIDI keyboard. **Use Every Core** (on unless you switch it off). |
 | **Presets** | Saved presets for the chosen track's plug-ins: double-click to load one. Right-click: **Load**, **Load on a New Track** (its plug-in on a new track with it loaded, one undo step), **Show in Finder**, **Delete…**. |

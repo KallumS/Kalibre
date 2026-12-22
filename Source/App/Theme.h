@@ -28,6 +28,7 @@
 
 #include "Platform.h"
 #include "Controls.h"
+#include "Motion.h"
 #include "TextBox.h"
 #include "Image.h"
 #include "Shape.h"
@@ -172,6 +173,39 @@ inline constexpr int   buttonPadding = 12;
 inline constexpr float cornerRadius  = 6.0f;
 inline constexpr int   focusRingWidth = 2;
 inline constexpr int   tooltipColumns = 64;
+
+// How a panel is set out and how it moves (0207), all from here, as its colours are. A panel at
+// a time takes it: one that's lively (kf::ui::View::setLively).
+namespace style
+{
+inline constexpr int   tight = 4, gap = 8, roomy = 12;             // the spaces between things
+inline constexpr float cornerSmall = 4.0f, cornerPanel = 8.0f;     // a row, a panel (a button: cornerRadius)
+inline constexpr kf::ui::Timing slide { 180, kf::ui::Timing::Curve::settle };    // something going to another place
+inline constexpr kf::ui::Timing arrive { 200, kf::ui::Timing::Curve::settle };   // a page coming in
+inline constexpr float arriveFrom = 14.0f;                          // how far a page comes, in points
+}
+// A set of tabs (flat buttons): the sunken strip they're on; and over them, wherever it is on its
+// way to the one that's on, the accent, with the names it's over in the ink.
+void drawTabGround (Pen&, kf::draw::Rect, float corner = cornerRadius);
+void drawTabPill (Pen&, kf::draw::Rect, const std::vector<const kf::ui::Button*>&, float corner = cornerRadius);
+// A list's row, chosen or under the pointer, by how much of each it is (0 to 1): a rounded wash
+// inside the row's edges.
+void drawRowWash (Pen&, int width, int height, float over, float chosen);
+// The chevron beside a heading that folds: right when shut, down when open, turned between.
+void drawFold (Pen&, kf::draw::Point centre, float size, float open, Colour);
+
+// One heading folding or opening in a lively list: how far its chevron has turned.
+class Folding
+{
+public:
+    explicit Folding (kf::ui::View& v) : turn (v, 1.0f) {}
+    // `what` (a heading's number, a folder's path) is now open, or shut.
+    void toggled (const kf::String& what, bool open) { which = what; turn.jump (open ? 0.0f : 1.0f); turn.to (open ? 1.0f : 0.0f, style::slide); }
+    float openness (const kf::String& what, bool open) const { return turn.isMoving() && what == which ? turn.now() : open ? 1.0f : 0.0f; }
+private:
+    kf::String which;
+    kf::ui::Motion turn;
+};
 
 double luminance (Colour);
 double contrast (Colour, Colour);

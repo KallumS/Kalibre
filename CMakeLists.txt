@@ -200,6 +200,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/Gpu.cpp
     Source/Framework/GpuView.cpp
     Source/Framework/Ui.cpp
+    Source/Framework/Motion.cpp
     Source/Framework/Menu.cpp
     Source/Framework/Question.cpp
     Source/Framework/Controls.cpp

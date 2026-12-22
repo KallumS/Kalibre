@@ -17,7 +17,7 @@ namespace kal
 // with a picture has it under its name, over the rows after it (`slice`).
 struct Browser::PluginList : public theme::ListBoxModel
 {
-    PluginList (Controller& ctrl, browse::Settings& order) : c (ctrl), s (order) {}
+    PluginList (Controller& ctrl, browse::Settings& order, theme::ListBox& b) : box (&b), folding (b), c (ctrl), s (order) {}
 
     // A heading (its group), a plug-in, or a part of the picture under a plug-in.
     struct Line { int heading = -1; int type = -1; int count = 0; int slice = -1; int owner = -1; };
@@ -27,6 +27,7 @@ struct Browser::PluginList : public theme::ListBoxModel
     bool searching = false;
     bool showPictures = true;   // the Pictures button: off, names only
     theme::ListBox* box = nullptr;
+    theme::Folding folding;
     static constexpr int pictureRows = 4;   // a picture's height, in rows
     // Each plug-in's picture as a kf::draw picture, made once (kept with the image it's of).
     // (Kalibre's own pictures since 0199 layer 7, piece 6: the picture is its pixels; nothing to make.)
@@ -108,28 +109,25 @@ struct Browser::PluginList : public theme::ListBoxModel
         const auto& line = lines[(size_t) row];
         if (line.heading >= 0)
         {
-            // A triangle that says whether it's open: pointing down, or right when folded.
+            // A chevron that says whether it's open: pointing down, or right when folded.
             const bool open = ! isShut (line.heading);
-            const float s = (float) theme::px (8), cx = 8.0f + s * 0.5f, cy = (float) h - (float) theme::px (9);
-            kf::draw::Shape tri;
-            if (open) tri.addTriangle (cx - s * 0.5f, cy - s * 0.3f, cx + s * 0.5f, cy - s * 0.3f, cx, cy + s * 0.4f);
-            else tri.addTriangle (cx - s * 0.3f, cy - s * 0.5f, cx - s * 0.3f, cy + s * 0.5f, cx + s * 0.4f, cy);
-            g.setColour (searching ? theme::textSecondary : theme::text);
-            g.fillPath (tri);
-            const int x = 8 + theme::px (8) + theme::px (6);
+            if (box != nullptr) theme::drawRowWash (g, w, h, searching ? 0.0f : box->overness (row), 0.0f);
+            const float s = (float) theme::px (8);
+            theme::drawFold (g, { theme::style::roomy + s * 0.5f, (float) h * 0.5f }, s, folding.openness (headingName (line.heading), open),
+                             searching ? theme::textSecondary : theme::text);
+            const int x = theme::style::roomy + theme::px (8) + theme::px (6);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (headingName (line.heading), x, 0, w - 60 - x, h, kf::draw::bottomLeft, true);
+            g.drawText (headingName (line.heading), x, 0, w - 60 - x, h, kf::draw::centredLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (kf::String (line.count), w - 60, 0, 52, h, kf::draw::bottomRight, false);
-            g.setColour (theme::rule);
-            g.fillRect (8, h - 1, w - 16, 1);
+            g.drawText (kf::String (line.count), w - 60, 0, 60 - theme::style::roomy, h, kf::draw::centredRight, false);
             return;
         }
         const auto* d = at (row);
         if (! d) return;
-        if (selected || (line.slice >= 0 && box != nullptr && box->isRowSelected (line.owner))) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+        if (box != nullptr && line.slice < 0) theme::drawRowWash (g, w, h, box->overness (row), box->chosenness (row));
+        (void) selected;
         if (line.slice >= 0)
         {
             // This row's part of the picture: the picture drawn whole, moved up by the rows above.
@@ -227,15 +225,32 @@ struct Browser::PluginList : public theme::ListBoxModel
         if (searching || g < 0 || g >= (int) groups.size()) return;   // while searching, everything found is shown
         const auto& group = groups[(size_t) g];
         if (group.kind >= 0) return toggleRole (group.kind);
+        const auto name = headingName (g);
         if (! s.shut.erase (group.developer)) s.shut.insert (group.developer);
         if (onChanged) onChanged();
         if (onToggled) onToggled();
+        showFolding (name);
+    }
+    // The heading's chevron turning, and what it had folded away coming in under it (0207).
+    void showFolding (const kf::String& name)
+    {
+        for (int row = 0; row < (int) lines.size(); ++row)
+        {
+            const int g = lines[(size_t) row].heading;
+            if (g < 0 || headingName (g) != name) continue;
+            folding.toggled (name, ! isShut (g));
+            int end = row + 1;
+            while (end < (int) lines.size() && lines[(size_t) end].heading < 0) ++end;
+            if (box) box->rowsArrive (row + 1, end - row - 1);
+            return;
+        }
     }
     void toggleRole (int role)
     {
         if (searching) return;
         shut[(size_t) role] = ! shut[(size_t) role];
         if (onToggled) onToggled();
+        showFolding (roleName (role));
     }
     void toggleFavourite (const kf::plugins::Description& d)
     {
@@ -268,7 +283,7 @@ struct Browser::PluginList : public theme::ListBoxModel
 // its own; a double-click does too.
 struct Browser::PatchList : public theme::ListBoxModel
 {
-    PatchList (Controller& ctrl, browse::Settings& order) : c (ctrl), s (order) {}
+    PatchList (Controller& ctrl, browse::Settings& order, theme::ListBox& b) : box (&b), folding (b), c (ctrl), s (order) {}
 
     struct Line { int heading = -1; int index = -1; int count = 0; };
     std::vector<patches::Patch> all;
@@ -282,6 +297,7 @@ struct Browser::PatchList : public theme::ListBoxModel
     bool searching = false, reading = false, read = false;
     kf::String said;   // what was read, a line a player
     theme::ListBox* box = nullptr;
+    theme::Folding folding;
 
     bool isFavourite (const patches::Patch& p) const { return s.favourites.count (patchmaps::keyOf (p)) > 0; }
 
@@ -351,26 +367,23 @@ struct Browser::PatchList : public theme::ListBoxModel
         if (line.heading >= 0)
         {
             const bool open = ! isShut (line.heading);
-            const float s = (float) theme::px (8), cx = 8.0f + s * 0.5f, cy = (float) h - (float) theme::px (9);
-            kf::draw::Shape tri;
-            if (open) tri.addTriangle (cx - s * 0.5f, cy - s * 0.3f, cx + s * 0.5f, cy - s * 0.3f, cx, cy + s * 0.4f);
-            else tri.addTriangle (cx - s * 0.3f, cy - s * 0.5f, cx - s * 0.3f, cy + s * 0.5f, cx + s * 0.4f, cy);
-            g.setColour (searching ? theme::textSecondary : theme::text);
-            g.fillPath (tri);
-            const int x = 8 + theme::px (8) + theme::px (6);
+            if (box != nullptr) theme::drawRowWash (g, w, h, searching ? 0.0f : box->overness (row), 0.0f);
+            const float s = (float) theme::px (8);
+            theme::drawFold (g, { theme::style::roomy + s * 0.5f, (float) h * 0.5f }, s, folding.openness (headingName (line.heading), open),
+                             searching ? theme::textSecondary : theme::text);
+            const int x = theme::style::roomy + theme::px (8) + theme::px (6);
             g.setColour (theme::text);
             g.setFont (theme::font (theme::bodyPoints, true));
-            g.drawText (headingName (line.heading), x, 0, w - 60 - x, h, kf::draw::bottomLeft, true);
+            g.drawText (headingName (line.heading), x, 0, w - 60 - x, h, kf::draw::centredLeft, true);
             g.setColour (theme::textSecondary);
             g.setFont (theme::font (theme::smallPoints));
-            g.drawText (kf::String (line.count), w - 60, 0, 52, h, kf::draw::bottomRight, false);
-            g.setColour (theme::rule);
-            g.fillRect (8, h - 1, w - 16, 1);
+            g.drawText (kf::String (line.count), w - 60, 0, 60 - theme::style::roomy, h, kf::draw::centredRight, false);
             return;
         }
         const auto* p = at (row);
         if (! p) return;
-        if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+        if (box != nullptr) theme::drawRowWash (g, w, h, box->overness (row), box->chosenness (row));
+        (void) selected;
         drawFavouriteStar (g, kf::draw::IntRect (4, 0, starWidth(), h).toFloat(), isFavourite (*p));
         const int x = 4 + starWidth() + 2;
         const int textW = w - x - 8 - pillWidth() - 6;
@@ -584,6 +597,7 @@ struct Browser::PatchList : public theme::ListBoxModel
     void toggle (int g)
     {
         if (searching || g < 0 || g >= (int) groups.size()) return;
+        const auto name = headingName (g);
         const auto& group = groups[(size_t) g];
         if (group.kind >= 0) shut[(size_t) group.kind] = ! shut[(size_t) group.kind];
         else
@@ -592,6 +606,16 @@ struct Browser::PatchList : public theme::ListBoxModel
             if (onChanged) onChanged();
         }
         if (onToggled) onToggled();
+        for (int row = 0; row < (int) lines.size(); ++row)
+        {
+            const int now = lines[(size_t) row].heading;
+            if (now < 0 || headingName (now) != name) continue;
+            folding.toggled (name, ! isShut (now));
+            int end = row + 1;
+            while (end < (int) lines.size() && lines[(size_t) end].heading < 0) ++end;
+            if (box) box->rowsArrive (row + 1, end - row - 1);
+            return;
+        }
     }
     void toggleFavourite (const patches::Patch& p)
     {
@@ -619,6 +643,7 @@ struct Browser::PresetList : public theme::ListBoxModel
 
     struct Entry { Id device; kf::String plugin; kf::File file; };
     std::vector<Entry> entries;
+    theme::ListBox* box = nullptr;
 
     void refresh (const kf::String& filter)
     {
@@ -637,7 +662,8 @@ struct Browser::PresetList : public theme::ListBoxModel
     {
         if (row < 0 || row >= (int) entries.size()) return;
         const auto& e = entries[(size_t) row];
-        if (selected) { g.setColour (theme::rule); g.fillRect (0, 0, w, h); }
+        if (box != nullptr) theme::drawRowWash (g, w, h, box->overness (row), box->chosenness (row));
+        (void) selected;
         g.setColour (theme::text);
         g.setFont (theme::font());
         g.drawText (e.file.getFileNameWithoutExtension(), 8, 0, w - 16, h * 3 / 5, kf::draw::bottomLeft, true);
@@ -684,6 +710,9 @@ struct Browser::PresetList : public theme::ListBoxModel
 Browser::Browser (Controller& ctrl) : c (ctrl)
 {
     describe (kf::ui::Role::group, "Browser");
+    setLively (true);   // the first panel with the new style and its movement (0207)
+    for (auto* b : tabButtons()) b->flat = true;
+    for (auto* b : { &pluginBox, &patchBox, &presetBox }) b->setCorner (theme::style::cornerPanel);
     for (auto* b : { &pluginsTab, &presetsTab, &patchesTab, &filesTab, &audioTab })
     {
         b->setRadioGroupId (3);
@@ -736,8 +765,7 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     favouritesOnly.onClick = [this] { shownOrder().favouritesOnly = favouritesOnly.getToggleState(); orderChanged(); };
     orderButton.onClick = [this] { uikf::show (orderMenu(), &orderButton); };
 
-    plugins = std::make_unique<PluginList> (c, lists.plugins);
-    plugins->box = &pluginBox;
+    plugins = std::make_unique<PluginList> (c, lists.plugins, pluginBox);
     plugins->onToggled = [this] { refreshPlugins(); };
     plugins->onChanged = [this] { listsFile().replaceWithText (kf::String::fromUTF8 (browse::save (lists).c_str())); };
     plugins->filter ({});
@@ -749,12 +777,12 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     sounds->setVisible (false);
     add (*sounds);
     presets = std::make_unique<PresetList> (c);
+    presets->box = &presetBox;
     presetBox.setModel (presets.get());
     presetBox.setRowHeight (theme::px (34));
     presetBox.setTitle ("Presets");
     jucePart.add (presetBox, false);
-    patches = std::make_unique<PatchList> (c, lists.patches);
-    patches->box = &patchBox;
+    patches = std::make_unique<PatchList> (c, lists.patches, patchBox);
     patches->onToggled = [this] { patches->filter (search.getText()); patchBox.updateContent(); patchBox.repaint(); };
     patches->onChanged = plugins->onChanged;
     patches->readAgain = [this] { readPatches(); };
@@ -936,8 +964,41 @@ Browser::Tab Browser::tabFromNumber (int n)
     }
 }
 
+theme::HouseButton& Browser::buttonOf (Tab t)
+{
+    switch (t)
+    {
+        case Tab::Files: return filesTab;
+        case Tab::Audio: return audioTab;
+        case Tab::Presets: return presetsTab;
+        case Tab::Patches: return patchesTab;
+        default: return pluginsTab;
+    }
+}
+
+kf::draw::Rect Browser::pillNow() const
+{
+    const float t = pill.now();
+    const auto between = [t] (float a, float b) { return a + (b - a) * t; };
+    return { between (pillFrom.x, pillTo.x), between (pillFrom.y, pillTo.y), between (pillFrom.w, pillTo.w), between (pillFrom.h, pillTo.h) };
+}
+
+// The page a little to one side while it comes in.
+void Browser::placePage()
+{
+    const float dx = std::round ((1.0f - page.now()) * pageSide * theme::style::arriveFrom * 2.0f) * 0.5f;
+    const auto buttons = tabButtons();
+    for (auto* v : children())
+        if (std::none_of (buttons.begin(), buttons.end(), [v] (const kf::ui::View* b) { return b == v; }))
+            v->setTransform (kf::draw::Transform().translated (dx, 0.0f));
+}
+
 void Browser::showTab (Tab t)
 {
+    const auto place = [this] (Tab which) { const auto all = tabButtons(); return std::find (all.begin(), all.end(), &buttonOf (which)) - all.begin(); };
+    const bool another = t != tab;
+    if (another) pageSide = place (t) > place (tab) ? 1.0f : -1.0f;
+    pillFrom = pillNow();
     tab = t;
     if (t != Tab::Plugins) pictures::letGo();   // none shown elsewhere (0144)
     pluginsTab.setToggleState (t == Tab::Plugins, false);
@@ -966,7 +1027,16 @@ void Browser::showTab (Tab t)
         jucePart.add (*audio);
     }
     if (audio) audio->setVisible (t == Tab::Audio);
-    resized();
+    const auto from = pillFrom;
+    resized();   // the pill at its new place
+    if (another)
+    {
+        pillFrom = from;
+        pill.jump (0.0f);
+        pill.to (1.0f, theme::style::slide);
+        page.jump (0.0f);
+        page.to (1.0f, theme::style::arrive);
+    }
     repaint();
 }
 
@@ -974,25 +1044,59 @@ void Browser::paint (kf::draw::Canvas& canvas)
 {
     Pen g (canvas);
     g.fillAll (theme::ground);
+    for (auto& r : tabGrounds) theme::drawTabGround (g, r);
     g.setColour (theme::rule);
     g.fillRect (getWidth() - 1, 0, 1, getHeight());
+}
+
+// The accent over the tab that's on; and the page fading in, out of the browser's own ground.
+void Browser::paintOver (kf::draw::Canvas& canvas)
+{
+    Pen g (canvas);
+    std::vector<const kf::ui::Button*> tabs;
+    for (auto* b : tabButtons()) tabs.push_back (b);
+    theme::drawTabPill (g, pillNow().reduced (2.0f), tabs, theme::cornerRadius - 1.0f);
+    if (page.now() >= 1.0f) return;
+    g.setColour (theme::ground.withAlpha (1.0f - page.now()));
+    g.fillRect (0, pageTop, getWidth() - 1, getHeight() - pageTop);
+}
+
+namespace
+{
+// A tab's name in the small size (as a button that high draws it), with a little either side.
+int tabWidth (const theme::HouseButton& b) { return kf::draw::textWidthInt (b.getButtonText(), theme::font (theme::bodyPoints)) + 2 * theme::px (6); }
 }
 
 void Browser::resized()
 {
     auto r = uikf::area (*this).reduced (theme::px (8));
-    // A row of three, then two.
-    auto placeRow = [&] (std::initializer_list<theme::HouseButton*> row)
+    // The tabs on one strip, each as wide as its name wants and what's over shared out; when
+    // that's too narrow, three and then two.
+    tabGrounds.clear();
+    const auto placeRow = [&] (std::vector<theme::HouseButton*> row)
     {
-        auto tabs = r.removeFromTop (theme::px (24));
-        const int n = (int) row.size();
-        const int w = (tabs.getWidth() - 4 * (n - 1)) / n;
-        for (auto* b : row) { b->setBounds (tabs.removeFromLeft (w)); tabs.removeFromLeft (4); }
-        r.removeFromTop (4);
+        auto strip = r.removeFromTop (theme::px (28));
+        tabGrounds.push_back (strip.toFloat());
+        int wanted = 0;
+        for (auto* b : row) wanted += tabWidth (*b);
+        const int spare = strip.getWidth() - wanted, n = (int) row.size();
+        for (int i = 0; i < n; ++i)
+            row[(size_t) i]->setBounds (i + 1 == n ? strip : strip.removeFromLeft (tabWidth (*row[(size_t) i]) + spare * (i + 1) / n - spare * i / n));
+        r.removeFromTop (theme::style::tight);
     };
-    placeRow ({ &pluginsTab, &presetsTab, &patchesTab });
-    placeRow ({ &filesTab, &audioTab });
-    r.removeFromTop (theme::px (8));
+    int all = 0;
+    for (auto* b : tabButtons()) all += tabWidth (*b);
+    if (all <= r.getWidth()) placeRow ({ &pluginsTab, &presetsTab, &patchesTab, &filesTab, &audioTab });
+    else
+    {
+        placeRow ({ &pluginsTab, &presetsTab, &patchesTab });
+        placeRow ({ &filesTab, &audioTab });
+    }
+    for (auto* b : { &pluginBox, &patchBox, &presetBox }) if (b->getRowHeight() != theme::px (34)) b->setRowHeight (theme::px (34));   // as the text size is now
+    pillFrom = pillTo = buttonOf (tab).bounds();
+    pill.jump (1.0f);
+    r.removeFromTop (theme::style::tight);
+    pageTop = r.getY();
     if (tab != Tab::Audio)
     {
         auto row = r.removeFromTop (theme::px (26));

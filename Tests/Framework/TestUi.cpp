@@ -8,6 +8,7 @@
 #include "Question.h"
 #include "TextBox.h"
 #include "Ui.h"
+#include "Motion.h"
 
 #include <chrono>
 #include <limits>
@@ -207,6 +208,87 @@ TEST ("ui (0197, layer 2): a view is showing when it and its parents are visible
     told.screen = false;          // its window hidden
     CHECK (! root.isShowing());
     CHECK (! child.isShowing());
+}
+
+TEST ("motion (0207): a number goes to where it's told over its time, frame by frame, and asks for frames only while it does")
+{
+    double clock = 1000;
+    setMotionClock ([&] { return clock; });
+    Told told;
+    Sized v;
+    v.setPeer (&told);
+    {
+        Motion m (v);
+        const bool reduced = systemReducesMotion();   // this computer's own setting: then it's there at once
+        m.to (1.0f, { 100, Timing::Curve::even });
+        CHECK (m.isMoving() == ! reduced && v.wantsFrames() == ! reduced);
+        if (! reduced)
+        {
+            CHECK (m.now() == 0.0f);
+            clock += 500;                 // a slow start: its time begins with its first frame
+            v.frameNow();
+            CHECK (m.now() == 0.0f);
+            clock += 25;
+            v.frameNow();
+            CHECK (std::abs (m.now() - 0.25f) < 1.0e-5f);
+            m.to (1.0f, { 100, Timing::Curve::even });   // told the same: on as it was
+            clock += 25;
+            v.frameNow();
+            CHECK (std::abs (m.now() - 0.5f) < 1.0e-5f);
+            m.to (0.0f, { 100, Timing::Curve::even });   // turned back: from where it is, no jump
+            v.frameNow();
+            CHECK (std::abs (m.now() - 0.5f) < 1.0e-5f);
+            clock += 100;
+            v.frameNow();
+            CHECK (m.now() == 0.0f && ! m.isMoving() && ! v.wantsFrames());   // exactly there, and no more frames
+            const auto before = told.log.size();
+            v.frameNow();
+            CHECK (told.log.size() == before);   // nothing drawn when nothing moves
+        }
+    }
+    CHECK (! v.wantsFrames());
+    v.setPeer (nullptr);
+    setMotionClock ({});
+}
+
+TEST ("motion (0207): there at once where nobody would see it move, or it's turned off; one taken away while it moves leaves nothing behind")
+{
+    Told told;
+    Sized v;
+    Motion hidden (v);
+    hidden.to (1.0f);              // carried by nothing
+    CHECK (hidden.now() == 1.0f && ! hidden.isMoving());
+    v.setPeer (&told);
+    told.screen = false;           // its window hidden
+    hidden.to (0.0f);
+    CHECK (hidden.now() == 0.0f && ! hidden.isMoving());
+    told.screen = true;
+    setMotionOn (false);
+    hidden.to (1.0f);
+    CHECK (hidden.now() == 1.0f && ! v.wantsFrames());
+    setMotionOn (true);
+    {
+        Motion short1 (v), other (v);
+        other.to (1.0f);
+        short1.to (1.0f);
+    }
+    CHECK (! v.wantsFrames());
+    // One that takes another away as it steps.
+    auto second = std::make_unique<Motion> (v);
+    Motion first (v, 0.0f, [&] { second.reset(); });
+    first.to (1.0f);
+    second->to (1.0f);
+    if (first.isMoving()) { v.frameNow(); CHECK (second == nullptr); }
+    first.jump (0.0f);
+    CHECK (! v.wantsFrames());
+    v.setPeer (nullptr);
+    // How each curve goes: from 0 to 1, never back.
+    for (auto c : { Timing::Curve::settle, Timing::Curve::both, Timing::Curve::even })
+    {
+        CHECK (eased (c, 0) == 0.0f && eased (c, 1) == 1.0f && eased (c, 2) == 1.0f && eased (c, -1) == 0.0f);
+        float last = 0;
+        for (int i = 1; i <= 50; ++i) { const float now = eased (c, i / 50.0); CHECK (now >= last); last = now; }
+    }
 }
 
 TEST ("ui (0197, layer 3): a menu keeps JUCE's rules: no separator first or twice running, an empty submenu greyed, separators not counted")

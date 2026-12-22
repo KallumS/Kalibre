@@ -415,10 +415,98 @@ LookAndFeel::~LookAndFeel()
 // A button (0197 layer 4): rounded, its fill the theme's control (the accent, or its own
 // colour, when on; a second "on" colour in its right half), lighter under the pointer and
 // darker held; its words centred, smaller in a short button.
+void drawTabGround (Pen& g, kf::draw::Rect r, float corner)
+{
+    g.setColour (sunken);
+    g.fillRoundedRectangle (r, corner);
+}
+
+void drawTabPill (Pen& g, kf::draw::Rect r, const std::vector<const kf::ui::Button*>& tabs, float corner)
+{
+    // A soft shadow under it, so it sits on the ground it slides along.
+    for (int k = 3; k >= 1; --k)
+    {
+        g.setColour (Colour (0xff000000u).withAlpha (palettes()[(size_t) paletteNow].light ? 0.04f : 0.10f));
+        g.fillRoundedRectangle (r.translated (0.0f, 1.0f).expanded ((float) k * 0.7f), corner + (float) k * 0.7f);
+    }
+    g.setColour (accent);
+    g.fillRoundedRectangle (r, corner);
+    // The names it's over, in the ink, cut at its edges: readable all the way along.
+    g.saveState();
+    g.reduceClipRegion (r.toNearestInt());
+    g.setColour (ink);
+    for (auto* b : tabs)
+    {
+        const auto at = b->bounds();
+        if (at.right() <= r.x || at.x >= r.right() || at.bottom() <= r.y || at.y >= r.bottom()) continue;
+        g.setFont (font (b->getHeight() < px (26) ? smallPoints : bodyPoints));
+        g.setColour (ink);
+        g.drawText (b->getButtonText(), at.toNearestInt().reduced (2, 0), kf::draw::centred, true);
+        if (b->hasKeyboardFocus()) drawFocusRing (g, at.reduced (1.0f), cornerRadius);
+    }
+    g.restoreState();
+}
+
+void drawRowWash (Pen& g, int w, int h, float over, float chosen)
+{
+    const auto r = kf::draw::Rect (0.0f, 0.0f, (float) w, (float) h).reduced ((float) style::tight, 1.0f);
+    if (over > 0.0f && chosen < 1.0f) { g.setColour (frameHover.interpolatedWith (rule, 0.35f).withAlpha (over)); g.fillRoundedRectangle (r, style::cornerSmall); }
+    if (chosen > 0.0f) { g.setColour (rule.withAlpha (chosen)); g.fillRoundedRectangle (r, style::cornerSmall); }
+}
+
+void drawFold (Pen& g, kf::draw::Point c, float size, float open, Colour colour)
+{
+    // Pointing right, turned a quarter to point down. A chevron: a triangle this near to even sides
+    // looks to point backwards halfway round.
+    const float turn = open * 1.5707963f, cs = std::cos (turn), sn = std::sin (turn);
+    const auto at = [&] (float x, float y) { return kf::draw::Point { c.x + (x * cs - y * sn) * size, c.y + (x * sn + y * cs) * size }; };
+    kf::draw::Shape chevron;
+    chevron.startNewSubPath (at (-0.22f, -0.45f));
+    chevron.lineTo (at (0.23f, 0.0f));
+    chevron.lineTo (at (-0.22f, 0.45f));
+    g.setColour (colour);
+    g.strokePath (chevron, kf::draw::Stroke (kf::largest (1.5f, size * 0.2f)));
+}
+
+namespace
+{
+// A button in a lively panel (0207): the same colours, one passing into the next, and pressed in
+// by a hair as it's held.
+void drawLivelyButton (Pen& g, const kf::ui::Button& b)
+{
+    const auto s = b.shown();
+    const bool enabled = b.isEnabled();
+    const auto onIs = b.onFill.has_value() ? Colour (b.onFill->argb) : accent;
+    const auto onOver = b.onFill.has_value() ? onIs.brighter (0.08f) : accentHover, onHeld = b.onFill.has_value() ? onIs.darker (0.2f) : accentHeld;
+    const auto area = kf::draw::Rect (0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight()).reduced (1.0f + s.down * 0.75f);
+    const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
+    auto words = ink;
+    if (b.flat)
+    {
+        // One of a set of tabs: a wash under the pointer where it isn't on. What says which is
+        // on goes over it, with the words under it in the ink (drawTabPill).
+        if (enabled && s.over > 0.0f && s.on < 1.0f) { g.setColour (rule.withAlpha (s.over * (1.0f - s.on) * 0.8f)); g.fillRoundedRectangle (area, radius); }
+        words = text;
+    }
+    else
+    {
+        auto off = control.interpolatedWith (controlHover, s.over).interpolatedWith (controlHeld, s.down);
+        auto lit = onIs.interpolatedWith (onOver, s.over).interpolatedWith (onHeld, s.down);
+        g.setColour (enabled ? off.interpolatedWith (lit, s.on) : rule);
+        g.fillRoundedRectangle (area, radius);
+    }
+    if (b.hasKeyboardFocus()) drawFocusRing (g, area, radius);
+    g.setFont (font (b.getHeight() < px (26) ? smallPoints : bodyPoints));
+    g.setColour (enabled ? words : edge);
+    g.drawText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
+}
+} // namespace
+
 void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool highlighted, bool down)
 {
     Pen g (c);
     const auto on = b.getToggleState();
+    if (b.isLively()) { drawLivelyButton (g, b); return; }
     const bool ownOn = on && b.onFill.has_value();
     const auto onFill = ownOn ? Colour (b.onFill->argb) : accent;
     auto fill = on ? onFill : control;
@@ -870,14 +958,14 @@ kf::ui::Look::TreeColours LookAndFeel::treeColours()
 void LookAndFeel::drawTextBoxBackground (kf::draw::Canvas& c, const kf::ui::TextBox& b)
 {
     c.setColour (kf::draw::Colour (sunken.getARGB()));
-    c.fillRoundedRect ({ 0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight() }, 4.0f);
+    c.fillRoundedRect ({ 0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight() }, b.isLively() ? cornerRadius : 4.0f);
 }
 
 void LookAndFeel::drawTextBoxOutline (kf::draw::Canvas& c, const kf::ui::TextBox& b)
 {
     const bool focused = b.hasKeyboardFocus();
     c.setColour (kf::draw::Colour ((focused ? focusRing : edge).getARGB()));
-    c.drawRoundedRect (kf::draw::Rect { 0.5f, 0.5f, (float) b.getWidth() - 1.0f, (float) b.getHeight() - 1.0f }, 4.0f, focused ? 2.0f : 1.0f);
+    c.drawRoundedRect (kf::draw::Rect { 0.5f, 0.5f, (float) b.getWidth() - 1.0f, (float) b.getHeight() - 1.0f }, b.isLively() ? cornerRadius : 4.0f, focused ? 2.0f : 1.0f);
 }
 
 // A text box's own font: 14 high (not 14 points).
@@ -908,13 +996,12 @@ void ListBoxModel::listBoxItemClicked (int row, const kf::ui::Mouse& m) { listBo
 void ListBoxModel::listBoxItemDoubleClicked (int row, const kf::ui::Mouse& m) { listBoxItemDoubleClicked (row, uikf::Event (m)); }
 
 // A scroll bar: a sunken track, its thumb rounded, 2 in, lighter under the pointer.
-void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar&, kf::draw::Rect a, bool vertical,
+void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar& bar, kf::draw::Rect a, bool vertical,
                                  int thumbStart, int thumbSize, bool over, bool down)
 {
     Pen g (c);
     const int x = (int) a.x, y = (int) a.y, w = (int) a.w, h = (int) a.h;
-    g.setColour (sunken);
-    g.fillRect (kf::draw::IntRect (x, y, w, h));
+    if (! bar.isLively()) { g.setColour (sunken); g.fillRect (kf::draw::IntRect (x, y, w, h)); }
     const auto thumb = vertical ? kf::draw::IntRect (x, thumbStart, w, thumbSize) : kf::draw::IntRect (thumbStart, y, thumbSize, h);
     g.setColour (down ? control : (over ? edge : scrollGrab));
     g.fillRoundedRectangle (thumb.toFloat().reduced (2.0f), 3.0f);

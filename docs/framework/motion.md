@@ -1,0 +1,76 @@
+# Things that move (`kf::ui::Motion`)
+
+**In one sentence:** a button's colour, a tab's highlight or a page passes
+from one place to the next over a moment, so the eye follows what changed.
+
+**Status:** Kalibre's own; JUCE's way (`ComponentAnimator`) was never used.
+**Code:** `Source/Framework/Motion.*` · **Tests:** `Tests/Framework/TestUi.cpp` ("motion (0207)"), `Tests/App/TestLively.cpp` · **Decision:** [0207](../decisions/0207-styling-and-movement-together.md)
+
+## What it does
+
+A `Motion` is one number, belonging to a view, that goes to where it's told
+over a moment. The view draws from it: how far along a colour is, how far a
+page still has to come. It runs on the frames of the window showing the view,
+so nothing runs while nothing moves.
+
+A view, and everything in it, is drawn the new way when it's **lively**
+(`View::setLively`). Only the browser is, so far. In a lively view:
+
+- a `Button` fades between resting, under the pointer, held and on
+  (`Button::shown()`); one that's `flat` has no ground of its own (a tab);
+- a `ListBox` passes its highlight from row to row (`overness`,
+  `chosenness`), and rows that have just come fade in (`rowsArrive`).
+
+How it all looks, the spaces, corners and times, is in one place:
+`theme::style` in `Source/App/Theme.h`, beside the colours.
+
+## How to use it
+
+```cpp
+kf::ui::Motion open { *this };                 // this view is drawn again as it goes
+open.to (1.0f, { 180 });                       // there in 180 ms, settling
+g.setColour (a.interpolatedWith (b, open.now()));
+kf::ui::Motion page { *this, 1.0f, [this] { placePage(); } };   // told at each step instead
+open.jump (0.0f);                              // there at once
+```
+
+Told to go somewhere else on the way, it goes from where it is. Told the same
+again, it carries on. A `Motion` belongs to its view, so it goes when it does.
+
+## Threads
+
+The message thread's only.
+
+## Each system
+
+Things are where they're going at once when the system asks for less motion:
+the Mac's **Reduce Motion** (`ScreensMac.mm`), Windows' **Animation effects**
+(`SPI_GETCLIENTAREAANIMATION`). Linux has no one setting for it.
+
+## Switches and settings
+
+`setMotionOn (false)` turns it all off. `setMotionClock` gives a test its own
+clock. `KALIBRE_TEST_FILM=<folder>` with the "browser (0207)" tests keeps each
+frame as a picture, to make a film from.
+
+## When it goes wrong
+
+| What you see | Why it happens | What to do |
+| --- | --- | --- |
+| Nothing moves; everything's there at once | The system asks for less motion, or the view isn't in a window on screen | System Settings > Accessibility > Display > Reduce Motion |
+| Only some of a panel moves | The view isn't lively | `setLively (true)` on the panel; what's in it follows |
+| A window keeps drawing with nothing changing | A `Motion` told a new place at every frame | `View::wantsFrames()` says which view is asking |
+
+## Parity with JUCE
+
+None needed: JUCE's Kalibre had no movement. What isn't lively is drawn as it
+was, held by the same kept pictures.
+
+## Measures
+
+None yet of its own. The tests hold it to ending at the same picture, to the
+pixel, as with no movement, and to asking for no frames once it's there.
+
+## History
+
+- 22 December, 0207: made, with the browser the first panel to use it.

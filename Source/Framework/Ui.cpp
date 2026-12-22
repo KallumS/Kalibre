@@ -1,4 +1,5 @@
 #include "Ui.h"
+#include "Motion.h"
 #include "GpuView.h"
 
 #include <set>
@@ -361,6 +362,22 @@ void View::onEachFrame (std::function<void()> f)
 {
     frame = std::move (f);
     if (carrier != nullptr) carrier->framesWanted();
+}
+
+void View::moves (Motion& m, bool on)
+{
+    const bool wanted = wantsFrames();
+    std::erase (moving, &m);
+    if (on) moving.push_back (&m);
+    if (wantsFrames() != wanted && carrier != nullptr) carrier->framesWanted();
+}
+
+void View::frameNow()
+{
+    if (frame) frame();
+    const auto now = moving;   // one may finish, or take another away
+    for (auto* m : now)
+        if (std::find (moving.begin(), moving.end(), m) != moving.end()) m->step();
 }
 
 namespace

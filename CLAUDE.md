@@ -249,7 +249,8 @@ device in the theme's own colours and no line under a chosen button (0205;
 Kalibre's changes to its copies of the family's scripts are "edits" in
 `Engines/engines.json`). Next, the
 musician's order (21 December): hundreds
-of tracks at a low buffer (done, 0202 to 0204 and 0206); styling and animations together, on one panel first; per-note expression for CLAP
+of tracks at a low buffer (done, 0202 to 0204 and 0206); styling and animations together, on one panel first
+(0207: the browser done, `kf::ui::Motion` and `theme::style`; no other panel until the musician says so); per-note expression for CLAP
 and VST3; then declarative views, a panel at a time; staying in C++
 (`docs/research/OWN-FRAMEWORK.md`, "After JUCE"). The session record's
 "Left, in order" says the rest.
