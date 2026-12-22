@@ -694,7 +694,9 @@ void addAgentTools (mcp::Server& server, Controller& c)
         o.start = p.loop.on ? p.tempo.secondsAt (p.loop.start) : 0.0;
         o.end = p.loop.on ? p.tempo.secondsAt (p.loop.end) : p.tempo.secondsAt (p.songEnd());
         o.format = f.getFileExtension().trimCharactersAtStart (".").toLowerCase();
-        if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
+        if (o.format == "aif") o.format = "aiff";
+        if (o.format != "wav" && o.format != "aiff" && o.format != "flac" && o.format != "mp3")
+            return Reply::fail ("Kalibre exports WAV, AIFF, FLAC or MP3: end the file's name with .wav, .aiff, .flac or .mp3. Nothing was exported.");
         o.tail = 0;
         o.ringOut = flagOr (a, "record_tail", true);
         o.secondPass = flagOr (a, "second_pass", false);

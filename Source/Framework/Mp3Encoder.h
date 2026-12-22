@@ -1,7 +1,8 @@
 // Kalibre's own MP3 encoder (0200): MPEG audio layer III, written after shine's
 // (https://github.com/toots/shine, commit ab5e352, LGPL-2.0, used under its
-// section 3 as GPL: Kalibre's is the GPL v3), step for step, so it writes what
-// shine wrote, byte for byte. Fixed point but for a few tables made at its
+// section 3 as GPL: Kalibre's is the GPL v3), step for step: asked to
+// (Settings::asShine) it writes what shine wrote, byte for byte, and otherwise the
+// same at the right loudness and with every frame its length. Fixed point but for a few tables made at its
 // start, as shine's. MPEG 1 at 32, 44.1 and 48 kHz; MPEG 2 at 16, 22.05 and
 // 24; MPEG 2.5 at 8, 11.025 and 12; mono or stereo.
 #pragma once
@@ -28,6 +29,10 @@ public:
         Emphasis emphasis = Emphasis::none;
         bool copyright = false;
         bool original = true;        // shine's default
+        // Shine's own bytes, its two faults too: 9/8 as loud (1.02 dB) as what it's given,
+        // and frames a byte short at 32 kHz and 192 kbps, which no player can follow (UAT
+        // 22 December). For the tests, which hold the rest to shine's kept answers.
+        bool asShine = false;
     };
 
     // The MPEG version a rate and bitrate make (3 MPEG 1, 2 MPEG 2, 0 MPEG 2.5), as shine's

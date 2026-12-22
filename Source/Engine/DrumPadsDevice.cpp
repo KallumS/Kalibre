@@ -100,7 +100,7 @@ void DrumPadsProcessor::post()
     data.post (std::move (d));
 }
 
-void DrumPadsProcessor::setKit (drumpads::Kit k, std::vector<kf::String>* problems)
+void DrumPadsProcessor::setKit (drumpads::Kit k, std::vector<kf::String>* problems, bool changed)
 {
     k.view = drumpads::clampView (k.view);
     std::array<Plugin, pads> next;
@@ -161,7 +161,7 @@ void DrumPadsProcessor::setKit (drumpads::Kit k, std::vector<kf::String>* proble
         it = used ? std::next (it) : sampleCache.erase (it);
     }
     post();
-    tellStateChanged (Changed::settings);
+    if (changed) tellStateChanged (Changed::settings);
     if (onKitChanged) onKitChanged();
 }
 
@@ -203,7 +203,7 @@ void DrumPadsProcessor::prepareToPlay (double r, int b)
     {
         sampleCache.clear();
         auto k = current;
-        setKit (k);   // the samples read again at the new rate
+        setKit (k, nullptr, false);   // the samples read again at the new rate
     }
     reset();
 }

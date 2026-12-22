@@ -2,7 +2,7 @@
 
 **In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC, Ogg Vorbis and Opus with its own copy of their decoders, MP3 with its own reader where JUCE has one of its own, and MP3, M4A and CAF with the Mac's and Windows' own, getting what JUCE gets, sample for sample and tag for tag (MP3 to within the last bits of a float).
 
-**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads and writes goes through it (layer 6), JUCE's way back gone since (layer 7), and JUCE itself since piece 9; MP3 export is Kalibre's own encoder (`Mp3Encoder`, 0200), shine's written again, its bytes exactly; shine is no longer downloaded (its answers kept on each system, `Tests/App/References/audio-files/mp3-by-shine-*.txt`).
+**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads and writes goes through it (layer 6), JUCE's way back gone since (layer 7), and JUCE itself since piece 9; MP3 export is Kalibre's own encoder (`Mp3Encoder`, 0200), shine's written again, its bytes exactly when a test asks (`Settings::asShine`), and otherwise at the song's own loudness (shine's is 9/8, 1.02 dB, louder: UAT 22 December); shine is no longer downloaded (its answers kept on each system, `Tests/App/References/audio-files/mp3-by-shine-*.txt`).
 **Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/`, `AudioSystem.cpp` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
 
 ## What it does

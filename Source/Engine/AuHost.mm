@@ -849,6 +849,9 @@ public:
             }
         }
         setParameterTree (std::move (tree));
+        // As the unit has them now: Apple's say they start at one value and start at another
+        // (AUReverb2's mix, UAT 22 December).
+        for (auto [id, p] : byId) p->syncCached();
         UInt32 size = 0;
         Boolean writable = false;
         hasBypass = AudioUnitGetPropertyInfo (unit, kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0, &size, &writable) == noErr

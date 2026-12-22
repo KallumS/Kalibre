@@ -112,6 +112,15 @@ switch is on (below), so the rest of Kalibre needn't know.
   window asks of its host (its files watched and timers run on Kalibre's
   message thread). No AU.
 
+As the program ends, once every plug-in is gone, each file is told so
+(`bundleExit`, `ExitDll`, `ModuleExit`): `vst3::endFiles`, called by the
+app's `shutdown`. Without it Kontakt 8 crashed Kalibre as it quit (UAT 22
+December). The files stay loaded.
+
+A plug-in may know its window's size only once it's attached, and ask for it
+then (Kontakt 8): `resize` is heard while attaching, and a size it can't give
+yet (`getSize` failing) isn't taken as 0.
+
 The window's native holder is the one Kalibre's CLAP hosting already uses
 (`clap::makeNativeHost`).
 
@@ -178,6 +187,10 @@ None yet of its own. KalibreBench's `audio.apart.*` measures will cover
 it once plug-ins apart use it.
 
 ## History
+
+- 22 December 2026: the files told as the program ends, a window's size known
+  only once attached, and an AU's knobs read from the unit as it opens (the
+  UAT of 22 December), each from a test that failed first.
 
 - 17 December 2026: no JUCE in either host (0199 layer 7, piece 5c): each
   takes and gives Kalibre's own description, its words are `kf::String`

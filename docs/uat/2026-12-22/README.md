@@ -18,7 +18,11 @@ The song made for it: "UAT 22 December" (`~/Music/Kalibre/UAT 22 December`),
 and Keys (Kontakt 8, Fuse Compressor), then 14 tracks holding Kalibre's own
 and the family's devices, a film and its sound.
 
-## What was found, most important first (nothing fixed yet)
+## What was found, most important first
+
+**1 to 7 were fixed the same day**, each from a test that failed first
+("UAT 22 December: …"); 8 belongs to the speed work that comes next. What
+each turned out to be is under it.
 
 1. **Kontakt 8's window is a black dot**, 10 points by 10, in the rack (02)
    and in a window of its own; every time, and choosing another tab doesn't
@@ -27,31 +31,54 @@ and the family's devices, a film and its sound.
    its size is read before it's ready, and not read again for a plug-in that
    can be told the screen's scale (`Vst3Host.cpp`, `attach`). Not opened on
    16 December, so not known to be new.
+   **Fixed**: its size was read before it was in the window, and the size it
+   asks for as it's put there was missed; both are heard now, in the rack
+   and in a window of its own. Tried with the real Kontakt.
 2. **Kalibre crashes as it quits once Kontakt's panel has been shown**: 3
    times in 3, once with its song already closed. With Kontakt loaded but
    never shown it quit cleanly, 2 times in 2, and run apart, once. The
    reports are in Kontakt's own clean-up (`QApplication`, `kqueue_reactor`)
    as the program ends. No song was harmed; the next start says Kalibre quit
    unexpectedly.
+   **Fixed**: a VST3 is meant to be told when the program that loaded it
+   ends, and Kalibre never told any (JUCE's hosting did). Kontakt then
+   cleaned up too late. Real Kontakt, its panel shown: ended cleanly 2
+   times in 2, where it had crashed every time.
 3. **MP3 exports are 1 dB louder than the song** (0.9 to 1.0 dB, the same
    all through), so a loud mix can distort. Otherwise the encoder is very
    good. LAME's own is at 0.0 dB. WAV, AIFF and FLAC are exact. Kalibre's
    encoder was made to write shine's bytes exactly (0200), so shine's
    exports were probably louder too.
+   **Fixed**: exactly 9/8 too loud, one number in shine's sums. Now within
+   0.01 dB at every rate and bitrate. Found on the way and fixed: a 32 kHz
+   song exported at 192 kbps came out as a broken file (frames a byte
+   short), shine's fault too. The encoder can still write shine's exact
+   bytes when a test asks, so none of the kept answers changed.
 4. **XO is drawn tiny in the corner of a black box in the rack** (04), every
    time it's first shown, run apart too. After another tab and back it fills
    its box, the tiny picture still stuck in the corner (05). Its own window
    is right. On 16 December this was seen only with JUCE's windows.
+   **Fixed**: XO draws with the graphics card (OpenGL), at the size it's
+   shrunk to, on a surface left full size. The surface is made the size
+   it's shrunk to, and follows as the rack grows. Sharp, first time, with
+   the real XO.
 5. **A song can say "Edited" as soon as it's opened**, so quitting asks to
    save when nothing was changed. "UAT 22 December" did; Template and the
    song of 16 December didn't. A plug-in tells Kalibre it changed just after
    it loads (`onDevicePluginChanged`); which one isn't known yet.
+   **Fixed**: not a plug-in after all. Kalibre Drums and Drum Pads read
+   their samples again when the sound card runs at another rate than 48 kHz,
+   and said their settings had changed.
 6. **An AI agent asking for an Ogg or Opus export gets a WAV with the wrong
    ending**, and is told it worked (`export_mix`). Kalibre exports WAV, AIFF,
    FLAC and MP3 only; the musician's own Export window offers just those.
+   **Fixed**: it's told Kalibre exports WAV, AIFF, FLAC or MP3, and
+   nothing is written.
 7. **AUReverb2's mix reads 50% when it's really 0.5%**, until it's moved or
    read again. Its sound is right. Apple's reverb says one starting value
    and uses another; Kalibre shows the one it says.
+   **Fixed**: every Audio Unit's knobs are read from the unit as it opens.
+   14 knobs of 5 Apple units had been wrong, not only this one.
 8. **Kalibre works hard at rest**: 17% of a core with an empty song, 45%
    with the Lead's plug-ins, about a whole core with this song's 21 tracks
    and nothing playing. No one device accounts for it. For the speed work,

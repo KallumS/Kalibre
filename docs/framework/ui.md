@@ -303,7 +303,12 @@ Layer 2 gives the views their own kind (`kf::ui`):
   out of its view first. Its pixels a point are the window's (Windows'
   DPI, Linux's as Kalibre's own window counts them), or told by whoever
   holds it (`setPixelsPerPoint`: a JUCE peer's scale). Cut and shrunk as
-  its window tells it (`cutTo`, 0199 layer 7, piece 6): on the Mac it sits
+  its window tells it (`cutTo`, 0199 layer 7, piece 6). On the Mac a plug-in
+  that draws with OpenGL at its shrunk size (JUCE's do, XO) has its surface
+  made that size too, else it's drawn tiny in the corner of a full-size one:
+  looked at 10 times a second for 5 seconds after its scale changes, then
+  once a second, and made to follow at once when the scale changes again
+  (`fitSurfaces`, `followShrinking`; UAT 22 December). On the Mac it sits
   in a clipping view of its own (cutting its layer too) whose bounds are
   scaled, so AppKit draws the plug-in's view smaller and hands it the mouse
   in its own points, and the view the plug-in is in keeps its own size, never

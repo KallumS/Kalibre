@@ -17,6 +17,22 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   weren't seen again; eight new findings, none fixed yet (the musician
   chooses): Kontakt's window a black dot and a crash on quitting after it's
   shown, MP3s 1 dB loud, XO tiny in the rack, and four smaller.
+- **Its first seven findings fixed**, each from a test that failed first:
+  - Kontakt 8's window is its real size, in the rack and in its own window
+    (it was a black dot).
+  - Kalibre no longer crashes as it quits after Kontakt's been shown: each
+    VST3 is told the program's ending, as the standard asks.
+  - **MP3 exports are as loud as the song** (they were 1 dB louder, as
+    shine's always were), and a 32 kHz song at 192 kbps no longer makes a
+    file nothing can play.
+  - XO, and other plug-ins that draw with OpenGL, fill their place in the
+    rack, sharp, from the first time they're shown.
+  - A song with Kalibre Drums or Drum Pads isn't "Edited" just by being
+    opened with a sound card not at 48 kHz.
+  - An agent asking for an Ogg or Opus export is told Kalibre doesn't
+    write them (it got a WAV with the wrong ending).
+  - An Audio Unit's knobs read right from the start (AUReverb2's mix said
+    50% when it was 0.5%).
 
 ## 21 December 2026
 

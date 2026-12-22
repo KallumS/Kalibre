@@ -1078,7 +1078,7 @@ std::vector<Made> writeSystemSet (const File& folder, const std::vector<Made>& s
             r->read (audio.getArrayOfWritePointers(), audio.getNumChannels(), 0, audio.getNumSamples());
             kf::String error;
             const auto mp3 = folder.getChildFile ("mp3-" + stem + ".mp3");
-            if (kal::writeMp3 (mp3, audio, r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error))
+            if (kal::writeMp3 (mp3, audio, r->sampleRate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 320, error, true))   // as JUCE's kept answers were made of
                 made.push_back ({ mp3, m.channels, 16, m.rate, m.frames });
         }
        #if KF_MAC
@@ -1474,6 +1474,7 @@ std::string shineMp3 (const Sound& audio, int rate, int kbps, bool mono)
     settings.sampleRate = rate;
     settings.kbps = kbps;
     settings.mode = mono ? kf::audio::Mp3Encoder::Mode::mono : kf::audio::Mp3Encoder::Mode::jointStereo;
+    settings.asShine = true;   // the files JUCE's kept answers are of
     if (kf::audio::Mp3Encoder::mpegVersion (rate, kbps) < 0) return {};
     kf::audio::Mp3Encoder encoder (settings);
     if (! encoder.isValid()) return {};
@@ -1802,7 +1803,7 @@ TEST ("audio files (0195, layer 5): MP3s of every rate, mono and stereo, read th
     {
         const auto f = folder.getChildFile ("export-" + String ((int) rate) + ".mp3");
         kf::String error;
-        if (kal::writeMp3 (f, sound (2, (int) rate, rate, rng), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error))
+        if (kal::writeMp3 (f, sound (2, (int) rate, rate, rng), rate, kal::Metadata { "Test", "Kalibre", "", "", "", "", 2026, 1 }, 192, error, true))   // as JUCE's kept answers were made of
             set.push_back ({ f });
     }
     for (size_t i = 0, n = set.size(); i < n; ++i)
@@ -2321,7 +2322,7 @@ namespace
 // What Kalibre's encoder writes from samples, at a rate, bitrate and mode, a pass at a
 // time: by channel (two arrays) or interleaved (one). Not taken: a rate and bitrate it refuses.
 struct Mp3Ours { std::string ours; bool taken = false; };
-Mp3Ours ourMp3 (const std::vector<std::vector<int16_t>>& audio, int rate, int kbps, int mode, int emphasis, bool copyright, bool original, bool interleaved)
+Mp3Ours ourMp3 (const std::vector<std::vector<int16_t>>& audio, int rate, int kbps, int mode, int emphasis, bool copyright, bool original, bool interleaved, bool asShine = true)
 {
     Mp3Ours p;
     const int channels = (int) audio.size();
@@ -2334,6 +2335,7 @@ Mp3Ours ourMp3 (const std::vector<std::vector<int16_t>>& audio, int rate, int kb
     s.emphasis = (kf::audio::Mp3Encoder::Emphasis) emphasis;
     s.copyright = copyright;
     s.original = original;
+    s.asShine = asShine;
     kf::audio::Mp3Encoder ours (s);
     CHECK (ours.isValid());
     if (! ours.isValid()) return p;
@@ -2445,7 +2447,7 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
         CHECK (! kf::audio::Mp3Encoder (s).isValid());
     }
     // Kalibre's MP3 export (Mp3Writer, through Kalibre's encoder since 0200's step 2) writes
-    // the song's tag, then the encoder's bytes of its samples (which were shine's, step 2).
+    // the song's tag, then the encoder's bytes of its samples (shine's until UAT 22 December, now at the right loudness).
     int exports = 0, exportsSame = 0;
     for (const int rate : { 44100, 48000 })
         for (const int channels : { 1, 2 })
@@ -2461,7 +2463,7 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
                 for (int ch = 0; ch < 2; ++ch)
                     for (int i = 0; i < audio.getNumSamples(); ++i)
                         samples[(size_t) ch][(size_t) i] = (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, audio.getSample (std::min (ch, channels - 1), i)) * 32767.0f);
-                const auto byOurs = ourMp3 (samples, rate, kbps, 1, 0, false, true, false).ours;
+                const auto byOurs = ourMp3 (samples, rate, kbps, 1, 0, false, true, false, false).ours;
                 const auto tag = kal::projecttools::id3v2 (meta);
                 const auto written = bytesOf (f);
                 ++exports;
@@ -2479,6 +2481,58 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
     CHECK_EQ (apart, 0);
     CHECK_EQ (encoded, 264);   // MPEG 1 and 2: 14 bitrates; 2.5: 8 (to 64), mono and stereo; and the 48 long ones
     CHECK_EQ (refused, 41);   // MPEG 2.5 above 64 kbps, at three rates, mono and stereo, and the 5 above
+}
+
+TEST ("UAT 22 December: an MP3 export is as loud as the song: each tone, low to high, at each bitrate within a twentieth of a decibel (they came out 1 dB louder, as shine's did)")
+{
+    const auto f = testFolder ("Audio File Set MP3 Level").getChildFile ("export.mp3");
+    f.getParentDirectory().createDirectory();
+    double worst = 0;
+    for (const int rate : { 44100, 48000, 32000 })
+        for (const int kbps : { 128, 192, 320 })
+        {
+            // Four tones at once, left and right apart by their loudness.
+            static constexpr double tones[] { 110.0, 997.0, 4001.0, 9973.0 };
+            Sound audio (2, rate * 2);
+            for (int i = 0; i < audio.getNumSamples(); ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    double v = 0;
+                    for (const double hz : tones) v += std::sin (2.0 * 3.141592653589793 * hz * i / rate);
+                    audio.setSample (ch, i, (float) (v * (ch == 0 ? 0.15 : 0.08)));
+                }
+            kf::String error;
+            CHECK (kal::writeMp3 (f, audio, rate, {}, kbps, error));
+            auto r = kf::audio::Reader::openAny (f);
+            CHECK (r != nullptr);
+            if (r == nullptr) continue;
+            Sound back (2, rate * 2);
+            CHECK (r->read (back.getArrayOfWritePointers(), 2, 0, back.getNumSamples()));
+            // Each tone's level in the middle second, whatever its place in time.
+            auto level = [&] (const Sound& in, int ch, double hz)
+            {
+                double re = 0, im = 0, all = 0;
+                for (int i = 0; i < rate; ++i)
+                {
+                    const double w = 0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * i / rate), at = 2.0 * 3.141592653589793 * hz * i / rate;
+                    const double x = w * in.getSample (ch, rate / 2 + i);
+                    re += x * std::cos (at);
+                    im += x * std::sin (at);
+                    all += w;
+                }
+                return 20.0 * std::log10 (2.0 * std::sqrt (re * re + im * im) / all);
+            };
+            for (int ch = 0; ch < 2; ++ch)
+                for (const double hz : tones)
+                {
+                    const double apart = level (back, ch, hz) - level (audio, ch, hz);
+                    if (std::abs (apart) > 0.05) std::printf ("    %d Hz, %d kbps, %s, %.0f Hz: %+.2f dB\n", rate, kbps, ch == 0 ? "left" : "right", hz, apart);
+                    worst = std::max (worst, std::abs (apart));
+                }
+        }
+    f.deleteFile();
+    std::printf ("    at most %.3f dB apart\n", worst);
+    CHECK (worst < 0.05);
 }
 
 TEST ("audio files (0195, layer 6): an Ogg Vorbis or Opus file's tags with accents and symbols read as written: \"café\", not JUCE's \"cafÃ©\" (Vorbis comments are UTF-8; JUCE took them a byte a letter)")

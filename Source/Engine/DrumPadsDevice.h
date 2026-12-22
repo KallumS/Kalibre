@@ -52,7 +52,8 @@ public:
     const drumpads::Kit& kit() const { return current; }
     // The kit as given: samples and plug-ins that changed are loaded, the rest kept.
     // A pad whose sample or plug-in can't be loaded keeps it, silent; `problems` says why.
-    void setKit (drumpads::Kit, std::vector<kf::String>* problems = nullptr);
+    // `changed` false: the same kit again (its samples read at a new rate), so the song isn't told it changed (UAT 22 December).
+    void setKit (drumpads::Kit, std::vector<kf::String>* problems = nullptr, bool changed = true);
     // Which sixteen pads the window shows: kept with the song, not an undo step.
     void setView (int firstPad);
     DeviceInstance* padPlugin (int pad) const;

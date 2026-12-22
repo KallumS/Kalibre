@@ -1508,3 +1508,34 @@ TEST ("UAT 22 December: as Kalibre ends each VST3's file is told so (bundleExit)
     CHECK (own != nullptr);
     CHECK_EQ (started(), 1);
 }
+
+#if KF_MAC
+TEST ("UAT 22 December: an Audio Unit's knobs read as the unit has them from the start, not as it says they start (AUReverb2's mix read 50% when it was 0.5%)")
+{
+    int units = 0, knobs = 0;
+    for (const char* name : { "rvb2", "dely", "lpas", "dcmp", "nbeq" })
+    {
+        const auto found = kal::au::describe (kf::String ("AudioUnit:Effects/aufx,") + name + ",appl");
+        if (found.empty()) continue;
+        auto own = byKalibre (found.front());
+        CHECK (own != nullptr);
+        if (own == nullptr) continue;
+        ++units;
+        std::vector<float> atFirst;
+        for (auto* p : own->getParameters()) atFirst.push_back (p->getValue());
+        // Its own settings put back: every knob's then read from the unit.
+        const auto state = own->getStateInformation();
+        own->setStateInformation (state.data(), (int) state.size());
+        const auto& after = own->getParameters();
+        CHECK_EQ (atFirst.size(), after.size());
+        for (size_t i = 0; i < std::min (atFirst.size(), after.size()); ++i, ++knobs)
+        {
+            const float is = after[i]->getValue();
+            if (std::abs (is - atFirst[i]) > 1.0e-4f) std::printf ("    %s, %s: read %f, is %f\n", name, after[i]->getName (64).toRawUTF8(), atFirst[i], is);
+            CHECK (std::abs (is - atFirst[i]) <= 1.0e-4f);
+        }
+    }
+    CHECK (units >= 2);
+    CHECK (knobs > 5);
+}
+#endif

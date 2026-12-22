@@ -105,7 +105,7 @@ DrumMachine::Sample DrumMachine::loadSample (const std::string& path, kf::String
     return s;
 }
 
-void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
+void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems, bool changed)
 {
     drumkit::matchLanes (k);
     // What each pad needs, made before the audio thread is held up.
@@ -179,7 +179,7 @@ void DrumMachine::setKit (drumkit::Kit k, std::vector<kf::String>* problems)
             std::string m;
             if (kf::base64::blockFromText (kf::String (current.pads[i].pluginState), m)) pads[i].plugin->setStateInformation (m.data(), (int) m.size());
         }
-    tellStateChanged (Changed::settings);
+    if (changed) tellStateChanged (Changed::settings);
     if (onKitChanged) onKitChanged();
 }
 
@@ -209,7 +209,7 @@ void DrumMachine::prepareToPlay (double r, int b)
         sampleCache.clear();
         auto k = current;
         for (auto& p : pads) { p.sample = nullptr; p.samplePath.clear(); }
-        setKit (k);   // the samples read again at the new rate
+        setKit (k, nullptr, false);   // the samples read again at the new rate
     }
     for (auto& p : pads)
         if (p.plugin)

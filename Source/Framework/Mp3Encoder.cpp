@@ -217,11 +217,14 @@ std::int32_t mdctCA (double coef) { return (std::int32_t) (coef / std::sqrt (1.0
 std::int32_t mdctCS (double coef) { return (std::int32_t) (1.0 / std::sqrt (1.0 + (coef * coef)) * 0x7fffffff); }
 constexpr double aliasCoefficients[8] { -0.6, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037 };
 
-void mdctInitialise (State& c)
+// Shine's MDCT gives 9/8 of what the standard's decoder turns back into the same sound:
+// 8/9 here, once, makes an MP3 as loud as what it's made from (UAT 22 December).
+void mdctInitialise (State& c, bool asShine)
 {
+    const double level = asShine ? 1.0 : 8.0 / 9.0;
     for (int m = 18; m--;)
         for (int k = 36; k--;)
-            c.mdct.cos_l[m][k] = (std::int32_t) (std::sin (PI36 * (k + 0.5)) * std::cos ((PI / 72) * (2 * k + 19) * (2 * m + 1)) * 0x7fffffff);
+            c.mdct.cos_l[m][k] = (std::int32_t) (std::sin (PI36 * (k + 0.5)) * std::cos ((PI / 72) * (2 * k + 19) * (2 * m + 1)) * level * 0x7fffffff);
 }
 
 void mdctSub (State& c, int stride)
@@ -884,7 +887,7 @@ Mp3Encoder::Mp3Encoder (const Settings& s)
     if (mpegVersion (s.sampleRate, s.kbps) < 0 || (s.channels != 1 && s.channels != 2)) return;
     auto c = std::make_unique<State>();
     subbandInitialise (*c);
-    mdctInitialise (*c);
+    mdctInitialise (*c, s.asShine);
     loopInitialise (*c);
     c->wave.channels = s.channels;
     c->wave.samplerate = s.sampleRate;
@@ -910,6 +913,14 @@ Mp3Encoder::Mp3Encoder (const Settings& s)
                                      * (1000 * (double) c->mpeg.bitr / (double) c->mpeg.bits_per_slot);
     c->mpeg.whole_slots_per_frame = (int) avg_slots_per_frame;
     c->mpeg.frac_slots_per_frame = avg_slots_per_frame - (double) c->mpeg.whole_slots_per_frame;
+    if (! s.asShine)
+    {
+        // In whole numbers: 32 kHz at 192 kbps is 864 bytes a frame, which came out as 863
+        // and a fraction, and the frames a byte short.
+        const long long bytesBySecond = (long long) c->mpeg.granules_per_frame * granuleSize * 1000 * c->mpeg.bitr / c->mpeg.bits_per_slot;
+        c->mpeg.whole_slots_per_frame = (int) (bytesBySecond / c->wave.samplerate);
+        c->mpeg.frac_slots_per_frame = (double) (bytesBySecond % c->wave.samplerate) / c->wave.samplerate;
+    }
     c->mpeg.slot_lag = -c->mpeg.frac_slots_per_frame;
     if (c->mpeg.frac_slots_per_frame == 0) c->mpeg.padding = 0;
     c->bs.data.assign (bufferSize, 0);

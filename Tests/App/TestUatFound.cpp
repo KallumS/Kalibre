@@ -862,3 +862,84 @@ TEST ("steps: Random on a bass track writes its tune down where the bass plays, 
         CHECK (std::abs (pitches[pitches.size() / 2] - 33) <= 6);
     }
 }
+
+namespace
+{
+// A sound card running at a rate, never started: what a song's devices are got ready for.
+struct CardAt final : kf::audio::Device
+{
+    explicit CardAt (double r) : kf::audio::Device ("Fake", "Fake"), rate (r) {}
+    double rate;
+    std::vector<String> getOutputChannelNames() override { return { "1", "2" }; }
+    std::vector<String> getInputChannelNames() override { return {}; }
+    std::vector<double> getAvailableSampleRates() override { return { 44100, 48000, 96000 }; }
+    std::vector<int> getAvailableBufferSizes() override { return { 512 }; }
+    int getDefaultBufferSize() override { return 512; }
+    String open (const kf::audio::Channels&, const kf::audio::Channels&, double, int) override { return {}; }
+    void close() override {}
+    bool isOpen() override { return true; }
+    void start (kf::audio::DeviceCallback*) override {}
+    void stop() override {}
+    bool isPlaying() override { return false; }
+    String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return 512; }
+    double getCurrentSampleRate() override { return rate; }
+    int getCurrentBitDepth() override { return 32; }
+    kf::audio::Channels getActiveOutputChannels() const override { kf::audio::Channels c; c.setRange (0, 2, true); return c; }
+    kf::audio::Channels getActiveInputChannels() const override { return {}; }
+    int getOutputLatencyInSamples() override { return 0; }
+    int getInputLatencyInSamples() override { return 0; }
+};
+} // namespace
+
+TEST ("UAT 22 December: a song just opened isn't Edited, whatever rate the sound card runs at (Kalibre Drums and Drum Pads read their samples again at the new rate, and said they'd changed)")
+{
+    for (const auto& ref : { drumsRef(), drumPadsRef(), samplerRef() })
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        CardAt first (48000);
+        engine.audioDeviceAboutToStart (&first);
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+        c.apply ("Add", [&] (Project& p) { edit::addDevice (p, t, ref, DeviceRole::Instrument); });
+        kf::messages::runDispatchLoopUntil (50);
+        const auto song = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-uat-edited.kalibre");
+        c.file = song;
+        CHECK (c.save());
+        for (const double rate : { 44100.0, 96000.0, 48000.0 })
+        {
+            CHECK (c.open (song));
+            CHECK (! c.dirty);
+            CardAt card (rate);
+            engine.audioDeviceAboutToStart (&card);
+            kf::messages::runDispatchLoopUntil (100);
+            if (c.dirty) std::printf ("    %s, %.0f Hz: Edited\n", ref.name.c_str(), rate);
+            CHECK (! c.dirty);
+        }
+        song.deleteFile();
+        engine.audioDeviceStopped();
+    }
+}
+
+TEST ("UAT 22 December: an agent asking export_mix for a kind Kalibre doesn't write (Ogg, Opus) is told so, and nothing's written (it got a WAV called .ogg, and was told it worked)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const auto server = makeAgentServer (c);
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("kalibre-uat-agents");
+    folder.deleteRecursively();
+    for (const char* name : { "Mix.ogg", "Mix.opus", "Mix.m4a", "Mix" })
+    {
+        const auto f = folder.getChildFile (name);
+        const auto answer = nlohmann::json::parse (server->handle (nlohmann::json { { "jsonrpc", "2.0" }, { "id", 1 }, { "method", "tools/call" },
+            { "params", { { "name", "export_mix" }, { "arguments", { { "file", f.getFullPathName().toStdString() } } } } } }.dump()));
+        CHECK (answer["result"].value ("isError", false));
+        const auto words = answer["result"]["content"][0]["text"].get<std::string>();
+        CHECK (words.find ("WAV, AIFF, FLAC or MP3") != std::string::npos);
+        CHECK (! f.exists());
+    }
+    CHECK (! folder.exists());
+    folder.deleteRecursively();
+}

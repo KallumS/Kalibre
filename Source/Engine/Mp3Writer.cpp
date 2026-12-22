@@ -9,7 +9,7 @@
 namespace kal
 {
 
-bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double rate, const Metadata& meta, int kbps, kf::String& error)
+bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double rate, const Metadata& meta, int kbps, kf::String& error, bool asShine)
 {
     // MPEG-1 layer III runs at 32, 44.1 or 48 kHz.
     kf::audio::Buffer<float> audio;
@@ -32,11 +32,12 @@ bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double
         for (int ch = 0; ch < 2; ++ch) audio.copyFrom (ch, 0, source, kf::smallest (ch, source.getNumChannels() - 1), 0, source.getNumSamples());
     }
 
-    // Kalibre's own encoder (0200), shine's bytes: joint stereo, shine's defaults otherwise.
+    // Kalibre's own encoder (0200), at the song's own loudness: joint stereo, shine's defaults otherwise.
     kf::audio::Mp3Encoder::Settings settings;
     settings.channels = 2;
     settings.sampleRate = (int) outRate;
     settings.kbps = kbps;
+    settings.asShine = asShine;
     settings.mode = kf::audio::Mp3Encoder::Mode::jointStereo;
     if (kf::audio::Mp3Encoder::mpegVersion (settings.sampleRate, settings.kbps) < 0) { error = "That bit rate can't be used at this sample rate."; return false; }
     kf::audio::Mp3Encoder encoder (settings);
