@@ -257,7 +257,8 @@ ticked and kept for next time. Track colours stay as they are, and every word
 stays easy to read in all of them. Kalibre's own devices follow it too, the
 family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
 Orchestration Helper...): their grounds and words take the theme's, light in
-a light theme, and their highlights the theme's colour (0198).
+a light theme, and what's chosen in them the theme's accent (0198, 0205). A
+device in a window of its own changes at once too.
 
 ![Every theme: the arrangement and the piano roll in each](guide/themes.png)
 

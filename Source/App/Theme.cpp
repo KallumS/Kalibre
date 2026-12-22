@@ -199,7 +199,7 @@ Colour themedForDevice (Colour c)
     const auto& hi = ramp[i];
     const double t = hi.y > lo.y ? kf::limit (0.0, 1.0, (y - lo.y) / (hi.y - lo.y)) : 0.0;
     const Colour grey = lo.now.interpolatedWith (hi.now, (float) t);
-    const double target = luminance (lo.now) + t * (luminance (hi.now) - luminance (lo.now));
+    double target = luminance (lo.now) + t * (luminance (hi.now) - luminance (lo.now));
 
     // A colour: its hue, the house accent's yellow turned to the theme's accent, as bright as the ramp says.
     float h, sat, l;
@@ -211,7 +211,18 @@ Colour themedForDevice (Colour c)
     // All the way or not at all: part of the way round the wheel is a hue neither
     // chose (Reverberator's orange came out olive in Porcelain, on its way to blue).
     // The family's highlights run from Kalibre's yellow to Reverberator's orange.
-    if (dh < 0.08f && sat >= 0.3f) h = now.accent.getHue();
+    // And no brighter than the theme's accent is: yellow is nearly as bright as white, so at its
+    // brightness another accent was washed out to nothing (Crimson Night's coral came out a pale
+    // pink, 0205). In a light theme, where a script's words on it come out light, no darker than
+    // a clear blue is: as dark as yellow is bright, it was nearly black.
+    if (dh < 0.08f && sat >= 0.3f)
+    {
+        float ah, asat, al;
+        now.accent.getHSL (ah, asat, al);
+        h = ah;
+        sat *= asat;
+        target = now.light ? std::max (target, 0.13) : std::min (target, luminance (now.accent));
+    }
     float a = 0, b = 1;
     for (int k = 0; k < 20; ++k)
     {

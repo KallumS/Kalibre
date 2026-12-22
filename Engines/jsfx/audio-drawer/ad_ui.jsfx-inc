@@ -194,11 +194,7 @@ function button(id, label, x, y, w, chosen, enabled, tip) local(h, over, held, f
   gfx_x = x; gfx_y = y;
   hexset(enabled ? C_INK : C_DISABLED);
   gfx_drawstr(label, 1 | 4, x + w, y + h);
-  chosen ? (
-    lw = tw(label);
-    hexset(C_INK);
-    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));
-  );
+  // (Kalibre: no bar under a chosen button's label, 0205)
   ui_focus == id && nav_on ? focus_ring(x, y, w, h);
   tip_for(id, tip);
   ctl_add(id, x, y, w, h, chosen ? 2 : enabled ? 1 : 0);

@@ -1166,7 +1166,7 @@ function btn(id, x, y, w, h, label, active) local(hot, held, c) (
   gfx_setfont(1);
   gfx_x = x; gfx_y = y;
   gfx_drawstr(label, 1 | 4, x + w, y + h);
-  active ? ( setx(C_INK); gfx_rect(x + 10 * ui_s, y + h - 5 * ui_s, w - 20 * ui_s, 2 * ui_s, 1); );
+  // (Kalibre: no bar under a chosen button's label, 0205)
   focus_mark(id, x, y, w, h, 1);
   (hot && click) || key_press(id);
 );

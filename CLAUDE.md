@@ -243,7 +243,10 @@ what it found mended
 speed work's first part: silent plug-ins rest (0202) and the engine's own
 work on silent and still tracks cut (0203), measured with loading as
 needed on and off, as it changes every number; its second, tracks nobody's
-touching played ahead of the block (0204). Next, the
+touching played ahead of the block (0204). Then, asked for on the way, every
+device in the theme's own colours and no line under a chosen button (0205;
+Kalibre's changes to its copies of the family's scripts are "edits" in
+`Engines/engines.json`). Next, the
 musician's order (21 December): hundreds
 of tracks at a low buffer (still to do: cheaper automation); styling and animations together, on one panel first; per-note expression for CLAP
 and VST3; then declarative views, a panel at a time; staying in C++

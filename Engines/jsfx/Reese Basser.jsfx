@@ -1202,7 +1202,7 @@ function segs(i, x, y, w, h) local(n, j, sw, hit, on, foc, v) (
     on = slider(i) == j;
     on ? col(acr*0.35, acg*0.35, acb*0.35, 1) : col(0.07, 0.075, 0.09, 1);
     RF(x + j*sw, y, sw, h);
-    on ? ( col(acr, acg, acb, 1); RF(x + j*sw + 1, y + h - 4, sw - 2, 3); );
+    // (Kalibre: no bar along a chosen segment's foot, 0205)
     c_edge(); RO(x + j*sw, y, sw, h);
     font(6); on || hit ? col(1, 1, 1, 1) : c_sec();
     TX(list_item(#sg, PENUM[i], j), x + j*sw, y, sw, h, 5);
@@ -1988,7 +1988,7 @@ function tab(str, x, w, page) local(hit, on, foc) (
                                      "FX + Mangle page: distortion, movement, mangle and stereo.";
   on ? col(acr*0.35, acg*0.35, acb*0.35, 1) : col(hit ? 0.15 : 0.11, hit ? 0.165 : 0.12, hit ? 0.2 : 0.145, 1);
   RF(x, 64, w, 28);
-  on ? ( col(acr, acg, acb, 1); RF(x, 88, w, 4); ) : ( col(acr, acg, acb, 0.6); RF(x, 91, w, 1); );
+  on ? 0 : ( col(acr, acg, acb, 0.6); RF(x, 91, w, 1); );   // (Kalibre: no bar along the chosen tab's foot, 0205)
   c_edge(); RO(x, 64, w, 28);
   font(3); on || hit ? col(1, 1, 1, 1) : c_sec(); TX(str, x, 64, w, 28, 5);
   foc ? focus_ring(x, 64, w, 28);

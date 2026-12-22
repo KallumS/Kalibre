@@ -121,7 +121,7 @@
 | `Tests/` | Core tests (no JUCE); `Tests/App/` engine and window tests. |
 | `tools/RenderWindow.cpp` | Draws the window into PNGs on CI (0023). |
 | `tools/export-chat.py` | Writes a session's transcript as the chat backup in `docs/sessions/`; a new part's title and description are its next two arguments, and a date after them keeps only what was said from that day on (a session over several days, backed up in parts). |
-| `Engines/` | The family's engines, JSFX (with their imports and data) and ReaScripts (`tools/`, `scripts/`), copied unchanged from their repositories (`engines.json`, `VENDORED.md`), embedded in the app. `tools/update_engines.py` brings them up to date (docs/UPDATING-ENGINES.md). |
+| `Engines/` | The family's engines, JSFX (with their imports and data) and ReaScripts (`tools/`, `scripts/`), copied from their repositories (`engines.json`, `VENDORED.md`), a few lines of them changed (its "edits", 0205), embedded in the app. `tools/update_engines.py` brings them up to date (docs/UPDATING-ENGINES.md). |
 | `Scripts/` | Example scripts. |
 | `Resources/` | The app icon: `Icon.svg`, and `Icon.png` drawn from it (0048); `linux/`, what Linux's download holds beside the program: `install.sh`, the `.desktop` entry, the icon and the `.kalibre` file type (0139). |
 | `ThirdParty/` | Lua 5.4 (MIT), nlohmann/json (MIT), shine's licence (the LGPL its MP3 encoder follows, 0200), Instant Virtual Instrument's and ScaleView's source (GPL-3.0, 0067, 0093). JUCE, the CLAP SDK, Signalsmith Stretch, the ARA SDK, Ableton Link, ysfx (Apache-2.0, 0066) and Dear ImGui (MIT, 0068) are fetched by CMake. |
@@ -237,7 +237,7 @@ performance core, each as soon as what feeds it is done (0078).
 - Tracks nobody's touching are played up to 43 ms ahead, by other threads (0204): a processor reads the time from `shared.now()`, never `shared.clock`; to hold every plug-in still, `graph.suspendProcessing`, not the callback lock.
 - A JSFX's `get_host_placement` is its track's place in the song (from 0, -1 the master), set by `Engine::sync` after every change (0153); on the audio thread it's read from the JSFX running there (`thread_local`), never through a lock. JSFX that share `gmem` by name (Legato Creator's halves) meet only on one track, in its chain's order; across tracks each uses its own slot.
 - Lua is compiled as C++ (0068): include its headers plainly, never inside `extern "C"`, or nothing links.
-- The family's scripts in `Engines/` are copied unchanged: what Kalibre needs differently goes in its own stand-ins (`Engines/tools/sb_place.lua`, `mc_place.lua`, `gi_place.lua`) or the host, and a fix to a script goes to its repo first.
+- The family's scripts in `Engines/` are copies: what Kalibre needs differently goes in its own stand-ins (`Engines/tools/sb_place.lua`, `mc_place.lua`, `gi_place.lua`) or the host, and a fix to a script goes to its repo first. The few lines Kalibre changes in its copies are written in `engines.json`'s "edits", or the next update loses them (0205).
 - EEL2's names ignore case: `P_ST` and `p_st` are one variable (0093). `tools/update_engines.py` looks for two spellings in a JSFX.
 - A new JSFX isn't run through `@serialize` until a song gives it a state, as in REAPER; ysfx's `file_avail` there is mended to count what's left (cmake/App.cmake).
 - A thread that plays the graph, or a plug-in, sets `ScopedNoDenormals` (0142): JUCE's player doesn't, and very small numbers slow processing many times over.

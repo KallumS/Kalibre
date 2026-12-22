@@ -23,6 +23,15 @@
       },
       "standins": {
         "reascripts/gi_place.lua": "Engines/tools/gi_place.lua"
+      },
+      "edits": {
+        "Engines/tools/good-idea/Good Idea.lua": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
+            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
       }
     },
     {
@@ -39,7 +48,16 @@
         "reascripts/Midi Evolver Helper.lua",
         "reascripts/me_midi.lua",
         "reascripts/me_place.lua"
-      ]
+      ],
+      "edits": {
+        "Engines/jsfx/Midi Evolver.jsfx": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  active ? ( setx(C_INK); gfx_rect(x + 10 * ui_s, y + h - 5 * ui_s, w - 20 * ui_s, 2 * ui_s, 1); );\n",
+            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Transient Shuffler",
@@ -61,6 +79,20 @@
       "decision": "0066",
       "files": {
         "ReeseBasser.jsfx": "Engines/jsfx/Reese Basser.jsfx"
+      },
+      "edits": {
+        "Engines/jsfx/Reese Basser.jsfx": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "    on ? ( col(acr, acg, acb, 1); RF(x + j*sw + 1, y + h - 4, sw - 2, 3); );\n",
+            "now": "    // (Kalibre: no bar along a chosen segment's foot, 0205)\n"
+          },
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  on ? ( col(acr, acg, acb, 1); RF(x, 88, w, 4); ) : ( col(acr, acg, acb, 0.6); RF(x, 91, w, 1); );\n",
+            "now": "  on ? 0 : ( col(acr, acg, acb, 0.6); RF(x, 91, w, 1); );   // (Kalibre: no bar along the chosen tab's foot, 0205)\n"
+          }
+        ]
       }
     },
     {
@@ -83,6 +115,25 @@
       "decision": "0066",
       "files": {
         "Instrument-Creator.jsfx": "Engines/jsfx/Instrument Creator.jsfx"
+      },
+      "edits": {
+        "Engines/jsfx/Instrument Creator.jsfx": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "gfx_y = y + 0.5*(h - th) - (on ? gsc : 0); say(s);\n  on ? gfx_rect(x + 0.5*(w - tw), y + h - 5*gsc, tw, max(1, 2*gsc), 1);\n",
+            "now": "gfx_y = y + 0.5*(h - th); say(s);\n  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          },
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "    on ? ( col(T_MAIN); gfx_rect(floor(cx + 0.5*(cw - tw)), floor(cy + chh - 25*gsc + th) + gsc, tw, max(1, floor(1.5*gsc)), 1); );\n",
+            "now": "    // (Kalibre: its edge alone, no bar, 0205)\n"
+          },
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "      on ? gfx_rect(d + 0.5*(sw_ - tw), ceil(wy_ + th) + floor(0.5*gsc), tw, max(1, floor(1.5*gsc)), 1);\n",
+            "now": "      // (Kalibre: no bar under the chosen half's word, 0205)\n"
+          }
+        ]
       }
     },
     {
@@ -119,6 +170,15 @@
         "Scripts/MIDI Production Center/MPC - Load selected MIDI item.lua": "Engines/scripts/midi-production-center/MPC - Load selected MIDI item.lua",
         "Scripts/MIDI Production Center/MPC - Loader (background).lua": "Engines/scripts/midi-production-center/MPC - Loader (background).lua",
         "LICENSE": "Engines/jsfx/midi-production-center/LICENSE"
+      },
+      "edits": {
+        "Engines/jsfx/midi-production-center/mpc_ui.jsfx-inc": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "    ui_tab == i ? u_col(0.24, 0.24, 0.27) : u_in(x, TY, 106, 24) ? u_col(0.20, 0.20, 0.22) : u_col(0.14, 0.14, 0.16);\n    u_rect(x, TY, 106, 24);\n    ui_tab == i ? ( u_col(0.85, 0.22, 0.20); u_rect(x, TY + 22, 106, 2); );\n",
+            "now": "    // (Kalibre: the chosen tab red as a chosen button is, no bar along its foot, 0205)\n    ui_tab == i ? u_col(0.85, 0.22, 0.20) : u_in(x, TY, 106, 24) ? u_col(0.20, 0.20, 0.22) : u_col(0.14, 0.14, 0.16);\n    u_rect(x, TY, 106, 24);\n"
+          }
+        ]
       }
     },
     {
@@ -142,6 +202,15 @@
       ],
       "ports": {
         "AutoCC.jsfx": "Source/Core/AutoCc.cpp"
+      },
+      "edits": {
+        "Engines/jsfx/AutoCC.jsfx": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  active ? ( setx(C_INK); gfx_rect(x + 10 * ui_s, y + h - 5 * ui_s, w - 20 * ui_s, 2 * ui_s, 1); );\n",
+            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
       }
     },
     {
@@ -192,7 +261,16 @@
         "tools/bite.sh",
         "tools/backup.py",
         "tools/test.sh"
-      ]
+      ],
+      "edits": {
+        "Engines/jsfx/audio-drawer/ad_ui.jsfx-inc": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
+            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Filter Drawer",
@@ -220,7 +298,16 @@
         "tools/bite.sh",
         "tools/shot.py",
         "tools/test.sh"
-      ]
+      ],
+      "edits": {
+        "Engines/jsfx/filter-drawer/fd_ui.jsfx-inc": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
+            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "EQ Drawer",
@@ -251,7 +338,16 @@
         "tools/case_check.py",
         "tools/shot.py",
         "tools/test.sh"
-      ]
+      ],
+      "edits": {
+        "Engines/jsfx/eq-drawer/ed_ui.jsfx-inc": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
+            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Waveshape Drawer",
@@ -280,7 +376,16 @@
         "tools/case_check.py",
         "tools/shot.py",
         "tools/test.sh"
-      ]
+      ],
+      "edits": {
+        "Engines/jsfx/waveshape-drawer/ws_ui.jsfx-inc": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
+            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Audio Gen",
@@ -311,7 +416,16 @@
         "tools/backup.py",
         "tools/test.sh",
         "tools/case_check.py"
-      ]
+      ],
+      "edits": {
+        "Engines/jsfx/audio-gen/ag_ui.jsfx-inc": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  chosen ? (\n    lw = tw(label);\n    hexset(C_INK);\n    gfx_rect(x + (w - lw) / 2, y + h - px(6), lw, max(2, px(2)));\n  );\n",
+            "now": "  // (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Starting Blocks",
@@ -337,7 +451,16 @@
       ],
       "ignore": [
         "reascripts/sb_place.lua"
-      ]
+      ],
+      "edits": {
+        "Engines/tools/starting-blocks/Starting Blocks.lua": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
+            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Starting Blocks Notation",
@@ -366,7 +489,16 @@
       ],
       "ignore": [
         "reascripts/sb_place.lua"
-      ]
+      ],
+      "edits": {
+        "Engines/tools/starting-blocks-notation/Starting Blocks Notation.lua": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
+            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Midi Catalogue",
@@ -385,6 +517,15 @@
       },
       "standins": {
         "reascripts/mc_place.lua": "Engines/tools/mc_place.lua"
+      },
+      "edits": {
+        "Engines/tools/midi-catalogue/Midi Catalogue.lua": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  -- Not colour alone: a chosen button also carries a bar under its label.\n  if selected then\n    local x1 = ImGui.GetItemRectMin(ctx)\n    local x2, y2 = ImGui.GetItemRectMax(ctx)\n    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),\n                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)\n  end\n",
+            "now": "  -- (Kalibre: no bar under a chosen button's label, 0205)\n"
+          }
+        ]
       }
     },
     {
@@ -404,7 +545,16 @@
         "macos/host.c",
         "macos/mac.m",
         "macos/backend.h"
-      ]
+      ],
+      "edits": {
+        "Engines/tools/orchestration-helper/Orchestration Helper.lua": [
+          {
+            "why": "No line under a chosen button (0205)",
+            "was": "  setcol(C.ink)\n  gfx.rect(x + S(8), y + h - S(5), w - S(16), math.max(2, S(2)), 1)\n",
+            "now": "  -- (Kalibre: no bar under a chosen control's label, 0205)\n"
+          }
+        ]
+      }
     },
     {
       "name": "Instant Virtual Instrument",

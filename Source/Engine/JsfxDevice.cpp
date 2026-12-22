@@ -576,6 +576,7 @@ public:
     }
 
     void paint (kf::draw::Canvas& canvas) override { Pen g (canvas); g.fillAll (theme::sunken); }
+    void themeChanged() override { for (auto* row : rows) row->name.setTextColour (theme::textSecondary); }
     void resized() override
     {
         auto r = uikf::area (*this).reduced (theme::px (8), 0);

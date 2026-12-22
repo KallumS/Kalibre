@@ -3,6 +3,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "MainView.h"
+#include "PluginWindow.h"
 #include "GpuView.h"
 #include "OwnTypes.h"
 #include "Json.h"
@@ -254,6 +255,8 @@ void MainView::settingsChanged()
     for (SettingsWindow* w : { (SettingsWindow*) pluginWindow.get(), (SettingsWindow*) articulationWindow.get(), (SettingsWindow*) libraryWindow.get(),
                                (SettingsWindow*) studioWindow.get(), (SettingsWindow*) keysWindow.get() })
         if (w != nullptr) w->themeChanged();
+    // And the devices in windows of their own (0205).
+    for (auto* w : PluginWindow::all()) w->themeChanged();
 }
 
 kf::draw::IntRect MainView::dividerArea() const

@@ -835,8 +835,7 @@ end
 -- A chosen control is not shown by colour alone: it also carries a short ink
 -- bar under its label.
 local function chosen_bar(x, y, w, h)
-  setcol(C.ink)
-  gfx.rect(x + S(8), y + h - S(5), w - S(16), math.max(2, S(2)), 1)
+  -- (Kalibre: no bar under a chosen control's label, 0205)
 end
 
 -- The Text Size menu. gfx.showmenu opens at gfx.x, gfx.y and is modal; the

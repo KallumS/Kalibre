@@ -294,13 +294,7 @@ local function pick(label, selected, width, exact)
   ImGui.PushStyleColor(ctx, ImGui.Col_Text, INK)
   local hit = ImGui.Button(ctx, label, fit(label, width, exact), 0)
   ImGui.PopStyleColor(ctx, pushed)
-  -- Not colour alone: a chosen button also carries a bar under its label.
-  if selected then
-    local x1 = ImGui.GetItemRectMin(ctx)
-    local x2, y2 = ImGui.GetItemRectMax(ctx)
-    ImGui.DrawList_AddRectFilled(ImGui.GetWindowDrawList(ctx),
-                                 x1 + px(8), y2 - px(5), x2 - px(8), y2 - px(3), INK)
-  end
+  -- (Kalibre: no bar under a chosen button's label, 0205)
   return hit
 end
 

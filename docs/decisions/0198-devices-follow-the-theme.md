@@ -1,5 +1,7 @@
 # 0198. The family's devices follow the theme; clips let the grid show through
 
+Amended by 0205: the accent is the theme's own brightness, not yellow's.
+
 ## Context
 
 The musician asked (13 December 2026): "Make the Kalibre devices

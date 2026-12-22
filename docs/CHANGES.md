@@ -11,6 +11,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **Every device follows the theme** (0205): Instant Virtual Instrument and
+  ScaleView, which stayed in Kalibre's first colours, take the theme's; what's
+  chosen in the family's scripts is the theme's accent itself (it was washed
+  out nearly to white in most themes, and nearly black in Porcelain); a
+  device in a window of its own changes with the theme too.
+- **No line under a chosen button in the devices** (0205): the colour says
+  it. MIDI Production Center's chosen tab is red, as its chosen buttons are.
 - The full UAT of Build 935, the first Kalibre with no JUCE and under the
   GPL v3, on the Mac: [what was found](uat/2026-12-22/README.md), beside
   16 December's row by row. Seven of that day's nine faults are gone or

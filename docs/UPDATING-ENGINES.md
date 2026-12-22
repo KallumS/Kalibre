@@ -29,6 +29,12 @@ new commit there and in `Engines/VENDORED.md`, and prints a **LOOK** for each
 thing a copy can't take care of. Then build and test as in `CLAUDE.md`, deal
 with each LOOK, and commit.
 
+Kalibre changes a few lines of its copies (0205: no line under a chosen
+button). Each is in `engines.json` under the engine's `"edits"`, by the file
+here: `was`, `now` and `why`. An update makes them again after copying; when
+the lines it looks for have changed, it says LOOK: make the change by hand and
+write the new lines there.
+
 Its checks:
 
 | It looks for | Why |

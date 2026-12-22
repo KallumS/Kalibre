@@ -5,6 +5,9 @@
 #include "Clock.h"
 #include "Messages.h"
 #include "MadeDevice.h"
+#include "MainHeld.h"
+#include "MainView.h"
+#include "PluginWindow.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "BuiltinInstruments.h"
 #include "Controller.h"
@@ -22,6 +25,8 @@
 #include "AudioFormats.h"
 #include "Base64.h"
 #include "Files.h"
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <functional>
@@ -2004,4 +2009,221 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
         CHECK (first >= 0 && first < 0.35);
         CHECK (lit > 0.6);
     }
+}
+
+namespace
+{
+// How many lines lie across a chosen button: 14 pixels or more of one colour, one to four high,
+// the chosen button's own colour above and below them all the way along (0205). Words are
+// never so long without a gap.
+int linesAcross (const kf::draw::Image& im, kf::draw::Colour chosen)
+{
+    const auto is = [&] (int x, int y)
+    {
+        const kf::draw::Colour c (im.pixel (x, y));
+        return std::abs ((int) c.getRed() - (int) chosen.getRed()) <= 12 && std::abs ((int) c.getGreen() - (int) chosen.getGreen()) <= 12
+            && std::abs ((int) c.getBlue() - (int) chosen.getBlue()) <= 12;
+    };
+    int found = 0;
+    for (int y = 1; y + 5 < im.getHeight(); ++y)
+        for (int x = 0; x < im.getWidth(); ++x)
+        {
+            int run = 0;
+            while (x + run < im.getWidth() && ! is (x + run, y) && is (x + run, y - 1)
+                   && (is (x + run, y + 1) || is (x + run, y + 2) || is (x + run, y + 3) || is (x + run, y + 4))) ++run;
+            if (run >= 14) ++found;
+            x += run;
+        }
+    return found;
+}
+int pixelsOf (const kf::draw::Image& im, kf::draw::Colour c)
+{
+    int n = 0;
+    for (int y = 0; y < im.getHeight(); ++y) for (int x = 0; x < im.getWidth(); ++x) n += (im.pixel (x, y) & 0xffffffu) == (c.getARGB() & 0xffffffu);
+    return n;
+}
+void keepPicture (const kf::draw::Image& im, const String& name)
+{
+    const auto folder = environment ("KALIBRE_TEST_PICTURES");
+    if (folder.isEmpty()) return;
+    const auto f = kf::File (folder).getChildFile (name.replaceCharacter (' ', '-') + ".png");
+    f.deleteFile();
+    im.writePng (f);
+}
+} // namespace
+
+TEST ("themes (0205): what's chosen in the family's scripts is plainly the theme's accent colour in every theme, light ones too, and its word reads on it")
+{
+    const auto& house = theme::palettes().front();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        const auto on = theme::deviceColour (house.accent), off = theme::deviceColour (house.control), ink = theme::deviceColour (house.ink);
+        const int most = std::max ({ (int) on.getRed(), (int) on.getGreen(), (int) on.getBlue() }), least = std::min ({ (int) on.getRed(), (int) on.getGreen(), (int) on.getBlue() });
+        const float dh = std::abs (on.getHue() - theme::accent.getHue());
+        std::printf ("    %s: chosen %06x, not %06x, word %.1f:1\n", theme::palettes()[(size_t) i].name, on.getARGB() & 0xffffffu, off.getARGB() & 0xffffffu, theme::contrast (ink, on));
+        CHECK (std::min (dh, 1.0f - dh) < 0.04f);         // the accent's hue
+        if (theme::palettes()[(size_t) i].light) CHECK (most - least >= 90);   // a colour, not a near-black
+        else                                                                   // the accent itself
+            CHECK ((std::abs ((int) on.getRed() - (int) theme::accent.getRed()) <= 2 && std::abs ((int) on.getGreen() - (int) theme::accent.getGreen()) <= 2
+                    && std::abs ((int) on.getBlue() - (int) theme::accent.getBlue()) <= 2));
+        CHECK (theme::contrast (ink, on) >= 4.5);
+    }
+    theme::usePalette (0);
+}
+
+namespace { void tellThemeChanged (kf::ui::View& v) { v.themeChanged(); for (auto* kid : v.children()) tellThemeChanged (*kid); } }
+
+TEST ("themes (0205): a device in a window of its own is told of a new theme too, and drawn again in it")
+{
+    kal::testing::TheLook look;
+    struct Told : kf::ui::View { int times = 0; void themeChanged() override { ++times; } } told;
+    {
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        testing::MainHeld main (c);
+        main.setSize (1000, 700);
+        testing::Made ivi = makeInstantVirtualInstrument();
+        ivi->prepareToPlay (48000, 512);
+        PluginWindow w ("Instant Virtual Instrument", editors::open (*ivi), {});
+        CHECK (w.panel() != nullptr);
+        if (w.panel() != nullptr)
+        {
+            w.panel()->add (told);
+            main->setTheme (4);
+            CHECK_EQ (told.times, 1);
+            w.panel()->remove (told);
+        }
+        w.empty();
+        main->setTheme (0);
+    }
+}
+
+TEST ("themes (0205): a script's sliders over its window change their names' colour with the theme while they're open")
+{
+    kal::testing::TheLook look;
+    int light = 0;
+    for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
+    const JsfxSpec* drawer = nullptr;
+    for (auto& s : jsfxDevices()) if (String (s.id) == "audio-drawer") drawer = &s;
+    CHECK (drawer != nullptr);
+    if (! drawer) return;
+    // The strip along the top, the same whether it was opened in the theme or the theme chosen after.
+    const auto picture = [&] (bool chosenAfter)
+    {
+        theme::usePalette (chosenAfter ? 0 : light);
+        testing::Made inst = makeJsfx (jsfxRef (*drawer));
+        inst->prepareToPlay (48000, 512);
+        auto e = testing::openedWindow (*inst);
+        if (! *e) return kf::draw::Image();
+        for (int k = 0; k < 6; ++k) kf::messages::runDispatchLoopUntil (50);
+        theme::usePalette (light);
+        tellThemeChanged (**e);   // as the main window tells every view
+        for (int k = 0; k < 6; ++k) kf::messages::runDispatchLoopUntil (50);
+        return e->snapshot();
+    };
+    const auto a = picture (false), b = picture (true);
+    theme::usePalette (0);
+    CHECK ((a.isValid() && b.isValid()));
+    if (! a.isValid() || ! b.isValid()) return;
+    keepPicture (a, "sliders-opened-in-it");
+    keepPicture (b, "sliders-chosen-after");
+    int differ = 0;
+    for (int y = 0; y < std::min (100, a.getHeight()); ++y) for (int x = 0; x < a.getWidth() / 4; ++x) differ += a.pixel (x, y) != b.pixel (x, y);
+    std::printf ("    %d pixels of the names' side differ\n", differ);
+    CHECK_EQ (differ, 0);
+}
+
+TEST ("devices (0205): no line under a chosen button, in Instant Virtual Instrument or the family's own scripts: its colour says it's chosen")
+{
+    kal::testing::TheLook held;
+    int light = 0;
+    for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
+    int withOneChosen = 0;
+    auto accent = theme::accent;
+    const auto look = [&] (testing::Made inst, const String& id, bool themed)
+    {
+        if (inst == nullptr) { CHECK (inst != nullptr); return; }
+        inst->prepareToPlay (48000, 512);
+        auto e = testing::openedWindow (*inst);
+        if (! *e) return;
+        (*e)->setOpaque (true);
+        e->showOnScreen();   // a gfx tool draws only on screen
+        kf::draw::Image im;
+        for (int k = 0; k < 12; ++k) kf::messages::runDispatchLoopUntil (50);
+        im = e->snapshot();
+        const auto on = themed ? accent : theme::accent;
+        const int yellow = pixelsOf (im, on), lines = linesAcross (im, on);
+        withOneChosen += yellow > 200;
+        std::printf ("    %s: %d pixels of the accent, %d lines\n", id.toRawUTF8(), yellow, lines);
+        keepPicture (im, "device-" + id + "-" + String (theme::palettes()[(size_t) theme::currentPalette()].name));
+        if (lines != 0) std::printf ("  a line under a chosen button in %s\n", id.toRawUTF8());
+        CHECK_EQ (lines, 0);
+    };
+    for (int palette : { 0, light })   // a dark theme and a light one
+    {
+        theme::usePalette (palette);
+        accent = theme::deviceColour (theme::palettes().front().accent);
+        look (makeInstantVirtualInstrument(), "instant-virtual-instrument", false);
+        for (auto& s : jsfxDevices()) look (makeJsfx (jsfxRef (s)), String (s.id), true);
+        for (auto& s : luaTools()) look (makeLuaTool (luaToolRef (s)), String (s.id), true);
+    }
+    theme::usePalette (0);
+    CHECK (withOneChosen >= 12);   // it looked at some
+}
+
+TEST ("themes (0205): Instant Virtual Instrument and ScaleView follow the theme: its ground, its words and its accent in every one, and they change with it while open")
+{
+    kal::testing::TheLook held;
+    testing::Made ivi = makeInstantVirtualInstrument(), scale = makeScaleView();
+    ivi->prepareToPlay (48000, 512);
+    scale->prepareToPlay (48000, 512);
+    auto iviWindow = testing::openedWindow (*ivi), scaleWindow = testing::openedWindow (*scale);
+    CHECK ((*iviWindow && *scaleWindow));
+    if (! *iviWindow || ! *scaleWindow) return;
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        kf::messages::runDispatchLoopUntil (60);
+        const String name (theme::palettes()[(size_t) i].name);
+        const auto a = iviWindow->snapshot(), b = scaleWindow->snapshot();
+        keepPicture (a, "ivi-" + name);
+        keepPicture (b, "scaleview-" + name);
+        const int iviGround = pixelsOf (a, theme::ground), iviControl = pixelsOf (a, theme::control), iviAccent = pixelsOf (a, theme::accent);
+        const int scaleGround = pixelsOf (b, theme::ground), scaleUnlit = pixelsOf (b, theme::rule);
+        std::printf ("    %s: ground %d, buttons %d, chosen %d; ScaleView ground %d, circles %d\n", name.toRawUTF8(), iviGround, iviControl, iviAccent, scaleGround, scaleUnlit);
+        CHECK (iviGround > a.getWidth() * a.getHeight() / 5);
+        CHECK (iviControl > 500);
+        CHECK (iviAccent > 100);
+        CHECK (scaleGround > b.getWidth() * b.getHeight() / 4);
+        CHECK (scaleUnlit > 200);
+    }
+    theme::usePalette (0);
+}
+
+TEST ("devices (0205): every change Kalibre makes to its copies of the family's scripts is there, and written down for the next update to make again")
+{
+    // Engines/engines.json's "edits": what each was and what it is now (tools/update_engines.py makes them).
+    const kf::File root (String (KALIBRE_SOURCE_DIR));
+    const auto all = nlohmann::json::parse (root.getChildFile ("Engines/engines.json").loadFileAsString().toStdString());
+    int checked = 0;
+    for (const auto& engine : all.at ("engines"))
+    {
+        if (! engine.contains ("edits")) continue;
+        for (const auto& [path, edits] : engine.at ("edits").items())
+        {
+            const auto now = root.getChildFile (String (path)).loadFileAsString().toStdString();
+            for (const auto& e : edits)
+            {
+                ++checked;
+                const bool made = now.find (e.at ("now").get<std::string>()) != std::string::npos
+                               && now.find (e.at ("was").get<std::string>()) == std::string::npos;
+                if (! made) std::printf ("  not made: %s\n", path.c_str());
+                CHECK (made);
+            }
+        }
+    }
+    CHECK (checked >= 18);
 }

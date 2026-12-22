@@ -328,14 +328,6 @@ void IviLook::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool hig
     g.setColour (b.isEnabled() ? ink : withAlpha (ink, 0.55f));
     const Rect area { 4, 2, std::floor (local.w) - 8, std::floor (local.h) - 4 };
     g.drawFittedText (b.getButtonText(), area, kf::draw::centred, 1, 1.0f);
-
-    // a chosen button is not told by colour alone: an ink bar under its label
-    if (on)
-    {
-        const float w = std::min (area.w, textWidth (b.getButtonText()));
-        const float y = (float) ((int) area.y + (int) area.h / 2) + textPt * 0.5f + 2.0f;
-        g.fillRect ({ (float) ((int) area.x + (int) area.w / 2) - w * 0.5f, y, w, 2.0f });
-    }
 }
 
 float IviLook::buttonWidth (const kf::ui::Button& b, float) { return (float) theme::buttonWidth (b.getButtonText()) * scale; }
@@ -836,13 +828,13 @@ void ZoneMapView::paintScaled (kf::draw::Canvas& g)
 
         if (es.keyswitchesEnabled && k >= es.keyswitchBase && k < es.keyswitchBase + kNumArticulations)
         {
-            // keyswitches are buttons: the controls' grey, the chosen one yellow with an ink bar
+            // keyswitches are buttons: the controls' grey, the chosen one the accent
             const bool cur = (k - es.keyswitchBase) == currentArt;
             const auto cell = reduced (col, 0.5f, 0.0f);
             g.setColour (cur ? accent : control);
             g.fillRect (cell);
             g.setColour (ink);
-            g.fillRect (trimmedTop (cell, cell.h - (cur ? 6.0f : 1.0f)));
+            g.fillRect (trimmedTop (cell, cell.h - 1.0f));
             continue;
         }
         if (k < bs.lowKey || k > bs.highKey)

@@ -206,3 +206,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0202. A plug-in with nothing to play rests](0202-silent-plug-ins-rest.md)
 - [0203. The engine's own work, for hundreds of tracks](0203-the-engines-own-work.md)
 - [0204. Tracks nobody's touching are played ahead of the block](0204-tracks-played-ahead.md)
+- [0205. Every device in the theme's own colours; no line under a chosen button](0205-devices-in-the-themes-colours.md)

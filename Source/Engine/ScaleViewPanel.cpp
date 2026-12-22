@@ -3,6 +3,7 @@
 #include "ScaleViewPanel.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Menu.h"
+#include "Theme.h"
 #include "Uikf.h"
 
 #include <algorithm>
@@ -17,14 +18,17 @@ namespace
 {
 constexpr float iconAspect = 2.0f;   // its shape, kept, centred in whatever it's given
 
-constexpr Colour background { 0xff23272e };
-constexpr Colour unlit { 0xff3a404a };
-constexpr Colour edge { 0xff6d7581 };        // an unlit circle's rim, 3.2:1 on the background
-constexpr Colour label { 0xffbfc5ce };
-constexpr Colour nameUnlit { 0xffdde1e7 };   // 8.0:1 on an unlit circle
-constexpr Colour nameLit { 0xff14171c };     // on a lit one
-constexpr Colour held { 0xfffff200 };        // the ring round a played note, always
-constexpr Colour chord { 0xfff2f4f7 };       // brighter than a scale's name
+// Kalibre's own colours, read as they're drawn, so it follows the theme chosen (0205). In
+// Kalibre's first theme they're the original's.
+const Colour& background = theme::ground;
+const Colour& unlit = theme::rule;
+const Colour& edge = theme::scrollGrab;       // an unlit circle's rim
+const Colour& label = theme::textOnRaised;
+const Colour& nameUnlit = theme::text;        // on an unlit circle
+const Colour& nameLit = theme::ink;           // on a lit one
+const Colour& chord = theme::playhead;        // stronger than a scale's name
+// The ring round a played note: the accent, but where that's too close to a light ground to see.
+Colour held() { return theme::contrast (theme::accent, theme::ground) >= 3.0 ? theme::accent : theme::text; }
 
 Colour highlightColour (int index)
 {
@@ -132,8 +136,8 @@ void ScaleViewPanel::drawCircle (kf::draw::Canvas& g, float x, float y, float ra
 
     if (heldClasses[(size_t) pitchClass])
     {
-        // Outside the circle, so it stands against the ground: always the same yellow.
-        g.setColour (held);
+        // Outside the circle, so it stands against the ground: always the same colour.
+        g.setColour (held());
         g.drawEllipse ({ x - radius - 2.0f, y - radius - 2.0f, (radius + 2.0f) * 2.0f, (radius + 2.0f) * 2.0f }, 1.5f);
     }
 

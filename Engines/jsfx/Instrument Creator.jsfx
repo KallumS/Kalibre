@@ -2261,8 +2261,8 @@ function button(id, x, y, w, h, s, on) local(hv, tw, th, f)
   // (inside the picker the edge is the lighter grey, 3:1 on its raised surface)
   rbox(x, y, w, h, 6*gsc, on ? C_ON : hv ? C_BTN_HOV : C_BTN, id >= 70 ? C_TRACK : C_EDGE);
   gfx_setfont(2); col(T_MAIN);
-  gfx_measurestr(s, tw, th); gfx_x = x + 0.5*(w - tw); gfx_y = y + 0.5*(h - th) - (on ? gsc : 0); say(s);
-  on ? gfx_rect(x + 0.5*(w - tw), y + h - 5*gsc, tw, max(1, 2*gsc), 1);
+  gfx_measurestr(s, tw, th); gfx_x = x + 0.5*(w - tw); gfx_y = y + 0.5*(h - th); say(s);
+  // (Kalibre: no bar under a chosen button's label, 0205)
   (hv && (id >= 70 ? pclick : clicked)) || activated(id);
 );
 // the four kinds of part have a colour each: energy and exciter orange, the
@@ -2539,7 +2539,7 @@ function chooser() local(c, n, mc, v, cols, rows, cw, chh, g, ip, hh, pw, ph, px
     gfx_setfont(1); col(T_MAIN); gfx_measurestr(opt_name(c, i), tw, th);
     gfx_x = cx + 0.5*(cw - tw); gfx_y = cy + chh - 25*gsc; say(opt_name(c, i));
     // the one in use: an edge in its colour and a bar under its name
-    on ? ( col(T_MAIN); gfx_rect(floor(cx + 0.5*(cw - tw)), floor(cy + chh - 25*gsc + th) + gsc, tw, max(1, floor(1.5*gsc)), 1); );
+    // (Kalibre: its edge alone, no bar, 0205)
     (ui_block && hvc && pclick) || activated(70 + i) ? set_part(c, i);
     i += 1;
   );
@@ -2693,7 +2693,7 @@ function control(k, x, y, w, h, vin) local(v, p, hv, x0, x1, ty, hx, tw, th, tw1
       wy_ = floor(segy + 0.5) + max(1, floor(gsc + 0.5)) + 0.5*gsc;
       gfx_x = d + 0.5*(sw_ - tw); gfx_y = wy_; say(s);
       // (on whole pixels below the word's box, whatever the size)
-      on ? gfx_rect(d + 0.5*(sw_ - tw), ceil(wy_ + th) + floor(0.5*gsc), tw, max(1, floor(1.5*gsc)), 1);
+      // (Kalibre: no bar under the chosen half's word, 0205)
       z += 1;
     );
     hv && clicked ? set_ctl(k, mouse_x >= x + 0.5*w);
