@@ -1,6 +1,6 @@
 # The devices' own repositories, and dead code (22 December 2026)
 
-From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211).
+From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211); Build 944's crash.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-6 messages from you, 56 replies, 278 tool calls.
+6 messages from you, 67 replies, 293 tool calls.
 
 ## Claude (2026-12-22 18:38)
 
@@ -679,3 +679,73 @@ Only the one expected failure, which is waiting for your answer. Now I'll see wh
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; git diff HEAD --stat -- . ':!tools/__pycache__' | tail -1; for r in Audio-Drawer Leg...
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; python3 - <<'E' import re def ed(p,*rs):     s=open(p,encoding='utf-8').read()     f...
 - *mcp__ccd_turn__update_plan*: 6
+
+## Claude (2026-12-22 21:44)
+
+Build 944 has already failed on Windows and Linux, and its Mac part was cancelled. I need to know why.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; gh run view 51173547677 2>&1 | grep -v "^hint\|^  -" | tail -50 | cut -c1-260; grep ...
+
+## Claude (2026-12-22 21:44)
+
+The Mac part never started because GitHub had no free machines. Linux crashed during the app tests, and that needs a proper look.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; for j in 158049360374 158049360...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; for j in 158049360374 158049360...
+
+## Claude (2026-12-22 21:45)
+
+Linux crashed in, or straight after, "browser: the patches found are kept…". I'll compare with the last run to see whether something new did it.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; grep -nE "tests passed|failure\...
+
+## Claude (2026-12-22 21:45)
+
+Build 943's Linux run crashed too, so that one predates the dead code. Windows has no final test count either, so it may have stopped at the same place.
+
+- *Bash*: S=/private/tmp/claude-501/s/658162238073/scratchpad; cd $S/dead; sed -n 2455,2482p log-158049360374.txt | cut -c12-220; echo ======943; g...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; sed -n 285,420p Source/App/Browser.cpp; sed -n 815,870p Source/App/Browser.cpp; sed ...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; K=build/KalibreAppTests_artefac...
+
+## Claude (2026-12-22 21:46)
+
+The test drive's real patches hide it here, because the list never gets shorter. A new test with thousands of remembered patches will shrink on any computer.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; python3 - <<'E' p='Tests/App/Te...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; grep -n "setRowHeight" -A12 Sou...
+
+## Claude (2026-12-22 21:47)
+
+This Mac really does have 6,334 patches, so the list can't get shorter here by itself. For this one test run I'll hide the drives and the home folder from it, so it's like CI's machines.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; cat > $S/bin/bare.sh <<'E' #!/b...
+
+## Claude (2026-12-22 21:47)
+
+The crash now happens here too, in both tests. The fix is the order: work the rows out from the new patches first, then redraw. I'll also check the other lists for the same mistake.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; python3 - <<'E' p='Source/App/B...
+
+## Claude (2026-12-22 21:47)
+
+Both pass now. A few other lists redraw the same way, so I'll check whether any row could point at something that's already gone.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; grep -n "rowKey" -r Source/App Source/Framework | cut -c1-200; grep -n "\bat (int\|p...
+
+## Claude (2026-12-22 21:47)
+
+Only the Patches list had it: the others carry their own rows. Now the normal test groups around the browser.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; $S/bin/kt.sh browser patch "dec...
+
+## Claude (2026-12-22 21:50)
+
+Only the known failure on this Mac. The fourth part of Build 944, "Tests (Linux)", failed as well, so I'll look at that before starting a new run.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; J=$(gh api repos/KallumS/Kalibr...
+
+## Claude (2026-12-22 21:51)
+
+Same crash in the same place. It's fixed, so I'll push it and start a fresh run.
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; sed -n 4436,4439p $S/dead/log-t...

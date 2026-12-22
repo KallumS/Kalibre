@@ -675,6 +675,39 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     if (again) CHECK (std::none_of (again->patches.begin(), again->patches.end(), [] (auto& p) { return p.name == "Anvil"; }));
 }
 
+TEST ("browser: Look Again finding far fewer patches than were kept shows those it found, and nothing of the old list is asked for (Build 944's crash, 0209)")
+{
+    theme::LookAndFeel look;
+    pictureFolder();
+    const auto folder = listFolder ("FewerPatches");
+    // As many as the list gives each row a name of its own (5000 at most), and more than any test computer's players have.
+    patchmaps::Kept kept;
+    for (int i = 0; i < 4500; ++i)
+        kept.patches.push_back ({ patches::Player::Sine, "Made Up " + std::to_string (i), "A Library That's Gone", "", "", "made-up-" + std::to_string (i), "Nobody" });
+    folder.getChildFile ("Patches.json").replaceWithText (String::fromUTF8 (patchmaps::saveKept (kept).c_str()));
+
+    PluginManager plugins (folder);
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    testing::MainHeld w (c);
+    w.setSize (1440, 900);
+    w->showBrowser (Browser::Tab::Patches);
+    auto* browser = browserOf (w);
+    CHECK (browser != nullptr);
+    if (! browser) return;
+    auto* model = browser->patchList().getListBoxModel();
+    CHECK_EQ (model->getNumRows(), 4501);   // the player's heading, then its patches
+
+    browser->lookAgainButton().triggerClick();
+    runFor (100);
+    runFor (60000, [&] { return browser->lookAgainButton().isEnabled(); });
+    CHECK (browser->lookAgainButton().isEnabled());
+    int madeUp = 0;
+    for (int i = 0; i < model->getNumRows(); ++i) madeUp += String::fromUTF8 (model->getNameForRow (i).toRawUTF8()).startsWith ("Made Up") ? 1 : 0;
+    CHECK_EQ (madeUp, 0);
+}
+
 TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new track; a window the rack closed isn't closed again (Build 473's crash, 0187)")
 {
     theme::LookAndFeel look;

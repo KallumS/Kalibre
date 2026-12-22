@@ -11,6 +11,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 22 December 2026
 
+- **Look Again in the Patches tab no longer closes Kalibre** when it finds fewer patches
+  than before (a drive not connected, a library taken out). The list was drawn again a moment
+  before its rows were worked out from what was found.
 - **Dead code taken out** (0211): functions and variables nothing uses any more, most of them
   left behind by JUCE's going. Nothing looks or sounds different.
 - **The devices have Kalibre's themes in REAPER too** (0210): each of the family's

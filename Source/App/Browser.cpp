@@ -853,8 +853,8 @@ void Browser::readPatches()
             patches->reading = false;
             patches->read = true;
             patches->said = kf::join (found->said, " ");
+            patches->filter (sought);   // the lines say where in `all`: made again before the list is asked for any (update asks)
             update();
-            patches->filter (sought);
             patchBox.updateContent();
             patchBox.repaint();
             c.say ("Patches: " + patches->said + (patches->links.maps.empty() ? kf::String()
