@@ -1,6 +1,6 @@
 # The devices' own repositories, and dead code (22 December 2026)
 
-From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211); Build 944's crash; two tests brought up to today; Build 946 and a wide window apart.
+From 22 December 18:38 UTC: the devices' themes and fades of their own, for REAPER (0210), pushed to their repositories; Kalibre's side of it; dead code found and pruned, in Kalibre and the devices (0211); Build 944's crash; two tests brought up to today; Build 946, passed on all three, and a wide window apart.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call (a
 command, a file written, a search) is listed in one line by what it did,
@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-10 messages from you, 82 replies, 341 tool calls.
+12 messages from you, 86 replies, 345 tool calls.
 
 ## Claude (2026-12-22 18:38)
 
@@ -923,3 +923,46 @@ It fails every time, but the Mac is very busy: its load is 8, and it has 8 cores
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; t() { D=$(mktemp -d $S/kfrun.XX...
 - *mcp__ccd_turn__update_plan*: True
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; python3 - <<'E' def ed(p,*rs): ...
+- *mcp__ccd_turn__wrap_up*: Build 946 passed on Linux and Windows, and its Mac part is now running again, with no result yet. I also fixed how the rack shows wide pl...
+
+## Claude (2026-12-22 22:59)
+
+Build 946 passed on Linux and Windows. I restarted the Mac part, and it's now running.
+
+- **Patches crash:** the fix works on both; those tests used to crash there.
+- **The two updated tests:** both pass. Windows' device colours are the ones I worked out, so that's confirmed.
+
+**One more bug, now fixed:** each build also does an optional second pass with every plug-in "running apart" (in its own separate program, which is off by default in Kalibre). There, one test failed on both Linux and Windows. A plug-in with a wide window, like HALion 7, was squeezed and cut short in the rack instead of being shown whole and shrunk. It now looks the same either way. The fix only affects plug-ins running apart, so your normal setup is unchanged. It passes on this Mac and is pushed, but it came after Build 946, so the next build will be the first to check it on GitHub.
+
+**One test fails here at the moment:** it's a speed test that needs spare processor power, and the Mac is busy with World of Warcraft and macOS's own background work. I ran it with and without my fix, and the timings were about the same, so the fix isn't the cause. It passed on Linux and Windows in Build 946.
+
+Tell me when the Mac part finishes and I'll read it. If it passes, Build 946 is fully green.
+
+## You (2026-12-22 23:00)
+
+WoW is closed now
+
+## Claude (2026-12-22 23:00)
+
+Good, I'll run that speed test again now the Mac is quieter.
+
+- *mcp__ccd_turn__update_plan*: I'll rerun the speed test, and the rest of its group, now the game is closed.
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/658162238073/scratchpad; uptime; ps -Ao pcpu,comm -r | h...
+- *mcp__ccd_turn__wrap_up*: The speed test passes now the game is closed, and so do all 32 tests in its group. Everything is pushed. Build 946's Mac part was running...
+
+## Claude (2026-12-22 23:00)
+
+That was it: with the game closed, the speed test passed three times out of three. The four plug-ins side by side now take about 125 ms, against 340 ms or more while the game was open. All 32 tests in that group pass too, so nothing I've run here since the fix is still failing.
+
+The only thing left is Build 946's Mac part, which was running when I last looked. Tell me when it finishes and I'll read it.
+
+## You (2026-12-23 00:18)
+
+All builds passee
+
+## Claude (2026-12-23 00:19)
+
+Good news
+
+*(Interrupted, 2026-12-23 00:19: Claude stopped there, before doing any of it.)*
+
