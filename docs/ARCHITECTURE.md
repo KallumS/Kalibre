@@ -148,6 +148,15 @@ rewired only when its shape changed; each Source gets new playback lists
 through `Swap`. The audio callback moves the transport, works out where the
 loop wraps inside the block, and runs the graph: its nodes on every
 performance core, each as soon as what feeds it is done (0078).
+The steps, each a function, are in `EngineSync.cpp` (0220).
+
+Before an edit, undo or redo is made, the controller stores the settings of
+the plug-ins that may have changed since they were last asked, not every
+one's (`Controller::storeChangedStates`, `Engine::settingsMayDiffer`, 0220);
+a save asks every one (`storeDeviceStates`). `Controller.cpp` is the edits and
+choices; recording, files, whole tracks and automation are in
+`ControllerRecording.cpp`, `ControllerFiles.cpp`, `ControllerTracks.cpp` and
+`ControllerAutomation.cpp`.
 
 ## Rules that are easy to break
 
@@ -166,6 +175,13 @@ performance core, each as soon as what feeds it is done (0078).
 - Kalibre's number is its build (0151): `KALIBRE_BUILD` (CI's run number, or
   a `build-N` tag's) sets the project's version (N.0.0) and `KALIBRE_VERSION`
   ("Build N"). Nothing in the source names a version.
+- A plug-in's settings can change without a word from it, so an edit that
+  takes one away, copies or unloads it asks it first
+  (`Controller::keepWhatGoes`, 0220).
+- Nothing that isn't a number goes on past the device that made it: each
+  plug-in's block is looked at in `TimedPlugin` and silenced (0220).
+- A file isn't written until its writer says so: `Writer::finish`,
+  `audiofile::writeWhole` (0220).
 - Where signals meet, they are added at 64 bits and rounded to float once
   (0081): the plan's mix points, a track's clips, the Container. Anything new
   that mixes does the same; a neutrality test (`TestNeutral.cpp`) says so.

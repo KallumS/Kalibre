@@ -68,7 +68,7 @@ resonant low-pass filter. Up to 16 notes at once.
 | Output | **Glide** | Notes slide into each other. |
 | | **Volume** | -48 to +6 dB. |
 
-The mod wheel adds vibrato. **Presets > Factory Presets**: Init, Warm Bass,
+The mod wheel adds vibrato; the sustain pedal holds notes. **Presets > Factory Presets**: Init, Warm Bass,
 Sub Bass, Acid Bass, Soft Pad, Bright Lead, Pluck, Brass, Keys, Strings,
 Noise Sweep (0109).
 
@@ -189,6 +189,8 @@ the note the scan heard in it (0108, 0109). Up to 32 notes at once.
 | | **Density** | Grains a second, 2 to 100. |
 | | **Spray** | How far each grain starts from the reading point, at random: the same chance each time the song plays from the start, so an export comes out the same every time (0097). |
 | | **Position** | Where in the sample (between Start and End) the reading starts. |
+
+The sustain pedal holds notes, in every mode.
 
 In Kalibre: Kalibre's own (decision 0039, 0095); no family README.
 

@@ -1068,7 +1068,7 @@ struct Helper
                 plugin->setPlayHead (&head);
                 plugin->writeInfo (o, parameterCount);
                 // The plug-in's own thread for its sound, real-time as Kalibre's audio thread is.
-                soundThread = std::thread ([this] { playing(); });
+                soundThread = std::thread ([this, usec = (int64_t) (1.0e6 * block / rate)] { playing (usec); });
                 return true;
             }
             case wire::Op::Prepare:
@@ -1090,7 +1090,13 @@ struct Helper
                 return true;
             }
             case wire::Op::Release: stop(); plugin->releaseResources(); return true;
-            case wire::Op::Reset: plugin->reset(); return true;
+            case wire::Op::Reset:
+            {
+                const bool was = stop();   // not played while what it holds is let go (0220)
+                plugin->reset();
+                prepared = was;
+                return true;
+            }
             case wire::Op::SetOffline: plugin->setNonRealtime (in.readBool()); return true;
             case wire::Op::GetState:
             {
@@ -1251,9 +1257,9 @@ struct Helper
 
     //==========================================================================
     // The sound line: one call, one block (or a part of one), played in place.
-    void playing()
+    void playing (int64_t blockMicros)   // told, not read: the message thread may be changing the block
     {
-        apart::makeRealtime ((int64_t) (1.0e6 * block / rate));
+        apart::makeRealtime (blockMicros);
         float* pointers[wire::maxChannels];
         for (;;)
         {

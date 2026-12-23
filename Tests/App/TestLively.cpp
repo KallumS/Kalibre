@@ -1619,6 +1619,21 @@ TEST ("clips (0212): notes, drum hits and steps in the lower zone are shaded a l
 {
     RollRig r;
     const int was = theme::currentPalette();
+    // A picture once nothing in it moves any more: a busy machine is late with what's on its way (Build 950, CI's Mac).
+    const auto still = [&] (kf::ui::View& v)
+    {
+        auto now = r.pictureOf (v);
+        for (int tries = 0; tries < 30; ++tries)
+        {
+            r.go (100);
+            const auto next = r.pictureOf (v);
+            bool same = true;
+            for (int y = 0; y < now.getHeight() && same; ++y) for (int x = 0; x < now.getWidth() && same; ++x) same = now.pixel (x, y) == next.pixel (x, y);
+            if (same) break;
+            now = next;
+        }
+        return now;
+    };
     for (const auto& [name, kind, from] : { std::tuple { "roll", EditorKind::PianoRoll, NoteFrom::Roll }, { "drums", EditorKind::Drums, NoteFrom::Drums }, { "steps", EditorKind::Steps, NoteFrom::Steps } })
     {
         r.c.editor = kind;
@@ -1631,10 +1646,10 @@ TEST ("clips (0212): notes, drum hits and steps in the lower zone are shaded a l
             theme::usePalette (i);
             r.told();
             r.go (600);
-            const auto without = r.pictureOf (v);
+            const auto without = still (v);
             r.change ([&, from = from] (Project& p) { Note n; n.start = r.c.grid * 6; n.length = r.c.grid * 2; n.pitch = from == NoteFrom::Roll ? 61 : 49; n.velocity = 127; n.from = from; edit::addNote (p, r.clip, n); });
             r.go (1000);
-            const auto with = r.pictureOf (v);
+            const auto with = still (v);
             Rig::keep (r.pictureOf (v, 2.0f), String ("shaded-") + name + "-" + String (i));
             // Where it came, and a little in from its right edge: past its name and the bar that says its velocity.
             // The rows that changed the most, and those joined to them: not the roll's velocities, nor anything else that

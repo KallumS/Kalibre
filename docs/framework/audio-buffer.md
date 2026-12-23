@@ -130,3 +130,5 @@ None yet: it's measured once the graph hands it to its nodes
   does, not after JUCE's code; the same samples and the same room reused
   (its tests and the neutral, engine, drums, sampler, synth, container,
   fader, meter, LV2, freeze and graph tests pass unchanged).
+- 23 December 2026 (0220): `vec::allFinite` (is every sample a number: not
+  infinite, nor what a broken filter gives), looked at after every plug-in.

@@ -12,7 +12,7 @@ Where things are:
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. Read the build that carries 0214 to 0219 (the newest on the branch), once; Build 949 carried 0214 to 0218 and failed on Linux and Windows (the session record says what; all mended, the arrangement's older picture test with my yes), its Mac part never given a machine. A failed app test stops that system's app being packed. Build 947 passed on Linux and Windows; its Mac part never got a machine. Look at "App tests, Kalibre's own way" too, which can fail without failing the build.
+1. Read the build that carries 0220 (the newest on the branch), once. Build 950 (to 0219) passed on Linux and Windows and failed on the Mac on two tests a slow machine caught out, both mended. A failed app test stops that system's app being packed.
 2. Once it passes: the UAT of the audio and every export I asked for (docs/uat/AUDIO-AND-EXPORT-PLAN.md). Report what's found before fixing anything.
 3. My answers to what's under "Waiting for my word".
 4. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
@@ -20,9 +20,10 @@ What to do, in order:
 6. Before you stop: "To try on the Mac" up to date, the chat backed up, and the next prompt.
 
 Waiting for my word:
-- What to mend from the review of the code (23 December: the session record's "Left, in order", first entry). Nothing from it is changed yet.
+- The other repositories' pull requests to merge (the session record's "Left, in order", first entry), Reese Basser's first: Kalibre has its 1.5 from the branch.
+- "window…" in the core tests (`Tests/Framework/TestWindow.cpp`, line 85): it lets go of its made-up screen before the window that uses it, which the memory check sees. May the two lines swap places? Until then that one kind of check is off.
 - May Reverberator and Filter Drawer rest when silent? Afterwards they'd differ by about 0.0000000000000002, far below hearing, so not the same to the bit (0202's last part).
-- Orchestration Helper's, Starting Blocks' and Starting Blocks Notation's own Mac apps aren't made on GitHub any more: their workflows ask for "macos-14", which is gone. May each ask for a newer one?
+- Orchestration Helper's, Starting Blocks', Starting Blocks Notation's, Miderator's and Noterator's own Mac apps aren't made on GitHub any more: their workflows ask for "macos-14", which is gone. May each ask for a newer one?
 - "clap hosting (0199, layer 4): the test CLAP's window is a view the system embeds…" fails on this Mac: may its sample point move?
 - May hiss below about -140 dB count as silence, so TAIP, Saturn 2 and Timeless 3 can rest?
 - Note rounding, and Kalibre Synth's filter envelope, differ a little with the buffer size.

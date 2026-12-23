@@ -1657,6 +1657,12 @@ subdivisions (Transport > Metronome Clicks: beats, or beats in 2, 3 or 4).
 
 Everything Kalibre records is 32-bit float WAV.
 
+If a take's file can't be made, nothing starts recording and the message line
+says where Kalibre tried. If the disk fills while you record, you're told
+while there's still time to stop; what was recorded before that is kept. If
+the disk can't keep up for a moment, that moment is silent and the rest of the
+take stays in time.
+
 **Transport > Record at Half Speed** plays the song at half its tempo while
 you record (MIDI only): play a fast run slowly, and it plays back at full
 speed, on the beat. The tempo comes back when you stop.
@@ -2322,6 +2328,8 @@ abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
   the Last Autosave**.
 - A **backup** every 15 minutes while it has changed, the newest 48 kept:
   **File > Open a Backup** (and **Show Backups in Finder**).
+- If either can't be written (the disk is full, say), the message line tells
+  you: save the song somewhere with room.
 - **Templates**: **File > Save as Template…** (**Tracks and Plug-ins**, or
   **With the Music Too**); **File > New from Template** starts from one.
 
@@ -2401,7 +2409,7 @@ exports the mix straight away.
 | The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. 16, 24 or 32-bit, with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
 | | **For Streaming (-14 LUFS)…**, **For Apple Music (-16 LUFS)…**, **For Broadcast (-23 LUFS)…** | The mix, made as loud as that. |
 | Tracks and Notes | **Every Track…** | A file per track (stems). |
-| | **MIDI…** | A MIDI file. |
+| | **MIDI…** | A MIDI file: every track's notes as they're played, with controllers, pitch bend, pressure and programs, and the tracks' names. Muted notes stay out. |
 | | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
 | For Other Programs | **A DAWproject…** | For Bitwig, Studio One, Cubase and others. |
 | | **Final Cut XML…** | The audio clips, for Final Cut, Resolve, Premiere or Logic. |
@@ -2410,7 +2418,8 @@ exports the mix straight away.
 
 **Cancel** (or Esc) closes it with nothing exported.
 
-While a file is written, the message line counts up ("Exporting… 42%").
+While a file is written, the message line counts up ("Exporting… 42%"). If
+the disk runs out of room, you're told, and no half-written file is left.
 
 An export in 16 or 24 bits, or MP3, whose mix goes past full scale is cut
 off there: the message line says so, and by how much. Turn the master down,
@@ -2897,6 +2906,9 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
 - **A plug-in crashed while scanning.** It's turned off, with the reason, in
   the Plug-in Manager (**Only Turned Off**). After updating it, choose it and
   click **Scan Again**.
+- **A device goes quiet and the message line says it was silenced.** It sent out
+  something that isn't sound, which would have silenced the whole song. The
+  rest plays on; click **Load Again** to start that device afresh.
 - **Kalibre crashed.** A crash report is written, naming the plug-in that was
   playing; you're told on the next start. **Help > Show Crash Reports**.
   Some plug-ins (often copy-protected ones) put their own crash handling in

@@ -16,7 +16,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `midi-suggester/` | KallumS/Midi-Suggester | 7514bb4 | ms_theory.lua, ms_read.lua, ms_harmony.lua, ms_melody.lua (decision 0100) |
 | `jsfx/` | KallumS/Midi-Evolver | 1881e40 | Midi Evolver.jsfx |
 | `jsfx/` | KallumS/Transient-Shuffler | b9878bb | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
-| `jsfx/` | KallumS/Reese-Basser | d61ea49 | Reese Basser.jsfx (ReeseBasser.jsfx) |
+| `jsfx/` | KallumS/Reese-Basser | 649cce0 | Reese Basser.jsfx (ReeseBasser.jsfx) |
 | `jsfx/` | KallumS/Reverberator | 145dfb0 | Reverberator.jsfx |
 | `jsfx/` | KallumS/Instrument-Creator | 6c235a6 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | 6b02dd3 | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |

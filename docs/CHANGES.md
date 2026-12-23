@@ -64,6 +64,15 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **MIDI, MusicXML, DAWproject and Final Cut XML are named after the song**, and a DAWproject has the song's sections, as markers.
 - **Two articulation maps with one name are told apart** by the keys they start from.
 - **An AI agent's list has each of Kalibre's own devices once.**
+- **Kalibre says when something can't be saved** (0220): a recording that can't be made or that the disk stops taking, an autosave, a backup, an
+  export, a freeze or an edited clip. Exports used to say "Exported" with only some of the song in the file.
+- **A moment the disk can't keep up with while recording is silence**, so the rest of the take stays in time.
+- **A song with odd characters in its names saves**: an imported DAWproject's could stop it.
+- **MIDI files hold everything that's played** (File > Export… and Import…): controllers, pitch bend, pressure, programs and track names, not only notes.
+- **The sustain pedal works in Kalibre Synth and Kalibre Sampler**, and the Synth's vibrato is smooth at every buffer size.
+- **A plug-in that breaks goes quiet by itself**, and the message line says which, with Load Again. It could silence the whole song before.
+- **Edits are far quicker with heavy plug-ins**: with 16 SINE Players in the song, 16 ms where it was 362.
+- **Reese Basser 1.5**: Hard Sync is cleaner on high notes.
 
 ## 22 December 2026
 

@@ -138,6 +138,18 @@ kf::audio::ThreadedWriter recording (kal::audiofile::floatWav (file, 48000, 2), 
 recording.write (channels, numSamples);   // from the audio thread: no wait, lock or allocation
 ```
 
+**Is all of it there?** (0220) A write can seem to work and the disk refuse it
+a moment later, so ask at the end: `Writer::finish()` finishes the file (its
+header, its encoder's last block) and is false if any of it wouldn't go;
+nothing more can be written after. `kal::audiofile::writeWhole` writes a
+buffer and finishes. Destroying a writer finishes it too, but nobody hears.
+For a take, `ThreadedWriter::record` makes up what the ring had no room for as
+silence of the same length, so what follows stays in time; `lost()` says how
+much, `failed()` that the file takes no more, and `finish()` whether all of it
+is there. Tests: "review (0220): sound the disk has no room for…", "…a take
+there's no room for…", "…a disk that takes no more…" (`TestReview.cpp`; a full
+disk is made by capping how big a file may grow).
+
 `Reader::openAny` tries each kind whose extensions the file has, in JUCE's
 order (WAV, AIFF, FLAC, Ogg Vorbis, Opus, then the Mac's Core Audio and
 MP3, or MP3 and Windows Media), the next when one refuses, so an MP3 named
