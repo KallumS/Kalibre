@@ -325,3 +325,4 @@ None yet: KalibreBench's graph measures once more devices have moved.
   again: the nearest layout it can play found by tries in a stated order,
   each kept by one small check; its notes in its own words. All 2,316 kept
   answers the same.
+- 23 December 2026 (0202): a silence is a sound standing still below -300 dB, not only zero; what rests hands on the value it stood at.

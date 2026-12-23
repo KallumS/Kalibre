@@ -471,7 +471,7 @@ One menu for everything going in and out, each choice ticked:
   switched on in its own settings.
 - **Monitor Input**: Auto (while armed), On or Off.
 - **Out**: Its Folder, The Master, or a hardware output.
-- **Send To**: a send to a return (add a return first).
+- **Send To**: a send to a return (add a return first), from every chosen track.
 
 ### The track menu (right-click a header)
 
@@ -1709,7 +1709,7 @@ Automation > **Mode** (or the track menu > Automation):
 | --- | --- |
 | **Off** | The lanes are ignored. |
 | **Read** | The lanes play. |
-| **Touch** | While playing, moving a control writes; letting go returns to the lane. |
+| **Touch** | While playing, moving a control writes; letting go returns to the lane, from there. |
 | **Latch** | Like Touch, but keeps writing the last value after you let go. |
 | **Write** | Writes everything while playing. |
 | **Trim** | Moves the lane's shape up and down by your hand, keeping the shape. |
@@ -1765,7 +1765,7 @@ Right-click an audio clip > **Edit Samples**, or choose it and press **E**.
 ![The sample editor](guide/sample-editor.png)
 
 The waveform is in its track's colour, and as tall as the clip's gain makes it,
-as in the arrangement.
+as in the arrangement. A clip that's Reversed is shown backwards, as it plays.
 
 Drag across the waveform to choose a range, then:
 
@@ -2379,7 +2379,7 @@ exports the mix straight away.
 | | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
 | For Other Programs | **A DAWproject…** | For Bitwig, Studio One, Cubase and others. |
 | | **Final Cut XML…** | The audio clips, for Final Cut, Resolve, Premiere or Logic. |
-| In One Go | **Several at Once…** | Tick what you want (The Mix as WAV, The Mix as MP3, Every Track as WAV, The MIDI, The Mix at -14 LUFS, and the two below) and choose a folder. |
+| In One Go | **Several at Once…** | Tick what you want (The Mix as WAV, The Mix as MP3, Every Track as WAV, The MIDI, The Mix at -14 LUFS, and the two below) and choose a folder. The Mix at -14 LUFS is a file of its own, "(-14 LUFS)" after the song's name; if its peaks would go over -1 dBTP first it stays quieter, and the message says how loud it is. |
 | | **The Export Queue…** | The exports you make each time, kept with the song (below). |
 
 **Cancel** (or Esc) closes it with nothing exported.
@@ -2488,8 +2488,8 @@ Kalibre must be open for the agent to reach it. What you'll see:
 
 - **Every change is one undo step**, named "Agent: …", and the message
   line says what the agent did ("An AI agent: Add 2 Notes."), with **Undo**
-  beside it. ⌘Z takes it back like anything you did. Turning a plug-in's
-  knob isn't an undo step, as when you turn it.
+  beside it. ⌘Z takes it back like anything you did. An agent turning
+  a device's or plug-in's knob isn't an undo step.
 - **Only this Mac**: Kalibre listens on 127.0.0.1, so nothing on the network
   can reach it, and a web page in your browser is turned away. Untick the box
   and no agent can reach it at all. It's off until you tick it.
@@ -2544,7 +2544,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key | Does |
 | --- | --- | --- |
-| Undo (what) | ⌘Z | Every gesture is one step. |
+| Undo (what) | ⌘Z | Every gesture is one step, a knob turned on one of Kalibre's own devices too. Other makers' plug-ins have their own Undo. |
 | Redo (what) | ⇧⌘Z | |
 | Delete | ⌫ | The chosen notes, clips or range; with none of those, the chosen tracks (Undo brings them back). |
 | Duplicate | ⌘D | |

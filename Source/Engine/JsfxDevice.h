@@ -44,6 +44,12 @@ struct JsfxSpec
     // Its window draws its own controls for its sliders (the Drawers): REAPER's slider
     // panel would only repeat them, so Kalibre folds it away to start with (0154).
     bool ownControls = false;
+    // Left out of blocks while it has nothing to play, as a plug-in is (0202, UAT 23 December): only
+    // for those the resting tests have shown to sound the same to the bit afterwards. Not Filter
+    // Drawer (0.0000000000000002 out for its first 344 samples) nor Reverberator (its silence is
+    // never still, by a hundred-thousandth of nothing): the musician's to say. Not those that can
+    // play by themselves, nor Legato Creator, told of its notes past Kalibre.
+    bool rests = false;
 };
 
 const std::vector<JsfxSpec>& jsfxDevices();

@@ -861,3 +861,18 @@ TEST ("UAT 23 December, small things: a strip scrolled into sight shows how loud
     for (int y = 0; y < now.getHeight(); ++y) for (int x = 0; x < now.getWidth(); ++x) if (now.pixel (x, y) != quiet.pixel (x, y)) { if (++other <= 3) std::printf ("    differs at %d, %d: %08x, was %08x\n", x, y, now.pixel (x, y), quiet.pixel (x, y)); }
     CHECK_EQ (other, 0);
 }
+
+TEST ("UAT 23 December, small things: a new song, or one opened, starts with the playhead at its start")
+{
+    Rig r;
+    const auto saved = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("KalibreUat23").getChildFile ("Playhead.kalibre");
+    saved.getParentDirectory().createDirectory();
+    CHECK (r.c.saveAs (saved));
+    r.engine.locate (3.5);
+    CHECK (r.engine.position() > 3.0);
+    r.c.newProject();
+    CHECK_EQ (r.engine.position(), 0.0);
+    r.engine.locate (3.5);
+    CHECK (r.c.open (saved));
+    CHECK_EQ (r.engine.position(), 0.0);
+}

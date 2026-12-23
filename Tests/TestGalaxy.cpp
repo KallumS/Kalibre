@@ -3,6 +3,7 @@
 #include "Check.h"
 #include "Galaxy.h"
 
+#include <algorithm>
 #include <cmath>
 
 using namespace kal::galaxy;

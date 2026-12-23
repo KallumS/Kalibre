@@ -1306,6 +1306,7 @@ void Controller::newProject()
 void Controller::anotherSong()
 {
     ++songsOpened;
+    engine.locate (0);   // or the playhead stayed where the song before was left
     if (auto* f = engine.fader (project.master.id)) f->resetLoudness = true;
 }
 

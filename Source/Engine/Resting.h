@@ -2,9 +2,14 @@
     Resting - whether a plug-in with nothing to play may be left out of a block
     (decision 0202). TimedPlugin asks, on the audio thread, a block at a time.
 
+    Silence is every sample exactly zero, or standing perfectly still at one value too small
+    to be anything (below -300 dB): a JSFX's silence is 1e-16, which ysfx adds to every
+    sample, and what plays after one is handed that. A resting one hands on the very value
+    it stood at, so its samples are the ones it would have given.
+
     It rests when nothing comes to it (no sound, MIDI, automation, knob, new
     settings, Play, Stop or jump), no note is held, and what it gave has been
-    exactly zero for its tail, its delay and ten seconds more. It's played again
+    silent for its tail, its delay and ten seconds more. It's played again
     from the very block in which something comes. One that sounds by itself
     (a drum machine, a hiss) never rests.
 */
@@ -16,6 +21,7 @@
 #include "MidiBuffer.h"
 #include "Processor.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <bit>
@@ -54,7 +60,7 @@ public:
     }
 
     // Made ready to play, or let go of what it held: awake, and listened to afresh.
-    void start() { quietIn = silentOut = 0; resting = false; held = {}; notes = 0; pedals = 0; }
+    void start() { quietIn = silentOut = 0; resting = false; held = {}; notes = 0; pedals = 0; cameIn = {}; stoodAt = {}; }
 
     // Before a block: true if it's to be left out of it. `stirred`: a knob, settings, automation,
     // its window open.
@@ -63,7 +69,7 @@ public:
         const bool moved = transportMoved (head, n);
         const bool played = ! midi.isEmpty();
         if (played) follow (midi);
-        if (stirred || moved || played || notes > 0 || pedals != 0 || ! silent (audio, inputs, n)) { quietIn = 0; resting = false; }
+        if (stirred || moved || played || notes > 0 || pedals != 0 || ! still (audio, inputs, n, cameIn)) { quietIn = 0; resting = false; }
         return resting && allowed().load (std::memory_order_relaxed);
     }
 
@@ -71,11 +77,20 @@ public:
     void gave (const kf::audio::Buffer<float>& audio, int outputs, const kf::midi::Buffer& midi, int n, bool sleeps)
     {
         const auto wanted = need.load (std::memory_order_relaxed);
-        const float most = midi.isEmpty() ? loudest (audio, outputs, n) : 1.0f;
-        silentOut = most == 0.0f ? silentOut + n : 0;
+        const bool quiet = midi.isEmpty() && still (audio, outputs, n, stoodAt);
+        const float most = quiet ? 0.0f : midi.isEmpty() ? loudest (audio, outputs, n) : 1.0f;
+        silentOut = quiet ? silentOut + n : 0;
         quietIn += n;
         if (most > 1.0e-6f && quietIn - patience.load (std::memory_order_relaxed) > wanted) playsItself = true;
         resting = ! playsItself && (kf::smallest (quietIn, silentOut) >= wanted || (sleeps && silentOut > 0 && quietIn > n));
+    }
+
+    // What a resting one gives: the value it stood still at.
+    void handOn (kf::audio::Buffer<float>& audio, int outputs, int n) const
+    {
+        audio.clear();
+        for (int c = 0; c < kf::smallest (outputs, audio.getNumChannels(), mostStill); ++c)
+            if (stoodAt[(size_t) c] != 0.0f) std::fill_n (audio.getWritePointer (c), n, stoodAt[(size_t) c]);
     }
 
     bool isResting() const noexcept { return resting; }
@@ -137,7 +152,25 @@ private:
         }
         return most;
     }
-    static bool silent (const kf::audio::Buffer<float>& b, int channels, int n) { return loudest (b, channels, n) == 0.0f; }
+
+    // Every channel at one value, next to nothing, and the same one as the block before.
+    static constexpr float nextToNothing = 1.0e-15f;
+    static constexpr int mostStill = 64;   // channels that may stand at something other than zero
+    using Values = std::array<float, (size_t) mostStill>;
+    Values cameIn {}, stoodAt {};
+    static bool still (const kf::audio::Buffer<float>& b, int channels, int n, Values& was)
+    {
+        bool same = true;
+        for (int c = 0; n > 0 && c < kf::smallest (channels, b.getNumChannels()); ++c)
+        {
+            const auto* x = b.getReadPointer (c);
+            const float v = x[0];
+            if (! (std::fabs (v) <= (c < mostStill ? nextToNothing : 0.0f))) return false;
+            for (int i = 1; i < n; ++i) if (x[i] != v) return false;
+            if (c < mostStill && was[(size_t) c] != v) { was[(size_t) c] = v; same = false; }
+        }
+        return same;
+    }
 };
 
 } // namespace kal

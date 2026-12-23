@@ -1,6 +1,7 @@
 // A plug-in with nothing to play rests (decision 0202): a plug-in of the test's own counts
 // how often it's called, played through TimedPlugin as the engine plays every device.
 #include "Check.h"
+#include "JsfxDevice.h"
 #include "Maths.h"
 #include "MidiMessage.h"
 #include "Plugin.h"
@@ -392,4 +393,87 @@ TEST ("automation: a plug-in is called afresh only where a lane's value changes,
     CHECK_EQ (wrong, 0);
     std::printf ("  %d calls where there were %d\n", calls, pieces);
     CHECK (calls < pieces / 2);
+}
+
+namespace
+{
+// Some of the family's scripts one after another, played as the engine plays them: a second of
+// something, long enough of nothing, a second of something again. What came out, and how many
+// blocks the last was left out of.
+std::pair<std::vector<float>, int> phrase (const std::vector<std::string>& ids, bool resting, bool playing, double nothing)
+{
+    Resting::allowed() = resting;
+    std::pair<std::vector<float>, int> out;
+    Head head;
+    head.p.samples = 0;
+    head.p.playing = playing;
+    head.p.bpm = 120.0;
+    head.p.ppq = 0.0;
+    head.p.seconds = 0.0;
+    std::vector<std::unique_ptr<TimedPlugin>> chain;
+    for (auto& spec : jsfxDevices())
+        if (std::find (ids.begin(), ids.end(), std::string (spec.id)) != ids.end())
+        {
+            chain.push_back (std::make_unique<TimedPlugin> (makeJsfx (jsfxRef (spec))));
+            const auto l = chain.back()->layout();
+            chain.back()->setBuses ({ l.inputs }, { l.outputs });
+            chain.back()->setPlayHead (&head);
+            chain.back()->prepareToPlay (rate, block);
+        }
+    kf::audio::Buffer<float> audio (2, block);
+    kf::midi::Buffer midi;
+    midi.ensureSize (4096);
+    std::mt19937 random (7);
+    const int blocks = (int) ((nothing + 2) * 100);
+    for (int i = 0; i < blocks; ++i)
+    {
+        audio.clear();
+        midi.clear();
+        const bool something = i < 100 || i >= blocks - 100;
+        if (i == 0 || i == blocks - 100) note (midi, 48, true, 3);
+        if (i == 60 || i == blocks - 40) note (midi, 48, false, 7);
+        if (something) for (int k = 0; k < block; ++k) for (int c = 0; c < 2; ++c) audio.setSample (c, k, ((float) (random() % 2001) / 1000.0f - 1.0f) * 0.4f);
+        for (auto& t : chain) t->processBlock (audio, midi);
+        out.second += ! chain.empty() && chain.back()->isResting() ? 1 : 0;
+        for (int k = 0; k < block; ++k) out.first.push_back (audio.getSample (0, k));
+        if (playing) { *head.p.samples += block; *head.p.seconds += 0.01; *head.p.ppq += 0.02; }
+    }
+    Resting::allowed() = true;
+    return out;
+}
+float loudestOf (const std::vector<float>& x, size_t from, size_t to)
+{
+    float most = 0;
+    for (size_t k = from; k < std::min (to, x.size()); ++k) most = std::max (most, std::abs (x[k]));
+    return most;
+}
+} // namespace
+
+// A script's silence is ysfx's: 1e-16 (-320 dB) added to every sample, so none is exactly zero (UAT 23 December).
+TEST ("resting (0202): EQ Drawer and Waveshape Drawer rest once their sound stands still, and come out the same to the bit as played on, playing and stopped, alone and one after another")
+{
+    struct Way { std::vector<std::string> ids; double nothing; bool playing; };
+    for (const auto& w : { Way { { "waveshape-drawer" }, 14, true }, Way { { "waveshape-drawer" }, 14, false }, Way { { "eq-drawer" }, 14, true },
+                           Way { { "eq-drawer" }, 14, false }, Way { { "eq-drawer", "waveshape-drawer" }, 26, true } })
+    {
+        const auto on = phrase (w.ids, false, w.playing, w.nothing), rested = phrase (w.ids, true, w.playing, w.nothing);
+        std::printf ("    %s: rested through %d of %d blocks\n", w.ids.back().c_str(), rested.second, (int) on.first.size() / block);
+        CHECK (on.first == rested.first);
+        CHECK (rested.second > 100);
+        CHECK_EQ (on.second, 0);
+        CHECK (loudestOf (on.first, on.first.size() - (size_t) rate, on.first.size()) > 0.001f);
+    }
+}
+
+// Its beating and movement run free of the notes, at another place on every play, so no two plays are the same.
+TEST ("resting (0202): Reese Basser rests once a note has died away, and the next note sounds as loud as the first")
+{
+    const auto rested = phrase ({ "reese-basser" }, true, true, 23);
+    const auto n = rested.first.size();
+    CHECK (rested.second > 100);
+    const float first = loudestOf (rested.first, 0, (size_t) rate / 2), again = loudestOf (rested.first, n - (size_t) rate, n - (size_t) rate / 2);
+    std::printf ("    loudest %.3f, then %.3f\n", first, again);
+    CHECK (first > 0.01f);
+    CHECK (again > first * 0.5f && again < first * 2.0f);
+    CHECK_EQ (loudestOf (rested.first, n - (size_t) (rate * 2), n - (size_t) rate - (size_t) block), 0.0f);
 }

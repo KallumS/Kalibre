@@ -50,9 +50,10 @@ patch), Play, Stop or a jump. A loop coming round to its start isn't a jump:
 nothing would ever rest in a short loop. Nothing is late: whether to rest is decided
 with that block's input already in hand.
 
-Only plug-ins rest (VST3, Audio Unit, CLAP, and those run apart). Kalibre's
-own and the family's devices are always played, as are LV2 and LADSPA, which
-have no way of telling their tail.
+Only plug-ins rest (VST3, Audio Unit, CLAP, and those run apart), and since 23
+December three of the family's devices (below). Kalibre's own and the rest of the
+family's are always played, as are LV2 and LADSPA, which have no way of
+telling their tail.
 
 Off while a song is exported, frozen or bounced: there, time doesn't matter
 and nothing is left to a plug-in's word about its tail.
@@ -111,3 +112,21 @@ Seen on the way:
   (-147 to -171 dB) with nothing coming in, so they never rest: silence here is
   exact. Calling that silence would change the samples, so it's the
   musician's to say.
+
+## 23 December: the family's devices
+
+The UAT of Build 946 found Reese Basser, Reverberator and Waveshape Drawer costing about 12% of a core each,
+silent. ysfx, which plays them, adds 1e-16 (-320 dB) to every sample so nothing slows down on numbers next to
+nothing: their silence is never zero, and a plug-in after one was handed that and never rested either.
+
+- **Silence is now a sound standing perfectly still**, every sample of a channel the same and below 1e-15 (-300 dB),
+  going in and coming out. Zero is one such. A resting device hands on the very value it stood at, so what comes out
+  is still the same to the bit.
+- **Which rest is said one by one** (`JsfxSpec::rests`): EQ Drawer and Waveshape Drawer, the same to the bit as played
+  on (`TestResting.cpp`), and Reese Basser, whose beating runs free of the notes and is somewhere else on every play
+  already, the price said above.
+- **Not Filter Drawer or Reverberator**: neither comes back the same to the bit. Filter Drawer's first 344
+  samples differ by 2e-16, as its blocks begin elsewhere; Reverberator's silence is never still, moving by 4e-21.
+  Neither could be heard; it's the musician's to say.
+- **Never** those that can play by themselves (Transient Shuffler, Instrument Creator, Audio Drawer, Audio Gen), nor Legato
+  Creator, which its other half tells of notes without Kalibre seeing.

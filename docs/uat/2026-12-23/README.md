@@ -23,6 +23,9 @@ sent to it, Pro-L 2 on the master; sections, and its chords in the chord lane.
 
 ## What was found, most important first
 
+**All thirteen were seen to the same day** ("Fix all of them"), each but 13 from a test that failed first ("UAT 23
+December: …"); what each came to is under it.
+
 1. **A Kontakt track freezes Kalibre for about 10 seconds every time it's
    chosen** (9.4 s and 10.6 s), whichever lower tab is showing, and about 2
    more on leaving it. Only Kontakt: every other track took 0.15 to 0.6 s. To
@@ -31,50 +34,70 @@ sent to it, Pro-L 2 on the master; sections, and its chords in the chord lane.
    (`Instance::hasWindow`, `Vst3Host.cpp`). About 8 of the 10 seconds is that.
    The same thing once **froze Kalibre for 5 minutes**, adding Kontakt: the
    thrown-away window waited on macOS's "Desktop folder" question.
+   **Fixed**: whether it has a window is known from the one Kalibre keeps, made once and shown: one window a visit, not three.
+   Kontakt's own time to make that one (a few seconds, the first time) is still Kontakt's.
 2. **Automation in Touch doesn't come back** (03). Let go of the fader and the
    last value holds to the song's end (the Bass went from −8 to +6 dB for
    good). The guide says letting go returns to the lane
    (`Controller::writeAutomation` writes no point back).
+   **Fixed**: letting go puts the lane back from there. Latch and Write go on as before.
 3. **Exporting every track plays the whole song once for each track**: about
    130 s for ten tracks, where the mix takes 13. A template's worth of tracks
    would take most of an hour or more.
+   **Fixed**: each file plays only what's heard in it, not the whole song's plug-ins.
 4. **Kalibre works hard at rest**: an empty song 20.6% of a core (17% on 22
    December); 34 device tracks, stopped, 95 to 125%. Reese Basser,
    Reverberator and Waveshape Drawer cost about 12% each doing nothing.
    Kalibre's own devices never rest, by decision 0202.
+   **Fixed, in part**: the window draws only what changed (it drew all of itself many times a second), and Reese Basser,
+   EQ Drawer and Waveshape Drawer rest when silent (0202). Reverberator and Filter Drawer could too, but not to the bit:
+   the musician's to say. How much of a core that leaves is to be measured on the Mac, on the build.
 5. **A knob turned on a device can't be undone**, so ⌘Z then undoes whatever
    came before it: a preset, say.
+   **Fixed**: a turn of a knob on any of Kalibre's own or the family's devices is one step in Undo (0214). Other makers'
+   plug-ins keep their own.
 6. **A track with a send draws its fader, level and send knob on top of each
    other** in the mixer at the lower zone's usual height (02). Taller, it's
    right.
+   **Fixed**: the sends go beside the pan or in rows of their own, and what still can't fit is counted ("+2").
 7. **"The Mix at −14 LUFS" in Several at Once isn't another file**: it turns
    up the WAV and MP3 that are ticked, so four ticks made three files and no
    plain mix (04). It also stops short of −14 when the peaks would pass −1 dB,
    and doesn't say so.
+   **Fixed**: it's a file of its own, "<song> (-14 LUFS).wav", and the message says what it came to when the peaks stop it short.
 8. **The song says "Edited" as soon as it's opened**, three times in three.
    22 December's finding 5 again, by another cause, not yet known.
+   **Fixed**: settings a device only wrote out again as it settled in don't count as a change.
 9. **A new song opens scrolled to where the last one was**: at bar 13, or with
    its only track out of sight (09).
+   **Fixed**: a new song, or one just opened, is shown from its start, at its first track.
 10. **The Loudness panel's numbers don't belong together.** True peak is held
     until Reset, through exports and into the next song; Integrated starts
     again whenever tracks are added. A new empty song read −20.4 LUFS. Once
     the true peak read +27 dBTP; it couldn't be made to happen again, and was
     most likely held from the devices' wildest settings.
+   **Fixed**: a new song and an opened one start all of them again, and all of them go on through a change to the tracks.
 11. **Duplicate twice, and the second copy hides the first**: choosing the
     same clip again and duplicating it puts the new one exactly on the last.
+   **Fixed**: the copy goes after one that's already just there.
 12. **Scrolling sideways over the mixer moves the fader or pan** under the
     pointer.
+   **Fixed**: sideways scrolling moves the mixer; up and down still turns what's under the pointer.
 13. **The song just saved was greyed out in the Open panel**, once (07). Open
     again, it could be chosen. The file was whole, and Kalibre's own rule
     would have allowed it, so it's probably the Mac's panel.
+   **Not seen again.** The Mac's panel is no longer given a list of kinds of file: Kalibre's own rule alone says what can be
+   chosen, so the two can't disagree. If it was that, it's mended; say if it comes back.
 
 ### Small things
+
+All fixed too, each from a test that failed first ("UAT 23 December, small things: …"), but the two said below.
 
 - The Clip Launcher's grid is too short to read at the usual height (05).
 - The sample editor doesn't show a clip that's Reversed from its menu
   backwards. (Its own Reverse button's work it does show.)
 - A search that finds nothing leaves an empty list with no words.
-- Names cut short in the browser: "By Ty…", "All Ite…", "Shuffl…", "MacBook…";
+- Names cut short in the browser: "By Ty…", "All Ite…", "Shuffl…", "MacBook…" (still: the sound card's own name, whole in its tip);
   Hardware Insert's "Out…", and its gain reads "0.0000000 dB".
 - "−0.00" on the Sampler's Tune and the Container's pans.
 - "Init" stays ticked in Factory Presets after the knobs have changed.
@@ -84,11 +107,15 @@ sent to it, Pro-L 2 on the master; sections, and its chords in the chord lane.
 - Send To acts on one track when several are chosen.
 - An unfreeze Kalibre does for itself takes a step in Undo.
 - Final Cut XML is offered as "Song", not the song's name. A DAWproject leaves
-  out the sections and typed chords.
-- Two identical maps for the SINE violins in the Articulation Manager.
+  out the sections and typed chords. (Sections go as markers now; it has no place for chords, and the message says so.)
+- Two identical maps for the SINE violins in the Articulation Manager. (Not identical: one's keyswitches start at C7, the
+  other's at E3, and both are used. They're told apart by name now: "…, keys from C7".)
 - File > Open can be chosen again behind the Open panel.
 - An AI agent's list of plug-ins has Kalibre Sampler and Kalibre Synth twice.
-- The playhead was at 2.4.240 after New, once.
+- The playhead was at 2.4.240 after New, once. (Every time, it turned out, if the song before was stopped past its start.)
+
+- Found with the maps, the same day: the first sample dropped on Transient Shuffler as its window opened could land in
+  the other row.
 
 ### Worth asking the musician
 

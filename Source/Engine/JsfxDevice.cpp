@@ -44,7 +44,7 @@ const std::vector<JsfxSpec>& jsfxDevices()
         { "transient-shuffler", "Transient Shuffler", "Transient Shuffler.jsfx", DeviceRole::AudioFx, 2, 410, 352, 0xff23272e,
           "One sample with the attack of another: drop two samples on it." },
         { "reese-basser", "Reese Basser", "Reese Basser.jsfx", DeviceRole::Instrument, 10, 480, 342, 0xff1c1f24,
-          "Reese basses, eight ways of making one, tempo-locked beating." },
+          "Reese basses, eight ways of making one, tempo-locked beating.", false, true },
         { "reverberator", "Reverberator", "Reverberator.jsfx", DeviceRole::AudioFx, 30, 560, 360, 0xff23272e,
           "A reverb through odd materials instead of a room." },
         { "instrument-creator", "Instrument Creator", "Instrument Creator.jsfx", DeviceRole::Instrument, 10, 800, 480, 0xff1b1c20,
@@ -69,9 +69,9 @@ const std::vector<JsfxSpec>& jsfxDevices()
         { "filter-drawer", "Filter Drawer", "filter-drawer/Filter Drawer.jsfx", DeviceRole::AudioFx, 1, 1040, 640, 0xff23272e,
           "Draw a filter: how loud each frequency comes through, pencilled, painted and smudged with Photoshop's tools.", true },
         { "eq-drawer", "EQ Drawer", "eq-drawer/EQ Drawer.jsfx", DeviceRole::AudioFx, 1, 1100, 680, 0xff23272e,
-          "Draw an EQ curve and it finds the bands that make it, bells, shelves and cuts, to move by hand or automate.", true },
+          "Draw an EQ curve and it finds the bands that make it, bells, shelves and cuts, to move by hand or automate.", true, true },
         { "waveshape-drawer", "Waveshape Drawer", "waveshape-drawer/Waveshape Drawer.jsfx", DeviceRole::AudioFx, 0.1, 1040, 640, 0xff23272e,
-          "Draw a distortion: what each level coming in comes out as, saturation, clipping or folding, as a curve.", true },
+          "Draw a distortion: what each level coming in comes out as, saturation, clipping or folding, as a curve.", true, true },
         // Asked for on 4 December (decision 0156): a drum machine whose sixteen sounds are equations.
         { "audio-gen", "Audio Gen", "audio-gen/Audio Gen.jsfx", DeviceRole::Instrument, 10, 1100, 720, 0xff23272e,
           "A drum machine of sixteen sounds, each an equation: Generate a loop, edit any number, or drop a drum loop on it to hear it as equations." },
@@ -252,6 +252,7 @@ public:
     {
         const uint8_t g = ysfx_fetch_slider_group_index ((uint32_t) slider);
         hostChanged[g].fetch_or (ysfx_slider_mask ((uint32_t) slider, g));
+        wake();   // to hear of it, if it's resting (0202)
     }
 
     //==========================================================================
@@ -323,6 +324,7 @@ public:
     }
 
     double getTailLengthSeconds() const override { return spec.tailSeconds; }
+    bool mayRest() const override { return spec.rests; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return spec.role == DeviceRole::MidiFx; }

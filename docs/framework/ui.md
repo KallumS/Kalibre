@@ -1410,3 +1410,6 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   thread, set only when it's another value, a drag one gesture); its
   processor's notes and its settings store's say what they do in their own
   words. Its tests pass unchanged, its settings saved to the byte.
+- 23 December 2026 (0214): scrolling sideways over a control goes to what holds it when that can move
+  sideways (`Viewport::canScrollAcross`), and never turns the control; on the Mac a window paints only the
+  parts that asked to be, each by itself, not the box round them all.

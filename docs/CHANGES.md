@@ -23,7 +23,29 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **A map of what's in the browser** (0213): **Map** in Plug-ins, Presets, Patches and Sounds opens it all in a
   window to move around in, like a galaxy: plug-ins with their pictures, patches and presets by name, sounds with
   their waveforms, each beside what it belongs with. Drag, pinch, click to hear, double-click to use.
-- **A full UAT of Build 946**, with a song made for it: [what was found](uat/2026-12-23/README.md).
+- **A full UAT of Build 946**, with a song made for it: [what was found](uat/2026-12-23/README.md). All of it fixed since:
+- **Choosing a Kontakt track no longer freezes Kalibre for ten seconds**: its window is made once, not three times.
+- **Automation in Touch goes back to the lane** when you let go.
+- **Exporting every track is quicker**: only what's heard in each file is played.
+- **Kalibre does less when nothing's playing**: only what changes is drawn, and Reese Basser, EQ Drawer and
+  Waveshape Drawer rest when silent, as do plug-ins after them.
+- **Turning a knob on one of Kalibre's own devices can be undone** (0214).
+- **The mixer's sends have places of their own**, clear of the fader and meter, however low the mixer is.
+- **Scrolling sideways over the mixer moves the mixer**, not a fader or knob.
+- **"The Mix at -14 LUFS" is a file of its own**, and Kalibre says when the peaks kept it quieter than that.
+- **A song isn't "Edited" just because it was opened.**
+- **New and opened songs start at the start**: first track, first bar, the playhead and the loudness readings too.
+- **Duplicating the same clip twice** puts the second copy after the first.
+- **Transient Shuffler puts a sample in the row it's dropped on**, even as soon as its window opens.
+- **The sample editor shows a Reversed clip backwards.**
+- **The Clip Launcher's rows can be read** at the rack's usual height.
+- **An empty list in the browser says why**, and its buttons' names fit when it's narrow.
+- **Send To works on every chosen track.** Unfreezing done for you takes no step in Undo. A factory preset is ticked only
+  while its knobs are as it set them. No more "-0.00". A menu low on the screen opens upwards. Strips that scroll into sight
+  don't flash old levels. File > Open twice shows the one panel.
+- **MIDI, MusicXML, DAWproject and Final Cut XML are named after the song**, and a DAWproject has the song's sections, as markers.
+- **Two articulation maps with one name are told apart** by the keys they start from.
+- **An AI agent's list has each of Kalibre's own devices once.**
 
 ## 22 December 2026
 

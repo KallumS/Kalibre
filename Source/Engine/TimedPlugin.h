@@ -177,7 +177,7 @@ public:
         device->setPlayHead (getPlayHead());   // the graph's, lent on (as JUCE's TimedPlugin passed it)
         const bool automated = pieces != nullptr && curveSamples.exchange (0) == n && curveCount > 0 && n <= curveCapacity();
         const bool canRest = device->get().mayRest() && ! device->isNonRealtime();
-        if (canRest && restsNow (audio, midi, n, automated)) { audio.clear(); midi.clear(); }
+        if (canRest && restsNow (audio, midi, n, automated)) { resting.handOn (audio, totalChannels (false), n); midi.clear(); }
         else
         {
             const kf::ScopedLock lock (device->getCallbackLock());
