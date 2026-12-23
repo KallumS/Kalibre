@@ -337,3 +337,21 @@ TEST ("dawproject: automation curves go out as points other programs follow, and
     CHECK (pad && ! pad->automation.empty());
     if (pad && ! pad->automation.empty()) CHECK (pad->automation.front().points == l.points);
 }
+
+TEST ("dawproject: the song's sections go as markers where each starts, beside the song's own (UAT 23 December)")
+{
+    Project p;
+    edit::addTrack (p, TrackKind::Track, "Keys");
+    p.markers.push_back ({ p.newId(), PPQ * 16, "Chorus" });
+    p.sections = { { p.newId(), "Intro", 0, PPQ * 16, 0 }, { p.newId(), "Chorus", PPQ * 16, PPQ * 32, 0 }, { p.newId(), "Outro", PPQ * 32, PPQ * 48, 0 } };
+    const auto w = dawproject::write (p, "1");
+    std::vector<std::string> names;
+    size_t at = 0;
+    while ((at = w.projectXml.find ("<Marker ", at)) != std::string::npos)
+    {
+        const auto end = w.projectXml.find ('>', at), n = w.projectXml.find ("name=\"", at) + 6;
+        names.push_back (w.projectXml.substr (n, w.projectXml.find ('"', n) - n));
+        at = end;
+    }
+    CHECK (names == (std::vector<std::string> { "Intro", "Chorus", "Outro" }));   // Chorus once
+}

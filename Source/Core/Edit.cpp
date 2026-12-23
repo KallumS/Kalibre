@@ -1234,4 +1234,12 @@ bool History::redo (Project& current)
     return true;
 }
 
+void History::amend (const Project& current, const std::function<void (Project&)>& change)
+{
+    for (auto* stack : { &undoStack, &redoStack })
+        for (auto& e : *stack) change (e.project);
+    for (size_t i = undoStack.size(); i-- > 0;)
+        if (undoStack[i].project == (i + 1 < undoStack.size() ? undoStack[i + 1].project : current)) undoStack.erase (undoStack.begin() + (std::ptrdiff_t) i);
+}
+
 } // namespace kal::edit

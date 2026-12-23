@@ -153,4 +153,25 @@ void Knob::bring (Made& v, const Knob& now, const Knob* before)
 }
 Part knob (Knob k) { return Part::of (std::move (k)); }
 
+Part byWords (std::vector<std::pair<kf::String, Part>> buttons, int across, int between, int high)
+{
+    const auto font = theme::font (high < theme::px (24) ? theme::smallPoints : theme::bodyPoints);   // as a button draws its words
+    std::vector<float> wants;
+    float all = 0;
+    for (auto& [text, part] : buttons) { wants.push_back ((float) kf::draw::textWidthInt (text, font)); all += wants.back(); }
+    const int n = (int) buttons.size();
+    const float edge = 4.0f, room = (float) (across - between * (n - 1)) - edge * (float) n;
+    const float spare = kf::largest (0.0f, room - all) / (float) kf::largest (1, n), scale = all > room && all > 0 ? room / all : 1.0f;
+    std::vector<Part> out;
+    float at = 0;
+    for (int i = 0; i < n; ++i)
+    {
+        if (i > 0) out.push_back (gap (between));
+        const float to = at + wants[(size_t) i] * scale + spare + edge;
+        out.push_back (std::move (buttons[(size_t) i].second).wide (kf::roundToInt (to) - kf::roundToInt (at)));
+        at = to;
+    }
+    return row (std::move (out)).high (high);
+}
+
 } // namespace kal::parts

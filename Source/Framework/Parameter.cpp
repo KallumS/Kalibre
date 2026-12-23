@@ -108,7 +108,9 @@ ParameterFloat::ParameterFloat (String id, int versionHint, String nm, Range<flo
     if (! toText)
         toText = [places = placesFor (range.interval)] (float v, int length)
         {
-            const String said (v, places);
+            String said (v, places);
+            // Never minus nothing: a hair below 0 reads "0.00" (UAT 23 December).
+            if (said.startsWithChar ('-') && said.containsOnly ("-0.")) said = said.substring (1);
             return length > 0 ? said.substring (0, length) : said;
         };
     if (! fromText) fromText = [] (const String& text) { return text.getFloatValue(); };

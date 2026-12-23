@@ -308,6 +308,11 @@ bool shownOwnList (const kf::ui::Menu& menu, kf::draw::IntRect box, const kf::ui
 }
 } // namespace
 
+double menuTopFor (double wanted, double high, double screenBottom, double screenTop)
+{
+    return wanted - high >= screenBottom ? wanted : std::min (screenBottom + high, screenTop);
+}
+
 void show (const kf::ui::Menu& menu, Answer answer)
 {
     if (shownDrawn (menu, {}, answer) || shownOwn (menu, std::nullopt, answer)) return;
@@ -708,6 +713,15 @@ SliderAttachment::~SliderAttachment()
 }
 
 void SliderAttachment::sendInitialUpdate() { attachment.sendInitialUpdate(); }
+void frontFilePanel()
+{
+   #if KF_MAC
+    frontMacPanel();
+   #elif KF_WINDOWS
+    frontWinPanel();
+   #endif
+}
+
 void setUpSystem()
 {
     static bool done = false;
@@ -719,11 +733,7 @@ void setUpSystem()
         [] { return systemFilePanelOpen(); },
         []
         {
-           #if KF_MAC
-            if (systemFilePanelOpen()) { frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
-           #elif KF_WINDOWS
-            if (systemFilePanelOpen()) { frontWinPanel(); return; }   // Windows' own (0199 layer 5)
-           #endif
+            if (systemFilePanelOpen()) frontFilePanel();   // the Mac's own, or Windows' (0199 layer 5)
         },
         [] (const kf::ui::Key&)
         {

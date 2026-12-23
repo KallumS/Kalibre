@@ -145,6 +145,13 @@ void showMacMenu (const kf::ui::Menu& menu, std::optional<kf::draw::IntRect> scr
             const CGFloat top = NSMaxY ([[[NSScreen screens] firstObject] frame]);
             at = NSMakePoint (screenArea->getX(), top - screenArea->getBottom());
         }
+        // At the foot of the screen the Mac would show a few of its rows, to scroll through.
+        for (NSScreen* screen in [NSScreen screens])
+            if (NSPointInRect (at, screen.frame))
+            {
+                at.y = menuTopFor (at.y, m.size.height, NSMinY (screen.visibleFrame), NSMaxY (screen.visibleFrame));
+                break;
+            }
         openMenu = m;
         openItems = items;
         [m popUpMenuPositioningItem: nil atLocation: at inView: nil];

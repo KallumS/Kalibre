@@ -51,7 +51,8 @@ HardwareInsert::HardwareInsert()
     add (std::make_unique<ParameterChoice> ("send", 1, "Send to Outputs", pairNames(), 2));
     add (std::make_unique<ParameterChoice> ("return", 1, "Return from Inputs", pairNames(), 2));
     add (std::make_unique<ParameterInt> ("latency", 1, "Round Trip (samples)", 0, 48000, 0));
-    add (std::make_unique<ParameterFloat> ("gain", 1, "Return Gain", kf::audio::Range<float> (-24.0f, 24.0f), 0.0f, ParameterAttributes { " dB" }));
+    add (std::make_unique<ParameterFloat> ("gain", 1, "Return Gain", kf::audio::Range<float> (-24.0f, 24.0f), 0.0f, ParameterAttributes { " dB" },
+                                          [] (float v, int) { const kf::String said (v, 1); return said == "-0.0" ? kf::String ("0.0") : said; }));
 }
 
 kf::audio::Processor::Description HardwareInsert::describe() const
@@ -194,6 +195,7 @@ public:
     {
         choosers[0]->setButtonText ("Out " + kf::String (proc.pair (0) * 2 + 1) + "-" + kf::String (proc.pair (0) * 2 + 2));
         choosers[1]->setButtonText ("In " + kf::String (proc.pair (1) * 2 + 1) + "-" + kf::String (proc.pair (1) * 2 + 2));
+        resized();   // as wide as their names
         repaint();
     }
 

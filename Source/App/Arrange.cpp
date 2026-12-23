@@ -299,7 +299,7 @@ void TrackHeader::showMenu()
         kf::ui::Menu maps;
         maps.addItem ("None", true, t->articulationMap == 0, [this] { c.apply ("Articulation Map", [this] (Project& p) { if (auto* tr = p.track (id)) tr->articulationMap = 0; }); });
         for (auto& map : c.project.articulationMaps)
-            maps.addItem (kf::String (map.name), true, map.id == t->articulationMap, [this, mid = map.id]
+            maps.addItem (kf::String (c.project.mapShownAs (map)), true, map.id == t->articulationMap, [this, mid = map.id]
             {
                 c.apply ("Articulation Map", [this, mid] (Project& p) { if (auto* tr = p.track (id)) tr->articulationMap = mid; });
             });
@@ -407,7 +407,7 @@ void TrackHeader::routingMenu()
         if (r.kind == TrackKind::Return && r.id != id)
             sends.addItem (kf::String (r.name), edit::canRoute (c.project, id, r.id), false, [this, rid = r.id]
             {
-                c.apply ("Add Send", [this, rid] (Project& p) { edit::addSend (p, id, rid); });
+                c.sendTo (id, rid);
             });
     if (sends.getNumItems() == 0) sends.addItem ("Add a Return first", false, false, [] {});
     m.addSubMenu ("Send To", sends);

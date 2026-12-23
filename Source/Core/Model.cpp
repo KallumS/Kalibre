@@ -58,6 +58,29 @@ Device* Project::device (Id deviceId, Track** owner)
     return nullptr;
 }
 
+std::string Project::mapShownAs (const ArticulationMap& map) const
+{
+    int same = 0, before = 0;
+    bool sameKey = false;
+    const auto firstKey = [] (const ArticulationMap& m)
+    {
+        for (auto& a : m.articulations) if (a.keyswitch >= 0) return a.keyswitch;
+        return -1;
+    };
+    const int key = firstKey (map);
+    for (auto& m : articulationMaps)
+    {
+        if (m.name != map.name) continue;
+        ++same;
+        if (m.id == map.id) { before = same; continue; }
+        sameKey = sameKey || firstKey (m) == key;
+    }
+    if (same < 2) return map.name;
+    if (key < 0 || sameKey) return map.name + ", " + std::to_string (before);
+    static const char* names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    return map.name + ", keys from " + names[key % 12] + std::to_string (key / 12 - 2);   // middle C is C3 (0146)
+}
+
 const ArticulationMap* Project::articulationMap (Id id) const
 {
     for (auto& m : articulationMaps) if (m.id == id) return &m;

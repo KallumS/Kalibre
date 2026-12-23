@@ -235,6 +235,9 @@ public:
     bool undo (Project& current);
     bool redo (Project& current);
     void clear() { undoStack.clear(); redoStack.clear(); }
+    // Something that isn't the musician's doing, made so in every step kept, not a step itself;
+    // a step that then changes nothing goes (UAT 23 December).
+    void amend (const Project& current, const std::function<void (Project&)>&);
     size_t size() const { return undoStack.size(); }
 
     static constexpr size_t limit = 500;

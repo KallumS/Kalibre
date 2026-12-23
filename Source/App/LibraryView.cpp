@@ -665,6 +665,15 @@ void LibraryView::askOnFirstRun (std::function<void()> chose)
     });
 }
 
+kf::String LibraryView::nothingSaid() const
+{
+    if (! rows.empty() || scan->openingIndex()) return {};
+    if (filter.isNotEmpty()) return "No sound here has " + u8 ("\xe2\x80\x9c") + filter + u8 ("\xe2\x80\x9d") + " in its name.";
+    if (s.favouritesOnly) return "No favourite sounds yet. Click a sound's star to keep it here.";
+    if (s.drumsOnly) return "No drums like that in your folders.";
+    return {};
+}
+
 kf::String LibraryView::status() const
 {
     if (s.folders.empty()) return "No folders chosen yet.";
@@ -703,23 +712,19 @@ kf::ui::Part LibraryView::shows()
 {
     using namespace parts;
     listBox.setRowHeight (theme::px (34));   // as the text size is now
-    // Four to a row, each as wide as the next.
-    const int each = (getWidth() - 4 * 3) / 4;
-    const auto four = [&] (Part a, Part b, Part d, Part e)
-    {
-        return row ({ std::move (a).wide (each), gap (4), std::move (b).wide (each), gap (4), std::move (d).wide (each), gap (4), std::move (e).wide (each) }).high (theme::px (24));
-    };
+    // Four to a row, each as wide as its words want.
+    const auto four = [&] (std::vector<std::pair<kf::String, Part>> of) { return byWords (std::move (of), getWidth(), 4, theme::px (24)); };
     const auto switched = [&] (const kf::String& text, const kf::String& tip, bool library::Settings::* which, std::function<void()> then)
     {
         Press p { text, tip, [this, which, then] { s.*which = ! (s.*which); saveSettings(); then(); }, true, s.*which };
         p.switches = true;
-        return button (std::move (p));
+        return std::pair { text, button (std::move (p)) };
     };
     const auto one = [&] (const kf::String& text, const kf::String& tip, bool flat)
     {
         Press p { text, tip, [this, flat] { if (s.flat != flat) { s.flat = flat; saveSettings(); refreshRows(); } }, true, s.flat == flat };
         p.group = 41;
-        return button (std::move (p));
+        return std::pair { text, button (std::move (p)) };
     };
     // Short, to fit its quarter of the row; the menu says them in full.
     static const char* names[] { "A to Z", "Z to A", "Longest", "Shortest", "Slowest", "Fastest" };
@@ -736,37 +741,49 @@ kf::ui::Part LibraryView::shows()
     how.lines = 4;
     const int statusTop = theme::px (4), statusHigh = theme::px (16);
 
+    std::vector<std::pair<kf::String, Part>> shown, played;
+    shown.push_back (one ("Folders", "Show the sounds in their folders.", false));
+    shown.push_back (one ("All Items", "Every sound in one list, without folders.", true));
+    shown.push_back (switched (kf::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: sounds and folders marked with a star.", &library::Settings::favouritesOnly, [this] { refreshRows(); }));
+    const kf::String drums = (s.drumsOnly && s.drumKind >= 0 ? kf::String (drumsound::nameOf ((drumsound::Kind) s.drumKind)) : kf::String ("Drums")) + arrow;
+    shown.push_back ({ drums, button ({ drums, "Show only drum sounds, or one kind of them: kicks, snares, hats... "
+                                               "A drum is short, starts with a hit and dies away; its kind is read from its name or folder, "
+                                               "or heard when they don't say.", [this] { drumsMenu(); }, true, s.drumsOnly }).named ("drums") });
+    const kf::String order = (s.shuffled ? kf::String ("Shuffled") : kf::String (names[(int) s.sort])) + arrow, choose = kf::String::fromUTF8 ("Folders\xe2\x80\xa6");
+    played.push_back ({ order, button ({ order, "The order: A to Z, or shuffled (within each folder, or the whole list).", [this] { orderMenu(); } }).named ("order") });
+    played.push_back (switched ("Sync", "Previews play at the song's tempo: MIDI always, a sample when its tempo is known "
+                                        "(in its name, like \"Drums 96bpm\", or in the file). Off: as they were made.", &library::Settings::sync, [this]
+    {
+        // The sound playing now follows at once, from where it is (0122).
+        if (preview->isPlaying())
+            if (const auto* it = item (preview->playingPath().toStdString())) preview->remake (*it, s.sync, songBpm());
+    }));
+    auto autoPlay = switched ("Auto-Play", "Choosing a sound plays it. Off: choosing is silent; click the sound's picture above the list to hear it.", &library::Settings::autoPlay, [this]
+    {
+        if (! s.autoPlay) preview->stop();
+        strip->repaint();
+    });
+    played.push_back ({ autoPlay.first, std::move (autoPlay.second).named ("auto-play") });
+    played.push_back ({ choose, button ({ choose, "Choose the folders Kalibre looks in for sounds, or take one out.",
+                                          [this] { if (onEditFolders) onEditFolders(); else chooseFolders(); } }) });
+    auto first = four (std::move (shown)), second = four (std::move (played));
+    Words none;
+    none.text = nothingSaid();
+    none.justify = kf::draw::topLeft;
+    none.lines = 4;
+    const bool nothing = none.text.isNotEmpty() && ! s.folders.empty();
+
     return column ({
-        four (one ("Folders", "Show the sounds in their folders.", false),
-              one ("All Items", "Every sound in one list, without folders.", true),
-              switched (kf::String::fromUTF8 ("\xe2\x98\x85 Only"), "Show only favourites: sounds and folders marked with a star.", &library::Settings::favouritesOnly, [this] { refreshRows(); }),
-              button ({ (s.drumsOnly && s.drumKind >= 0 ? kf::String (drumsound::nameOf ((drumsound::Kind) s.drumKind)) : kf::String ("Drums")) + arrow,
-                        "Show only drum sounds, or one kind of them: kicks, snares, hats... "
-                        "A drum is short, starts with a hit and dies away; its kind is read from its name or folder, "
-                        "or heard when they don't say.", [this] { drumsMenu(); }, true, s.drumsOnly }).named ("drums")),
+        std::move (first),
         gap (4),
-        four (button ({ (s.shuffled ? kf::String ("Shuffled") : kf::String (names[(int) s.sort])) + arrow,
-                        "The order: A to Z, or shuffled (within each folder, or the whole list).", [this] { orderMenu(); } }).named ("order"),
-              switched ("Sync", "Previews play at the song's tempo: MIDI always, a sample when its tempo is known "
-                                "(in its name, like \"Drums 96bpm\", or in the file). Off: as they were made.", &library::Settings::sync, [this]
-              {
-                  // The sound playing now follows at once, from where it is (0122).
-                  if (preview->isPlaying())
-                      if (const auto* it = item (preview->playingPath().toStdString())) preview->remake (*it, s.sync, songBpm());
-              }),
-              switched ("Auto-Play", "Choosing a sound plays it. Off: choosing is silent; click the sound's picture above the list to hear it.", &library::Settings::autoPlay, [this]
-              {
-                  if (! s.autoPlay) preview->stop();
-                  strip->repaint();
-              }).named ("auto-play"),
-              button ({ kf::String::fromUTF8 ("Folders\xe2\x80\xa6"), "Choose the folders Kalibre looks in for sounds, or take one out.",
-                        [this] { if (onEditFolders) onEditFolders(); else chooseFolders(); } })),
+        std::move (second),
         gap (statusTop),
         words (std::move (state)).high (statusHigh),
         gap (4 + theme::px (20) - statusTop - statusHigh),
         held (*strip).high (theme::px (106)),
         gap (theme::px (6)),
         over ({ held (listBox),
+                when (nothing, words (std::move (none)).high (theme::px (60)).inset (theme::px (8), theme::px (6))),
                 when (s.folders.empty(),
                       column ({ words (std::move (how)).high (theme::px (60)),
                                 gap (theme::px (66) - theme::px (60)),

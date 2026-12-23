@@ -91,7 +91,7 @@ public:
     double getTailLengthSeconds() const override { return 4.0; }
     // Factory presets (the UAT found none): Init and a sound for each job, in the Presets menu.
     int getNumPrograms() const override;
-    int getCurrentProgram() const override { return program; }
+    int getCurrentProgram() const override;   // -1 once a knob's been turned from it
     void setCurrentProgram (int) override;
     kf::String getProgramName (int) const override;
 

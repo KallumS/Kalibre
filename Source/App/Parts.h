@@ -141,6 +141,9 @@ struct Knob
 };
 Part knob (Knob);
 inline Part space() { return gap (0).rest(); }   // what's left, empty
+// Buttons along a row so wide, each as wide as its own words and the same to spare: when there
+// isn't the room, all as much too narrow (UAT 23 December: "By Ty…", "All Ite…").
+Part byWords (std::vector<std::pair<kf::String, Part>>, int across, int between, int high);
 // So wide and so high, in the middle of a place so high.
 inline Part centred (Part p, int width, int height, int room)
 {

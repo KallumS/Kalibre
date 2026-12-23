@@ -109,6 +109,10 @@ void dismissMenus();                // every menu open let go of, answering 0
 // question as it was left: what was typed, chosen and ticked.
 using Answered = std::function<void (int, const kf::ui::Question&)>;
 void ask (const kf::ui::Question&, Answered = {});
+// Where a menu's top goes on the screen (up is more, as the Mac counts): where it's asked for, or
+// as far up as shows it whole (UAT 23 December).
+double menuTopFor (double wanted, double high, double screenBottom, double screenTop);
+
 // The question asked now over a window of Kalibre's own (a small window of its own, layer 7), or none.
 kf::ui::QuestionView* askedOnScreen();
 
@@ -143,6 +147,7 @@ kf::ui::FileChooserBox* drawnFilePanel();
 // the windows back itself (kf::ui::Window::addModal).
 bool filePanelOpen();
 bool systemFilePanelOpen();
+void frontFilePanel();   // the system's one open now, brought forward
 // The test program: the Mac's own panels held open, not put on the screen.
 void holdFilePanelsForTests (bool);
 const kf::ui::FilePanel* heldFilePanel();

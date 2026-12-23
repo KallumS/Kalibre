@@ -875,11 +875,17 @@ void Controller::freezeWhatsHeaviest()
     {
         if (load < 0.66) break;
         const auto name = kf::String (project.track (id)->name);
-        freeze (id, true);
-        if (project.track (id) && project.track (id)->frozen) { autoFrozen.insert (id); names.push_back (name); load -= l; }
+        freezeItself (id);
+        if (project.track (id) && project.track (id)->frozen) { names.push_back (name); load -= l; }
     }
     if (! names.empty())
         say ("The computer was busy: froze " + joinNames (names) + ". Choose a frozen track to unfreeze it.", false, true);
+}
+
+void Controller::freezeItself (Id id)
+{
+    freeze (id, true);
+    if (project.track (id) && project.track (id)->frozen) autoFrozen.insert (id);
 }
 
 void Controller::adaptiveTick()

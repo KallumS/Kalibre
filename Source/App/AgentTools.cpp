@@ -113,6 +113,7 @@ std::vector<Addable> addable (Controller& c)
 {
     std::vector<Addable> out;
     for (auto& d : c.engine.plugins().known().getTypes())
+        if (d.pluginFormatName != "Kalibre")   // its own, scanned with the rest, are named below
         out.push_back ({ d.name, d.pluginFormatName, d.manufacturerName, c.engine.plugins().roleOf (d), d, {} });
     auto own = [&out] (const kf::String& name, PluginRef ref, DeviceRole role) { out.push_back ({ name, "Kalibre", "Kalibre", role, std::nullopt, ref }); };
     own ("Kalibre Synth", synthRef(), DeviceRole::Instrument);

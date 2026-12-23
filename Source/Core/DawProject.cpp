@@ -360,10 +360,17 @@ Written write (const Project& p, const std::string& appVersion)
     for (auto& t : p.tracks) if (t.kind != TrackKind::Cue) lanesOf (t);
     lanesOf (p.master);
     w.close();
-    if (! p.markers.empty())
+    // The song's sections too, which a DAWproject has no place of its own for: a marker where each
+    // starts, unless there's one of that name there already (UAT 23 December).
+    std::vector<std::pair<Tick, std::string>> markers;
+    for (auto& m : p.markers) markers.push_back ({ m.tick, m.name });
+    for (auto& s : p.sections)
+        if (std::find (markers.begin(), markers.end(), std::pair { s.start, s.name }) == markers.end()) markers.push_back ({ s.start, s.name });
+    std::stable_sort (markers.begin(), markers.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+    if (! markers.empty())
     {
         w.open ("Markers", { { "id", wr.id() } });
-        for (auto& m : p.markers) w.empty ("Marker", { { "time", beats (m.tick) }, { "name", m.name } });
+        for (auto& [tick, name] : markers) w.empty ("Marker", { { "time", beats (tick) }, { "name", name } });
         w.close();
     }
     if (p.tempo.tempos().size() > 1)

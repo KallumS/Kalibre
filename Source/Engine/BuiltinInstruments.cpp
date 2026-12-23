@@ -570,6 +570,16 @@ const std::vector<SynthPreset>& synthPresets()
 int KalibreSynth::getNumPrograms() const { return (int) synthPresets().size(); }
 kf::String KalibreSynth::getProgramName (int i) const { return i >= 0 && i < getNumPrograms() ? kf::String (synthPresets()[(size_t) i].name) : kf::String(); }
 
+int KalibreSynth::getCurrentProgram() const
+{
+    if (program < 0 || program >= getNumPrograms()) return -1;
+    std::vector<float> want;
+    for (auto* p : params) want.push_back (p->getDefaultValue());
+    for (auto& [index, v] : synthPresets()[(size_t) program].values) want[(size_t) index] = params[(size_t) index]->convertTo0to1 (v);
+    for (size_t i = 0; i < want.size(); ++i) if (std::abs (params[i]->getValue() - want[i]) > 1.0e-4f) return -1;
+    return program;
+}
+
 void KalibreSynth::setCurrentProgram (int i)
 {
     if (i < 0 || i >= getNumPrograms()) return;

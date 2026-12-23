@@ -1,5 +1,7 @@
 // What the UAT of 23 December found (docs/uat/2026-12-23), each first as a test that failed.
+#include "AgentTools.h"
 #include "Arrange.h"
+#include "Browser.h"
 #include "AudioFormats.h"
 #include "BuiltinInstruments.h"
 #include "Check.h"
@@ -11,6 +13,7 @@
 #include "Files.h"
 #include "Folders.h"
 #include "Gain.h"
+#include "HardwareInsert.h"
 #include "Held.h"
 #include "KeptUi.h"
 #include "Loudness.h"
@@ -20,12 +23,15 @@
 #include "Mixer.h"
 #include "MorphProcessor.h"
 #include "PluginManager.h"
+#include "SampleEditor.h"
 #include "Theme.h"
 #include "TrackProcessors.h"
 #include "TheLook.h"
 
 #include <cmath>
 #include <functional>
+#include <map>
+#include <nlohmann/json.hpp>
 #include <random>
 
 using namespace kal;
@@ -565,4 +571,293 @@ TEST ("UAT 23 December: scrolled sideways over a fader or a knob, a view that sc
     now += 2.0;
     wheel (-0.2f, 0.0f);
     CHECK (row->fader.getValue() != 0.5);
+}
+
+// ---- The report's small things ----
+
+TEST ("UAT 23 December, small things: a search that finds nothing says so, and an empty Presets tab says why")
+{
+    Rig r;
+    edit::addTrack (r.c.project, TrackKind::Track, "One");
+    r.c.refresh();
+    testing::Held<Browser> browser (r.c);
+    browser.setSize (320, 600);
+    for (auto tab : { Browser::Tab::Plugins, Browser::Tab::Files })
+    {
+        browser->showTab (tab);
+        browser->look ("zzqx");
+        CHECK (browser->nothingSaid (tab).contains ("zzqx"));
+    }
+    browser->look ({});
+    browser->showTab (Browser::Tab::Presets);
+    CHECK (browser->nothingSaid (Browser::Tab::Presets).contains ("Save"));
+}
+
+TEST ("UAT 23 December, small things: the browser's buttons have room for their names, however narrow it is")
+{
+    Rig r;
+    edit::addTrack (r.c.project, TrackKind::Track, "One");
+    r.c.refresh();
+    testing::Held<Browser> browser (r.c);
+    for (int width : { 240, 270, 320 })
+    {
+        browser.setSize (width, 600);
+        for (auto tab : { Browser::Tab::Plugins, Browser::Tab::Patches, Browser::Tab::Files })
+        {
+            browser->showTab (tab);
+            settle();
+            testing::keptUi::show ("browser-names-" + String (width) + "-" + String ((int) tab), browser.snapshot (2.0f));
+            every<theme::HouseButton> (*browser, [&] (theme::HouseButton& b)
+            {
+                for (kf::ui::View* v = &b; v != nullptr; v = v->parent()) if (! v->isVisible()) return;
+                if (b.getButtonText().isEmpty() || b.getWidth() <= 0) return;
+                // As it's drawn: its words, squeezed a little at most.
+                const auto font = theme::font (b.getHeight() < theme::px (24) ? theme::smallPoints : theme::bodyPoints);
+                const auto wants = (float) kf::draw::textWidthInt (b.getButtonText(), font) * 0.75f;
+                if (wants > (float) b.getWidth() - 4) std::printf ("    %d wide: %s wants %.0f, has %d\n", width, b.getButtonText().toRawUTF8(), wants, b.getWidth() - 4);
+                CHECK (wants <= (float) b.getWidth() - 4);
+            });
+        }
+    }
+}
+
+TEST ("UAT 23 December, small things: the Clip Launcher's rows can be read at the rack's usual height")
+{
+    Rig r;
+    const Id t = r.c.addTrack (TrackKind::Launcher, "Launcher");
+    r.c.refresh();
+    settle();
+    auto* inst = r.engine.deviceInstance (r.c.project.track (t)->devices.front().id);
+    CHECK (inst != nullptr);
+    if (inst == nullptr) return;
+    auto ed = testing::heldWindow (*inst);
+    ed->setSize (850, 190);
+    testing::keptUi::show ("launcher-short", ed->snapshot (2.0f));
+    auto* surface = (*ed)->children().empty() ? ed->get() : (*ed)->children().front();
+    // A row's height, by where a click on a row's letter starts and stops choosing another row: from
+    // the picture, the tallest box in the rows' own colour under the first column.
+    const auto pic = ed->snapshot (1.0f);
+    const int x = 34 + 8 + 20;
+    int tallest = 0, run = 0;
+    const auto lane = theme::lane.getARGB();
+    for (int y = 0; y < pic.getHeight(); ++y)
+    {
+        run = pic.pixel (x, y) == lane ? run + 1 : 0;
+        tallest = std::max (tallest, run);
+    }
+    std::printf ("    a row's box is %d high\n", tallest);
+    CHECK (tallest >= 15);
+    (void) surface;
+}
+
+TEST ("UAT 23 December, small things: the sample editor shows a Reversed clip backwards, and a range dragged there is the sound under it")
+{
+    const auto in = folder ("reversed");
+    const auto f = in.getChildFile ("swell.wav");
+    {
+        kf::audio::Buffer<float> b (1, 48000);
+        for (int i = 0; i < 48000; ++i) b.setSample (0, i, (float) std::sin (i * 0.2) * (float) i / 48000.0f);   // quiet, then loud
+        kf::audio::WriterOptions o;
+        o.sampleRate = 48000; o.numChannels = 1; o.bitsPerSample = 32;
+        if (auto w = kf::audio::Writer::wav (f, o)) w->write (b.getArrayOfReadPointers(), 1, b.getNumSamples());
+    }
+    Rig r;
+    const Id t = audioTrack (r.c.project, "Swell", f);
+    const Id clip = r.c.project.track (t)->clips()[0].id;
+    r.c.selectedClip = clip;
+    r.c.refresh();
+    testing::Held<SampleEditor> editor (r.c);
+    editor.setSize (800, 240);
+    const auto ink = [&] (int from, int to)
+    {
+        const auto pic = editor.snapshot (1.0f);
+        int n = 0;
+        const auto ground = theme::lane.getARGB();
+        for (int y = 45; y < 200; ++y) for (int x = from; x < to; ++x) if (pic.pixel (x, y) != ground) ++n;
+        return n;
+    };
+    editor->load();
+    CHECK (ink (600, 780) > 2 * ink (20, 200));
+    r.c.apply ("Reverse", [clip] (Project& p) { edit::reverseClip (p, clip); });
+    settle();
+    editor->load();
+    testing::keptUi::show ("sample-editor-reversed", editor.snapshot (2.0f));
+    CHECK (r.c.project.clip (clip) != nullptr && r.c.project.clip (clip)->audio.reversed);
+    CHECK (ink (20, 200) > 2 * ink (600, 780));
+    // Dragged over its left quarter: the file's last quarter.
+    editor.window.mouseDown ({ 8, 100 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.0);
+    editor.window.mouseDrag ({ 204, 100 }, kf::ui::Modifiers (kf::ui::Modifiers::leftButton), 1.1);
+    editor.window.mouseUp ({ 204, 100 }, {}, 1.2);
+    CHECK (editor->chosen().first > 35000);
+    CHECK (editor->chosen().second > 47000);
+}
+
+TEST ("UAT 23 December, small things: an AI agent's list has each of Kalibre's own devices once")
+{
+    Rig r;
+    // Its own are in the list of plug-ins found, too, once there's been a scan.
+    for (const char* n : { "Kalibre Synth", "Kalibre Sampler" })
+    {
+        kf::plugins::Description d;
+        d.name = n;
+        d.pluginFormatName = d.manufacturerName = "Kalibre";
+        d.fileOrIdentifier = String (n).toLowerCase();
+        d.isInstrument = true;
+        r.engine.plugins().known().addType (d);
+    }
+    auto server = makeAgentServer (r.c);
+    const auto answer = nlohmann::json::parse (server->handle (nlohmann::json { { "jsonrpc", "2.0" }, { "id", 1 }, { "method", "tools/call" },
+        { "params", { { "name", "list_plugins" }, { "arguments", { { "search", "Kalibre" } } } } } }.dump()));
+    const auto list = nlohmann::json::parse (answer["result"]["content"][0]["text"].get<std::string>());
+    std::map<std::string, int> times;
+    for (auto& d : list) ++times[d["name"].get<std::string>()];
+    CHECK (times["Kalibre Synth"] == 1 && times["Kalibre Sampler"] == 1 && times["Kalibre Drums"] == 1);
+    for (auto& [name, n] : times) if (n > 1) { std::printf ("    %s: %d times\n", name.c_str(), n); CHECK_EQ (n, 1); }
+}
+
+TEST ("UAT 23 December, small things: numbers: never minus nothing, and the Hardware Insert's gain and its outputs' names can be read")
+{
+    kf::audio::ParameterFloat tune ("tune", 1, "Tune", kf::audio::Range<float> (-24.0f, 24.0f, 0.01f), 0.0f);
+    CHECK_EQ (tune.getText (tune.convertTo0to1 (-0.001f), 0), String ("0.00"));
+    CHECK_EQ (tune.getText (tune.convertTo0to1 (-0.5f), 0), String ("-0.50"));
+    Rig r;
+    const Id t = edit::addTrack (r.c.project, TrackKind::Track, "Outboard");
+    const Id dev = edit::addDevice (r.c.project, t, hardwareInsertRef(), DeviceRole::AudioFx);
+    r.c.refresh();
+    auto* inst = r.engine.deviceInstance (dev);
+    CHECK (inst != nullptr);
+    if (inst == nullptr) return;
+    auto ed = testing::heldWindow (*inst);
+    settle();
+    testing::keptUi::show ("hardware-insert", ed->snapshot (2.0f));
+    int names = 0;
+    every<theme::HouseButton> (**ed, [&] (theme::HouseButton& b)
+    {
+        ++names;
+        CHECK ((float) kf::draw::textWidthInt (b.getButtonText(), theme::font (theme::bodyPoints)) <= (float) b.getWidth() - 4);
+    });
+    CHECK_EQ (names, 3);
+    every<kf::ui::Slider> (**ed, [&] (kf::ui::Slider& s) { CHECK_EQ (s.getTextFromValue (0.0).upToFirstOccurrenceOf (" ", false, false), String ("0.0")); });
+}
+
+TEST ("UAT 23 December, small things: a factory preset stays ticked only while the knobs are as it set them")
+{
+    KalibreSynth synth;
+    CHECK_EQ (synth.getCurrentProgram(), 0);
+    synth.setCurrentProgram (3);
+    CHECK_EQ (synth.getCurrentProgram(), 3);
+    auto* cutoff = synth.getParameters()[(int) KalibreSynth::Cutoff];
+    const float was = cutoff->getValue();
+    cutoff->setValueNotifyingHost (0.9f);
+    CHECK_EQ (synth.getCurrentProgram(), -1);
+    cutoff->setValueNotifyingHost (was);
+    CHECK_EQ (synth.getCurrentProgram(), 3);
+}
+
+TEST ("UAT 23 December, small things: a menu asked for at the foot of the screen goes up, to show whole")
+{
+    CHECK_EQ (uikf::menuTopFor (900, 400, 0, 1000), 900.0);    // room below
+    CHECK_EQ (uikf::menuTopFor (60, 400, 0, 1000), 400.0);     // none: up as far as it needs
+    CHECK_EQ (uikf::menuTopFor (60, 5000, 0, 1000), 1000.0);   // taller than the screen: its top at the screen's
+    CHECK_EQ (uikf::menuTopFor (-500, 400, -900, 100), -500.0);
+}
+
+TEST ("UAT 23 December, small things: two of the song's articulation maps with one name are told apart by their keys")
+{
+    Project p;
+    ArticulationMap a { 1, "Violins I (SINE)", { { "Sustain", 96 } }, {} }, b { 2, "Violins I (SINE)", { { "Sustain", 52 } }, {} }, other { 3, "Cellos", { { "Sustain", 24 } }, {} };
+    p.articulationMaps = { a, b, other };
+    CHECK (p.mapShownAs (a) != p.mapShownAs (b));
+    CHECK (String (p.mapShownAs (a)).startsWith ("Violins I (SINE)"));
+    CHECK_EQ (p.mapShownAs (other), std::string ("Cellos"));
+    p.articulationMaps = { a, other };
+    CHECK_EQ (p.mapShownAs (a), a.name);
+}
+
+TEST ("UAT 23 December, small things: Send To sends every chosen track there; MIDI and Final Cut XML are named after the song; Open twice asks once")
+{
+    Rig r;
+    auto& p = r.c.project;
+    std::vector<Id> tracks;
+    for (int i = 0; i < 3; ++i) tracks.push_back (edit::addTrack (p, TrackKind::Track, "Track " + std::to_string (i)));
+    const Id verb = edit::addTrack (p, TrackKind::Return, "Verb");
+    r.c.refresh();
+    r.c.focusTrack = tracks[0];
+    r.c.selectedTracks = { tracks[0], tracks[1] };
+    const auto steps = r.c.history.size();
+    r.c.sendTo (tracks[0], verb);
+    CHECK_EQ (r.c.project.track (tracks[0])->sends.size(), (size_t) 1);
+    CHECK_EQ (r.c.project.track (tracks[1])->sends.size(), (size_t) 1);
+    CHECK_EQ (r.c.project.track (tracks[2])->sends.size(), (size_t) 0);
+    CHECK_EQ (r.c.history.size(), steps + 1);
+    r.c.sendTo (tracks[2], verb);   // not one of those chosen: itself alone
+    CHECK_EQ (r.c.project.track (tracks[2])->sends.size(), (size_t) 1);
+    CHECK_EQ (r.c.project.track (tracks[1])->sends.size(), (size_t) 1);
+
+    r.c.file = folder ("named").getChildFile ("My Song.kalibre");
+    r.c.file.replaceWithText ("{}");
+    testing::MainHeld main (r.c);
+    main->exportMidi();
+    CHECK (uikf::heldFilePanel() != nullptr);
+    if (auto* panel = uikf::heldFilePanel()) CHECK_EQ (panel->start.getFileName(), String ("My Song.mid"));
+    uikf::answerHeldFilePanel ({});
+    main->exportFinalCut();
+    if (auto* panel = uikf::heldFilePanel()) CHECK_EQ (panel->start.getFileName(), String ("My Song.xml"));
+    uikf::answerHeldFilePanel ({});
+    settle();
+    r.c.dirty = false;
+    main->openFile();
+    CHECK (uikf::heldFilePanel() != nullptr);
+    r.c.dirty = true;   // would ask whether to save first
+    main->openFile();
+    settle();
+    CHECK (uikf::askedOnScreen() == nullptr);
+    CHECK (uikf::heldFilePanel() != nullptr);
+    uikf::answerHeldFilePanel ({});
+    settle();
+}
+
+TEST ("UAT 23 December, small things: a track Kalibre froze itself is unfrozen, when chosen, without a step in Undo")
+{
+    const auto in = folder ("unfreeze");
+    Rig r;
+    const Id a = audioTrack (r.c.project, "Busy", noise (in, 9, 0.1f)), b = edit::addTrack (r.c.project, TrackKind::Track, "Other");
+    r.c.file = in.getChildFile ("Song.kalibre");
+    r.c.refresh();
+    r.c.focusOn (b);
+    r.c.apply ("Rename", [&] (Project& p) { p.track (b)->name = "Another"; });
+    r.c.freezeItself (a);
+    CHECK (r.c.project.track (a)->frozen);
+    r.c.focusOn (a);
+    CHECK (! r.c.project.track (a)->frozen);
+    CHECK_EQ (String (r.c.history.undoLabel()), String ("Rename"));
+    r.c.undo();
+    CHECK (! r.c.project.track (a)->frozen);
+    CHECK_EQ (r.c.project.track (b)->name, std::string ("Other"));
+}
+
+TEST ("UAT 23 December, small things: a strip scrolled into sight shows how loud it is, not how loud it was")
+{
+    Rig r;
+    std::vector<Id> tracks;
+    for (int i = 0; i < 30; ++i) tracks.push_back (edit::addTrack (r.c.project, TrackKind::Track, "Track"));
+    r.c.refresh();
+    testing::Held<Mixer> mixer (r.c);
+    mixer.setSize (700, 420);
+    settle (200);
+    auto* port = testing::findIn<theme::Viewport> (*mixer);
+    CHECK (port != nullptr);
+    if (port == nullptr) return;
+    port->setViewPosition (100000, 0);
+    settle (200);
+    const auto quiet = mixer.snapshot (1.0f);
+    port->setViewPosition (0, 0);
+    settle (200);
+    if (auto* f = r.engine.fader (tracks.back())) { feed (*f, 0.9f, 4); feed (*f, 0.0f, 400); }   // played, then stopped, while out of sight
+    port->setViewPosition (100000, 0);
+    settle (120);
+    const auto now = mixer.snapshot (1.0f);
+    int other = 0;
+    for (int y = 0; y < now.getHeight(); ++y) for (int x = 0; x < now.getWidth(); ++x) if (now.pixel (x, y) != quiet.pixel (x, y)) { if (++other <= 3) std::printf ("    differs at %d, %d: %08x, was %08x\n", x, y, now.pixel (x, y), quiet.pixel (x, y)); }
+    CHECK_EQ (other, 0);
 }

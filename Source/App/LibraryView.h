@@ -38,6 +38,7 @@ namespace kal
 class LibraryView : public kf::ui::Declared, private kf::Timer
 {
 public:
+    kf::String nothingSaid() const;   // over an empty list: why it is
     explicit LibraryView (Controller&);
     ~LibraryView() override;
 

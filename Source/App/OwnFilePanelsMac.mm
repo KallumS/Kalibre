@@ -171,6 +171,13 @@ void showMacPanel (const kf::ui::FilePanel& p, std::function<void (const kf::ui:
     {
         KalibrePanelDelegate* delegate = [[KalibrePanelDelegate alloc] init];
         NSSavePanel* panel = make (p, delegate);
+        // What may be opened is Kalibre's own rule alone, by the file's ending (its delegate). Told the
+        // endings as well, the Mac looks each file's type up in lists of its own, and a song saved a
+        // moment before was greyed out once (UAT 23 December).
+        #pragma clang diagnostic push
+        #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        if (p.kind == kf::ui::FilePanel::Kind::open && ! delegate.patterns.empty()) panel.allowedFileTypes = nil;
+        #pragma clang diagnostic pop
         shown = panel;
         [panel beginWithCompletionHandler: ^(NSInteger result)
         {

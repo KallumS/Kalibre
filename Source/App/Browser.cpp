@@ -828,6 +828,7 @@ void Browser::look (const kf::String& words)
     presetBox.updateContent();
     patches->filter (sought);
     patchBox.updateContent();
+    update();   // what's said over an empty list
     repaint();
 }
 
@@ -839,6 +840,7 @@ void Browser::refreshPlugins()
     plugins->filter (sought);
     pluginBox.rowsChanged();
     pluginBox.repaint();
+    update();   // what's said over an empty list
     mapsChanged();
 }
 
@@ -961,6 +963,7 @@ void Browser::changeListenerCallback (kf::ChangeBroadcaster* from)
             // One saved or deleted comes and goes; another track's are there at once.
             if (std::exchange (presets->shownTrack, c.focusTrack) == c.focusTrack) presetBox.rowsChanged(); else presetBox.updateContent();
             presetBox.repaint();
+            update();
         }
         mapsChanged (Tab::Presets);   // of the track chosen now
         return;
@@ -1068,6 +1071,20 @@ kf::draw::IntRect Browser::room() const { return kf::draw::IntRect (0, 0, getWid
 
 kf::ui::Part Browser::shows() { return pageOf (tab); }
 
+kf::String Browser::nothingSaid (Tab t) const
+{
+    const auto wanted = kf::String::fromUTF8 ("\xe2\x80\x9c") + sought + kf::String::fromUTF8 ("\xe2\x80\x9d");
+    if (t == Tab::Files) return sounds->nothingSaid();
+    if (t == Tab::Plugins && plugins->getNumRows() == 0)
+        return sought.isNotEmpty() ? "No plug-in here has " + wanted + " in its name or its developer's."
+             : lists.plugins.favouritesOnly ? kf::String ("No favourite plug-ins yet. Click a plug-in's star to keep it here.")
+                                            : kf::String ("No plug-ins found yet. Click Scan to look for them.");
+    if (t == Tab::Presets && presets->getNumRows() == 0)
+        return sought.isNotEmpty() ? "No preset here has " + wanted + " in its name."
+                                   : kf::String ("No presets saved for the chosen track's plug-ins yet. Save one with Presets, over a plug-in in the rack.");
+    return {};   // the patches' list says its own
+}
+
 kf::ui::Part Browser::pageOf (Tab t)
 {
     using namespace parts;
@@ -1091,7 +1108,13 @@ kf::ui::Part Browser::pageOf (Tab t)
     const int under = room().getHeight() - theme::px (26) - theme::px (6);
     // The order's row, when there's room for it above at least a few rows of the list.
     const bool ordered = (t == Tab::Plugins || t == Tab::Patches) && under >= theme::px (24) * 4;
-    return column ({ searchRow(), gap (theme::px (6)), when (ordered, orderRow()), when (ordered, gap (theme::px (6))), held (*list).rest() });
+    const auto none = nothingSaid (t);
+    Words said;
+    said.text = none;
+    said.justify = kf::draw::topLeft;
+    said.lines = 4;
+    return column ({ searchRow(), gap (theme::px (6)), when (ordered, orderRow()), when (ordered, gap (theme::px (6))),
+                     over ({ held (*list), when (t != Tab::Files && none.isNotEmpty(), words (std::move (said)).high (theme::px (60)).inset (theme::px (8), theme::px (6))) }).rest() });
 }
 
 kf::ui::Part Browser::searchRow()
@@ -1117,7 +1140,7 @@ kf::ui::Part Browser::searchRow()
                   gap (4), mapButton() }).high (theme::px (26));
 }
 
-// As the Sounds tab's: four in a row (0185), each as wide as its words want, shared out.
+// As the Sounds tab's: four in a row (0185), each as wide as its words want.
 kf::ui::Part Browser::orderRow()
 {
     using namespace parts;
@@ -1133,14 +1156,14 @@ kf::ui::Part Browser::orderRow()
     only.switches = true;
     // Short, to fit its quarter of the row; the menu says them in full.
     const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
-    return row ({ by (tab == Tab::Patches ? "By Player" : "By Type", "Under headings by type: instruments and effects, or each player's patches.", browse::Grouping::ByType).named ("by type").shared(),
-                  gap (4),
-                  by ("By Developer", "Under a heading for each developer, A to Z.", browse::Grouping::ByDeveloper).named ("by developer").shared(),
-                  gap (4),
-                  button (std::move (only)).named ("favourites only").shared(),
-                  gap (4),
-                  button ({ name + kf::String::fromUTF8 (" \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled.",
-                            [this] { uikf::show (orderMenu(), find ("order")); } }).named ("order").shared() }).high (theme::px (24));
+    const kf::String type = tab == Tab::Patches ? "By Player" : "By Type", star = only.text, order = name + kf::String::fromUTF8 (" \xe2\x96\xbe");
+    std::vector<std::pair<kf::String, kf::ui::Part>> four;
+    four.push_back ({ type, by (type.toRawUTF8(), "Under headings by type: instruments and effects, or each player's patches.", browse::Grouping::ByType).named ("by type") });
+    four.push_back ({ "By Developer", by ("By Developer", "Under a heading for each developer, A to Z.", browse::Grouping::ByDeveloper).named ("by developer") });
+    four.push_back ({ star, button (std::move (only)).named ("favourites only") });
+    four.push_back ({ order, button ({ order, "The order under each heading: A to Z, Z to A, or shuffled.",
+                                       [this] { uikf::show (orderMenu(), find ("order")); } }).named ("order") });
+    return byWords (std::move (four), room().getWidth(), 4, theme::px (24));
 }
 
 //==============================================================================

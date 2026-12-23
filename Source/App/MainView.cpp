@@ -649,8 +649,13 @@ void MainView::checkSaved (std::function<void()> then)
     });
 }
 
+// What an export's called to start with: the song's file's name.
+kf::String MainView::songName() const { return c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song"); }
+
 void MainView::openFile()
 {
+    // Asked for again with a panel open already: that one, brought forward (UAT 23 December).
+    if (uikf::systemFilePanelOpen()) { uikf::frontFilePanel(); return; }
     checkSaved ([this]
     {
         chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a project", own (c.projectFolder()), "*.kalibre" }, [this] (const kf::ui::FilePanel::Chosen& fc)
@@ -781,7 +786,7 @@ void MainView::randomSong (bool addTo)
 
 void MainView::exportMidi()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export MIDI", own (c.projectFolder().getChildFile ("Song.mid")), "*.mid" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export MIDI", own (c.projectFolder().getChildFile (songName() + ".mid")), "*.mid" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != kf::File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
     });
@@ -1013,7 +1018,7 @@ void MainView::importVideo()
 
 void MainView::exportMusicXml()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile (songName() + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != kf::File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
     });
@@ -1021,7 +1026,7 @@ void MainView::exportMusicXml()
 
 void MainView::exportDawProject()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile (songName() + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != kf::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
     });
@@ -1029,7 +1034,7 @@ void MainView::exportDawProject()
 
 void MainView::exportFinalCut()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the audio clips as Final Cut XML", own (c.projectFolder().getChildFile ("Song.xml")), "*.xml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the audio clips as Final Cut XML", own (c.projectFolder().getChildFile (songName() + ".xml")), "*.xml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != kf::File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
     });

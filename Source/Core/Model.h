@@ -726,6 +726,9 @@ struct Project
 
     Device* device (Id deviceId, Track** owner = nullptr);
     const ArticulationMap* articulationMap (Id) const;
+    // Its name in a list: with its first key too, when another of the song's has the same name
+    // (SINE's, its keys moved since; UAT 23 December).
+    std::string mapShownAs (const ArticulationMap&) const;
 
     // Folders ----------------------------------------------------------------
     int depth (Id) const;                         // 0 at the top level

@@ -595,7 +595,8 @@ bool Controller::exportDawProject (const kf::File& f)
         }
     }
     if (! part.moveFileTo (f)) { say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true); return false; }
-    say ("Exported " + f.getFileName() + ": the tracks, mix, tempo, markers, clips, audio, automation and warping. Plug-ins go by name; "
+    say ("Exported " + f.getFileName() + ": the tracks, mix, tempo, markers, sections (as markers), clips, audio, automation and warping. "
+         + (project.chords.empty() ? kf::String() : kf::String ("The chords you typed aren't in it: a DAWproject has no place for them. ")) + "Plug-ins go by name; "
          "other programs' plug-in settings aren't carried yet"
          + (missing > 0 ? ". " + kf::String (missing) + " audio files were missing and left out." : kf::String (".")), missing > 0);
     return true;

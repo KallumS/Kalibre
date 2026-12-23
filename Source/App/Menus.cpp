@@ -437,7 +437,7 @@ kf::ui::Menu MainView::menuFor (int index)
                             if (mm.id == mid) mm.articulations.push_back ({ "Articulation " + std::to_string (mm.articulations.size() + 1), 30 });
                     });
                 }));
-                maps.addSubMenu (kf::String (map.name), one);
+                maps.addSubMenu (kf::String (c.project.mapShownAs (map)), one);
             }
             m.addSubMenu ("Articulation Maps", maps);
             break;

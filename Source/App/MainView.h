@@ -91,6 +91,7 @@ public:
     // Asks before throwing away unsaved work; `then` runs if it's fine to go on.
     void checkSaved (std::function<void()> then);
     void openFile();
+    kf::String songName() const;
     void saveFile (std::function<void()> then = {});
     // Asks Record the Tail and Export the Second Pass (0097), then where the file goes.
     void exportAudio (bool stems, double loudnessTarget = 0);

@@ -520,6 +520,14 @@ void drawFold (Pen& g, kf::draw::Point c, float size, float open, Colour colour)
     g.strokePath (chevron, kf::draw::Stroke (kf::largest (1.5f, size * 0.2f)));
 }
 
+// A button's words in its middle: squeezed a little when there isn't the room, then cut short.
+static void drawButtonWords (Pen& g, const kf::ui::Button& b)
+{
+    const auto area = kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0);
+    if (kf::draw::textWidthInt (b.getButtonText(), g.getCurrentFont()) > area.getWidth()) g.drawFittedText (b.getButtonText(), area, kf::draw::centred, 1, 0.75f);
+    else g.drawText (b.getButtonText(), area, kf::draw::centred, true);
+}
+
 namespace
 {
 // A button in a lively panel (0207): the same colours, one passing into the next, and pressed in
@@ -565,7 +573,7 @@ void drawLivelyButton (Pen& g, const kf::ui::Button& b)
     if (b.hasKeyboardFocus()) drawFocusRing (g, area, radius);
     g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (enabled ? words : edge);
-    g.drawText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
+    drawButtonWords (g, b);
 }
 } // namespace
 
@@ -599,7 +607,7 @@ void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool
 
     g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (b.isEnabled() ? ink : edge);
-    g.drawText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
+    drawButtonWords (g, b);
 }
 
 float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)

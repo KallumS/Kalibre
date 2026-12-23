@@ -798,7 +798,7 @@ void Controller::focusOn (Id track)
     if (autoFrozen.count (track))
     {
         autoFrozen.erase (track);
-        if (const auto* t = project.track (track); t && t->frozen) freeze (track, false);
+        if (const auto* t = project.track (track); t && t->frozen) unfreezeItself (track);
     }
     if (std::find (selectedTracks.begin(), selectedTracks.end(), track) == selectedTracks.end())
         selectedTracks = { track };
@@ -1959,6 +1959,43 @@ void Controller::freeze (Id id, bool on)
     const auto path = out.getFullPathName().toStdString();
     apply ("Freeze", [id, path] (Project& p) { if (auto* x = p.track (id)) { x->frozen = true; x->frozenFile = path; } });
     say ("Frozen: it plays as audio and its plug-ins are unloaded, their states kept. Unfreeze to change it.", false, true);
+}
+
+void Controller::unfreezeItself (Id id)
+{
+    storeDeviceStates();
+    const auto* t = project.track (id);
+    if (t == nullptr) return;
+    const std::string path = t->frozenFile;
+    const auto thaw = [&] (Project& p)
+    {
+        if (auto* x = p.track (id); x != nullptr && x->frozen && x->frozenFile == path) { x->frozen = false; x->frozenFile.clear(); }
+    };
+    thaw (project);
+    history.amend (project, thaw);
+    ++changeCount;
+    dirty = true;
+    syncEngine();
+    const kf::File render { kf::String (path) };
+    if (! path.empty() && render.existsAsFile() && ! edit::otherVersionUses (project, path)) render.deleteFile();
+    say ("Unfrozen, as you chose it: Kalibre had frozen it while the computer was busy.");
+}
+
+void Controller::sendTo (Id track, Id to)
+{
+    std::vector<Id> from { track };
+    if (std::find (selectedTracks.begin(), selectedTracks.end(), track) != selectedTracks.end()) from = selectedTracks;
+    apply ("Add Send", [&] (Project& p)
+    {
+        for (auto id : from)
+        {
+            const auto* t = p.track (id);
+            if (t == nullptr || id == to || ! edit::canRoute (p, id, to)) continue;
+            // With several, those that go there already are left as they are.
+            if (from.size() > 1 && std::any_of (t->sends.begin(), t->sends.end(), [to] (const Send& s) { return s.target == to; })) continue;
+            edit::addSend (p, id, to);
+        }
+    });
 }
 
 void Controller::refreezeMissing()

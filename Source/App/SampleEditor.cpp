@@ -84,7 +84,7 @@ void SampleEditor::load()
     if (cl->id == loadedClip && path == loadedFile && loadedSensitivity == c.transientSensitivity)
     {
         if (spectral && spectrogram == nullptr) makeSpectrogram();
-        else if (spectrogram != nullptr && spectrogramGain != gainDb()) paintSpectrogram();
+        else if (spectrogram != nullptr && (spectrogramGain != gainDb() || spectrogramBack != backwards())) paintSpectrogram();
         repaint();
         return;
     }
@@ -111,13 +111,28 @@ int SampleEditor::sampleAt (float x) const
 {
     const auto a = waveArea();
     const int n = audio.getNumSamples();
-    return kf::limit (0, n, (int) ((x - (float) a.getX()) / (float) kf::largest (1, a.getWidth()) * (float) n));
+    const int at = kf::limit (0, n, (int) ((x - (float) a.getX()) / (float) kf::largest (1, a.getWidth()) * (float) n));
+    return backwards() ? n - at : at;
 }
 
 float SampleEditor::xOf (int sample) const
 {
     const auto a = waveArea();
-    return (float) a.getX() + (float) sample / (float) kf::largest (1, audio.getNumSamples()) * (float) a.getWidth();
+    const int n = audio.getNumSamples();
+    return (float) a.getX() + (float) (backwards() ? n - sample : sample) / (float) kf::largest (1, n) * (float) a.getWidth();
+}
+
+bool SampleEditor::backwards() const
+{
+    const auto* cl = c.project.clip (loadedClip);
+    return cl != nullptr && cl->audio.reversed;
+}
+
+kf::draw::Rect SampleEditor::across (int from, int to) const
+{
+    const auto area = waveArea();
+    const float a = xOf (from), b = xOf (to);
+    return { kf::smallest (a, b), (float) area.getY(), std::abs (b - a), (float) area.getHeight() };
 }
 
 void SampleEditor::makePeaks()
@@ -179,12 +194,14 @@ void SampleEditor::makeSpectrogram()
 void SampleEditor::paintSpectrogram()
 {
     spectrogramGain = gainDb();
+    spectrogramBack = backwards();
     auto picture = kf::draw::Picture::make (levelsAcross, spectrogramRows);
     for (size_t i = 0; i < levels.size(); ++i)
     {
         const float level = kf::limit (0.0f, 1.0f, (levels[i] + (float) spectrogramGain + 96.0f) / 96.0f);
         // From the ground to the controls' grey: brightness is loudness (never the accent).
-        picture->pixels[i] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
+        const auto across = i % (size_t) levelsAcross, to = spectrogramBack ? i - across + (size_t) levelsAcross - 1 - across : i;
+        picture->pixels[to] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
     }
     spectrogram = std::move (picture);
 }
@@ -244,7 +261,7 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
         const int a = (int) (cl->audio.sourceStart * rate);
         const int b = cl->audio.sourceLength > 0 ? (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate) : audio.getNumSamples();
         g.setColour (theme::lane);
-        g.fillRect (kf::draw::Rect (xOf (a), (float) area.getY(), xOf (b) - xOf (a), (float) area.getHeight()));
+        g.fillRect (across (a, b));
     }
     if (spectral && spectrogram != nullptr)
         g.drawPicture (spectrogram, area.toFloat());
@@ -256,9 +273,11 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
         const float gain = (float) std::pow (10.0, gainDb() / 20.0);
         g.setColour (waveColour());
         float tallest = 0;
+        const bool back = backwards();   // a Reversed clip's, as it's heard (UAT 23 December)
         for (int x = 0; x < peaksWidth; ++x)
         {
-            const float lo = kf::largest (-1.0f, peaks[(size_t) x * 2] * gain), hi = kf::smallest (1.0f, peaks[(size_t) x * 2 + 1] * gain);
+            const auto at = (size_t) (back ? peaksWidth - 1 - x : x) * 2;
+            const float lo = kf::largest (-1.0f, peaks[at] * gain), hi = kf::smallest (1.0f, peaks[at + 1] * gain);
             g.drawVerticalLine (area.getX() + x, mid - hi * half, mid - lo * half + 1.0f);
             tallest = kf::largest (tallest, kf::largest (hi, -lo));
         }
@@ -273,7 +292,8 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     // The chosen range, in the accent's outline.
     if (selStart >= 0 && selEnd > selStart)
     {
-        const kf::draw::Rect r (xOf (selStart), (float) area.getY(), kf::largest (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
+        auto r = across (selStart, selEnd);
+        r.setWidth (kf::largest (1.0f, r.getWidth()));
         g.setColour (theme::accent.withAlpha (0.18f));
         g.fillRect (r);
         g.setColour (theme::accent);

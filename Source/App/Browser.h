@@ -55,6 +55,9 @@ public:
     // The numbers are saved in workspaces: 3 and 5 (Studio and Keys, now windows) aren't used again.
     enum class Tab { Plugins = 0, Files = 1, Audio = 2, Presets = 4, Patches = 6 };
     static Tab tabFromNumber (int);
+    void look (const kf::String& words);   // for these, in every tab's list
+    // What's said over a tab's empty list: nothing found, or nothing there yet (UAT 23 December).
+    kf::String nothingSaid (Tab) const;
     void showTab (Tab);
     Tab shownTab() const { return tab; }
     LibraryView& library() { return *sounds; }
@@ -100,7 +103,6 @@ private:
     theme::HouseButton presetsTab { "Presets", "Saved presets for the chosen track's plug-ins." };
     theme::HouseButton patchesTab { "Patches", "Every patch of SINE Player, Kontakt and Engine Player, and every UVI soundbank, each a click from a track of its own." };
     kf::String sought;
-    void look (const kf::String& words);   // for these, in every tab's list
     kf::ui::Part shows() override;
     kf::draw::IntRect room() const override;   // under the tabs
     kf::ui::Part pageOf (Tab);

@@ -69,11 +69,14 @@ private:
     std::vector<float> levels;     // the spectrogram's, in dB, as the file is
     int levelsAcross = 0;
     double spectrogramGain = 0;    // the gain it was drawn at
+    bool spectrogramBack = false;
     int selStart = -1, selEnd = -1, dragFrom = -1;
 
     kf::draw::IntRect waveArea() const;
     int sampleAt (float x) const;
     float xOf (int sample) const;
+    bool backwards() const;   // the clip is Reversed: shown as it plays
+    kf::draw::Rect across (int from, int to) const;   // these samples, from the top to the bottom
     void makePeaks();
     kf::draw::Colour waveColour() const;   // its track's, as in the arrangement, clear of what's behind it (0212)
     void makeSpectrogram();

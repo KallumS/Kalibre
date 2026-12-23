@@ -392,6 +392,9 @@ public:
     std::optional<drumkit::Kit> drumKitOn (Id track) const;
     void chooseSongVersion (int index);
     void deleteSongVersion (int index);
+    void freezeItself (Id);          // as adaptive freezing does it, to be unfrozen when it's chosen
+    void unfreezeItself (Id);        // and then not a step in Undo
+    void sendTo (Id track, Id to);   // this track, or every chosen one when it's one of them
     // Freeze (decision 0080): the track rendered, quietly, through its own plug-ins to a
     // 32-bit float WAV, and its plug-ins unloaded with their states kept. Unfreezing
     // deletes the render and loads them again as they were.

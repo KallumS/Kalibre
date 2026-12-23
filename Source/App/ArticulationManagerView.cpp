@@ -201,7 +201,7 @@ void ArticulationManagerView::Maps::paintListBoxItem (int row, Pen& g, int w, in
     g.setColour (theme::text);
     g.setFont (theme::font());
     const int nameW = r.map.folder.empty() ? w * 6 / 10 - 8 : w * 4 / 10 - 8;
-    g.drawText (kf::String (r.map.name), 8, 0, nameW, h, kf::draw::centredLeft, true);
+    g.drawText (kf::String (r.inLibrary ? r.map.name : owner.c.project.mapShownAs (r.map)), 8, 0, nameW, h, kf::draw::centredLeft, true);
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
     const kf::String where = r.inLibrary && r.inSong ? "Library, This Song" : r.inLibrary ? "Library" : "This Song";

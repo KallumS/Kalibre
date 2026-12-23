@@ -1034,7 +1034,7 @@ kf::ui::Menu PianoRoll::articulationMenu()
     for (auto& map : c.project.articulationMaps)
     {
         inSong.push_back (map.name);
-        maps.addItem (kf::String (map.name), can, t && t->articulationMap == map.id, [this, track, map]
+        maps.addItem (kf::String (c.project.mapShownAs (map)), can, t && t->articulationMap == map.id, [this, track, map]
         {
             c.useArticulationMap (track, map);
             resized();
