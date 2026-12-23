@@ -121,4 +121,4 @@ None yet.
   does, not after JUCE's code; the same values, steps and words (its tests
   and the listeners', controls', LADSPA, JSFX, hosting, modulation and
   state tests pass unchanged).
-- 23 December 2026: a value's words are never "-0.00".
+- 23 December 2026: a value's words are never "-0.00" (the Container's Pan says its own, as JUCE wrote it: its kept answers have it so).

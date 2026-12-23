@@ -683,7 +683,9 @@ struct Browser::PresetList : public theme::ListBoxModel
 {
     PresetList (Controller& ctrl) : c (ctrl) {}
 
-    struct Entry { Id device; kf::String plugin; kf::File file; };
+    // A preset of one of the chosen track's plug-ins; or a track preset (0162, 0217), there
+    // whatever track is chosen, in a new song too: no device.
+    struct Entry { Id device; kf::String plugin; kf::File file; bool isTrack() const { return device == 0; } };
     std::vector<Entry> entries;
     theme::ListBox* box = nullptr;
 
@@ -691,13 +693,20 @@ struct Browser::PresetList : public theme::ListBoxModel
     std::vector<Entry> with (const kf::String& filter) const
     {
         std::vector<Entry> out;
-        const auto* t = c.project.track (c.focusTrack);
-        if (! t) return out;
-        for (auto& d : t->devices)
-            for (auto& f : c.presetsFor (d.plugin))
-                if (filter.isEmpty() || f.getFileNameWithoutExtension().containsIgnoreCase (filter) || kf::String (d.plugin.name).containsIgnoreCase (filter))
-                    out.push_back ({ d.id, kf::String (d.plugin.name), f });
+        const auto add = [&] (Id device, const kf::String& of, const kf::File& f)
+        {
+            if (filter.isEmpty() || f.getFileNameWithoutExtension().containsIgnoreCase (filter) || of.containsIgnoreCase (filter)) out.push_back ({ device, of, f });
+        };
+        if (const auto* t = c.project.track (c.focusTrack))
+            for (auto& d : t->devices)
+                for (auto& f : c.presetsFor (d.plugin)) add (d.id, kf::String (d.plugin.name), f);
+        for (auto& f : c.trackPresets()) add (0, "Track Preset", f);
         return out;
+    }
+    static kf::String nothingYet()
+    {
+        return ui::u8 ("No presets saved for the chosen track's plug-ins yet, nor any track presets. Save one with Presets, over a plug-in in the rack, "
+                       "or right-click a track and choose Save as a Track Preset\xe2\x80\xa6");
     }
     static std::string keyOf (const Entry& e) { return std::to_string (e.device) + e.file.getFullPathName().toStdString(); }
 
@@ -719,9 +728,20 @@ struct Browser::PresetList : public theme::ListBoxModel
         g.drawText (e.plugin, 8, h * 3 / 5, w - 16, h * 2 / 5, kf::draw::topLeft, true);
     }
 
+    void load (const Entry& e)
+    {
+        const Entry kept = e;   // loading makes the list again
+        if (kept.isTrack()) c.loadTrackPreset (kept.file); else c.loadPreset (kept.device, kept.file);
+    }
     void listBoxItemDoubleClicked (int row, const uikf::Event&) override
     {
-        if (row >= 0 && row < (int) entries.size()) c.loadPreset (entries[(size_t) row].device, entries[(size_t) row].file);
+        if (row >= 0 && row < (int) entries.size()) load (entries[(size_t) row]);
+    }
+    kf::String getNameForRow (int row) override
+    {
+        if (row < 0 || row >= (int) entries.size()) return {};
+        const auto& e = entries[(size_t) row];
+        return e.file.getFileNameWithoutExtension() + ", " + e.plugin;
     }
 
     // Right-click, as the Sounds tab (0125): load it, on a new track, show it, delete it.
@@ -734,13 +754,13 @@ struct Browser::PresetList : public theme::ListBoxModel
     void showMenu (const Entry& en)
     {
         kf::ui::Menu m;
-        m.addItem ("Load", [this, en] { c.loadPreset (en.device, en.file); });
-        m.addItem ("Load on a New Track", [this, en] { c.presetOnNewTrack (en.device, en.file); });
+        m.addItem ("Load", [this, en] { load (en); });
+        if (! en.isTrack()) m.addItem ("Load on a New Track", [this, en] { c.presetOnNewTrack (en.device, en.file); });
         m.addSeparator();
         m.addItem (ui::words().showInFiles, [en] { en.file.revealToUser(); });
         m.addItem (ui::u8 ("Delete\xe2\x80\xa6"), [this, en]
         {
-            kf::ui::Question w (own ("Delete the preset " + en.file.getFileNameWithoutExtension().quoted() + "?"), own ("It goes to " + kf::String (ui::words().trash) + "."));
+            kf::ui::Question w (own ((en.isTrack() ? "Delete the track preset " : "Delete the preset ") + en.file.getFileNameWithoutExtension().quoted() + "?"), own ("It goes to " + kf::String (ui::words().trash) + "."));
             w.addButton ("Delete", 1, kf::ui::Question::Key::returnKey);
             w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
             uikf::ask (w, [this, en] (int r, const kf::ui::Question& asked)
@@ -1081,7 +1101,7 @@ kf::String Browser::nothingSaid (Tab t) const
                                             : kf::String ("No plug-ins found yet. Click Scan to look for them.");
     if (t == Tab::Presets && presets->getNumRows() == 0)
         return sought.isNotEmpty() ? "No preset here has " + wanted + " in its name."
-                                   : kf::String ("No presets saved for the chosen track's plug-ins yet. Save one with Presets, over a plug-in in the rack.");
+                                   : PresetList::nothingYet();
     return {};   // the patches' list says its own
 }
 
@@ -1359,7 +1379,7 @@ GalaxyMap::Subject Browser::subjectOf (Tab t)
     {
         s.title = "Map of Presets"; s.one = "preset"; s.many = "presets";
         s.doubleClick = "to load it";
-        s.none = "No presets saved for the chosen track's plug-ins yet. Save one with Presets, over a plug-in in the rack.";
+        s.none = PresetList::nothingYet();
         s.things = [this]
         {
             std::vector<Thing> out;
@@ -1367,7 +1387,7 @@ GalaxyMap::Subject Browser::subjectOf (Tab t)
             return out;
         };
         const auto with = [this] (auto then) { return [this, then] (const std::string& key) { for (auto& e : presets->with ({})) if (PresetList::keyOf (e) == key) { then (e); return; } }; };
-        s.open = with ([this] (const PresetList::Entry& e) { c.loadPreset (e.device, e.file); });
+        s.open = with ([this] (const PresetList::Entry& e) { presets->load (e); });
         s.menu = with ([this] (const PresetList::Entry& e) { presets->showMenu (e); });
         return s;
     }

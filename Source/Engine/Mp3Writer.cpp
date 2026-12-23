@@ -1,5 +1,6 @@
 #include "Maths.h"
 #include "Dsp.h"
+#include "Resampler.h"
 #include "Mp3Writer.h"
 #include "Streams.h"
 
@@ -17,14 +18,12 @@ bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double
     if (rate != 44100.0 && rate != 48000.0 && rate != 32000.0)
     {
         outRate = 48000.0;
-        const double ratio = rate / outRate;
-        const int frames = (int) std::ceil (source.getNumSamples() / ratio);
+        const kf::dsp::Resampler convert (rate, outRate);
+        const int frames = (int) convert.outputFor (source.getNumSamples());
         audio.setSize (2, frames);
         for (int ch = 0; ch < 2; ++ch)
-        {
-            kf::dsp::LagrangeInterpolator resampler;
-            resampler.process (ratio, source.getReadPointer (kf::smallest (ch, source.getNumChannels() - 1)), audio.getWritePointer (ch), frames);
-        }
+            if (asShine) kf::dsp::LagrangeInterpolator().process (rate / outRate, source.getReadPointer (kf::smallest (ch, source.getNumChannels() - 1)), audio.getWritePointer (ch), frames);   // as the tests' kept files were made
+            else convert.process (source.getReadPointer (kf::smallest (ch, source.getNumChannels() - 1)), source.getNumSamples(), audio.getWritePointer (ch), frames);
     }
     else
     {

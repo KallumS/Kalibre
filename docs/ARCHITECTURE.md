@@ -90,6 +90,7 @@
 | `Engine/NoteSplitter.*` | The Note Splitter device, and its outputs' nodes into other tracks' Sources (0083). |
 | `Engine/PanLaw.h` | Constant power, sine curves, exactly 0 dB in the middle (0081). |
 | `Engine/DeviceInstance.*` | Kalibre's own device type: a processor with its sets of channels (JUCE's rules), latency, bypass, programs, state, listeners (0199 layer 7); `Engine/OwnProcessor.h` shows one to JUCE's graph until the graph holds them. |
+| `Engine/Notepad.*` | Notepad: words kept with a track, its settings; the sound untouched (0216). |
 | `Engine/ScaleViewDevice.cpp` | ScaleView as Kalibre's own processor, passing the notes on (0093, 0199 layer 4). |
 | `Engine/LuaTool/` | The family's ReaScripts as devices (0068): `ImGuiLua` (ReaImGui on Dear ImGui), `ToolSession` (a script's Lua, `reaper` and `host`), `LuaTool` (the processor, the window); `GfxTool` (gfx, for Orchestration Helper). |
 | `Engine/Mp3Writer.*` | MP3 export (0041) through Kalibre's own encoder, `Framework/Mp3Encoder.*`, shine's written again (0200). |

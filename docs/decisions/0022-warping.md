@@ -23,3 +23,5 @@ samples before the clip, so every sound came `inputLatency()` late (2,880
 samples at 48 kHz, 60 ms; times the stretch). The app test "engine: a
 spectral warp keeps each sound at its moment…" holds clicks to within 2 ms
 of where the tempo puts them, stretched and transposed (0.5 ms measured).
+
+*23 December 2026: Repitch reads from the exact place, through 0218's weights; it had asked by whole ticks, and held and jumped.*

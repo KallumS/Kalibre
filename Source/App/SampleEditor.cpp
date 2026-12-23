@@ -211,7 +211,7 @@ kf::draw::Colour SampleEditor::waveColour() const
     const Track* owner = nullptr;
     const auto* cl = c.project.clip (loadedClip, &owner);
     if (cl == nullptr || owner == nullptr) return theme::control;
-    return theme::clearOf (kf::draw::Colour (cl->colour ? cl->colour : owner->colour), theme::lane);
+    return theme::clearOf (theme::trackColour (cl->colour ? cl->colour : owner->colour), theme::lane);
 }
 
 double SampleEditor::gainDb() const

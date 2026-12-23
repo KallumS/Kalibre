@@ -101,6 +101,7 @@ Every feature asked for, then the list of basic DAW features
 | Middle C is C3 | Yes | Every note name on screen, from one place (`Core/NoteNames.h`), as the musician's keyboard names them; tested (0146) |
 | Midular, MIDI Production Center | Yes, untried on the Mac | Add > Kalibre, MIDI effects: the JSFX as REAPER runs them; right-click > Load the Chosen MIDI Clip runs their own import scripts; MIDI Production Center's Load Item button works; the phrase saved with the song; tested (0093). MIDI Production Center's pads fixed in its own repo (branch `fix-pad-stride-case`) |
 | Good Idea | Yes, untried on the Mac | Add > Kalibre > Good Idea: its window, unchanged; Insert puts the idea on the track at the playhead (or a track a part), drums on channel 10; Audition and Play with the Song; tested (0093) |
+| Notepad | Yes, untried on the Mac | Add > Kalibre > Audio Effects > Notepad: notes typed on a track, saved with the project; the sound unchanged; tested (0216) |
 | ScaleView | Yes, untried on the Mac | Add > Kalibre > ScaleView, before the instrument: the scale, and the chord being played; the sound unchanged; tested (0093) |
 | Trombolese | Yes, untried on the Mac | Add > Kalibre > Trombolese: KallumS/Trombolese's model, ported and matched to its Python sample by sample; one note at a time, sliding between held notes; Bore and Reed morphs, the mod wheel on the bore; notes 34-84 in tune within 32 cents (0093) |
 | Updating the family's engines | Yes | `tools/update_engines.py`: copies a repo's new version in and says what needs a look (docs/UPDATING-ENGINES.md) |
@@ -129,6 +130,7 @@ Every feature asked for, then the list of basic DAW features
 | Deactivate plug-ins, keeping their state | Yes | The power switch; its delay kept in its place (0086); tested (0010) |
 | Folders in folders, summing, with plug-ins | Yes | Tested (0005) |
 | Retrospective recording, MIDI and audio | Yes | Transport > Capture MIDI / Capture Audio; tested (0017) |
+| Sample rate conversion | Yes, to hear on the Mac | Files at another rate than the song's are converted as they load: kept to 20 kHz, nothing added above -110 dB, on time to the sample; tested (0218) |
 | Warping: granular, spectral, repitch | Yes | All three, from the file's tempo or warp markers, tested (0022). Markers are added at the cursor (right-click > Warp) and dragged along the clip |
 | Offline effects on clips | Yes | Right-click a clip > Offline Effects (0026): add plug-ins, Edit Their Settings (their windows in the Devices tab, 0039), Render |
 | Piano roll mouse rules | Yes | Exactly as asked, tested (0009), with the Select tool (0092); choosing notes as everywhere else since 16 November (0053); a new note is as long as the last one added, clicked or stretched |
@@ -137,7 +139,7 @@ Every feature asked for, then the list of basic DAW features
 | Ideas from the orchestral DAW | Yes | Asked for on 9 December from an orchestral DAW (docs/research/ORCHESTRAL-DAW.md); each below |
 | Double at the octave, remove duplicate notes | Yes | Edit menu; one undo step each; tested (0157) |
 | Rename and duplicate tracks in batches | Yes | Track > Rename the Chosen Tracks… (Horn 1 to 4), Duplicate Several Times…; tested (0157) |
-| Track colours | Yes, to try on the Mac | Sixteen strong ones; every new track is given one at random, none twice until all are used; its clips, notes and waveforms wear it; clips 18% see-through with a slight gradient, as notes, drum hits and waveforms have in the lower zone; what's in a clip, and note names, black or white, whichever reads better; tested (0212, 0215) |
+| Track colours | Yes, to try on the Mac | Sixteen strong ones; every new track is given one at random, none twice until all are used; its clips, notes and waveforms wear it; clips solid, 20% see-through while chosen, with a slight gradient, as notes, drum hits and waveforms have in the lower zone; lighter in dark themes with what's in a clip, and note names, all black, deeper in the light one with them all white; tested (0212, 0215) |
 | Note colours by velocity or pitch, chord tones on notes | Yes | View > Note Colours, Chord Tones on Notes; kept between songs; rendered (0157) |
 | Playable ranges | Yes | Read from the track's name (about 80 instruments, shorthands) or Track > Playable Range…; the keys outside dimmed; tested (0157) |
 | Who doubles a note | Yes | Point at a note: the tracks playing it too outlined in the arrangement and named in the message line; tested (0157) |
@@ -146,7 +148,7 @@ Every feature asked for, then the list of basic DAW features
 | Dynamics from CC1 | Yes | The CC1 lane's Show as Dynamics: pp to ff and hairpins; into MusicXML too; tested (0159) |
 | Clean MusicXML | Yes | Beat by beat, straight or triplets as played nearer; Clean Up MusicXML's Timing (on), in File > Export…; tested (0160, 0181) |
 | Runs, arpeggios, glissandi | Yes | Edit > Runs: kept as one thing, through the song's scale, following the chords, the chords' notes, chromatic, whole tone, pentatonic, or a glissando; tested (0161). The piano roll's Run tool draws them as a line, its ends and line dragged, through the tool's scale; a chosen run's ends drag with Select too; tested (0171, 0173) |
-| Track presets | Yes | File > Track Presets: tracks (a folder with everything in it, their returns) as set up, without music; tested (0162) |
+| Track presets | Yes | Right-click a track, or File > Track Presets: tracks (a folder with everything in it, their returns) as set up, without music; loaded from there or the browser's Presets tab; tested (0162, 0217) |
 | Tidy by Name | Yes | Track menu: score order, a folder (bus) per family; tested (0163) |
 | Context Quantise | Yes | ⇧Q / Edit / right-click Quantise; audio clips too: each beat to the grid it was played to, straight, triplet or dotted, straight unless clearly not; tested (0180) |
 | Articulations by length | Yes | The piano roll's By Length: notes without their own articulation play one by how long they sound, from the track's map by name; legato for a line, sustain for chords; tested (0179) |

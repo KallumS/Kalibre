@@ -37,7 +37,7 @@ kf::ui::Question exportQueueWindow (const Controller&);
 void rememberLibrary (Controller&);
 void importLibrary (Controller&, uikf::FilePanels&);
 void shareLibrary (Controller&, uikf::FilePanels&);
-void saveTrackPreset (Controller&);
+void saveTrackPreset (Controller&, Id clicked = 0);   // clicked: the track right-clicked
 // Give To (0178): the chosen notes to the tracks ticked, copied or moved.
 void giveNotes (Controller&);
 // The Track Presets menu: save, each preset to load, the folder.

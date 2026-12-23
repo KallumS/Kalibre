@@ -1,5 +1,7 @@
 # 0212. Clips you can see through, lit as they play, in their track's colour
 
+*Since 0215 only the clips chosen are seen through; the rest are solid.*
+
 Status: accepted (23 December), to try on the Mac.
 
 ## Context
@@ -29,7 +31,7 @@ have a slight gradient too.
   opened song's tracks keep the colours they were saved with.
 - **Sixteen track colours** (stronger ones since, [0215](0215-strong-track-colours.md)): the eight there were, in their places, and eight a little stronger in the gaps between
   them, chosen by how far apart they look (Oklab), and away from the accent, which means "on".
-- **A clip is 75% opaque** (85% since 0198; 82% since [0215](0215-strong-track-colours.md): 75% was "a bit much"), its name bar too: nothing's drawn under that now, so the
+- **A clip is 75% opaque** (85% since 0198; 80% since [0215](0215-strong-track-colours.md): 75% was "a bit much"), its name bar too: nothing's drawn under that now, so the
   bar lines show through it as well.
 - **A slight gradient**, deeper toward the clip's foot (lighter in a light theme: away from the words' own colour, so
   they read as well). One picture four pixels by 64 stretched over every clip: `kf::draw` has no

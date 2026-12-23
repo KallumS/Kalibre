@@ -23,7 +23,11 @@
 
 #include "ysfx.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <set>
+#include <tuple>
 
 using namespace kal;
 using kf::String;
@@ -1400,7 +1404,7 @@ TEST ("clips (0212): the part of a waveform the playhead has just run over is li
     CHECK (off < 100);
 }
 
-TEST ("clips (0212): a clip is shaded a little from its top to its bottom, and a bar line shows through it, its name bar too, in every theme")
+TEST ("clips (0212): a clip is shaded a little from its top to its bottom; a bar line shows through a chosen one, its name bar too, and not through the others, in every theme")
 {
     SoundRig r (6);
     auto& a = r.arrange();
@@ -1411,18 +1415,26 @@ TEST ("clips (0212): a clip is shaded a little from its top to its bottom, and a
     for (int i = 0; i < (int) theme::palettes().size(); ++i)
     {
         theme::usePalette (i);
-        const auto im = r.pictureOf (a);
-        Rig::keep (r.pictureOf (a, 2.0f), "clips-" + String (i));
         const auto area = a.clipArea (r.piece);
-        const auto at = [&] (float x, float y) { return brightness (im.pixel ((int) x, (int) y)); };
-        const float between = a.xOfTick (PPQ * 5 + PPQ / 8), bar = a.xOfTick (PPQ * 4) + 0.5f;
-        const double top = at (between, area.getY() + 20.0f), bottom = at (between, area.getBottom() - 4.0f);
-        const auto through = [&] (float y) { double most = 0; for (float x = bar - 1.0f; x <= bar + 1.0f; x += 1.0f) most = std::max (most, std::abs (at (x, y) - at (bar - 6.0f, y))); return most; };
-        std::printf ("    theme %d: %.1f at the top, %.1f at the bottom; the bar line %.1f from what's beside it, in the name bar %.1f\n", i, top, bottom, through (area.getBottom() - 6.0f), through (area.getY() + 4.0f));
-        CHECK (std::abs (top - bottom) > 5.0);
-        CHECK (std::abs (top - bottom) < 45.0);
-        CHECK (through (area.getBottom() - 6.0f) > 2.0);
-        CHECK (through (area.getY() + 4.0f) > 2.0);
+        // Solid, but for the one chosen (the musician's change of mind, 23 December, 0215).
+        for (const bool chosen : { false, true })
+        {
+            r.c.selectedClips.clear();
+            if (chosen) r.c.selectedClips.insert (r.piece);
+            r.told();
+            r.go (100);
+            const auto im = r.pictureOf (a);
+            if (chosen) Rig::keep (r.pictureOf (a, 2.0f), "clips-" + String (i));
+            const auto at = [&] (float x, float y) { return brightness (im.pixel ((int) x, (int) y)); };
+            const float between = a.xOfTick (PPQ * 5 + PPQ / 8), bar = a.xOfTick (PPQ * 4) + 0.5f;
+            const double top = at (between, area.getY() + 20.0f), bottom = at (between, area.getBottom() - 4.0f);
+            const auto through = [&] (float y) { double most = 0; for (float x = bar - 1.0f; x <= bar + 1.0f; x += 1.0f) most = std::max (most, std::abs (at (x, y) - at (bar - 6.0f, y))); return most; };
+            std::printf ("    theme %d, %s: %.1f at the top, %.1f at the bottom; the bar line %.1f from what's beside it, in the name bar %.1f\n", i, chosen ? "chosen" : "not", top, bottom, through (area.getBottom() - 6.0f), through (area.getY() + 4.0f));
+            CHECK (std::abs (top - bottom) > 5.0);
+            CHECK (std::abs (top - bottom) < 45.0);
+            if (chosen) CHECK (through (area.getBottom() - 6.0f) > 2.0); else CHECK (through (area.getBottom() - 6.0f) < 0.5);
+            if (chosen) CHECK (through (area.getY() + 4.0f) > 2.0); else CHECK (through (area.getY() + 4.0f) < 0.5);
+        }
     }
     theme::usePalette (was);
 }
@@ -1544,6 +1556,9 @@ TEST ("clips (0212): a song with tracks of each colour, playing, for a look at i
     r.pictureOf (a);
     r.go (600);
     r.at (2.9);
+    for (size_t i : { 1, 2, 5 }) r.c.selectedClips.insert (r.c.project.tracks[i].clips().front().id);   // three chosen, seen through
+    r.told();
+    r.go (100);
     const int was = theme::currentPalette();
     for (int i : { 0, 4, 6 }) { theme::usePalette (i); Rig::keep (r.pictureOf (a, 2.0f), "song-" + String (i)); }
     theme::usePalette (was);
@@ -1572,7 +1587,7 @@ TEST ("clips (0212): sixteen track colours, no two alike; a clip's notes in the 
             if (k == 1 || k == 11) Rig::keep (wave, "wave-" + String (i) + "-" + String ((int) k));
             const theme::Colour on (wave.pixel (450, 150 + 22));
             CHECK (theme::contrast (on, theme::lane) >= 3.0);
-            float apart = std::abs (on.getHue() - all[k].getHue());
+            float apart = std::abs (on.getHue() - theme::trackColour (all[k]).getHue());
             apart = std::min (apart, 1.0f - apart);
             CHECK (apart < 0.03f);
             if (i > 0) continue;
@@ -1584,7 +1599,7 @@ TEST ("clips (0212): sixteen track colours, no two alike; a clip's notes in the 
                 for (int x = roll.getWidth() / 4; x < roll.getWidth(); ++x)
                 {
                     const theme::Colour c (roll.pixel (x, y));
-                    float h = std::abs (c.getHue() - all[k].getHue());
+                    float h = std::abs (c.getHue() - theme::trackColour (all[k]).getHue());
                     worn += std::min (h, 1.0f - h) < 0.03f && c.getSaturation() > 0.2f && brightness (roll.pixel (x, y)) > 90.0;
                 }
             CHECK (worn > 200);
@@ -1594,7 +1609,7 @@ TEST ("clips (0212): sixteen track colours, no two alike; a clip's notes in the 
         r.c.selectClip (r.piece);
         editor.load();
         const theme::Colour on (kf::draw::Image::drawn (900, 300, 1.0f, [&] (kf::draw::Canvas& g) { editor.paint (g); }).pixel (450, 150 + 22));
-        CHECK (std::min (std::abs (on.getHue() - all[6].getHue()), 1.0f - std::abs (on.getHue() - all[6].getHue())) < 0.03f);
+        CHECK (std::min (std::abs (on.getHue() - theme::trackColour (all[6]).getHue()), 1.0f - std::abs (on.getHue() - theme::trackColour (all[6]).getHue())) < 0.03f);
         r.change ([&] (Project& p) { p.clip (r.piece)->colour = 0; });
     }
     theme::usePalette (was);
@@ -1638,7 +1653,7 @@ TEST ("clips (0212): notes, drum hits and steps in the lower zone are shaded a l
             std::printf ("    %s, theme %d: %.1f near the top, %.1f near the foot\n", name, i, top, foot);
             CHECK (top > foot + 3.0);
             CHECK (top < foot + 60.0);
-            for (float down : { 0.25f, 0.5f, 0.8f }) CHECK (theme::contrast (theme::Colour (at (down)), theme::ink) >= 7.0);
+            for (float down : { 0.25f, 0.5f, 0.8f }) CHECK (theme::contrast (theme::Colour (at (down)), theme::marks()) >= 7.0);   // black, or white in a light theme (0215)
             r.c.undo();
             r.told();
         }
@@ -1702,22 +1717,40 @@ int wearing (const kf::draw::Image& im, theme::Colour c, int within = 14)
 }
 } // namespace
 
-TEST ("track colours (0215): all but the grey are strong, near the primaries, none near the yellow that says on")
+TEST ("track colours (0215): the sixteen the musician chose, a lighter set in the dark themes and a deeper one in the light; no two alike; any other colour made light or deep enough")
 {
+    const std::uint32_t inDark[] { 0xffA9AFBA, 0xff4C9AFF, 0xff00CDB0, 0xff78DC14, 0xffFFBE00, 0xffFF7F1A, 0xffFF6694, 0xffDB66FF, 0xff8590FF, 0xff12C4FF, 0xff14C93C, 0xffBEDC00, 0xffFF5CC4, 0xffFF6652, 0xffA97FFF, 0xffCB8E62 };
+    const std::uint32_t inLight[] { 0xff4E5562, 0xff0050C0, 0xff00605C, 0xff386000, 0xff7A4C00, 0xff983600, 0xffB00040, 0xff8A00AC, 0xff4030E0, 0xff005A86, 0xff00663A, 0xff5A5600, 0xffA80078, 0xffB00808, 0xff7000D0, 0xff6A4030 };
+    const int was = theme::currentPalette();
     const auto& all = theme::trackColours();
     CHECK_EQ (all.size(), (size_t) 16);
-    for (size_t i = 1; i < all.size(); ++i)
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
     {
-        CHECK (spread (all[i].getARGB()) >= 160);
-        CHECK (std::abs (all[i].getRed() - 0xff) + std::abs (all[i].getGreen() - 0xf2) + std::abs (all[i].getBlue()) > 40);
+        theme::usePalette (i);
+        const bool light = theme::palettes()[(size_t) i].light;
+        std::set<std::uint32_t> seen;
+        for (size_t k = 0; k < 16; ++k)
+        {
+            CHECK_EQ (all[k].getARGB(), inDark[k]);   // what a song keeps, whatever the theme
+            const auto shown = theme::trackColour (all[k]).getARGB();
+            CHECK_EQ (shown, light ? inLight[k] : inDark[k]);
+            seen.insert (shown);
+        }
+        CHECK_EQ (seen.size(), (size_t) 16);
+        // One from elsewhere, an import's say.
+        for (std::uint32_t c : { 0xff123456u, 0xff000000u, 0xffffffffu, 0xff1F78FFu, 0xffFFF200u }) CHECK (theme::contrast (theme::trackColour (theme::Colour (c)), theme::marks()) >= 4.5);
     }
+    theme::usePalette (was);
 }
 
-TEST ("track colours (0215): a note in the piano roll is its track's full colour, not a paler one, and so are hits in Drums, Steps and the Euclidean rings")
+TEST ("track colours (0215): a note in the piano roll is its track's full colour, and so are hits in Drums, Steps and the Euclidean rings, in a dark theme and the light")
 {
     RollRig r;
     const auto& all = theme::trackColours();
     const int was = theme::currentPalette();
+    for (int i : { 0, 4 })
+    {
+    theme::usePalette (i);
     for (const auto& [name, kind, from] : { std::tuple { "roll", EditorKind::PianoRoll, NoteFrom::Roll }, { "drums", EditorKind::Drums, NoteFrom::Drums }, { "steps", EditorKind::Steps, NoteFrom::Steps }, { "euclid", EditorKind::Euclid, NoteFrom::Euclid } })
     {
         r.c.editor = kind;
@@ -1725,7 +1758,7 @@ TEST ("track colours (0215): a note in the piano roll is its track's full colour
         r.change ([&, from = from] (Project& p)
         {
             p.clip (r.clip)->midi.notes.clear();
-            for (int i = 0; i < 4; ++i) { Note n; n.start = r.c.grid * 4 * i; n.length = from == NoteFrom::Roll ? PPQ : r.c.grid; n.pitch = from == NoteFrom::Roll ? 60 + i : 49; n.velocity = 127; n.from = from; edit::addNote (p, r.clip, n); }
+            for (int n4 = 0; n4 < 4; ++n4) { Note n; n.start = r.c.grid * 4 * n4; n.length = from == NoteFrom::Roll ? PPQ : r.c.grid; n.pitch = from == NoteFrom::Roll ? 60 + n4 : 49; n.velocity = 127; n.from = from; edit::addNote (p, r.clip, n); }
         });
         kf::ui::View& v = kind == EditorKind::PianoRoll ? (kf::ui::View&) r.roll() : kind == EditorKind::Drums ? (kf::ui::View&) *testing::findIn<DrumGrid> (r.zone())
                         : kind == EditorKind::Steps ? (kf::ui::View&) *testing::findIn<StepSequencer> (r.zone()) : (kf::ui::View&) *testing::findIn<EuclidEditor> (r.zone());
@@ -1734,81 +1767,79 @@ TEST ("track colours (0215): a note in the piano roll is its track's full colour
             r.change ([&] (Project& p) { p.track (r.track)->colour = all[k].getARGB(); });
             r.go (1200);
             const auto im = r.pictureOf (v);
-            const int n = wearing (im, kind == EditorKind::Euclid ? theme::clearOf (all[k], theme::ground, 3.0) : all[k]);   // dots, clear of the ground
-            if (n <= 60) std::printf ("    %s, colour %d: %d\n", name, (int) k + 1, n);
+            const int n = wearing (im, theme::trackColour (all[k]));
+            if (n <= 60) std::printf ("    theme %d, %s, colour %d: %d\n", i, name, (int) k + 1, n);
             CHECK (n > 60);
-            if (k == 1 || k == 13 || k == 4) Rig::keep (r.pictureOf (v, 2.0f), String ("strong-") + name + "-" + String ((int) k));
+            if (k == 1 || k == 13 || k == 4) Rig::keep (r.pictureOf (v, 2.0f), String ("strong-") + String (i) + "-" + name + "-" + String ((int) k));
+        }
+    }
+    }
+    theme::usePalette (was);
+}
+
+TEST ("track colours (0215): notes' names are all black in a dark theme and all white in a light one, 7:1 on every colour at every velocity; a softer note is greyer, so it's still told from a loud one")
+{
+    const int was = theme::currentPalette();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        CHECK_EQ (theme::marks().getARGB(), theme::palettes()[(size_t) i].light ? 0xffffffffu : 0xff000000u);
+        for (auto kept : theme::trackColours())
+        {
+            const auto col = theme::trackColour (kept);
+            CHECK (theme::noteBody (col).getARGB() == col.getARGB());
+            for (float shade : { 0.55f, 0.65f, 0.75f, 0.9f, 1.0f })
+            {
+                const auto body = theme::noteBody (col, shade);
+                CHECK (theme::contrast (theme::marks(), body) >= 7.0);
+            }
+            const auto soft = theme::noteBody (col, 0.55f);
+            const int apart = std::abs (soft.getRed() - col.getRed()) + std::abs (soft.getGreen() - col.getGreen()) + std::abs (soft.getBlue() - col.getBlue());
+            if (kept != theme::trackColours().front()) CHECK (apart >= 40);
         }
     }
     theme::usePalette (was);
 }
 
-TEST ("track colours (0215): a note's name reads at 7:1 on every colour in every theme, on a patch of its own where the note's too deep for it; the note itself stands out from its outline")
+TEST ("track colours (0215): a clip in the arrangement is its track's full colour, its notes and waveform all black in a dark theme and all white in a light one, 4.5:1 or more on it, muted too")
 {
     const int was = theme::currentPalette();
-    for (int i = 0; i < (int) theme::palettes().size(); ++i)
-    {
-        theme::usePalette (i);
-        for (auto col : theme::trackColours())
-            for (float shade : { 0.55f, 0.75f, 1.0f })
-            {
-                const auto body = theme::noteBody (col, shade);
-                // In black or white: black on the note itself, or white on the patch.
-                if (theme::nameNeedsPatch (col)) CHECK (theme::contrast (theme::nameOn (col), theme::namePatch (col)) >= 7.0);
-                else CHECK (theme::contrast (theme::nameOn (col), body) >= 7.0);
-                CHECK_EQ (theme::nameOn (col).getARGB(), theme::nameNeedsPatch (col) ? 0xffffffffu : 0xff000000u);
-                CHECK (theme::contrast (theme::ink, body) >= 3.0);
-                if (col != theme::trackColours().front()) CHECK (hueApart (body, col) < 0.03f);
-            }
-    }
-    theme::usePalette (was);
-}
-
-TEST ("track colours (0215): a clip in the arrangement is its track's full colour, its notes and waveform black or white on it, whichever reads better, 4.5:1 or more in every theme")
-{
-    const int was = theme::currentPalette();
-    const theme::Colour black (0xff000000), white (0xffffffff);
     SoundRig r (6);
     auto& a = r.arrange();
     a.timeline.pixelsPerTick = 100.0 / PPQ;
-    int blacks = 0, whites = 0;
     for (int i = 0; i < (int) theme::palettes().size(); ++i)
     {
         theme::usePalette (i);
         double least = 100;
-        int palest = 255;
         for (size_t k = 0; k < theme::trackColours().size(); ++k)
         {
-            const auto col = theme::trackColours()[k];
+            const auto kept = theme::trackColours()[k], col = theme::trackColour (kept);
+            CHECK (theme::clipBody (col, false).getARGB() == col.getARGB());
+            // As it's seen, over the lane's ground.
             for (bool muted : { false, true })
-            {
-                // As it's seen, over the lane's ground.
-                const auto seen = theme::roll.interpolatedWith (theme::clipBody (col, muted), theme::clipOpacity);
-                const auto marks = theme::clipMarks (col, muted);
-                CHECK (marks == black || marks == white);
-                CHECK (theme::contrast (marks, seen) >= 4.5);
-                CHECK (theme::contrast (marks, seen) >= std::max (theme::contrast (black, seen), theme::contrast (white, seen)));
-                if (! muted) (marks == black ? blacks : whites)++;
-            }
+                for (bool chosen : { false, true })
+                    CHECK (theme::contrast (theme::marks(), theme::roll.interpolatedWith (theme::clipBody (col, muted), theme::clipOpacity (chosen))) >= 4.5);
             if (i != 0 && i != 4) continue;   // drawn in the first, dark, and the light one
-            r.change ([&] (Project& p) { for (auto& t : p.tracks) t.colour = col.getARGB(); });
+            r.change ([&] (Project& p) { for (auto& t : p.tracks) t.colour = kept.getARGB(); });
             r.go (400);
             const auto im = r.pictureOf (a);
             const auto area = a.clipArea (r.piece);
             const int x = (int) a.xOfTick (PPQ * 5 + PPQ / 8);
             // The waveform across its middle, and the clip above it and below it.
             const theme::Colour wave (im.pixel (x, (int) (area.getY() + 16.0f + (area.getHeight() - 16.0f) * 0.5f)));
+            CHECK_EQ (wave.getARGB(), theme::marks().getARGB());
             for (float y : { area.getY() + 20.0f, area.getBottom() - 4.0f }) least = std::min (least, theme::contrast (wave, theme::Colour (im.pixel (x, (int) y))));
-            if (k > 0) palest = std::min (palest, spread (im.pixel (x, (int) area.getBottom() - 4)));
             if (k == 1 || k == 4 || k == 13) Rig::keep (r.pictureOf (a, 2.0f), "marks-" + String (i) + "-" + String ((int) k));
         }
         if (i != 0 && i != 4) continue;
-        std::printf ("    theme %d: waveforms at least %.1f:1 on their clips; the least strong clip %d of 255\n", i, least, palest);
-        CHECK (least >= 4.5);
-        CHECK (palest >= 100);
+        std::printf ("    theme %d: waveforms at least %.1f:1 on their clips\n", i, least);
+        CHECK (least >= 4.4);   // a whole pixel's colour, rounded
+        // Muted and faded, for a look.
+        r.change ([&] (Project& p) { for (auto& t : p.tracks) t.colour = theme::trackColours()[1].getARGB(); auto* clip = p.clip (r.piece); clip->audio.fadeIn = 1.0; clip->audio.fadeOut = 1.0; p.clip (r.clip)->muted = true; });
+        r.go (400);
+        Rig::keep (r.pictureOf (a, 2.0f), "marks-fades-" + String (i));
+        r.c.undo();
     }
-    std::printf ("    black on %d, white on %d\n", blacks, whites);
-    CHECK (blacks > 0 && whites > 0);
     theme::usePalette (was);
 }
 

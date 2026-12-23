@@ -27,6 +27,7 @@ Each section ends with what has been tried and what hasn't.
 | [Clip Launcher](#clip-launcher) | [Legato Creator](#legato-creator) | [Legato Creator MIDI](#legato-creator) | |
 | [Audio Drawer](#audio-drawer) | [Filter Drawer](#filter-drawer) | | |
 | | [EQ Drawer](#eq-drawer) | | |
+| | [Notepad](#notepad) | | |
 | | [Waveshape Drawer](#waveshape-drawer) | | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
@@ -874,6 +875,22 @@ outputs and comes back from two inputs.
 
 Exports can't use hardware: in an export, the insert passes the sound
 through.
+
+### Notepad
+
+A page to type notes into: lyrics, what's left to do, how a sound was made.
+They're **saved with the project** and there when you open it again. The sound
+passes through untouched (0216).
+
+- **Click the page and type.** Return starts a new line, long lines wrap, and
+  the page scrolls when it's full. The usual keys work: choose, cut, copy,
+  paste, and undo and redo of the typing.
+- While you're typing, every key is the page's (Space is a space, not Play).
+  **Escape**, or a click elsewhere, gives the keys back to Kalibre.
+- **⧉** opens it in a window of its own; drag its corner for more room.
+- The notes go with a copy of the track, a preset and a track preset too.
+
+![Notepad in the rack](guide/notepad.png)
 
 ---
 

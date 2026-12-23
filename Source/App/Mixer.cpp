@@ -260,7 +260,7 @@ public:
             g.setColour (theme::edge);
             g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (0.5f), 5.0f, 1.0f);
         }
-        g.setColour (kf::draw::Colour (t->colour));
+        g.setColour (theme::trackColour (t->colour));
         g.fillRect (uikf::area (*this).removeFromTop (3).reduced (4, 0));
         g.setColour (theme::text);
         g.setFont (theme::font (theme::smallPoints, true));

@@ -1,5 +1,5 @@
 #include "Maths.h"
-#include "Dsp.h"
+#include "Resampler.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
 #include "Gain.h"
@@ -67,14 +67,10 @@ std::shared_ptr<const kf::audio::Buffer<float>> ClipLauncherProcessor::readSound
     if (std::abs (r->sampleRate - rate) < 0.5) *out = std::move (raw);
     else
     {
-        const double ratio = r->sampleRate / rate;
-        const int frames = kf::largest (1, (int) std::ceil (raw.getNumSamples() / ratio));
+        const kf::dsp::Resampler convert (r->sampleRate, rate);
+        const int frames = kf::largest (1, (int) convert.outputFor (raw.getNumSamples()));
         out->setSize (2, frames);
-        for (int c = 0; c < 2; ++c)
-        {
-            kf::dsp::LagrangeInterpolator interp;
-            interp.process (ratio, raw.getReadPointer (c), out->getWritePointer (c), frames, raw.getNumSamples(), 0);
-        }
+        for (int c = 0; c < 2; ++c) convert.process (raw.getReadPointer (c), raw.getNumSamples(), out->getWritePointer (c), frames);
     }
     return out;
 }

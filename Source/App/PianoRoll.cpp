@@ -260,7 +260,7 @@ kf::draw::Colour PianoRoll::noteFill (const Note& n, kf::draw::Colour trackCol) 
     const auto col = c.noteColours == Controller::NoteColours::Velocity ? theme::velocityColour (n.velocity)
                    : c.noteColours == Controller::NoteColours::Pitch ? theme::pitchColour (n.pitch) : trackCol;
     const float shade = 0.55f + 0.45f * (float) n.velocity / 127.0f;
-    return c.noteColours == Controller::NoteColours::Track ? theme::noteBody (col, shade) : theme::underWords (col, 0.85f, theme::ink);
+    return c.noteColours == Controller::NoteColours::Track ? theme::noteBody (col, shade) : theme::underWords (col, 0.85f, theme::marks());
 }
 
 void PianoRoll::paint (kf::draw::Canvas& canvas)
@@ -350,7 +350,7 @@ void PianoRoll::draw (Pen& g)
         g.saveState();
         g.reduceClipRegion (area);
         const auto& notes = clip->midi.notes;
-        const auto trackCol = track ? kf::draw::Colour (track->colour) : theme::control;
+        const auto trackCol = track ? theme::trackColour (track->colour) : theme::control;
         // What each note is in its chord, when shown (0157): again only when the song or the clip changed.
         if (c.showChordTones)
         {
@@ -435,15 +435,14 @@ void PianoRoll::draw (Pen& g)
                 g.setFont (theme::font (kf::smallest (11.0f, rowHeight - 2)));
                 const auto name = kf::String (harmony::noteName (scale, shown.pitch));
                 const auto room = r.withTrimmedRight (badgeWidth);
-                // Black, or on a colour too deep for that white on a patch of the same colour, darker (0215).
-                const bool plain = ! hollow && ! chosen && ! doomed && c.noteColours == Controller::NoteColours::Track;
-                const bool patch = plain && theme::nameNeedsPatch (trackCol);
-                if (patch)
+                const bool plain = ! hollow && ! chosen && ! doomed;
+                if (plain && lit > 0.0f && theme::whiteMarks())
                 {
-                    g.setColour (theme::namePatch (trackCol));
+                    // White on a note that's lighter as it plays: as it was, under its name.
+                    g.setColour (noteFill (shown, trackCol));
                     g.fillRoundedRectangle (room.withWidth (kf::smallest (room.getWidth(), (float) kf::draw::textWidthInt (name, g.getCurrentFont()) + 6.0f)).reduced (0.5f, 1.0f), 2.0f);
                 }
-                g.setColour (hollow ? theme::text : plain ? theme::nameOn (trackCol) : theme::ink);
+                g.setColour (hollow ? theme::text : plain ? theme::marks() : theme::ink);
                 g.drawText (name, room.reduced (3, 0).toNearestInt(), kf::draw::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}

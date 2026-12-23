@@ -146,15 +146,16 @@ void setScriptsOwnLook (bool);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
 void deviceColours (kf::draw::Image&);
 
-// Track colours offered: the grey, then fifteen strong ones near the primaries, which the musician
-// chose from a picture of them (0215). Content, so not from the theme's ramp; away from the accent's yellow.
+// Track colours offered: the grey, then fifteen strong ones, which the musician chose from a picture of them
+// (0215). What a song keeps, whatever the theme, and what a dark theme shows; a light one shows a deeper one in each
+// one's place: trackColour, below. Content, so not from the theme's ramp; away from the accent's yellow.
 inline const std::vector<Colour>& trackColours()
 {
     static const std::vector<Colour> c {
-        Colour (0xffA9AFBA), Colour (0xff1F78FF), Colour (0xff00CDB0), Colour (0xff78DC14),   // grey, blue, turquoise, lime
-        Colour (0xffFFBE00), Colour (0xffFF7A0F), Colour (0xffFF3A72), Colour (0xffD94BFF),   // gold, orange, rose, magenta
-        Colour (0xff5A5CFF), Colour (0xff12C4FF), Colour (0xff14C93C), Colour (0xffBEDC00),   // indigo, sky, green, chartreuse
-        Colour (0xffFF52B8), Colour (0xffFF2626), Colour (0xff9340FF), Colour (0xffC25A10),   // pink, red, purple, rust
+        Colour (0xffA9AFBA), Colour (0xff4C9AFF), Colour (0xff00CDB0), Colour (0xff78DC14),   // grey, blue, turquoise, lime
+        Colour (0xffFFBE00), Colour (0xffFF7F1A), Colour (0xffFF6694), Colour (0xffDB66FF),   // gold, orange, rose, magenta
+        Colour (0xff8590FF), Colour (0xff12C4FF), Colour (0xff14C93C), Colour (0xffBEDC00),   // indigo, sky, green, chartreuse
+        Colour (0xffFF5CC4), Colour (0xffFF6652), Colour (0xffA97FFF), Colour (0xffCB8E62),   // pink, red, purple, rust
     };
     return c;
 }
@@ -233,24 +234,25 @@ private:
 
 double luminance (Colour);
 double contrast (Colour, Colour);
-// A note or a hit in its track's colour (0215), `shade` by its velocity: the full colour. Its name's in the
-// ink where the colour's light enough for it, else in light words on a dark patch of the same colour.
-Colour noteBody (Colour track, float shade = 1.0f);
-bool nameNeedsPatch (Colour track);
-Colour namePatch (Colour track);
-Colour nameOn (Colour track);              // black on the note itself, or white on the patch
-// A clip in the arrangement: its track's full colour, a little see-through; its notes and waveform on it in black
-// or white, whichever reads better on what's seen (4.58:1 at the least, on any colour there is).
-inline constexpr float clipOpacity = 0.82f;
-Colour blackOrWhite (Colour behind);
-Colour clipBody (Colour track, bool muted);
-Colour clipMarks (Colour track, bool muted);
+// What's written in a track's colour (0215): a clip's notes and waveform, a note's name, a hit's marks. All black in a
+// dark theme, all white in a light one, the musician's choice; so a track's colour is a light one in a dark theme and
+// a deep one in a light, 7:1 from them (one from elsewhere, an import's, 4.5:1). `trackColour`: what a track, clip or section that keeps this one wears now.
+Colour marks();
+bool whiteMarks();
+Colour trackColour (Colour kept);
+inline Colour trackColour (std::uint32_t kept) { return trackColour (Colour (kept)); }
+// These take a colour as it's worn. A note or a hit, `shade` by its velocity: the full colour, and a softer one greyer.
+Colour noteBody (Colour worn, float shade = 1.0f);
+// A clip in the arrangement: the full colour, solid, and 20% see-through when it's chosen (the
+// musician's numbers, 0215); a muted one nearly grey.
+constexpr float clipOpacity (bool chosen) { return chosen ? 0.8f : 1.0f; }
+Colour clipBody (Colour worn, bool muted);
 Colour clearOf (Colour, Colour behind, double ratio = 4.5);   // a shape's colour, its hue kept, as far from what's behind it as it needs to be seen
 // The slight shade over a clip, a note and a waveform (0212): a picture, clear at one end,
-// stretched to whatever wears it, lighter at the top. clipShade darkens to the foot under white marks and whitens to the top under black,
-// so they read as well all the way down; noteShade whitens to the top; waveShade
+// stretched to whatever wears it, lighter at the top. clipShade and noteShade whiten to the top under black marks and darken to the foot under white,
+// so those read as well all the way down; waveShade
 // goes toward the ground it's on.
-const kf::draw::PictureRef& clipShade (Colour marks);
+const kf::draw::PictureRef& clipShade (bool words = false);   // words: an FX clip's, in the text's colour
 const kf::draw::PictureRef& noteShade();
 kf::draw::PictureRef waveShade (Colour ground);
 Colour lit (Colour, float howMuch);   // a note or a sample as the playhead's on it (0207): so much lighter, 0 to 1

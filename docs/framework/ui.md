@@ -342,8 +342,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   sight), laid out by the drawing's own shaper (`kf::draw::measurer()`), so
   kerning, letters joined and right-to-left words put the caret where the
   letters are. The caret blinks every 380 ms while it has the keys. One
-  line only: Kalibre has no box of several lines. `theme::TextBox` keeps
-  JUCE's names and colour ids.
+  line, unless `setMultiLine (true)` (0216, Kalibre's own, no JUCE behind it):
+  then Return starts a new line, words wrap at the box's width, Up and Down
+  move by rows (keeping their place across), the wheel scrolls, and
+  `contentHeight`, `visibleHeight`, `scrollPosition` and `onScroll` tie it to a
+  scroll bar. Line ends of other systems become "\n". The whole page is laid
+  out again at each change (2,000 lines: about 30 ms in a debug build).
+  `theme::TextBox` keeps JUCE's names and colour ids.
 - `kf::ui::TextInput`: what a box typed into says to the system's typing
   and to a screen reader (JUCE's `TextInputTarget` and
   `AccessibilityTextInterface` in Kalibre's words). The carrier
@@ -1413,3 +1418,4 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
 - 23 December 2026 (0214): scrolling sideways over a control goes to what holds it when that can move
   sideways (`Viewport::canScrollAcross`), and never turns the control; on the Mac a window paints only the
   parts that asked to be, each by itself, not the box round them all.
+- 23 December 2026 (0216): `TextBox::setMultiLine`, a box of many lines, for the Notepad device; the box of one line as it was.

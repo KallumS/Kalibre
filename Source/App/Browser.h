@@ -3,7 +3,8 @@
     the audio set-up, inside the window like everything else.
 
     Presets (decision 0039): the saved presets of the chosen track's
-    plug-ins; double-click one to load it.
+    plug-ins, and under them the track presets (0162, 0217); double-click one
+    to load it.
     Plug-ins: search by name or maker; drag one onto a track, or double-click
     to add it to the chosen track; a heading folds its plug-ins away, and a
     plug-in with a picture (0138) shows it under its name. Plug-ins and
@@ -63,6 +64,7 @@ public:
     LibraryView& library() { return *sounds; }
     theme::ListBox& pluginList() { return pluginBox; }   // tests
     theme::ListBox& patchList() { return patchBox; }     // tests
+    theme::ListBox& presetList() { return presetBox; }   // tests
     theme::HouseButton& lookAgainButton() { return *findAs<theme::HouseButton> ("look again"); }   // tests, on the Patches tab
     // The players' patches read again (in the background): by Look Again, and the first time the
     // Patches tab is shown when none were kept. Those kept (Patches.json, 0187) are shown instead
@@ -100,7 +102,7 @@ private:
     theme::HouseButton pluginsTab { "Plug-ins", "Every plug-in found on this " + kf::String (ui::words().computer) + "." };
     theme::HouseButton filesTab { "Sounds", "Samples and MIDI files from your folders, to hear and drag into the song." };
     theme::HouseButton audioTab { "Audio", "The audio interface, sample rate and buffer size." };
-    theme::HouseButton presetsTab { "Presets", "Saved presets for the chosen track's plug-ins." };
+    theme::HouseButton presetsTab { "Presets", "Saved presets for the chosen track's plug-ins, and your track presets." };
     theme::HouseButton patchesTab { "Patches", "Every patch of SINE Player, Kontakt and Engine Player, and every UVI soundbank, each a click from a track of its own." };
     kf::String sought;
     kf::ui::Part shows() override;

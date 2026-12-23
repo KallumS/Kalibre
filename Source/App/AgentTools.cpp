@@ -15,6 +15,7 @@
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 #include "MorphProcessor.h"
+#include "Notepad.h"
 #include "NoteSplitter.h"
 
 #include <cmath>
@@ -126,6 +127,7 @@ std::vector<Addable> addable (Controller& c)
     own ("Container", containerRef(), DeviceRole::AudioFx);
     own ("Multiband", multibandRef(), DeviceRole::AudioFx);
     own ("Stereo Split", stereoSplitRef(), DeviceRole::AudioFx);
+    own ("Notepad", notepadRef(), DeviceRole::AudioFx);
     own ("Note Splitter", noteSplitterRef(), DeviceRole::MidiFx);
     for (auto& s : jsfxDevices()) own (s.name, jsfxRef (s), s.role);
     own ("Instant Virtual Instrument", instantVirtualInstrumentRef(), DeviceRole::Instrument);

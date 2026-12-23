@@ -1,5 +1,5 @@
 #include "Locks.h"
-#include "Dsp.h"
+#include "Resampler.h"
 #include "Maths.h"
 #include "Warp.h"
 #include "AudioFiles.h"
@@ -62,7 +62,10 @@ std::shared_ptr<const CachedAudio> AudioCache::load (const kf::File& f)
 {
     auto r = audiofile::open (f);
     if (! r || r->sampleRate <= 0) return nullptr;
-    const auto frames = (int) kf::smallest<std::int64_t> (r->lengthInSamples, (std::int64_t) (r->sampleRate * 60 * 30));
+    // Whole, however long (it stopped at half an hour until 0218), but for what a buffer can count:
+    // over 12 hours at 48 kHz.
+    constexpr double most = 2.0e9;
+    const auto frames = (int) kf::smallest<std::int64_t> (r->lengthInSamples, (std::int64_t) (most * kf::smallest (1.0, r->sampleRate / rate)));
     kf::audio::Buffer<float> raw (2, frames);
     audiofile::read (*r, raw, 0, frames, 0, true, r->numChannels > 1);
     if (r->numChannels == 1) raw.copyFrom (1, 0, raw, 0, 0, frames);
@@ -73,14 +76,12 @@ std::shared_ptr<const CachedAudio> AudioCache::load (const kf::File& f)
         out->buffer = std::move (raw);
     else
     {
-        const double ratio = r->sampleRate / rate;
-        const int outFrames = (int) std::ceil (frames / ratio);
+        const kf::dsp::Resampler convert (r->sampleRate, rate);
+        const int outFrames = (int) convert.outputFor (frames);
         out->buffer.setSize (2, outFrames);
-        for (int c = 0; c < 2; ++c)
-        {
-            kf::dsp::LagrangeInterpolator interp;
-            interp.process (ratio, raw.getReadPointer (c), out->buffer.getWritePointer (c), outFrames, frames, 0);
-        }
+        convert.process (raw.getReadPointer (0), frames, out->buffer.getWritePointer (0), outFrames);
+        if (r->numChannels == 1) out->buffer.copyFrom (1, 0, out->buffer, 0, 0, outFrames);
+        else convert.process (raw.getReadPointer (1), frames, out->buffer.getWritePointer (1), outFrames);
     }
     return out;
 }
@@ -153,7 +154,7 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
     auto sourceFrameAt = [&] (int frame) -> double
     {
         const double ticks = tempo.ticksAt (t0 + frame / rate) - (double) contentStart;
-        const double s = sourceSecondsAt (a, (Tick) std::llround (ticks));
+        const double s = audiotools::sourceSecondsBetween (a, ticks);
         return (s < 0 ? a.sourceStart + frame / rate : s) * rate;
     };
 
@@ -183,17 +184,20 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
         case WarpMode::Off:
         case WarpMode::Repitch:
         {
+            kf::dsp::VarispeedReader reader;
+            const float* const from[] { source.getReadPointer (0), source.getReadPointer (1) };
+            auto* const l = out->buffer.getWritePointer (0);
+            auto* const right = out->buffer.getWritePointer (1);
+            const auto placeAt = [&] (int i) { return a.warp == WarpMode::Off ? a.sourceStart * rate + i : sourceFrameAt (i); };
+            double pos = placeAt (0);
             for (int i = 0; i < frames; ++i)
             {
-                const double pos = a.warp == WarpMode::Off ? a.sourceStart * rate + i : sourceFrameAt (i);
-                const int p = (int) pos;
-                if (p < 0 || p + 1 >= srcFrames) continue;
-                const float f = (float) (pos - p);
-                for (int c = 0; c < 2; ++c)
-                {
-                    const auto* s = source.getReadPointer (c);
-                    out->buffer.setSample (c, i, s[p] + (s[p + 1] - s[p]) * f);
-                }
+                const double next = placeAt (i + 1);
+                float both[2];
+                reader.read (from, 2, srcFrames, pos, next - pos, both);
+                l[i] = both[0];
+                right[i] = both[1];
+                pos = next;
             }
             break;
         }

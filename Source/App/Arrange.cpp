@@ -19,7 +19,7 @@
 namespace kal
 {
 
-static kf::draw::Colour trackColour (const Track& t) { return kf::draw::Colour (t.colour); }
+static kf::draw::Colour trackColour (const Track& t) { return theme::trackColour (t.colour); }
 
 //==============================================================================
 TrackHeader::TrackHeader (Arrange& a, Controller& ctrl, Id track) : id (track), arrange (a), c (ctrl)
@@ -224,9 +224,14 @@ void TrackHeader::versionMenu()
 
 void TrackHeader::showMenu()
 {
-    const auto* t = c.project.track (id);
-    if (! t) return;
+    if (c.project.track (id) != nullptr) uikf::show (menu());
+}
+
+kf::ui::Menu TrackHeader::menu()
+{
     kf::ui::Menu m, colours, autoModes;
+    const auto* t = c.project.track (id);
+    if (! t) return m;
     if (t->holdsClips())
     {
         m.addItem ("New Version", (int) t->versions.size() < maxVersions, false, [this] { c.newVersion (id); });
@@ -267,7 +272,7 @@ void TrackHeader::showMenu()
     {
         const auto col = theme::trackColours()[i];
         kf::ui::Menu::Item item ("Colour " + kf::String (i + 1));
-        item.setColour (col.getARGB()).setTicked (col.getARGB() == t->colour).setAction ([this, col]
+        item.setColour (theme::trackColour (col).getARGB()).setTicked (col.getARGB() == t->colour).setAction ([this, col]
         {
             c.apply ("Track Colour", [this, col] (Project& p) { if (auto* tr = p.track (id)) tr->colour = col.getARGB(); });
         });
@@ -287,6 +292,8 @@ void TrackHeader::showMenu()
             c.apply ("Track Delay", [this, ms] (Project& p) { if (auto* tr = p.track (id)) tr->delayMs = ms; });
         });
     });
+    if (t->kind != TrackKind::Master && ! t->isCue())
+        m.addItem (ui::u8 ("Save as a Track Preset\xe2\x80\xa6"), [this] { orchestra::saveTrackPreset (c, id); });   // 0217
     const char* modes[] { "Off", "Read", "Touch", "Latch", "Write", "Trim" };
     for (int i = 0; i < 6; ++i)
         autoModes.addItem (modes[i], true, (int) t->autoMode == i, [this, i]
@@ -331,7 +338,7 @@ void TrackHeader::showMenu()
     m.addItem ("Lock", true, t->locked, [this] { c.apply ("Lock", [this] (Project& p) { if (auto* tr = p.track (id)) tr->locked = ! tr->locked; }); });
     m.addItem ("Duplicate", [this] { c.duplicateSelectedTracks(); });
     m.addItem ("Delete", [this] { c.deleteSelectedTracks(); });
-    uikf::show (m);
+    return m;
 }
 
 // The I/O button beside M, S and R (decision 0074): where the track listens
@@ -1093,7 +1100,7 @@ void Arrange::drawSectionLane (Pen& g, kf::draw::IntRect r)
     const auto drawOne = [&] (const Section& sec, size_t i, float there)
     {
         const auto box = kf::draw::Rect (xOf (sec.start) + 1, (float) r.getY() + 2, xOf (sec.end) - xOf (sec.start) - 2, (float) r.getHeight() - 4);
-        const auto col = sec.colour ? kf::draw::Colour (sec.colour) : theme::trackColours()[(int) (i % (size_t) theme::trackColours().size())];
+        const auto col = theme::trackColour (sec.colour ? kf::draw::Colour (sec.colour) : theme::trackColours()[i % theme::trackColours().size()]);
         g.setColour (theme::underWords (col));
         g.fillRoundedRectangle (box, 3.0f);
         g.setColour (col);
@@ -1344,12 +1351,10 @@ void Arrange::drawComing (Pen& g, const Track& t, const Clip& clip, kf::draw::Re
 
 void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen)
 {
-    const auto col = clip.colour ? kf::draw::Colour (clip.colour) : trackColour (t);
-    // 82% opaque, the grid showing through (the musician's ask, 13 December and 23 December).
-    constexpr float opacity = theme::clipOpacity;
-    // Its notes and waveform: black or white, whichever reads better on its colour (0215). An FX clip has words in it instead.
-    const auto marks = t.isFx() ? theme::text : theme::clipMarks (col, clip.muted);
-    const bool darkMarks = theme::contrast (marks, kf::draw::Colour (0xffffffff)) > 4.5;
+    const auto col = clip.colour ? theme::trackColour (clip.colour) : trackColour (t);
+    const float opacity = theme::clipOpacity (chosen);   // chosen, the grid shows through it
+    const auto marks = theme::marks();   // its notes and waveform (0215)
+    const bool darkMarks = ! theme::whiteMarks();
     const auto whole = r;
     auto title = r.removeFromTop (kf::smallest (16.0f, r.getHeight() * 0.4f));
     {
@@ -1359,7 +1364,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
         g.setColour ((t.isFx() ? theme::underWords (col, clip.muted ? 0.35f : 0.55f) : theme::clipBody (col, clip.muted)).withAlpha (opacity));
         g.fillRoundedRectangle (whole, 4.0f);
         // Shaded a little, lighter at the top (0212), away from what's on it, so that reads as well.
-        g.drawPicture (theme::clipShade (darkMarks ? kf::draw::Colour (0xff000000) : kf::draw::Colour (0xffffffff)), r.reduced (1.0f, 0.0f).withHeight (r.getHeight() - 1.0f));
+        g.drawPicture (theme::clipShade (t.isFx()), r.reduced (1.0f, 0.0f).withHeight (r.getHeight() - 1.0f));
     }
     g.setColour (chosen ? theme::accent : col.withMultipliedBrightness (0.9f));
     g.drawRoundedRectangle (whole.reduced (0.5f), 4.0f, chosen ? 2.0f : 1.0f);
@@ -1614,7 +1619,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, kf::draw::IntRect r)
     for (auto& clip : take.clips)
     {
         kf::draw::Rect box (xOf (clip.start), (float) r.getY() + 3, kf::largest (3.0f, xOf (clip.end()) - xOf (clip.start)), (float) r.getHeight() - 6);
-        g.setColour (theme::underWords (kf::draw::Colour (t.colour), 0.3f));
+        g.setColour (theme::underWords (trackColour (t), 0.3f));
         g.fillRoundedRectangle (box, 3.0f);
     }
     // Where the comp uses this take: brighter, with the accent along its top (it's "on" there).
@@ -1626,7 +1631,7 @@ void Arrange::drawTake (Pen& g, const Track& t, int index, kf::draw::IntRect r)
             const Tick a = std::max (seg.start, clip.start), b = std::min (seg.end, clip.end());
             if (b <= a) continue;
             kf::draw::Rect box (xOf (a), (float) r.getY() + 3, kf::largest (2.0f, xOf (b) - xOf (a)), (float) r.getHeight() - 6);
-            g.setColour (theme::underWords (kf::draw::Colour (t.colour), 0.6f));
+            g.setColour (theme::underWords (trackColour (t), 0.6f));
             g.fillRect (box);
             g.setColour (theme::accent);
             g.fillRect (box.withHeight (3.0f));

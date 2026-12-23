@@ -322,6 +322,13 @@ kf::File Controller::trackPresetsFolder() const
     return folder;
 }
 
+std::vector<kf::File> Controller::trackPresets() const
+{
+    auto found = trackPresetsFolder().findChildFiles (kf::File::findFiles, false, "*.kalibretrack");
+    std::sort (found.begin(), found.end());
+    return found;
+}
+
 bool Controller::saveTrackPreset (const std::vector<Id>& ids, const kf::File& f)
 {
     if (ids.empty()) { say ("Choose the tracks to keep as a preset first.", true); return false; }
@@ -334,7 +341,8 @@ bool Controller::saveTrackPreset (const std::vector<Id>& ids, const kf::File& f)
         return false;
     }
     say ("Saved " + kf::String ((int) tracks.size()) + (tracks.size() == 1 ? " track" : " tracks") + " as the preset " + f.getFileNameWithoutExtension().quoted()
-         + ": File > Track Presets brings them into any song.");
+         + ": the browser's Presets tab brings " + (tracks.size() == 1 ? "it" : "them") + " into any song.");
+    viewChanged();   // the browser's list
     return true;
 }
 

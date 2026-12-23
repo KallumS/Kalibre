@@ -1,5 +1,5 @@
 #include "Maths.h"
-#include "Dsp.h"
+#include "Resampler.h"
 #include "MidiFile.h"
 #include "AudioBuffer.h"
 #include "DeviceInstance.h"
@@ -102,15 +102,10 @@ std::unique_ptr<kf::audio::Buffer<float>> PreviewPlayer::render (const library::
     // To the device's rate.
     CachedAudio source;
     source.sampleRate = rate;
-    const double ratio = r->sampleRate / rate;
-    const int frames = kf::largest (1, (int) std::floor (fileFrames / ratio));
+    const kf::dsp::Resampler convert (r->sampleRate, rate);
+    const int frames = kf::largest (1, (int) convert.outputFor (fileFrames));
     source.buffer.setSize (2, frames);
-    for (int c = 0; c < 2; ++c)
-    {
-        if (std::abs (ratio - 1.0) < 1e-9) { source.buffer.copyFrom (c, 0, raw, c, 0, frames); continue; }
-        kf::dsp::LagrangeInterpolator li;
-        li.process (ratio, raw.getReadPointer (c), source.buffer.getWritePointer (c), frames, fileFrames, 0);
-    }
+    for (int c = 0; c < 2; ++c) convert.process (raw.getReadPointer (c), fileFrames, source.buffer.getWritePointer (c), frames);
 
     // Stretched to the song's tempo, as a warped clip is, when Sync is on and its tempo is known.
     const double seconds = frames / rate;

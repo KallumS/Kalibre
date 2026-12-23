@@ -101,22 +101,21 @@ static kf::draw::Colour hitsColour (Controller& c)
 {
     const Track* owner = nullptr;
     c.project.clip (c.selectedClip, &owner);
-    return owner != nullptr ? kf::draw::Colour (owner->colour) : theme::control;
+    return theme::trackColour (owner != nullptr ? kf::draw::Colour (owner->colour) : theme::control);
 }
 
-// Words on a hit: black, or white on a dark patch where its colour's too deep for that.
-static void hitWords (Pen& g, const kf::String& words, kf::draw::IntRect r, kf::draw::Colour colour)
+// Words on a hit: black, or white in a light theme, then on the hit's own colour while it's lighter as it plays.
+static void hitWords (Pen& g, const kf::String& words, kf::draw::IntRect r, kf::draw::Colour body, bool lit)
 {
     g.setFont (theme::font (theme::smallPoints));
-    const bool patch = theme::nameNeedsPatch (colour);
-    if (patch)
+    if (lit && theme::whiteMarks())
     {
         const float w = kf::smallest ((float) r.getWidth(), (float) kf::draw::textWidthInt (words, g.getCurrentFont()) + 6.0f);
         const float h = kf::smallest ((float) r.getHeight(), (float) theme::px (14));
-        g.setColour (theme::namePatch (colour));
+        g.setColour (body);
         g.fillRoundedRectangle (r.toFloat().withSizeKeepingCentre (w, h), 2.0f);
     }
-    g.setColour (theme::nameOn (colour));
+    g.setColour (theme::marks());
     g.drawText (words, r, kf::draw::centred, false);
 }
 
@@ -429,7 +428,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
             {
                 // The chosen option's value, as a bar (velocity, as a shape too), and in figures where there's room.
                 const double value = valueAt (l, s);
-                g.setColour (theme::blackOrWhite (theme::noteBody (colour)));
+                g.setColour (theme::marks());
                 const float h = (cell.getHeight() - 4) * (float) (value / noteopt::highest (kind));
                 g.fillRect (cell.getX() + 2, cell.getBottom() - 2 - h, 2.0f, h);
                 // Repeats: the cell cut into as many (decision 0063).
@@ -437,7 +436,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
                 for (int k = 1; k < times; ++k)
                     g.fillRect (cell.getX() + cell.getWidth() * (float) k / (float) times - 0.5f, cell.getY() + 4.0f, 1.0f, cell.getHeight() - 8.0f);
                 if (kind != noteopt::Kind::Velocity && noteopt::notPlain (kind, value) && colW >= (float) theme::px (34))
-                    hitWords (g, noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), colour);
+                    hitWords (g, noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), hitColour ((float) v), litBy > 0.0f);
             }
             if (s == playing)
             {
@@ -650,7 +649,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
     const float w = (float) area.getWidth() / (float) n;
     const auto& scale = c.project.scale;
     const int playing = playingStep (c, seq.stepTicks, n);
-    const auto colour = hitsColour (c), full = theme::noteBody (colour);
+    const auto full = hitsColour (c);
     for (int i = 0; i < n; ++i)
     {
         const auto& s = seq.steps[(size_t) i];
@@ -693,19 +692,20 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
         else if (s.on)
         {
             auto bar = barOf ((float) s.pitch);
-            g.setColour (theme::lit (full, litStep (c, light, seq.stepTicks, n, i)));
+            const float litBy = litStep (c, light, seq.stepTicks, n, i);
+            g.setColour (theme::lit (full, litBy));
             g.fillRoundedRectangle (bar, 4.0f);
             g.drawPicture (theme::noteShade(), bar.reduced (1.5f));
             // The chosen option's value, as a bar inside (velocity unless another is chosen), and in figures.
             const float share = (float) (stepValue (s, kind) / noteopt::highest (kind));
-            g.setColour (theme::blackOrWhite (full));
+            g.setColour (theme::marks());
             g.fillRect (bar.getX() + 3, bar.getBottom() - 4 - (bar.getHeight() - 8) * share, 3.0f, (bar.getHeight() - 8) * share);
             // Repeats: the bar cut into as many (decision 0063).
             for (int k = 1; k < s.repeat; ++k)
                 g.fillRect (bar.getX() + bar.getWidth() * (float) k / (float) s.repeat - 0.5f, bar.getY() + 18.0f, 1.0f, kf::largest (0.0f, bar.getHeight() - 22.0f));
             if (kind != noteopt::Kind::Velocity)
-                hitWords (g, noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), colour);
-            hitWords (g, kf::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), colour);
+                hitWords (g, noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), full, litBy > 0.0f);
+            hitWords (g, kf::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), full, litBy > 0.0f);
             if (s.tie)
             {
                 g.setColour (full);

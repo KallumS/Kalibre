@@ -111,6 +111,23 @@ public:
     std::atomic<bool> measureLoudness { false }, resetLoudness { false };
     loudness::Meter loudnessMeter;
     double meteredAt = 0;   // the rate it was last made ready for
+    // Fed by what's played; by an export only while there's no reading of the song's own to
+    // lose, and gone once the song plays on (UAT 23 December).
+    void measure (const float* l, const float* r, int n)
+    {
+        const bool exporting = isNonRealtime();
+        if (exporting && exportStarts)
+        {
+            exportStarts = false;
+            if (metersExport || loudnessMeter.integrated() <= loudness::silence) { metersExport = true; loudnessMeter.reset(); }
+        }
+        if (exporting && ! metersExport) return;
+        const bool again = resetLoudness.exchange (false);
+        if (again || (! exporting && metersExport)) loudnessMeter.reset();
+        if (! exporting) metersExport = false;
+        loudnessMeter.process (l, r, n);
+    }
+    bool metersExport = false, exportStarts = true;   // whoever plays the fader's
 
     kf::String getName() const override { return "Fader"; }
     void prepareToPlay (double rate, int block) override
@@ -126,6 +143,7 @@ public:
         muteCurveSamples = 0;
         smoothedGain.reset (rate, 0.02);
         for (auto& sp : speaker) sp.reset (rate, 0.02);
+        exportStarts = true;
         // Kept when it's made ready again at the same rate, as adding a track does (UAT 23 December).
         if (rate != meteredAt) { meteredAt = rate; loudnessMeter.prepare (rate); }
     }

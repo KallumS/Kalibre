@@ -522,11 +522,13 @@ inside folders. A folded folder shows where its tracks have clips.
 | **F** | Zoom to fit the whole song. |
 | The Hand and Zoom tools | [Section 6](#6-the-toolbox). |
 
-Clips are a little see-through (18%), so the bar lines show through them, and
-wear their track's colour. A new track is given one of fifteen at random; to
+Clips are solid, and wear their track's colour. The ones you've selected are a
+little see-through (20%), so the bar lines show through them, as while you drag one. A new track is given one of fifteen at random; to
 change it, right-click the track > **Colour** (sixteen, with the grey). Its notes
 in the lower zone wear it too, hits in Drums, Steps and the Euclidean sequencer among them.
-What's in a clip is black or white, whichever reads better on the colour.
+In a dark theme the colours are lighter, and notes, waveforms and note names on them
+are black; in the light theme they're deeper, and what's on them is white. A track
+keeps its colour's place in the sixteen when you change theme.
 
 ### Making clips
 
@@ -1296,6 +1298,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Kalibre Sampler** | Instrument | Plays a sample three ways (**Mode**): **Keys**, across the keyboard; **Slices**, cut at its hits, a key each from the root note up; **Granular**, as many short grains, so **Speed** changes how fast it plays without changing its pitch (0 holds it still). [Below](#kalibre-sampler). |
 | **Trombolese** | Instrument | A physical model of a trombone crossed with an oboe: one note at a time, sliding between held notes; Bore and Reed morph, the mod wheel on the bore. In tune from note 34 to 84. |
 | **Hardware Insert** | Effect | Outboard gear in the chain: out to the interface and back, its round trip measured. |
+| **Notepad** | Effect | A page to type notes into, saved with the project. The sound passes untouched. [In detail](DEVICES.md#notepad) |
 | **X/Y Morph** | Instrument or effect | Four corners, each a plug-in or a sample, mixed by where the dot is on a pad. A corner's plug-in opens in a window of its own when it's loaded; click its letter (**A** to **D**) to open it again, right-click to change it. Sample corners play the track's notes. X and Y can be automated and modulated. |
 | **Container** | Effect | Up to eight plug-ins in a row, each on a band, the mid or the sides. |
 | **Multiband** | Effect | The spectrum in 2, 3 or 4 bands, the crossovers dragged on a picture of the sound (never past one another), up to four plug-ins on each band, each band with On, Solo and Volume. [Below](#the-multiband). |
@@ -1837,7 +1840,7 @@ a Solo leaves out.
 | **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (its arrow points right) and again to open it (down); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |
 | **Sounds** | Your samples and MIDI files, to hear and bring into the song ([below](#the-sounds-tab)). |
 | **Audio** | The audio interface (**Output**, with **Test** to hear a second of tone, and **Input**, with its level meter), the channels in use in pairs, the sample rate (as high as the interface goes: 44.1 to 192 kHz) and buffer size; Kalibre remembers what you choose and opens it again next time. **Active MIDI Inputs**: every MIDI keyboard plugged in is listened to; untick one to stop listening to it until you quit Kalibre. **Bluetooth MIDI** (on the Mac) opens the Mac's own window for pairing a Bluetooth MIDI keyboard. **Use Every Core** (on unless you switch it off). |
-| **Presets** | Saved presets for the chosen track's plug-ins: double-click to load one. Right-click: **Load**, **Load on a New Track** (its plug-in on a new track with it loaded, one undo step), **Show in Finder**, **Delete…**. |
+| **Presets** | Saved presets for the chosen track's plug-ins, and under them your [track presets](#track-presets-and-tidy-by-name), there whatever's chosen: double-click to load one. Right-click: **Load**, **Load on a New Track** (its plug-in on a new track with it loaded, one undo step), **Show in Finder**, **Delete…**. |
 
 The keys and the studio have windows of their own: **Help > Keys…**
 ([Section 20](#20-every-key-command)) and **File > Studio**
@@ -2259,6 +2262,14 @@ then remember it.
 tracks as they're set up (instruments, effects, sends and their returns,
 routing, delays, ranges), without their music; a folder brings everything in
 it. Each preset in the menu adds its tracks after the chosen one.
+
+Or **right-click a track > Save as a Track Preset…** (with several tracks
+chosen, all of them). In any project, new or old, the browser's **Presets**
+tab lists every one, marked **Track Preset**: double-click it to add its
+tracks after the chosen one; right-click for **Load**, **Show in Finder** and
+**Delete…**. Saving with a name you've used asks before it replaces the old one.
+
+![A track preset in the browser's Presets tab](guide/track-presets-in-the-browser.png)
 
 **Track > Tidy by Name** puts tracks named for orchestral instruments in
 score order, each family (Woodwinds, Brass, Percussion, Keyboards & Harp,

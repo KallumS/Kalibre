@@ -77,7 +77,7 @@ Id addCue (Project& p)
     t.id = p.newId();
     t.kind = TrackKind::Cue;
     t.name = "Cue";
-    t.colour = 0xff1F78FF;
+    t.colour = 0xff4C9AFF;
     t.input.audioChannel = -1;
     t.input.midiDevice = "None";
     t.versions.front().id = p.newId();

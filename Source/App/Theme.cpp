@@ -330,19 +330,31 @@ Colour underWords (Colour c, float depth, Colour words)
 }
 
 static const Colour black (0xff000000), white (0xffffffff);
-Colour blackOrWhite (Colour behind) { return contrast (black, behind) >= contrast (white, behind) ? black : white; }
+static bool light() { return palettes()[(size_t) paletteNow].light; }
+bool whiteMarks() { return light(); }
+Colour marks() { return light() ? white : black; }
 
-// By the full colour, not each note's own shade of it, so a track's notes are all named the same way.
-bool nameNeedsPatch (Colour c) { return contrast (c, black) < 7.0; }   // no colour of those offered is deep enough for white
-Colour nameOn (Colour c) { return nameNeedsPatch (c) ? white : black; }
-Colour namePatch (Colour c) { return reach (black.interpolatedWith (c, 0.32f), white, 7.1); }
-Colour noteBody (Colour c, float shade)
+Colour trackColour (Colour kept)
 {
-    // Its outline is in the ink: a shape, so 3:1.
-    return nameNeedsPatch (c) ? reach (fade (c, shade), ink, 3.2) : underWords (c, shade, black);
+    if (! light()) return reach (kept, black, 4.5);   // those offered are as they are; one from elsewhere stays nearer its own
+    // The same sixteen, deeper.
+    static constexpr std::uint32_t deep[] { 0xff4E5562, 0xff0050C0, 0xff00605C, 0xff386000, 0xff7A4C00, 0xff983600, 0xffB00040, 0xff8A00AC,
+                                            0xff4030E0, 0xff005A86, 0xff00663A, 0xff5A5600, 0xffA80078, 0xffB00808, 0xff7000D0, 0xff6A4030 };
+    const auto& all = trackColours();
+    for (size_t i = 0; i < std::size (deep); ++i) if (all[i].getARGB() == kept.getARGB()) return Colour (deep[i]);
+    return reach (contrast (kept, white) < 1.1 ? Colour (0xfff0f0f0) : kept, white, 4.5);   // white itself has no way down
 }
-Colour clipBody (Colour c, bool muted) { return muted ? fade (c, 0.5f) : c; }
-Colour clipMarks (Colour c, bool muted) { return blackOrWhite (roll.interpolatedWith (clipBody (c, muted), clipOpacity)); }
+
+// Toward the grey that's as light as it is, so what's written on it reads as well.
+static Colour greyer (Colour c, float howMuch)
+{
+    const double y = luminance (c);
+    const auto v = (std::uint8_t) kf::roundToInt (255.0 * (y <= 0.0031308 ? 12.92 * y : 1.055 * std::pow (y, 1.0 / 2.4) - 0.055));
+    return c.interpolatedWith (Colour (0xff000000u | ((std::uint32_t) v << 16) | ((std::uint32_t) v << 8) | v), howMuch);
+}
+
+Colour noteBody (Colour c, float shade) { return shade >= 1.0f ? c : reach (greyer (fade (c, shade), 1.2f * (1.0f - shade)), marks(), std::min (7.0, contrast (c, marks()))); }
+Colour clipBody (Colour c, bool muted) { return muted ? greyer (c, 0.75f) : c; }
 
 Colour clearOf (Colour c, Colour behind, double ratio) { return reach (c, behind, ratio); }
 
@@ -376,16 +388,17 @@ static kf::draw::PictureRef shade (Colour c, float top, float foot)
     return p;
 }
 
-const kf::draw::PictureRef& clipShade (Colour marks)
+const kf::draw::PictureRef& clipShade (bool words)
 {
-    static const auto darker = shade (black, 0.0f, 0.2f), lighter = shade (white, 0.26f, 0.0f);
-    return marks == white ? darker : lighter;
+    static const auto darker = shade (black, 0.0f, 0.2f), lighter = shade (white, 0.26f, 0.0f), paler = shade (white, 0.0f, 0.45f);
+    if (words) return light() ? paler : darker;
+    return light() ? darker : lighter;
 }
 
 const kf::draw::PictureRef& noteShade()
 {
-    static const auto made = shade (Colour (0xffffffff), 0.3f, 0.0f);
-    return made;
+    static const auto darker = shade (black, 0.0f, 0.2f), lighter = shade (white, 0.3f, 0.0f);
+    return light() ? darker : lighter;
 }
 
 kf::draw::PictureRef waveShade (Colour ground)

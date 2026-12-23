@@ -15,6 +15,7 @@
 #include "XmlElement.h"
 #include <array>
 #include "MorphProcessor.h"
+#include "Notepad.h"
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 
@@ -392,6 +393,7 @@ std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager
     if (auto j = makeJsfx (ref)) return j;   // the family's JSFX (decision 0066)
     if (ref.identifier == "instant-virtual-instrument") return makeInstantVirtualInstrument();   // decision 0067
     if (ref.identifier == "scaleview") return makeScaleView();   // decision 0093
+    if (ref.identifier == "notepad") return makeNotepad();   // decision 0216
     if (auto t = makeLuaTool (ref)) return t;   // the family's ReaImGui tools (decision 0068)
     if (ref.identifier == "test-sidechain") return held (std::make_unique<SidechainTest>());
     if (ref.identifier == "test-multiout") return held (std::make_unique<MultiOutTest>());

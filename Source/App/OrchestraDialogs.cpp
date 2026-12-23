@@ -337,20 +337,28 @@ void giveNotes (Controller& c)
     });
 }
 
-void saveTrackPreset (Controller& c)
+void saveTrackPreset (Controller& c, Id clicked)
 {
-    const auto ids = chosenOrFocus (c);
+    // Right-clicked: that track, with the others chosen if it's one of them.
+    auto ids = chosenOrFocus (c);
+    if (clicked != 0 && std::find (ids.begin(), ids.end(), clicked) == ids.end()) ids = { clicked };
     if (ids.empty()) { c.say ("Choose the tracks to keep as a preset first.", true); return; }
     const auto* first = c.project.track (ids.front());
-    kf::ui::Question w ("Save a Track Preset", "The chosen tracks as they're set up (their plug-ins, sends and the returns they go to, routing, delays), "
-                   "without their music. A folder brings everything in it.");
+    kf::ui::Question w ("Save a Track Preset", (ids.size() == 1 ? kf::String ("The track as it's set up (its") : kf::String ("The chosen tracks as they're set up (their")) + " plug-ins, sends and the returns they go to, routing, delays), "
+                   "without the MIDI and audio clips. A folder brings everything in it.");
     w.addText ("name", own (first ? kf::String (first->name) : kf::String ("My Tracks")));
     w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [&c, ids] (int r, const kf::ui::Question& asked)
     {
         const auto name = kf::File::createLegalFileName (asked.text ("name").trim());
-        if (r == 1 && name.isNotEmpty()) c.saveTrackPreset (ids, c.trackPresetsFolder().getChildFile (name + ".kalibretrack"));
+        if (r != 1 || name.isEmpty()) return;
+        const auto f = c.trackPresetsFolder().getChildFile (name + ".kalibretrack");
+        if (! f.existsAsFile()) { c.saveTrackPreset (ids, f); return; }
+        kf::ui::Question again ("Replace the track preset " + name.quoted() + "?", "There's one with that name already.");
+        again.addButton ("Replace", 1, kf::ui::Question::Key::returnKey);
+        again.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+        uikf::ask (again, [&c, ids, f] (int yes, const kf::ui::Question&) { if (yes == 1) c.saveTrackPreset (ids, f); });
     });
 }
 
@@ -359,8 +367,7 @@ kf::ui::Menu trackPresetsMenu (Controller& c)
     kf::ui::Menu m;
     m.addItem ("Save the Chosen Tracks as a Preset" + ellipsis, [&c] { saveTrackPreset (c); });
     m.addSeparator();
-    auto found = c.trackPresetsFolder().findChildFiles (kf::File::findFiles, false, "*.kalibretrack");
-    std::sort (found.begin(), found.end());   // as JUCE's Array::sort
+    const auto found = c.trackPresets();
     for (auto& f : found) m.addItem (f.getFileNameWithoutExtension(), [&c, f] { c.loadTrackPreset (f); });
     if (found.empty()) m.addItem ("No track presets yet", false, false, [] {});
     m.addSeparator();

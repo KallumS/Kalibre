@@ -644,6 +644,7 @@ public:
     // Track presets (0162).
     kf::File presetsFolderForTracks;   // empty: beside the plug-in list (tests set it)
     kf::File trackPresetsFolder() const;
+    std::vector<kf::File> trackPresets() const;   // those saved, by name
     bool saveTrackPreset (const std::vector<Id>& tracks, const kf::File&);
     bool loadTrackPreset (const kf::File&);
     // Tidy by Name (0163): the chosen tracks (or all) in score order, a folder a family.

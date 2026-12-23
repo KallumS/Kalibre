@@ -17,6 +17,7 @@
 #include "TheLook.h"
 
 #include <chrono>
+#include <map>
 #include <thread>
 #include "Arrange.h"
 #include "Controller.h"
@@ -437,7 +438,7 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
     kf::gpu::ViewDrawing::remakeWith (nullptr);   // the usual way again
 }
 
-TEST ("arrangement: audio and MIDI clips are drawn at 82% opacity, so the grid shows through them")
+TEST ("arrangement: audio and MIDI clips are solid, and at 80% opacity when chosen, the grid showing through")
 {
     DrawSong s (16);
     Clip audio;
@@ -448,32 +449,42 @@ TEST ("arrangement: audio and MIDI clips are drawn at 82% opacity, so the grid s
     audio.audio.file = "/nowhere/take.wav";
     audio.audio.sourceLength = 4.0;
     const Id t2 = edit::addTrack (s.c.project, TrackKind::Track, "Audio");
-    edit::addClip (s.c.project, t2, audio);
+    const Id a2 = edit::addClip (s.c.project, t2, audio);
     s.c.refresh();
     Arrange arrange (s.c);
     arrange.setSize (1400, 600);
     arrange.timeline.startTick = 0;
     arrange.timeline.pixelsPerTick = 60.0 / PPQ;
     kf::messages::runDispatchLoopUntil (20);
-    kf::draw::List list;
+    // Each clip's body (corners of 4) and name bar (3.5): how solid the colour they're filled with is.
+    const auto fills = [&]
     {
-        Pen pen (list);
-        arrange.draw (pen);
-    }
-    // Each clip's body (corners of 4) and name bar (3.5): the colour they're filled with.
-    using Op = kf::draw::List::Op;
-    uint32_t colour = 0;
-    int bodies = 0, bars = 0;
-    for (const auto& call : list.calls)
-    {
-        if (call.op == Op::Colour) colour = call.colour;
-        if (call.op != Op::FillRounded) continue;
-        const bool body = call.f[4] == 4.0f, bar = call.f[4] == 3.5f;
-        if (! body && ! bar) continue;
-        (body ? bodies : bars)++;
-        CHECK_EQ ((int) (colour >> 24), 209);   // 82% of 255 (85% until 0212, 75% until 0215: the musician's numbers)
-    }
-    CHECK (bodies >= 2 && bars >= 2);           // the MIDI clip and the audio one
+        kf::draw::List list;
+        {
+            Pen pen (list);
+            arrange.draw (pen);
+        }
+        using Op = kf::draw::List::Op;
+        uint32_t colour = 0;
+        std::map<int, int> bodies, bars;   // how solid, and how many
+        for (const auto& call : list.calls)
+        {
+            if (call.op == Op::Colour) colour = call.colour;
+            if (call.op != Op::FillRounded) continue;
+            if (call.f[4] == 4.0f) ++bodies[(int) (colour >> 24)];
+            if (call.f[4] == 3.5f) ++bars[(int) (colour >> 24)];
+        }
+        return std::pair { bodies, bars };
+    };
+    // The musician's numbers: 85% until 0212, 75%, 80%, and since 0215 solid but for those chosen.
+    s.c.selectedClips.clear();
+    const auto [bodies, bars] = fills();
+    CHECK (bodies.size() == 1 && bodies.count (255) && bodies.at (255) >= 2);   // the MIDI clip and the audio one
+    CHECK (bars.size() == 1 && bars.count (255) && bars.at (255) >= 2);
+    s.c.selectedClips = { a2 };
+    const auto [chosenBodies, chosenBars] = fills();
+    CHECK (chosenBodies.count (204) && chosenBodies.at (204) == 1 && chosenBodies.count (255));   // the one chosen, not the other
+    CHECK (chosenBars.count (204) && chosenBars.at (204) == 1 && chosenBars.count (255));
 }
 
 TEST ("draw (0197, layer 2): the sample editor is Kalibre's own view: a drag chooses a range, and its waveform and spectrum (a picture) look on the card as the software draws them, and as JUCE drew them")

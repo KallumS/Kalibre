@@ -541,6 +541,17 @@ TEST ("UAT 23 December: the loudness numbers are the song's: not started again b
     if (f == nullptr) return;
     feed (*f, 0.0f, 1);   // the next block played
     CHECK (f->loudnessMeter.integrated() <= -99.0);
+    // Not played yet, it has no reading to lose: an export's is shown, each export's its own, until it plays.
+    for (const float level : { 0.5f, 0.1f })
+    {
+        f->prepareToPlay (48000, 512);
+        f->setNonRealtime (true);
+        feed (*f, level, 400);
+        f->setNonRealtime (false);
+        CHECK (std::abs (f->loudnessMeter.integrated() - (before + 20.0 * std::log10 (level / 0.25))) < 0.5);
+    }
+    feed (*f, 0.0f, 1);
+    CHECK (f->loudnessMeter.integrated() <= -99.0);
 }
 
 TEST ("UAT 23 December: scrolled sideways over a fader or a knob, a view that scrolls sideways scrolls and the control stays; up and down still turns it")

@@ -217,3 +217,6 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0213. The browser's maps](0213-the-browsers-galaxy-maps.md)
 - [0214. What 23 December's UAT settled](0214-what-23-decembers-uat-settled.md)
 - [0215. Strong track colours, and maps in the theme's](0215-strong-track-colours.md)
+- [0216. A Notepad, a device to type notes into](0216-a-notepad-device.md)
+- [0217. Track presets by a right-click, and in the browser](0217-track-presets-in-the-browser.md)
+- [0218. Sample rate conversion, Repitch, and long files](0218-sample-rate-conversion.md)
