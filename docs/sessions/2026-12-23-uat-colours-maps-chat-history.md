@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-40 messages from you, 281 replies, 1277 tool calls.
+41 messages from you, 318 replies, 1497 tool calls.
 
 ## You (2026-12-23 00:19)
 
@@ -3139,3 +3139,417 @@ setPixel is simpler and exact, so I'll use that.
 - *Bash*: Update the decision, the session record and the next prompt
 - *mcp__ccd_turn__update_plan*: True
 - *Bash*: Finish the notes, back up the chat, commit, and push to start the build
+
+## You (2026-12-23 16:28, while Claude was working)
+
+Fix all of the findings
+
+## Claude (2026-12-23 16:28)
+
+- *mcp__ccd_turn__update_plan*: I'll work through every finding from the review, Kalibre's first, each starting with a test that fails.
+- *Bash*: Check that the second build has started
+- *Bash*: Read the recording code from end to end
+- *Bash*: Find where takes are finished and the recording tests
+
+## Claude (2026-12-23 16:28)
+
+Build 950 is queued, with the old picture test settled. Next up is recording: Kalibre should tell you when a take can't be written, and an overloaded disk shouldn't shift what comes after a gap.
+
+- *mcp__ccd_turn__update_plan*: True
+- *Bash*: Read how a take starts, is written and is finished
+- *Bash*: Read the recording tests and the file writer
+- *Bash*: Read the rest of recording, messages, autosave and backups
+- *Bash*: Read how files report a failed write, and how a song becomes text
+- *Bash*: Find the pieces the new tests need
+- *Bash*: Read the hand-over and MIDI export code
+- *Bash*: Read the last pieces before writing the tests
+- *Bash*: Add the seams the new tests need, with no behaviour yet
+- *Bash*: Look at the DAWproject opener and scratch folders for tests
+- *Bash*: Read the devices' wrapper and the two instruments
+- *Bash*: Read how the instruments' voices start, sound and end
+
+## Claude (2026-12-23 16:30)
+
+I'm still on the first fix: Kalibre saying so when a recording or a save fails. The hooks for it are in, so next I'm writing tests that should fail.
+
+- *Bash*: Read the recording writer, autosave, save and the end of a take
+- *Bash*: Read the folder helpers, DAWproject reader and text mending
+- *Bash*: Write the recording and saving tests and watch them fail
+- *Bash*: Rebuild the one test file and run the new tests
+- *Bash*: Read what the fix has to change
+
+## Claude (2026-12-23 16:36)
+
+Every new test fails the way it should, including the DAWproject one, which crashes on saving. Now the fixes.
+
+- *Bash*: Look up the names the fix uses
+- *Bash*: Write JSON safely everywhere, mend the DAWproject reader, start on the hand-over
+- *Bash*: Make the fixes, and show the old hand-over failing its test on its own
+
+## Claude (2026-12-23 16:37)
+
+The hand-over test shows the review was right: the old code gave an out-of-date answer about half the time in a tight loop, and the new code never does. Building and running all of it now.
+
+- *Bash*: Build and run the new tests with the recording ones
+- *Bash*: Commit, then read how MIDI files are read and how a clip's MIDI is compiled
+- *Bash*: Find the MIDI file class and where a device's sound comes back
+- *Bash*: Read MIDI import and how a track's MIDI is compiled
+- *Bash*: Read the graph's playing of a device, the sound card's callback and the guide on MIDI
+- *Bash*: Read how a plug-in is played
+- *Bash*: Read stopped plug-ins, automation targets, the sampler's notes and how playing stops
+- *Bash*: Look up the names the MIDI and broken-sound work needs
+- *Bash*: Read the test devices and the export's playing
+- *Bash*: Write the MIDI, pedal, vibrato and broken-sound tests and watch them fail
+
+## Claude (2026-12-23 16:45)
+
+Recording and saving are done. The tests for MIDI files, the sustain pedal, vibrato and broken plug-in sound are written, and I'm now correcting a mistake in one of them before watching them fail.
+
+- *Bash*: Correct the call and watch the new tests fail
+
+## Claude (2026-12-23 16:45)
+
+All failing as they should. Now the code for all of it.
+
+- *Bash*: Look up the last names
+- *Bash*: Fix MIDI files, the pedal, the vibrato and broken sound; build and run the tests
+
+## Claude (2026-12-23 16:51)
+
+All 21 pass. I'll save that and run the older tests nearest to it while I look at how each edit asks the plug-ins for their settings.
+
+- *Bash*: Commit, and pick the older tests to run
+- *Bash*: Read what an edit does with the plug-ins' settings
+- *Bash*: Run the older tests nearest to the changes
+- *Bash*: Read the edit path and where plug-in settings are asked for
+- *Bash*: See what the benchmark can already time
+- *Bash*: Read how a plug-in's settings are fetched and what tells when they change
+- *Bash*: See how the benchmark loads real plug-ins, and which of the main ones are installed
+- *Bash*: Read the benchmark's song measure, and see which songs hold heavy plug-ins
+
+## Claude (2026-12-23 16:55)
+
+The user's own Template has 262 SINE Players and 21 MB of plug-in settings, so it's the right song to measure edits on. I'm adding an edit measure to the benchmark; it reads a copy and never saves.
+
+- *Bash*: Add an edit measure to the benchmark and time it on a copy of the Template
+- *Bash*: Read who relies on the plug-ins' stored settings
+- *Bash*: Read the device wrapper's own notices of change
+- *Bash*: Check SINE's watcher, the test plug-in, and who sets plug-ins' settings
+- *Bash*: Read the last parts the edit fix touches
+- *Bash*: Write the edit tests and watch them fail
+- *Bash*: Correct the tests and watch them fail
+- *Bash*: Ask only the plug-ins that may have changed, and prove none lose anything
+- *Bash*: Commit, time an edit in the Template again, and find the tests of undo and versions
+- *Bash*: Run the undo, version, preset and plug-ins-apart tests in the background
+- *Bash*: List the repositories and their sizes before copying any
+- *Bash*: Fetch small copies of the ten repositories to mend, and see their open pull requests
+- *Bash*: Read Reese Basser's engines
+- *Bash*: Read Reverberator's feedback
+- *Bash*: Read the Sync engine and its surroundings
+- *Bash*: Read Reverberator's sound loop
+- *Bash*: Read how each repository tests itself and records changes
+- *Bash*: See how the background tests are doing before the next build
+- *Bash*: Find numpy and read the synth's render harness and controls
+- *Bash*: Read how Reverberator clears itself, and Kalibre's JSFX tests
+
+## Claude (2026-12-23 17:07)
+
+Edits in your own Template are down from 362 ms to 16 ms. While the undo, version and preset tests check that nothing gets lost, I'm working on Reese Basser and Reverberator.
+
+- *mcp__ccd_turn__update_plan*: 8
+- *Bash*: Measure Reese Basser's aliasing engine by engine
+- *Bash*: Smooth Hard Sync's edges and measure again
+- *Bash*: Look at the background tests before the next build
+
+## Claude (2026-12-23 17:08)
+
+Hard Sync in Reese Basser now has about 40 dB less aliasing. Its full test suite is running while I mend Reverberator.
+
+- *Bash*: Run Reese Basser's whole test suite
+- *Bash*: Read Reverberator's set-up and how Middaw and Kalibre take the devices in
+- *Bash*: Read what a rebuild clears and how changes are recorded
+- *Bash*: See whether Kalibre's JSFX player can run Reverberator's own checks
+- *Bash*: Look at the background tests
+- *Bash*: Build the headless player and show Reverberator never recovers from a broken sample
+- *Bash*: Write down Reese Basser's change
+- *Bash*: Read the Memories plug-in's upload code
+- *Bash*: Read the rest of the submission code
+- *Bash*: Read the emails, version and release notes
+- *Bash*: Write the Memories tests and an automatic check
+
+## Claude (2026-12-23 17:11)
+
+Reese Basser's full suite passes (0 failures). I'm pushing it, and sending the Memories test up first, so it's seen failing before the fix. This Mac has no PHP, so GitHub runs it.
+
+- *Bash*: Push Reese Basser's fix and the Memories tests, each to a branch with a pull request
+- *Bash*: Write the Memories fixes
+- *Bash*: Finish the Memories fix and open both pull requests; see the tests fail on the first commit
+- *Bash*: Mend the test's own folder and see it fail for the right reasons
+- *Bash*: Read Kalibre Player's add-on import and Lua host
+
+## Claude (2026-12-23 17:13)
+
+The Memories tests fail for exactly the reasons found. Now the fix goes up, and I move to Kalibre Player.
+
+- *Bash*: Push the Memories fix and read its check
+- *Bash*: Read the Lua host, the add-ons that ship and their tests
+- *Bash*: Write Kalibre Player's failing tests and run the core ones
+- *Bash*: Fix the add-on import and what add-ons can reach
+- *Bash*: Read Dance Zombies' saves and Scan Sorter's export
+- *Bash*: Push the player's failing tests first, and commit the fix after them
+- *Bash*: Read Scan Sorter's export
+- *Bash*: Read Dance Zombies' tests and save format
+
+## Claude (2026-12-23 17:15)
+
+Every repository is public, so GitHub's checks are free. Dance Zombies next: I'll build a small Lua player from code already here, so its tests run on this Mac.
+
+- *Bash*: Build a small Lua, write the save tests and watch them fail
+- *Bash*: See the save tests fail, then fix the saves
+- *Bash*: Finish Dance Zombies and read the Roblox game's saves
+- *Bash*: Read King of the Hill's parking judge
+- *Bash*: Read why the client reports its parking, and the games' existing checks
+- *Bash*: Read the games' notes and see which Luau runner GitHub can use
+- *Bash*: Write tests of the Roblox game's saves and see them fail on GitHub
+
+## Claude (2026-12-23 17:18)
+
+Memories, Reese Basser and Dance Zombies are fixed. GitHub refused my push of the Roblox game's save tests, so I'm looking at why, without forcing anything.
+
+- *Bash*: See why the push was refused
+- *Bash*: Push Dance Zombies' fix and look at the player's run
+
+## Claude (2026-12-23 17:18)
+
+Steal a Rotting Brain, King of the Hill, Middaw and Car Dressup are archived, so read-only. I take that as your choice and leave all four alone. Next, Scan Sorter and KalibreOS.
+
+- *Bash*: Read Scan Sorter's export flow and tests
+- *Bash*: Read KalibreOS's app sandbox
+- *Bash*: Make Scan Sorter ask before writing over photos, and run its tests
+- *Bash*: Read how KalibreOS describes apps and which need X11
+- *Bash*: Read how apps are described and added in KalibreOS
+- *Bash*: Build Scan Sorter's app and run its tests if Xcode is here
+- *Bash*: Give X11 only to KalibreOS apps that need it, with a test
+- *Bash*: Push Scan Sorter's fix with a pull request, KalibreOS's failing test, and look at the other runs
+- *Bash*: Fetch small copies of the repositories without checks and list what tests they have
+- *Bash*: Look at Kalibre's longest functions and its workflow
+- *Bash*: Read how each repository's tests are run
+- *Bash*: Look once at KalibreOS's run
+
+## Claude (2026-12-23 17:21)
+
+Most of these already have a test script, just nothing that runs it. I'm running them here first to see which pass today.
+
+- *Bash*: Run sixteen repositories' own tests here, three at a time
+- *Bash*: Read what the JSFX repositories' tests need
+- *Bash*: Write an automatic check for each repository from its own tests
+- *Bash*: Look at KalibreOS's, Scan Sorter's and the player's runs
+- *Bash*: Push KalibreOS's fix, and open a pull request with an automatic check in each repository
+- *mcp__ccd_turn__update_plan*: 11
+- *Bash*: Push KalibreOS's fix, and see which copies of shared code Miderator and Noterator carry
+- *Bash*: Read the first half of Kalibre's longest function
+- *Bash*: See exactly how the shared copies differ
+- *Bash*: Read the second half of Kalibre's longest function
+
+## Claude (2026-12-23 17:32)
+
+Miderator and Noterator turn out to be only two files behind, by a few unused lines, and they already have an update script. I'll bring both up to date, then tidy Kalibre's long functions.
+
+- *Bash*: Read the update script and see how the new checks came out
+- *Bash*: Outline Controller.cpp
+- *Bash*: Bring Miderator's and Noterator's engines up to date, and read the one failed check
+- *Bash*: Read what Controller.cpp's parts share
+
+## Claude (2026-12-23 17:33)
+
+One of the new checks failed only because GitHub's machine was missing a tool, so I'm adding it. Then on to Kalibre's long code.
+
+- *Bash*: Fix Transient Shuffler's check and look at the local tests still running
+- *Bash*: Read what Engine's sync uses, and the build's Linux job
+- *mcp__ccd_turn__update_plan*: 7
+
+## Claude (2026-12-23 17:33)
+
+Next, Kalibre's longest function: moving its parts out unchanged, each with a name, into a file of its own.
+
+- *Bash*: Read the engine's header and the top of its code
+- *Bash*: Read the render function and how the local memory-check build is set up
+- *Bash*: Take the sync's steps out into functions of their own, their code unchanged, and read the result
+- *Bash*: Read the new file, first half
+- *Bash*: Read the new file, middle
+- *Bash*: Read the new file, end
+- *Bash*: Tidy the new file by hand and build everything
+- *Bash*: Finish the build and list any errors
+- *Bash*: Run the engine's tests on the split code
+- *Bash*: Find the other long functions
+- *Bash*: Outline the menus' long function
+- *Bash*: Outline the agents' tools
+- *Bash*: Read the piano roll's drawing
+- *Bash*: Draw every picture of Kalibre's window before the change, to compare after
+- *Bash*: Read the headers and the recording part of the controller
+- *Bash*: Move the menus, the agents' tools and the controller's parts into named functions and files
+- *Bash*: Split the piano roll's drawing the same way, and build everything
+- *Bash*: Draw every picture again and list any that changed
+- *Bash*: Check whether an export notices a full disk
+
+## Claude (2026-12-23 17:43)
+
+A lot of pictures differ, probably because demo songs pick random track colours. To check, I'm drawing them again with the old program and comparing it with itself.
+
+- *Bash*: Draw the pictures again with the old program and compare the differences
+- *Bash*: Commit, and read how exports write their files
+- *Bash*: Read the other places a sound file is written unchecked
+- *Bash*: Read how each format's writer closes its file
+- *Bash*: Read the test's song and the other writers of sound files
+
+## Claude (2026-12-23 17:45)
+
+Writing the tests first: a full export, an effect render and a freeze, each on a "disk" that stops at 20 KB.
+
+- *Bash*: Write the tests for a disk that fills during an export
+- *Bash*: Build the tests and see them fail first
+
+## Claude (2026-12-23 17:47)
+
+It's a real fault: all five formats said "exported" with only part of the song in the file. Fixing it, and splitting the export function up in the same go.
+
+- *Bash*: Make every sound file's writer say when it isn't whole, and split the export function
+- *Bash*: Build everything and run the export and file tests
+- *Bash*: Commit, then build and run the core tests with memory and undefined-behaviour checks
+
+## Claude (2026-12-23 17:52)
+
+The checks have already caught something on their first run. Reading what it is.
+
+- *Bash*: Read the memory check's report
+
+## Claude (2026-12-23 17:52)
+
+The fault is in a test's own clean-up order, not in Kalibre. I'll have the checker carry on after each fault, to get the whole list at once.
+
+- *Bash*: Collect every fault the checks find in the core tests
+
+## Claude (2026-12-23 17:56)
+
+The core is clean: 501 tests, with only that one test's own slip. Next, the check for threads getting in each other's way.
+
+- *Bash*: Build and run the core tests with the thread checks
+- *Bash*: Read the three thread reports and the code they point at
+- *Bash*: Set up the engine's thread-check build without downloading anything
+- *Bash*: See why the set-up stopped
+- *Bash*: Build the engine's tests with the thread checks
+- *Bash*: See which repositories' checks are not green, and Build 950
+
+## Claude (2026-12-23 18:00)
+
+All 24 new checks pass on GitHub. Looking at the ones that didn't come out green: Scan Sorter, Miderator, Noterator, and Build 950's Mac part.
+
+- *Bash*: Read why those runs didn't pass
+- *Bash*: Read Build 950's Mac failure
+- *Bash*: Read the two tests that failed on GitHub's Mac
+- *Bash*: Push Kalibre Player's fix and open its pull request
+- *Bash*: See which picture failed on GitHub's Mac, and how the thread-check build is going
+- *Bash*: Make the two tests wait for a slow machine
+- *Bash*: See how Reese Basser's update comes into Kalibre
+- *Bash*: Bring Reese Basser 1.5 into Kalibre
+- *Bash*: Read how the last decision, changes and session notes are written
+- *Bash*: Find what the guides and manual say now
+
+## Claude (2026-12-23 18:01)
+
+Writing the decision record and the change list while the engine build finishes.
+
+- *Bash*: Write the decision record and changes, and read the guide's parts to update
+- *Bash*: Update the user guide, the devices' page and the framework manual
+- *Bash*: Update the architecture page and look at three manual pages
+- *Bash*: Update the manual, features list and benchmark page
+- *Bash*: Read the session record's lists
+- *Bash*: Update the session record, the notes and the next prompt
+
+## Claude (2026-12-23 18:02)
+
+The thread-check build is ready, so I'm running the sound engine's tests under it. It watches for two threads touching the same thing at once, a kind of fault that ordinary tests rarely show.
+
+- *Bash*: Run the engine's tests under the thread checks
+- *Bash*: Run seventeen more groups under the thread checks
+- *Bash*: Run the plug-ins apart, drums, browser and clips under the thread checks
+
+## Claude (2026-12-23 18:12)
+
+The checks turned up several things worth looking at. Reading each one.
+
+- *Bash*: Read the crashes, failures and the drum report
+- *Bash*: Read the plug-ins-apart report and its code
+- *Bash*: Read the helper's sound thread, and who touches the synth beside it
+- *Bash*: Read the crash report of the tests that stopped
+- *Bash*: Read both sides of the race and the two early stops
+- *Bash*: Read the raw report and the test that stops itself
+- *Bash*: Find who resets a playing device
+- *Bash*: See when a device is reset, and on which thread
+- *Bash*: Run plug-ins apart again, each program's report in a file of its own
+- *Bash*: Stop the helper's sound before a reset, and rebuild the thread checks
+
+## Claude (2026-12-23 18:14)
+
+The one in the JSFX engine is harmless: a running total nobody reads. Checking the fix, then the clips in smaller pieces.
+
+- *Bash*: Check the helper's fix and more groups under the thread checks
+- *Bash*: Read the build's workflow
+
+## Claude (2026-12-23 18:16)
+
+Clean now: the helper reported 122 before the fix and none after. Next, making GitHub run these checks on every build, with a script to run the engine's on the Mac.
+
+- *Bash*: Add the checks to GitHub's build, a script for the Mac, and Reese Basser 1.5
+- *Bash*: Check the version record, the workflow, and the core under the thread checks
+- *Bash*: Build Kalibre and run what these changes touch
+
+## Claude (2026-12-23 18:18)
+
+The folder's name has a space, which the checker's options trip on. Quoting it, in the script too.
+
+- *Bash*: Run the new script and the core's tests with the known list
+- *Bash*: Read the two reports left
+
+## Claude (2026-12-23 18:20)
+
+Both are that same deliberately stubborn thread. But my line for it was too broad: it would have hidden reports from every Kalibre thread. I'm narrowing it to that one spot.
+
+- *Bash*: Narrow the known list, prove it still catches a real one, and rerun the core
+- *Bash*: Prove the list still catches a real race, commit, then run every allowed test
+- *mcp__ccd_turn__update_plan*: True
+
+## Claude (2026-12-23 18:23)
+
+Every allowed test is running now. Meanwhile, the checks that only read the code, and one thing I'd noted to look at: whether following SINE's articulations asks it for everything every two seconds.
+
+- *Bash*: Run the reading checks and look at how SINE is followed
+- *Bash*: Read the other repositories' checks once
+- *Bash*: Read why two checks failed
+- *Bash*: See how often SINE is asked
+- *Bash*: Read the audio and export plan
+- *Bash*: Make the audio UAT's test sounds
+- *Bash*: Check the full test run is going
+
+## Claude (2026-12-23 18:24)
+
+GitHub will now run the memory and thread checks on every build. I proved the thread check still catches a real fault with the "known and harmless" list in place.
+
+Every allowed Kalibre test is running now, which takes a while. When it finishes I'll check the Windows and Linux parts, push, and start the new build. The sounds for the audio UAT are made and waiting.
+
+- *Bash*: Read the full test run
+
+## Claude (2026-12-23 19:08)
+
+All the tests passed, apart from the three that fail only on this Mac: AudioSwift installed, the test CLAP window, and Anvil's patches. Now the Windows and Linux parts.
+
+- *Bash*: Check the core, and the Linux and Windows parts build
+- *Bash*: Look at the chat backup script and what's to push
+
+## Claude (2026-12-23 19:08)
+
+Checking the Windows and Linux parts now. Once they're through, I'll push and the build starts.
+
+- *Bash*: Read the results for the other systems
+- *Bash*: Look at the Windows errors in the MIDI test
+- *Bash*: Check the Windows line is as it was, and back up the chat
