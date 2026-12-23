@@ -78,6 +78,7 @@ public:
     // and each one's menu, Kalibre's own (0197 layer 3), made as it opens.
     static std::vector<kf::String> menuBarNames();
     kf::ui::Menu menuFor (int index);
+    kf::ui::Menu fileMenu(), editMenu(), trackMenu(), transportMenu(), automationMenu(), viewMenu(), scriptsMenu(), helpMenu();
     // The menu bar along the top on Windows and Linux (Kalibre's own, 0199 layer 7); the Mac's is its own.
     kf::ui::MenuBar* menuBarView() { return menuBar.get(); }
     kf::ui::Menu appMenu();

@@ -126,6 +126,20 @@ private:
     float arrived (Id) const;           // how much of a note has come, 0 to 1
     kf::draw::Rect arrivedIn (kf::draw::Rect whole, float arrived) const;
     kf::draw::Colour noteFill (const Note&, kf::draw::Colour track) const;
+    // draw's parts, back to front.
+    void drawRows (Pen&, const Track*);
+    void drawGrid (Pen&);
+    void drawClip (Pen&, const Clip&, const Track*);
+    float litNow (const Clip&, const Note&, Tick pass) const;
+    void drawNote (Pen&, const Clip&, const Note&, kf::draw::Colour track);
+    void drawLeaving (Pen&, kf::draw::Colour track);
+    void drawRepeats (Pen&, const Clip&, kf::draw::Colour track);
+    void drawOnTheWay (Pen&, const Clip&);
+    void drawExpressionLane (Pen&, const Clip&, kf::draw::Colour track);
+    void drawControllerLane (Pen&, const Clip&, kf::draw::Colour track);
+    void drawNoteValueLane (Pen&, const Clip&, kf::draw::Colour track);
+    void drawArticulationLane (Pen&, const Clip&, const Track&);
+    void drawKeys (Pen&, const Track*);
 
     int keyboardWidth() const { return theme::px (56); }
     int rulerHeight() const { return theme::px (20); }

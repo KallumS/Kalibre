@@ -433,6 +433,7 @@ add_library(KalibreApp STATIC
     Source/Engine/Mp3Writer.cpp
     Source/Engine/Warp.cpp
     Source/Engine/Engine.cpp
+    Source/Engine/EngineSync.cpp
     Source/Engine/ParallelGraph.cpp
     Source/Engine/AheadTrack.cpp
     Source/Engine/OwnAudioDevice.cpp
@@ -447,6 +448,10 @@ add_library(KalibreApp STATIC
     Source/App/OwnFilePanelsWin.cpp     # Windows' own Open and Save panels (0199 layer 5); what they set, on every system
     Source/App/OwnFilePanelsLinux.cpp   # Linux's (kdialog or zenity); what they run, on every system
     Source/App/Controller.cpp
+    Source/App/ControllerRecording.cpp
+    Source/App/ControllerFiles.cpp
+    Source/App/ControllerTracks.cpp
+    Source/App/ControllerAutomation.cpp
     Source/App/ReaperScripts.cpp
     Source/App/AudioEditing.cpp
     Source/App/TransientQuestion.cpp

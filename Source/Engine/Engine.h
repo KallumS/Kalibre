@@ -316,6 +316,31 @@ private:
         std::vector<const void*> uses;   // the nodes its data points at, by address: not held
     };
     std::map<Id, Synced> syncedTracks;
+    // sync's steps, in EngineSync.cpp, and what they share.
+    struct Syncing;
+    void syncNodes (Syncing&);
+    std::vector<std::int64_t> wiringOf (Syncing&);
+    void rewire (Syncing&);
+    void wireEffects (Syncing&);
+    void wireInto (Syncing&, const Track&);
+    void wireSidechains (Syncing&, const Track&);
+    void wireOut (Syncing&, const Track&);
+    void wireFurtherOutputs (Syncing&, const Track&);
+    void wireSends (Syncing&, const Track&);
+    void wireSplitters (Syncing&);
+    void syncPlaces (Syncing&);
+    void syncAra (Syncing&);
+    void syncTracks (Syncing&);
+    void setMixer (Syncing&, const Track&);
+    bool syncPlaying (Syncing&, const Track&, bool sameAround);
+    std::unique_ptr<TrackSource::Data> playingData (Syncing&, const Track&);
+    std::unique_ptr<TrackSource::Mix> lanesOf (Syncing&, const Track&, TrackSource::Data&);
+    void modulatorsOf (const Track&, const TrackSource::Data* before, TrackSource::Data&);
+    void letGoOfModulated (const TrackSource::Data* old, const TrackSource::Data& now);
+    int midiRoomFor (const TrackSource::Data&) const;
+    void setUpSource (TrackSource&, const Track&);
+    std::vector<const void*> usesOf (const Track&, const TrackNodes&) const;
+    std::vector<std::shared_ptr<const CachedAudio>> regionAudioOf (const Syncing&, const Track&, const TrackSource::Data& had);
     TempoMap syncedTempo;
     std::vector<ArticulationMap> syncedMaps;
     kf::File syncedFolder;

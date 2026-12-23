@@ -190,22 +190,21 @@ bool change (Controller& c, const kf::String& what, std::function<void (Project&
     if (ok) c.say ("An AI agent: " + what + ".", false, true);
     return ok;
 }
-} // namespace
 
-//==============================================================================
-void addAgentTools (mcp::Server& server, Controller& c)
+// Adds one tool to the server. What an agent does is marked so in the activity log (0135):
+// a tool that changes something is a line of its own, though it may be no undo step
+// (set_plugin_parameter, transport).
+struct Adding
 {
-    using namespace mcp;
-    auto tool = [&server, &c] (std::string name, std::string description, json schema, std::function<Reply (const json&)> run, bool readOnly = false)
+    mcp::Server& server;
+    Controller& c;
+    void operator() (std::string name, std::string description, json schema, std::function<Reply (const json&)> run, bool readOnly = false) const
     {
-        Tool t;
+        mcp::Tool t;
         t.name = std::move (name);
         t.description = std::move (description);
         t.inputSchema = std::move (schema);
-        // What an agent does is marked so in the activity log (0135).
-        // A tool that changes something is a line of its own, though it may be
-        // no undo step (set_plugin_parameter, transport).
-        t.run = [&c, run = std::move (run), name = t.name, readOnly] (const json& a)
+        t.run = [&c = c, run = std::move (run), name = t.name, readOnly] (const json& a)
         {
             if (! readOnly) c.logActivity (activity::Kind::Agent, "Used " + kf::String (name));
             const kf::ScopedValueSetter<bool> marked (c.agentActing, true);
@@ -213,10 +212,13 @@ void addAgentTools (mcp::Server& server, Controller& c)
         };
         t.readOnly = readOnly;
         server.add (std::move (t));
-    };
+    }
+};
 
-    //--------------------------------------------------------------------------
-    // Looking
+// Looking: the song, and what can be added to it.
+void songTools (const Adding& tool, Controller& c)
+{
+    using namespace mcp;
     tool ("get_song", "The song as it is now: its tempo, time signature, scale, loop and cursor, and every track with its id, kind, "
                       "volume, devices (plug-ins, with ids) and clips (with ids, positions in beats). Read this first.",
           object ({}), [&c] (const json&)
@@ -248,9 +250,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
                                  { "kind", roleName (d.role) } });
         return Reply::ok (jsonText (out, 1));
     }, true);
+}
 
-    //--------------------------------------------------------------------------
-    // Tracks
+// Tracks.
+void trackTools (const Adding& tool, Controller& c)
+{
+    using namespace mcp;
     tool ("create_track", "Adds a track (after the chosen one). Optionally with an instrument on it, by name (see list_plugins).",
           object ({ { "name", text ("Its name.") }, { "kind", oneOf ("What kind of track. A launcher track plays the Clip Launcher (0152). An fx track's clips switch its audio effects on over the master while they last (0172).", { "track", "folder", "return", "launcher", "fx" }) },
                     { "instrument", text ("An instrument to put on it, e.g. \"Kalibre Synth\".") } }), [&c] (const json& a)
@@ -309,9 +314,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
         change (c, "Delete " + name, [id] (Project& p) { edit::removeTrack (p, id); });
         return Reply::ok ("Deleted " + name.toStdString() + ".");
     });
+}
 
-    //--------------------------------------------------------------------------
-    // Plug-ins
+// Plug-ins and Kalibre's own devices.
+void pluginTools (const Adding& tool, Controller& c)
+{
+    using namespace mcp;
     tool ("add_plugin", "Adds a plug-in or one of Kalibre's own devices to a track, by name (list_plugins lists them). MIDI effects, "
                         "instruments and audio effects keep that order on a track; `position` places it among its kind.",
           object ({ { "track", idOrName ("The track, by id or name. The chosen track when left out.") },
@@ -420,9 +428,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
         c.say ("An AI agent set " + p->getName (64) + " to " + readableValue (*p) + ".");
         return Reply::ok (p->getName (64).toStdString() + " is now " + readableValue (*p).toStdString() + ".");
     });
+}
 
-    //--------------------------------------------------------------------------
-    // Clips and notes
+// Clips and notes.
+void clipTools (const Adding& tool, Controller& c)
+{
+    using namespace mcp;
     tool ("create_midi_clip", "Makes an empty MIDI clip on a track. Positions are in beats (quarter notes) from the song's start: "
                               "bar 2 of 4/4 starts at beat 4.",
           object ({ { "track", idOrName ("The track, by id or name. The chosen track when left out.") },
@@ -621,9 +632,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const bool ok = flagOr (a, "split_at_transients", false) ? c.importSplit (f, track, at, sensitivity) : c.importFile (f, track, at);
         return ok ? Reply::ok ("Imported " + f.getFileName().toStdString() + ".") : Reply::fail (c.message.toStdString());
     });
+}
 
-    //--------------------------------------------------------------------------
-    // Transport, tempo, loop
+// Transport, tempo, loop, undo and the song's versions.
+void transportTools (const Adding& tool, Controller& c)
+{
+    using namespace mcp;
     tool ("transport", "Play, stop, record, go to the start, or move the cursor to a beat (locate).",
           object ({ { "action", oneOf ("What to do.", { "play", "stop", "record", "go_to_start", "locate" }) },
                     { "beat", number ("locate: where, in beats from the song's start.") } }, { "action" }), [&c] (const json& a)
@@ -682,8 +696,12 @@ void addAgentTools (mcp::Server& server, Controller& c)
         if (c.project.songVersion != v - 1) return Reply::fail (c.message.toStdString());
         return Reply::ok ("Song version " + std::to_string (v) + " plays (" + std::to_string (c.project.songVersions()) + " in all).");
     });
+}
 
-    //--------------------------------------------------------------------------
+// Exporting.
+void exportTools (const Adding& tool, Controller& c)
+{
+    using namespace mcp;
     tool ("export_mix", "Exports the mix (the loop range when the loop is on, otherwise the whole song) to a file: WAV, AIFF, FLAC or MP3 "
                         "by its extension. record_tail lets what's sounding ring out past the end; second_pass exports the range's "
                         "second time through, so it loops seamlessly.",
@@ -708,10 +726,13 @@ void addAgentTools (mcp::Server& server, Controller& c)
         const bool ok = c.exportAudio (f, o, flagOr (a, "every_track", false));
         return ok ? Reply::ok ("Exported to " + f.getFullPathName().toStdString() + ".") : Reply::fail (c.message.toStdString());
     });
+}
 
-    //--------------------------------------------------------------------------
-    // Templates (decision 0168): an orchestral setup rebuilt from a description of one
-    // (as another DAW has it), in one undo step; tidied; kept as a template.
+// Templates (decision 0168): an orchestral setup rebuilt from a description of one
+// (as another DAW has it), in one undo step; tidied; kept as a template.
+void templateTools (const Adding& tool, Controller& c)
+{
+    using namespace mcp;
     tool ("build_template", "Builds a whole setup in one undo step, from a description of one (a template in Cubase, Logic or another DAW, "
                             "read from a screenshot, a track list or the musician's words): folders, tracks with their instruments, "
                             "delays (negative plays early), playable ranges, colours, returns and sends. Folders are named and made once; "
@@ -835,6 +856,21 @@ void addAgentTools (mcp::Server& server, Controller& c)
         c.say ("An AI agent ran a script." + (said.isNotEmpty() ? " " + said : kf::String()), false, true);
         return Reply::ok (said.isEmpty() ? std::string ("It ran.") : said.toStdString());
     });
+}
+
+} // namespace
+
+//==============================================================================
+void addAgentTools (mcp::Server& server, Controller& c)
+{
+    const Adding tool { server, c };
+    songTools (tool, c);
+    trackTools (tool, c);
+    pluginTools (tool, c);
+    clipTools (tool, c);
+    transportTools (tool, c);
+    exportTools (tool, c);
+    templateTools (tool, c);
 }
 
 std::unique_ptr<mcp::Server> makeAgentServer (Controller& c)
