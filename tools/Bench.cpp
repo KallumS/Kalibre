@@ -50,6 +50,7 @@
 #include "SettingsWindows.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -339,6 +340,42 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
     }
 }
 
+// How long the window waits for an edit in a song of the musician's (0220): a fader moved a
+// little, twenty times; of that, asking the plug-ins for their settings; and what each kind of
+// plug-in took to give them.
+void editsIn (Rig& rig, Results& r, const kf::String& name)
+{
+    Id track = 0;
+    for (auto& t : rig.c.project.tracks) if (t.kind == TrackKind::Track) { track = t.id; break; }
+    if (track == 0) return;
+    std::vector<double> edit, ask;
+    for (int i = 0; i < 20; ++i)
+    {
+        auto from = SteadyClock::now();
+        rig.c.storeDeviceStates();
+        ask.push_back (msSince (from));
+        from = SteadyClock::now();
+        rig.c.apply ("Volume", [track, i] (Project& p) { if (auto* t = p.track (track)) t->volumeDb = -6.0 - 0.1 * i; });
+        edit.push_back (msSince (from));
+    }
+    std::map<std::string, std::array<double, 3>> kinds;   // how many, ms, KB
+    for (auto& t : rig.c.project.tracks)
+        for (auto& d : t.devices)
+            if (auto* inst = rig.engine.deviceInstance (d.id))
+            {
+                const auto from = SteadyClock::now();
+                const auto s = rig.engine.stateOf (d.id);
+                auto& k = kinds[inst->getName().toStdString()];
+                k[0] += 1; k[1] += msSince (from); k[2] += (double) s.size() / 1024.0;
+            }
+    const auto middle = [] (std::vector<double> v) { std::sort (v.begin(), v.end()); return v[v.size() / 2]; };
+    for (auto& [kind, k] : kinds) std::printf ("    %s: %.0f of them, %.2f ms and %.0f KB each\n", kind.c_str(), k[0], k[1] / k[0], k[2] / k[0]);
+    r.add (name + ".edit", middle (edit), "ms", "the window waits this long for an edit (a fader moved a little), the middle of twenty; the longest " + kf::String (*std::max_element (edit.begin(), edit.end()), 1));
+    r.add (name + ".edit.asking", middle (ask), "ms", "asking every plug-in for its settings");
+    std::printf ("  an edit %.1f ms (the longest %.1f); asking every plug-in for its settings %.1f ms\n", middle (edit), *std::max_element (edit.begin(), edit.end()), middle (ask));
+    std::fflush (stdout);
+}
+
 // A song with the musician's own plug-ins (22 December: "the DAW work extremely well with
 // a high number of tracks and a low buffer"), played at a sound card's own pace, as
 // samplers read their sounds from the disk meanwhile: first stopped, as a song waits while
@@ -382,6 +419,8 @@ void realSong (Results& r, Project song, const kf::String& name, const kf::File&
     std::printf ("  %d tracks, %d of %d plug-ins loaded in %.1f s, %d threads, %.0f MB\n", (int) rig.c.project.tracks.size(),
                  rig.engine.loadedPlugins(), devices, openMs / 1000.0, rig.engine.audioThreads(), peakMemoryMB());
     std::fflush (stdout);
+    editsIn (rig, r, name);
+    if (seconds <= 0) return;   // the edits alone
     const double blockUs = 1.0e6 * blockSize / 48000.0;
     BlockRunner block (blockSize);
     for (const bool playing : { false, true })

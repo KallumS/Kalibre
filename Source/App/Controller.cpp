@@ -56,7 +56,7 @@ Controller::Controller (Engine& e) : engine (e)
     {
         const Id id = deviceOf (&dm);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -68,7 +68,7 @@ Controller::Controller (Engine& e) : engine (e)
     {
         const Id id = deviceOf (&dp);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -80,7 +80,7 @@ Controller::Controller (Engine& e) : engine (e)
     {
         const Id id = deviceOf (&s);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -95,7 +95,7 @@ Controller::Controller (Engine& e) : engine (e)
     {
         const Id id = deviceOf (&cl);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -293,7 +293,7 @@ void Controller::chooseToolEverywhere (tools::Tool tool)
 
 bool Controller::apply (const kf::String& label, std::function<void (Project&)> change)
 {
-    storeDeviceStates();
+    storeChangedStates();
     Project before = project;
     change (project);
     activity = true;   // an edit is music-making (0091)
@@ -309,6 +309,7 @@ bool Controller::apply (const kf::String& label, std::function<void (Project&)> 
     song::propagateGroups (song::mixOf (before), project);
     fxtracks::carryAutomation (before, project);   // each FX clip's automation goes with it (0173)
     if (project == before) return true;
+    keepWhatGoes (before);
     history.push (before, label.toStdString());
     ++changeCount;
     ++activityCount;
@@ -400,7 +401,7 @@ void Controller::refresh()
 
 bool Controller::undo()
 {
-    storeDeviceStates();
+    storeChangedStates();
     const auto label = history.undoLabel();
     const auto states = deviceStates();
     const Project was = project;
@@ -417,7 +418,7 @@ bool Controller::undo()
 
 bool Controller::redo()
 {
-    storeDeviceStates();
+    storeChangedStates();
     const auto label = history.redoLabel();
     const auto states = deviceStates();
     const Project was = project;
@@ -1592,31 +1593,98 @@ bool Controller::open (const kf::File& f)
     return true;
 }
 
+namespace
+{
+// Every plug-in of a track, those of the versions not playing too (they wait with settings of
+// their own, 0050): `ask (device, version)`, 0 for the playing one's.
+template <typename Ask> void everyDevice (Track& t, Ask&& ask)
+{
+    for (auto& d : t.devices) if (d.active) ask (d, (Id) 0);
+    for (size_t v = 0; v < t.versions.size(); ++v)
+        if ((int) v != t.activeVersion)
+            for (auto& d : t.versions[v].devices) if (d.active) ask (d, t.versions[v].id);
+}
+template <typename Do> void everyTrack (Project& p, Do&& what)
+{
+    for (auto& t : p.tracks) what (t);
+    what (p.master);
+    for (auto& t : p.cue) what (t);
+}
+// The same settings are the same text, shared by every undo step that has them (0142).
+void keepText (SharedText& kept, std::string s) { if (! s.empty() && ! (kept == s)) kept = std::move (s); }
+void askFor (const Engine& engine, Device& d, Id version)
+{
+    keepText (d.state, version != 0 ? engine.stateOf (d.id, version) : engine.stateOf (d.id));
+    if (version == 0) keepText (d.araState, engine.araStateOf (d.id));
+}
+} // namespace
+
 void Controller::storeDeviceStates()
 {
-    auto store = [this] (Track& t)
+    everyTrack (project, [this] (Track& t) { everyDevice (t, [this] (Device& d, Id version) { askFor (engine, d, version); }); });
+}
+
+void Controller::storeChangedStates()
+{
+    askedForEdit.clear();
+    everyTrack (project, [this] (Track& t)
     {
-        for (auto& d : t.devices)
-            if (d.active)
-            {
-                auto s = engine.stateOf (d.id);
-                if (! s.empty()) d.state = s;
-                auto a = engine.araStateOf (d.id);
-                if (! a.empty()) d.araState = a;
-            }
-        // The other versions' plug-ins, waiting with their own settings (decision 0050).
-        for (size_t v = 0; v < t.versions.size(); ++v)
-            if ((int) v != t.activeVersion)
-                for (auto& d : t.versions[v].devices)
-                    if (d.active)
-                    {
-                        auto s = engine.stateOf (d.id, t.versions[v].id);
-                        if (! s.empty()) d.state = s;
-                    }
+        everyDevice (t, [this] (Device& d, Id version)
+        {
+            if (! (version != 0 ? engine.settingsMayDiffer (d.id, version) : engine.settingsMayDiffer (d.id))) return;
+            askFor (engine, d, version);
+            if (version == 0) askedForEdit.insert (d.id);
+        });
+    });
+}
+
+// After an edit, before the engine follows it: a plug-in it took away, unloaded or copied, and
+// that wasn't asked for its settings, is asked now, while it's there. It may have changed them
+// itself without a word (0220); for the rest, that waits for a save or their turn.
+void Controller::keepWhatGoes (Project& before)
+{
+    std::map<Id, const Track*> now;
+    std::set<Id> was, copied;
+    everyTrack (project, [&] (Track& t) { now[t.id] = &t; });
+    everyTrack (before, [&] (Track& t) { for (auto& d : t.devices) was.insert (d.id); });
+    std::vector<const Device*> made;
+    for (auto& [id, t] : now)
+        for (auto& d : t->devices) if (was.count (d.id) == 0 && ! d.state.empty()) made.push_back (&d);
+    const auto same = [] (const Track& a, const Track& b)
+    {
+        return a.enabled == b.enabled && a.frozen == b.frozen && a.activeVersion == b.activeVersion && a.versions.size() == b.versions.size()
+            && std::equal (a.devices.begin(), a.devices.end(), b.devices.begin(), b.devices.end(), [] (const Device& x, const Device& y)
+               { return x.id == y.id && x.active == y.active && x.plugin.identifier == y.plugin.identifier; });
     };
-    for (auto& t : project.tracks) store (t);
-    store (project.master);
-    for (auto& t : project.cue) store (t);
+    const bool another = before.songId != project.songId || before.songVersion != project.songVersion;
+    everyTrack (before, [&] (Track& t)
+    {
+        const auto it = now.find (t.id);
+        const bool stays = ! another && it != now.end() && same (t, *it->second);
+        if (stays && made.empty()) return;
+        for (auto& d : t.devices)
+        {
+            if (! d.active || askedForEdit.count (d.id) > 0) continue;
+            if (stays && std::none_of (made.begin(), made.end(), [&d] (const Device* m) { return m->state.sharesWith (d.state); })) continue;
+            const auto old = d.state, oldAra = d.araState;
+            askFor (engine, d, 0);
+            if (d.state.sharesWith (old) && d.araState.sharesWith (oldAra)) continue;
+            // Wherever the edit left what it was, the device itself or a copy of it.
+            everyTrack (project, [&] (Track& p)
+            {
+                const auto mend = [&] (std::vector<Device>& devices)
+                {
+                    for (auto& x : devices)
+                    {
+                        if (! old.empty() && x.state.sharesWith (old)) x.state = d.state;
+                        if (! oldAra.empty() && x.araState.sharesWith (oldAra)) x.araState = d.araState;
+                    }
+                };
+                mend (p.devices);
+                for (auto& v : p.versions) mend (v.devices);
+            });
+        }
+    });
 }
 
 bool Controller::save()

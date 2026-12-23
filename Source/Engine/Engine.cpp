@@ -800,14 +800,32 @@ std::string Engine::araStateOf (Id device) const
     return it == araSessions.end() || ! it->second ? std::string() : it->second->archive();
 }
 
+// How many times a device has been asked for its settings (the tests').
+int& deviceStatesAsked() { static int asked = 0; return asked; }
+
 std::string Engine::stateOf (Id device, Id version) const
 {
     auto it = allDevices.find ({ version, device });
     auto* inst = it == allDevices.end() ? nullptr : deviceInstanceOf (it->second);
     if (! inst) return {};
+    ++deviceStatesAsked();
+    inst->settingsKnown();
     const auto m = inst->getStateInformation();
     if (m.empty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
     return kf::base64::blockToText (m.data(), m.size());
+}
+
+bool Engine::settingsMayDiffer (Id device) const
+{
+    const auto* p = deviceInstance (device);
+    return p != nullptr && p->settingsMayDiffer();
+}
+
+bool Engine::settingsMayDiffer (Id device, Id version) const
+{
+    const auto it = allDevices.find ({ version, device });
+    const auto* p = it == allDevices.end() ? nullptr : deviceInstanceOf (it->second);
+    return p != nullptr && p->settingsMayDiffer();
 }
 
 void Engine::remake (Id device)
@@ -831,6 +849,8 @@ std::string Engine::stateOf (Id device) const
 {
     auto* p = deviceInstance (device);
     if (! p) return {};
+    ++deviceStatesAsked();
+    p->settingsKnown();
     const auto m = p->getStateInformation();
     if (m.empty()) return {};   // nothing to keep: what the song has stays (a plug-in whose helper had gone, 0192)
     return kf::base64::blockToText (m.data(), m.size());
@@ -873,6 +893,7 @@ Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, kf::String
         {
             const QuietTouches quiet (*this);
             instance->setStateInformation (m.data(), (int) m.size());
+            instance->settingsKnown();   // the song's own
         }
     }
     // A ScaleView new to the song shows the song's scale (the UAT: "No scale selected", 0133).

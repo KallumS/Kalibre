@@ -117,6 +117,9 @@ public:
     Id deviceOf (const kf::audio::Processor* p) const;   // the song's device playing it, or 0
     Id deviceIdOf (const DeviceInstance*) const;
     std::string stateOf (Id device, Id version) const;
+    // Whether a plug-in's settings may be other than when stateOf last gave them (0220); false if it isn't loaded.
+    bool settingsMayDiffer (Id device) const;
+    bool settingsMayDiffer (Id device, Id version) const;
     std::string araStateOf (Id device) const;
     // How many channels a plug-in's sidechain input has (0: none).
     int sidechainChannels (Id device) const;

@@ -489,6 +489,9 @@ public:
     void setChosenPluginsActive (bool);
     bool chosenHavePlugins (bool active) const;   // whether any chosen track has a plug-in that is (or isn't) on
     void storeDeviceStates();   // every loaded plug-in's state into the project, before a save
+    // For an edit (0220): only the plug-ins whose settings may have changed since they were last
+    // kept are asked. Those asked are noted, so keepWhatGoes can ask the rest it needs.
+    void storeChangedStates();
 
     // Presets and A/B (decision 0039; Presets.cpp).
     kf::File presetsFolder (const PluginRef&) const;
@@ -757,6 +760,8 @@ private:
     std::vector<song::TrackMix> lastMix;   // the mix as last synced, for grouped tracks
     void timerCallback() override;
     void finishRecording();
+    std::set<Id> askedForEdit;   // storeChangedStates'
+    void keepWhatGoes (Project& before);
     std::map<Id, std::uint32_t> resetAt;   // watchBroken's: when each was last reset, 0 once given up on
     bool toldDisk = false, toldLost = false;   // watchRecording has said so, this recording
 };

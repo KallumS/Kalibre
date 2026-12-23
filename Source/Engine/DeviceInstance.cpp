@@ -89,11 +89,13 @@ DevicePanel* DeviceInstance::createEditorAndMakeActive()
     // None while one's open.
     if (activePanel != nullptr) return nullptr;
     activePanel = createEditor();
+    ++stirred;
     return activePanel;
 }
 
 void DeviceInstance::panelGone (DevicePanel* p) noexcept
 {
+    ++stirred;
     if (activePanel == p) activePanel = nullptr;
 }
 
@@ -326,11 +328,13 @@ void DeviceInstance::tellListeners (Call&& call)
 
 void DeviceInstance::updateHostDisplay (const ChangeDetails& d)
 {
+    ++stirred;
     tellListeners ([&] (Listener& l) { l.audioProcessorChanged (this, d); });
 }
 
 void DeviceInstance::parameterValueChanged (int index, float v)
 {
+    ++stirred;
     tellListeners ([&] (Listener& l) { l.audioProcessorParameterChanged (this, index, v); });
 }
 

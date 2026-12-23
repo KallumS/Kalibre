@@ -1,9 +1,12 @@
 // What a review of the whole code found (0220), each first as a test that failed.
 #include "AudioFormats.h"
+#include "Base64.h"
 #include "AudioWriting.h"
 #include "BuiltinInstruments.h"
 #include "Check.h"
 #include "Controller.h"
+#include "DeviceInstance.h"
+#include "DevicePanel.h"
 #include "Edit.h"
 #include "Engine.h"
 #include "Files.h"
@@ -16,6 +19,7 @@
 #include "Swap.h"
 #include "Threads.h"
 #include "TrackProcessors.h"
+#include "Vst3Host.h"
 #include "Zip.h"
 
 #include <algorithm>
@@ -28,6 +32,7 @@
 #include <thread>
 #include <vector>
 
+namespace kal { int& deviceStatesAsked(); }   // Engine.cpp
 using namespace kal;
 using kf::File;
 using kf::String;
@@ -769,4 +774,126 @@ TEST ("review (0220): a sound file with something in it that isn't a number does
     b.c.refresh();
     CHECK (b.play (0.6) > 0.1f);
     CHECK (! b.c.messageIsWarning);   // no device's doing
+}
+
+//==============================================================================
+// Editing with heavy plug-ins: each edit asked every one for all its settings (23 ms for a SINE
+// Player, so a third of a second for sixteen).
+namespace
+{
+struct WithPlugins
+{
+    WithPlugins()
+    {
+        PluginRef ref;
+       #ifdef KALIBRE_TEST_VST3
+        if (const auto found = vst3::describe (String (KALIBRE_TEST_VST3)); ! found.empty()) ref = PluginManager::refFor (found[0]);
+       #endif
+        there = ! ref.identifier.empty();
+        c.project = Project();
+        c.project.tracks.clear();
+        engine.audioDeviceAboutToStart (&card);
+        for (int i = 0; i < 3; ++i)
+        {
+            tracks.push_back (edit::addTrack (c.project, TrackKind::Track, "Strings " + std::to_string (i + 1)));
+            devices.push_back (edit::addDevice (c.project, tracks.back(), ref, DeviceRole::Instrument));
+        }
+        c.refresh();
+        kf::messages::runDispatchLoopUntil (50);
+        turnFader (-1);   // new to the song: each asked once
+        turnFader (-2);
+    }
+    void turnFader (double db) { c.apply ("Volume", [&] (Project& p) { p.track (tracks[0])->volumeDb = db; }); }
+    int asks (double db) { deviceStatesAsked() = 0; turnFader (db); return deviceStatesAsked(); }
+    DeviceInstance& at (size_t i) { return *engine.deviceInstance (devices[i]); }
+    kf::audio::Parameter& knob (size_t i) { return *at (i).getParameters()[0]; }
+    std::string kept (size_t i) { const auto* d = c.project.device (devices[i]); return d != nullptr ? d->state.str() : std::string(); }
+    std::string now (size_t i) { const auto s = at (i).getStateInformation(); return kf::base64::blockToText (s.data(), s.size()); }
+    // Its settings changed with nobody told, as a plug-in changes its own while it plays.
+    void changeUntold (size_t i)
+    {
+        const float was = knob (i).getValue();
+        knob (i).setValueNotifyingHost (was > 0.5f ? 0.1f : 0.9f);
+        const auto other = at (i).getStateInformation();
+        knob (i).setValueNotifyingHost (was);
+        turnFader (-20.0 - (double) i);   // asked, and what it was is what's kept
+        at (i).get().setState (other.data(), other.size());
+        CHECK (now (i) != kept (i));
+    }
+    bool there = false;
+    PluginManager plugins;
+    Engine engine { plugins };
+    Card card;
+    Controller c { engine };
+    std::vector<Id> tracks, devices;
+};
+} // namespace
+
+TEST ("review (0220): an edit doesn't ask a plug-in for settings that can't have changed; one that was turned, or is open, it does")
+{
+    WithPlugins w;
+    if (! w.there) return;
+    CHECK_EQ (w.asks (-3), 0);
+    CHECK_EQ (w.asks (-4), 0);
+    // A knob turned, in its window or Kalibre's.
+    w.knob (1).setValueNotifyingHost (w.knob (1).getValue() > 0.5f ? 0.2f : 0.8f);
+    CHECK_EQ (w.asks (-5), 1);
+    CHECK_EQ (w.kept (1), w.now (1));
+    CHECK_EQ (w.asks (-6), 0);
+    // Its window open: anything may be done there.
+    auto* panel = w.at (2).createEditorAndMakeActive();
+    CHECK (panel != nullptr);
+    CHECK_EQ (w.asks (-7), 1);
+    CHECK_EQ (w.asks (-8), 1);
+    // ...and nothing changed is kept once, not again at every step (a SINE Player's settings are 80 KB).
+    auto before = w.c.project;
+    w.turnFader (-9);
+    CHECK (w.c.project.device (w.devices[2])->state.sharesWith (before.device (w.devices[2])->state));
+    delete panel;
+    CHECK_EQ (w.asks (-10), 1);
+    CHECK_EQ (w.asks (-11), 0);
+    // Undo and redo the same.
+    deviceStatesAsked() = 0;
+    CHECK (w.c.undo());
+    CHECK (w.c.redo());
+    CHECK_EQ (deviceStatesAsked(), 0);
+}
+
+TEST ("review (0220): what a plug-in changed itself, telling nobody, is kept when it's taken away, copied or saved")
+{
+    WithPlugins w;
+    if (! w.there) return;
+    // Taken away, and brought back.
+    w.changeUntold (0);
+    const auto wanted = w.now (0);
+    w.c.apply ("Delete Track", [&] (Project& p) { edit::removeTrack (p, w.tracks[0]); });
+    CHECK (w.engine.deviceInstance (w.devices[0]) == nullptr);
+    CHECK (w.c.undo());
+    CHECK_EQ (w.kept (0), wanted);
+    CHECK_EQ (w.now (0), wanted);
+    // Switched off (unloaded), and on.
+    w.changeUntold (1);
+    const auto second = w.now (1);
+    w.c.apply ("Off", [&] (Project& p) { p.device (w.devices[1])->active = false; });
+    CHECK_EQ (w.kept (1), second);
+    w.c.apply ("On", [&] (Project& p) { p.device (w.devices[1])->active = true; });
+    CHECK_EQ (w.now (1), second);
+    // Copied.
+    w.changeUntold (2);
+    const auto third = w.now (2);
+    Id copy = 0;
+    w.c.apply ("Copy", [&] (Project& p)
+    {
+        const auto from = *p.device (w.devices[2]);
+        copy = edit::addDevice (p, w.tracks[2], from.plugin, DeviceRole::Instrument);
+        p.device (copy)->state = from.state;
+    });
+    CHECK_EQ (w.c.project.device (copy)->state.str(), third);
+    // Saved.
+    w.changeUntold (0);
+    const auto last = w.now (0);
+    CHECK (w.c.saveAs (scratch().getChildFile ("untold.kalibre")));
+    auto back = file::load (scratch().getChildFile ("untold.kalibre").loadFileAsString().toStdString());
+    CHECK (back.has_value());
+    if (back && back->device (w.devices[0]) != nullptr) CHECK_EQ (back->device (w.devices[0])->state.str(), last);
 }

@@ -177,14 +177,23 @@ public:
     //==========================================================================
     int getNumPrograms() const { return own->getNumPrograms(); }
     int getCurrentProgram() const { return own->getCurrentProgram(); }
-    void setCurrentProgram (int i) { own->setCurrentProgram (i); own->wake(); }
+    void setCurrentProgram (int i) { own->setCurrentProgram (i); own->wake(); ++stirred; }
     kf::String getProgramName (int i) const { return own->getProgramName (i); }
     std::vector<std::uint8_t> getStateInformation() const { return own->getState(); }
     void setStateInformation (const void* data, int size)
     {
         own->setState (static_cast<const std::uint8_t*> (data), (std::size_t) (size > 0 ? size : 0));
         own->wake();
+        ++stirred;
     }
+
+    // Whether its settings may be other than when they were last known (0220): a plug-in's can
+    // take long to give (a SINE Player's 23 ms), so an edit asks only those of which something's
+    // been turned, given or told since, or whose window is open. What a plug-in changes by
+    // itself, telling nobody, isn't seen: whoever must have it all asks anyway. A device of
+    // Kalibre's own is always asked. Message thread.
+    bool settingsMayDiffer() const noexcept { return plugin == nullptr || activePanel.load() != nullptr || stirred.load() != knownAt; }
+    void settingsKnown() noexcept { knownAt = stirred.load(); }   // before they're asked for, or once they're given
 
 private:
     std::unique_ptr<kf::audio::Processor> own;
@@ -198,6 +207,8 @@ private:
     std::atomic<double> rate { 0.0 };
     std::atomic<int> block { 0 };
     std::atomic<bool> offline { false }, suspended { false };
+    std::atomic<std::uint32_t> stirred { 1 };   // counts what may have changed its settings
+    std::uint32_t knownAt = 0;
 
     void parameterValueChanged (int index, float newValue) override;
     void parameterGestureChanged (int index, bool gestureIsStarting) override;
