@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-9 messages from you, 147 replies, 616 tool calls.
+9 messages from you, 148 replies, 620 tool calls.
 
 ## You (2026-12-23 00:19)
 
@@ -1419,3 +1419,12 @@ It comes and goes, now in a second Transient Shuffler test too. I didn't touch t
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/942928361819/scratchpad; B=$S/base; mkdir -p $B/src; git...
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/942928361819/scratchpad; date; git -C build/_deps/ysfx-s...
 - *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/942928361819/scratchpad; rm -rf "$S/base" "$S"/kfrun.*; ...
+
+## Claude (2026-12-23 02:24)
+
+Always the very first drop after the window opens, landing one row off. Now the same measurement on the old code (the commit keeps mine safe):
+
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/942928361819/scratchpad; git checkout fb96be72 -- Source...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/942928361819/scratchpad; git checkout HEAD -- Source Tes...
+- *Bash*: cd "/Users/kal/Documents/Kalibre Share/Kalibre-git"; S=/private/tmp/claude-501/s/942928361819/scratchpad; perl -pi -e 's/fb96be72, 5 in 1...
+- *mcp__ccd_turn__update_plan*: 12
