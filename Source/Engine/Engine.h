@@ -316,6 +316,7 @@ private:
         std::vector<const void*> uses;   // the nodes its data points at, by address: not held
     };
     std::map<Id, Synced> syncedTracks;
+    void levelExport (kf::audio::Buffer<float>&, const RenderOptions&, double rate);
     // sync's steps, in EngineSync.cpp, and what they share.
     struct Syncing;
     void syncNodes (Syncing&);

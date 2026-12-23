@@ -51,9 +51,10 @@ bool Controller::editAudio (Id clipId, const kf::String& label, int start, int e
     const auto base = src.getFileNameWithoutExtension().upToLastOccurrenceOf (" edit", false, false);
     const auto out = recordingsFolder().getNonexistentChildFile (base + " edit", ".wav");
     auto writer = audiofile::floatWav (out, rate, buf.getNumChannels());   // decision 0079
-    if (! writer || ! audiofile::write (*writer, buf, 0, buf.getNumSamples()))
+    if (! writer || ! audiofile::writeWhole (*writer, buf, 0, buf.getNumSamples()))
     {
-        say ("The edited audio couldn't be written.", true);
+        if (writer) { writer.reset(); out.deleteFile(); }
+        say ("The edited audio couldn't be written. Check the disk has room for it.", true);
         return false;
     }
     writer.reset();

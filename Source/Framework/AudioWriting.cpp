@@ -22,7 +22,7 @@ bool ThreadedWriter::finish()
         stopThread (-1);
         while (writePending() == 0) {}
         silence (owed.exchange (0));
-        if (! writer->flush()) broken = true;
+        if (! writer->finish()) broken = true;
         writer.reset();
     }
     return ! broken.load();

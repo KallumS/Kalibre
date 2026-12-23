@@ -897,3 +897,89 @@ TEST ("review (0220): what a plug-in changed itself, telling nobody, is kept whe
     CHECK (back.has_value());
     if (back && back->device (w.devices[0]) != nullptr) CHECK_EQ (back->device (w.devices[0])->state.str(), last);
 }
+
+//==============================================================================
+// A disk that fills while a file is written.
+#ifndef _WIN32
+#include <csignal>
+#include <sys/resource.h>
+
+namespace
+{
+// While it lives, no file can grow past `bytes`: what a full disk does to a file being written.
+struct NoRoomPast
+{
+    explicit NoRoomPast (rlim_t bytes)
+    {
+        was = std::signal (SIGXFSZ, SIG_IGN);
+        getrlimit (RLIMIT_FSIZE, &before);
+        auto now = before;
+        now.rlim_cur = bytes;
+        setrlimit (RLIMIT_FSIZE, &now);
+    }
+    ~NoRoomPast() { setrlimit (RLIMIT_FSIZE, &before); std::signal (SIGXFSZ, was); }
+    rlimit before {};
+    void (*was) (int) = SIG_DFL;
+};
+} // namespace
+
+TEST ("review (0220): an export the disk has no room for says so, whatever its format, and leaves no half a file")
+{
+    Broken b ("test-broken:99999999");
+    b.engine.stop();
+    for (const auto& [format, bits] : std::vector<std::pair<std::string, int>> { { "wav", 32 }, { "wav", 24 }, { "aiff", 16 }, { "flac", 24 }, { "mp3", 16 } })
+    {
+        const auto f = scratch().getChildFile ("no-room." + String (format));
+        Engine::RenderOptions o;
+        o.end = 3.0;
+        o.format = format;
+        o.bitDepth = bits;
+        bool ok = true;
+        {
+            const NoRoomPast full (20000);
+            ok = b.c.exportAudio (f, o, false);
+        }
+        if (ok) std::printf ("  %s %d: said it was exported\n", format.c_str(), bits);
+        CHECK (! ok);
+        CHECK (b.c.message.contains ("room"));
+        CHECK (! f.existsAsFile());
+        CHECK (b.c.exportAudio (f, o, false));   // and with room, it's there
+        CHECK (f.getSize() > 20000);
+    }
+}
+
+TEST ("review (0220): sound the disk has no room for is known from the writer, in the last of it too")
+{
+    kf::audio::Buffer<float> buf (2, 48000);
+    for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < 48000; ++i) buf.setSample (ch, i, 0.4f * std::sin ((float) i * 0.05f));
+    kf::audio::WriterOptions o;
+    o.sampleRate = 48000;
+    o.numChannels = 2;
+    using W = kf::audio::Writer;
+    for (auto [make, name, depth, quality] : { std::tuple { &W::wav, "end.wav", 24, 0 }, { &W::aiff, "end.aiff", 24, 0 }, { &W::flac, "end.flac", 24, 0 },
+                                               { &W::oggVorbis, "end.ogg", 32, 5 }, { &W::opus, "end.opus", 32, 5 } })
+    {
+        const auto f = scratch().getChildFile (name);
+        o.bitsPerSample = depth;
+        o.qualityOptionIndex = quality;
+        long long whole = 0;
+        {
+            auto w = make (f, o);
+            CHECK (w != nullptr);
+            if (! w) continue;
+            CHECK (w->write (buf.getArrayOfReadPointers(), 2, 48000));
+            CHECK (w->finish());
+            CHECK (w->finish());   // asked again, the same
+            whole = f.getSize();
+        }
+        CHECK_EQ ((long long) f.getSize(), whole);   // nothing more once it's finished
+        // All but the last few bytes fit: only finishing it finds out.
+        const NoRoomPast full ((rlim_t) (whole - 16));
+        auto w = make (f, o);
+        CHECK (w != nullptr);
+        if (! w) continue;
+        const bool wrote = w->write (buf.getArrayOfReadPointers(), 2, 48000);
+        CHECK (! (wrote && w->finish()));
+    }
+}
+#endif

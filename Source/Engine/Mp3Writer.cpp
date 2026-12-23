@@ -2,6 +2,7 @@
 #include "Dsp.h"
 #include "Resampler.h"
 #include "Mp3Writer.h"
+#include "AudioFiles.h"
 #include "Streams.h"
 
 #include "ProjectTools.h"
@@ -64,6 +65,7 @@ bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double
     }
     if (const auto bytes = encoder.flush(); ! bytes.empty()) out.write (bytes.data(), bytes.size());
     out.flush();
+    if (! out.getStatus().wasOk()) { error = audiofile::noRoom; return false; }
     return true;
 }
 

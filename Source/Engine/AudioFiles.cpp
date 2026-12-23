@@ -93,6 +93,12 @@ bool write (kf::audio::Writer& w, const kf::audio::Buffer<float>& source, int st
     return w.write (chans.data(), channels, numSamples);
 }
 
+bool writeWhole (kf::audio::Writer& w, const kf::audio::Buffer<float>& source, int startSample, int numSamples)
+{
+    const bool wrote = write (w, source, startSample, numSamples);
+    return w.finish() && wrote;
+}
+
 bool isFloatWav (const kf::File& f)
 {
     if (! f.hasFileExtension ("wav;wave")) return false;

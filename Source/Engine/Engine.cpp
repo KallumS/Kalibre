@@ -875,6 +875,97 @@ Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, kf::String
 
 
 //==============================================================================
+namespace
+{
+// The file an export goes into (but an MP3, which is written whole at the end).
+std::unique_ptr<kf::audio::Writer> exportWriter (const kf::File& out, const Engine::RenderOptions& o, double rate, int channels)
+{
+    // The song's details: RIFF INFO and ISRC in a WAV (decision 0041).
+    kf::audio::Metadata tags;
+    const auto& m = o.metadata;
+    if (o.format == "wav")
+    {
+        auto put = [&tags] (const char* key, const std::string& v) { if (! v.empty()) tags[key] = kf::String (v); };
+        put (kf::audio::tags::riffInfoTitle, m.title);
+        put (kf::audio::tags::riffInfoArtist, m.artist);
+        put (kf::audio::tags::riffInfoProductName, m.album);
+        put (kf::audio::tags::riffInfoGenre, m.genre);
+        put (kf::audio::tags::riffInfoComment, m.comment);
+        if (m.year > 0) put (kf::audio::tags::riffInfoDateCreated, std::to_string (m.year));
+        if (m.trackNumber > 0) put (kf::audio::tags::riffInfoTrackNumber, std::to_string (m.trackNumber));
+        put (kf::audio::tags::internationalStandardRecordingCode, m.isrc);
+    }
+    return audiofile::writer (o.format == "aiff" || o.format == "flac" ? kf::String (o.format) : kf::String ("wav"),
+                              out, rate, channels, o.bitDepth, tags);
+}
+
+// An export's sound into its file, all of it, and the file finished: false if any wouldn't go (0220).
+bool writeExport (kf::audio::Writer& writer, const kf::audio::Buffer<float>& result)
+{
+    const int frames = result.getNumSamples(), outChannels = result.getNumChannels();
+    if (writer.isFloatingPoint()) return audiofile::writeWhole (writer, result, 0, frames);
+    // Whole words, each the nearest step of the file's word length (the audio
+    // engine's document: the least distortion a shorter word allows; JUCE's own
+    // conversion truncates, a step off for half the samples). A word as long
+    // as the source's, or longer, holds it exactly.
+    const int bits = kf::limit (8, 32, writer.getBitsPerSample());
+    const double steps = std::ldexp (1.0, bits - 1);
+    const double low = -steps, high = steps - 1;
+    std::vector<std::vector<int>> words ((size_t) outChannels, std::vector<int> ((size_t) kf::smallest (frames, 65536)));
+    std::vector<const int*> chans ((size_t) outChannels + 1, nullptr);
+    for (int from = 0; from < frames; from += 65536)
+    {
+        const int count = kf::smallest (65536, frames - from);
+        for (int ch = 0; ch < outChannels; ++ch)
+        {
+            const float* x = result.getReadPointer (ch, from);
+            auto& w = words[(size_t) ch];
+            for (int i = 0; i < count; ++i)
+            {
+                const double q = kf::limit (low, high, std::round ((double) x[i] * steps));
+                w[(size_t) i] = (int) ((long long) q * (1LL << (32 - bits)));
+            }
+            chans[(size_t) ch] = w.data();
+        }
+        if (! writer.write (chans.data(), count)) return false;
+    }
+    return writer.finish();
+}
+} // namespace
+
+// An export brought to its loudness or its peak, when asked, and dithered.
+void Engine::levelExport (kf::audio::Buffer<float>& result, const RenderOptions& o, double renderRate)
+{
+    const int frames = result.getNumSamples(), outChannels = result.getNumChannels();
+    const bool mp3 = o.format == "mp3";
+    if (o.loudnessTarget < 0)
+    {
+        // To a loudness, but never past the true-peak ceiling.
+        const auto found = loudness::measure (result.getReadPointer (0), result.getReadPointer (1), frames, renderRate);
+        if (found.integrated > loudness::silence + 1)
+        {
+            double gainDb = o.loudnessTarget - found.integrated;
+            gainDb = std::min (gainDb, o.truePeakCeiling - found.truePeak);
+            result.applyGain (kf::audio::decibelsToGain ((float) gainDb));
+            lastExportLoudness = found.integrated + gainDb;
+        }
+    }
+    else if (o.normalise)
+    {
+        const float peak = result.getMagnitude (0, frames);
+        if (peak > 0) result.applyGain (kf::audio::decibelsToGain (-0.3f) / peak);
+    }
+    if (o.dither && (o.bitDepth < 32 || mp3))
+    {
+        // Triangular dither at the last bit.
+        kf::Random r;
+        const float lsb = 1.0f / (float) (1 << ((mp3 ? 16 : o.bitDepth) - 1));
+        for (int ch = 0; ch < outChannels; ++ch)
+            for (int i = 0; i < frames; ++i)
+                result.addSample (ch, i, (r.nextFloat() - r.nextFloat()) * lsb);
+    }
+}
+
 bool Engine::render (const Project& project, const kf::File& folder, const kf::File& out, const RenderOptions& o,
                      std::function<bool (float)> progress, kf::String& error)
 {
@@ -917,26 +1008,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     out.deleteFile();
     const bool mp3 = o.format == "mp3";
     std::unique_ptr<kf::audio::Writer> writer;
-    if (! mp3)
-    {
-        // The song's details: RIFF INFO and ISRC in a WAV (decision 0041).
-        kf::audio::Metadata tags;
-        const auto& m = o.metadata;
-        if (o.format == "wav")
-        {
-            auto put = [&tags] (const char* key, const std::string& v) { if (! v.empty()) tags[key] = kf::String (v); };
-            put (kf::audio::tags::riffInfoTitle, m.title);
-            put (kf::audio::tags::riffInfoArtist, m.artist);
-            put (kf::audio::tags::riffInfoProductName, m.album);
-            put (kf::audio::tags::riffInfoGenre, m.genre);
-            put (kf::audio::tags::riffInfoComment, m.comment);
-            if (m.year > 0) put (kf::audio::tags::riffInfoDateCreated, std::to_string (m.year));
-            if (m.trackNumber > 0) put (kf::audio::tags::riffInfoTrackNumber, std::to_string (m.trackNumber));
-            put (kf::audio::tags::internationalStandardRecordingCode, m.isrc);
-        }
-        writer = audiofile::writer (o.format == "aiff" || o.format == "flac" ? kf::String (o.format) : kf::String ("wav"),
-                                    out, renderRate, outChannels, o.bitDepth, tags);
-    }
+    if (! mp3) writer = exportWriter (out, o, renderRate, outChannels);
     if (! writer && ! mp3)
     {
         error = "The file couldn't be written.";
@@ -1041,72 +1113,21 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     // Exactly what's kept: the range, and its tail when there is one.
     if (! cancelled && result.getNumSamples() != frames) result.setSize (outChannels, frames, true, false, true);
 
+    bool whole = false;
     if (! cancelled)
     {
-        if (o.loudnessTarget < 0)
-        {
-            // To a loudness, but never past the true-peak ceiling.
-            const auto found = loudness::measure (result.getReadPointer (0), result.getReadPointer (1), frames, renderRate);
-            if (found.integrated > loudness::silence + 1)
-            {
-                double gainDb = o.loudnessTarget - found.integrated;
-                gainDb = std::min (gainDb, o.truePeakCeiling - found.truePeak);
-                result.applyGain (kf::audio::decibelsToGain ((float) gainDb));
-                lastExportLoudness = found.integrated + gainDb;
-            }
-        }
-        else if (o.normalise)
-        {
-            const float peak = result.getMagnitude (0, frames);
-            if (peak > 0) result.applyGain (kf::audio::decibelsToGain (-0.3f) / peak);
-        }
-        if (o.dither && (o.bitDepth < 32 || mp3))
-        {
-            // Triangular dither at the last bit.
-            kf::Random r;
-            const float lsb = 1.0f / (float) (1 << ((mp3 ? 16 : o.bitDepth) - 1));
-            for (int ch = 0; ch < outChannels; ++ch)
-                for (int i = 0; i < frames; ++i)
-                    result.addSample (ch, i, (r.nextFloat() - r.nextFloat()) * lsb);
-        }
+        levelExport (result, o, renderRate);
         lastExportPeak = result.getMagnitude (0, frames);
         lastExportWhole = mp3 || ! writer->isFloatingPoint();
-        if (mp3)
-        {
-            if (! writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error)) cancelled = true;
-        }
-        else if (writer->isFloatingPoint()) audiofile::write (*writer, result, 0, frames);
+        if (mp3) whole = writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error);
         else
         {
-            // Whole words, each the nearest step of the file's word length (the audio
-            // engine's document: the least distortion a shorter word allows; JUCE's own
-            // conversion truncates, a step off for half the samples). A word as long
-            // as the source's, or longer, holds it exactly.
-            const int bits = kf::limit (8, 32, writer->getBitsPerSample());
-            const double steps = std::ldexp (1.0, bits - 1);
-            const double low = -steps, high = steps - 1;
-            std::vector<std::vector<int>> words ((size_t) outChannels, std::vector<int> ((size_t) kf::smallest (frames, 65536)));
-            std::vector<const int*> chans ((size_t) outChannels + 1, nullptr);
-            for (int from = 0; from < frames; from += 65536)
-            {
-                const int count = kf::smallest (65536, frames - from);
-                for (int ch = 0; ch < outChannels; ++ch)
-                {
-                    const float* x = result.getReadPointer (ch, from);
-                    auto& w = words[(size_t) ch];
-                    for (int i = 0; i < count; ++i)
-                    {
-                        const double q = kf::limit (low, high, std::round ((double) x[i] * steps));
-                        w[(size_t) i] = (int) ((long long) q * (1LL << (32 - bits)));
-                    }
-                    chans[(size_t) ch] = w.data();
-                }
-                writer->write (chans.data(), count);
-            }
+            whole = writeExport (*writer, result);
+            if (! whole) error = audiofile::noRoom;
         }
     }
     writer.reset();
-    if (cancelled) out.deleteFile();
+    if (! whole) out.deleteFile();   // cancelled, or only some of it there
 
     graph.setNonRealtime (false);
     c.playing = false;
@@ -1116,7 +1137,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     rendering = false;
     shape.clear();
     sync (project, wasLive, folder);
-    return ! cancelled;
+    return whole;
 }
 
 bool Engine::renderTrack (const Project& project, Id track, const kf::File& folder, const kf::File& out,
@@ -1176,7 +1197,7 @@ bool Engine::renderClips (const Project& project, Id trackId, const std::set<Id>
     }
     out.deleteFile();
     auto w = audiofile::floatWav (out, rate, 2);
-    if (! w || ! audiofile::write (*w, b, 0, frames)) { error = "The file couldn't be written."; return false; }
+    if (! w || ! audiofile::writeWhole (*w, b, 0, frames)) { w.reset(); out.deleteFile(); error = audiofile::noRoom; return false; }
     if (peak <= 0) peak = 1;
     return true;
 }
@@ -1232,7 +1253,13 @@ bool Engine::renderOfflineFx (const Clip& clip, const kf::File& source, const kf
     }
     auto writer = audiofile::floatWav (out, rate, 2);   // decision 0079
     if (! writer) { error = "The file couldn't be written."; return false; }
-    audiofile::write (*writer, result, 0, result.getNumSamples());
+    if (! audiofile::writeWhole (*writer, result, 0, result.getNumSamples()))
+    {
+        writer.reset();
+        out.deleteFile();
+        error = audiofile::noRoom;
+        return false;
+    }
     return true;
 }
 

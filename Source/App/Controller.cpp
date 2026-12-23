@@ -1564,7 +1564,13 @@ void Controller::captureAudio (double seconds)
     const auto f = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " Capture", ".wav");
     auto w = audiofile::floatWav (f, engine.sampleRate(), 2);   // decision 0079
     if (! w) { say ("The captured audio couldn't be saved.", true); return; }
-    audiofile::write (*w, audio, first, audio.getNumSamples() - first);
+    if (! audiofile::writeWhole (*w, audio, first, audio.getNumSamples() - first))
+    {
+        w.reset();
+        f.deleteFile();   // the sound is still kept: Capture can be asked again
+        say ("The captured audio couldn't be saved. Check the disk has room for it, then capture again.", true);
+        return;
+    }
     w.reset();
     importFile (f, t->id, cursor);
     say ("Captured the last " + kf::String ((audio.getNumSamples() - first) / engine.sampleRate(), 1) + " seconds at the cursor.", false, true);

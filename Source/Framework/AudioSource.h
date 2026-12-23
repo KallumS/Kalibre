@@ -92,11 +92,12 @@ struct Writer::Sink
     virtual bool writeAt (long long at, const void* data, size_t n) = 0;
     virtual bool flush() { return true; }   // what's been written handed to the system
     long long position = 0;
+    bool refused = false;   // some of what was given wouldn't go: the file isn't whole (0220)
 
     bool write (const void* data, size_t n)
     {
         if (n == 0) return true;
-        if (! writeAt (position, data, n)) return false;
+        if (! writeAt (position, data, n)) { refused = true; return false; }
         position += (long long) n;
         return true;
     }

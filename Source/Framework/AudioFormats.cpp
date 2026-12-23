@@ -1810,14 +1810,27 @@ Writer::Writer() = default;
 
 Writer::~Writer()
 {
-    if (encoder != nullptr)
+    finish();   // then the sink closes the file
+}
+
+bool Writer::finish()
+{
+    if (! finished)
     {
-        encoder.reset();   // finishes the file; then the sink closes it
-        return;
+        finished = true;
+        if (encoder != nullptr)
+        {
+            failed = ! encoder->flush() || failed;
+            encoder.reset();   // finishes its file
+        }
+        else if (sink != nullptr)
+        {
+            if (isAiff && (bytesWritten & 1) != 0) sink->writeByte (0);
+            writeHeader();
+        }
+        if (sink != nullptr) failed = ! sink->flush() || sink->refused || failed;
     }
-    if (sink == nullptr) return;
-    if (isAiff && (bytesWritten & 1) != 0) sink->writeByte (0);
-    writeHeader();
+    return ! failed;
 }
 
 std::unique_ptr<Writer> Writer::wav (const File& f, const WriterOptions& o)                    { return make (createFile (f), o, false); }
@@ -2042,6 +2055,7 @@ void Writer::writeWavHeader()
 
 bool Writer::flush()
 {
+    if (finished) return ! failed;
     if (encoder != nullptr) return encoder->flush();
     const auto end = sink->position;
     writeHeader();
@@ -2051,7 +2065,7 @@ bool Writer::flush()
 
 bool Writer::writeInts (const int* const* data, int numSamples)
 {
-    if (failed) return false;
+    if (failed || finished) return false;
     if (encoder != nullptr)
     {
         if (numSamples <= 0) return true;
@@ -2096,7 +2110,7 @@ bool Writer::writeInts (const int* const* data, int numSamples)
 bool Writer::write (const float* const* channels, int numSourceChannels, int numSamples)
 {
     if (numSamples <= 0) return true;
-    if (numSourceChannels <= 0) return false;
+    if (numSourceChannels <= 0 || finished) return false;
     if (encoder != nullptr && encoder->takesFloats())
     {
         if (! encoder->writeFloats (channels, numSourceChannels, numSamples)) return false;

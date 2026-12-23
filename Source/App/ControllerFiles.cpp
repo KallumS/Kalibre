@@ -450,9 +450,10 @@ bool Controller::printFromDevice (DeviceInstance& from, const kf::audio::Buffer<
     file.getParentDirectory().createDirectory();
     {
         auto writer = audiofile::floatWav (file, rate, audio.getNumChannels());
-        if (! writer || ! audiofile::write (*writer, audio, 0, audio.getNumSamples()))
+        if (! writer || ! audiofile::writeWhole (*writer, audio, 0, audio.getNumSamples()))
         {
-            say ("The printed sound couldn't be written to the song's Audio folder.", true);
+            if (writer) { writer.reset(); file.deleteFile(); }
+            say ("The printed sound couldn't be written to the song's Audio folder. Check the disk has room for it.", true);
             return false;
         }
     }

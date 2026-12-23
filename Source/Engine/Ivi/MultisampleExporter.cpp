@@ -180,8 +180,15 @@ ExportResult MultisampleExporter::exportSfz (const Instrument& inst, const Engin
                             result.message = u ("Couldn’t write ") + quoted (file.getFullPathName()) + ". Check the disk has room, or choose another folder.";
                         return result;
                     }
-                    writer->write (audio.getArrayOfReadPointers(), 1, audio.getNumSamples());
+                    const bool wrote = writer->write (audio.getArrayOfReadPointers(), 1, audio.getNumSamples());
+                    const bool whole = writer->finish() && wrote;
                     writer.reset();
+                    if (! whole)
+                    {
+                        file.deleteFile();
+                        result.message = u ("Couldn’t write ") + quoted (file.getFullPathName()) + ". Check the disk has room, or choose another folder.";
+                        return result;
+                    }
 
                     sfz << "<region> sample=" << fileName << " key=" << key << " pitch_keycenter=" << key << "\n";
                     ++result.filesWritten;

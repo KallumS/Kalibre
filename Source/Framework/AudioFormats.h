@@ -306,6 +306,10 @@ public:
     // The header with the length so far (also done when destroyed).
     bool flush();
 
+    // The file finished: all of it handed to the system, and false if any of it wouldn't go (the
+    // disk full, or gone). Nothing more can be written. Destroying it finishes it too, unheard.
+    bool finish();
+
     long long samplesWritten() const noexcept { return (long long) lengthInSamples; }
     int getNumChannels() const noexcept { return (int) numChannels; }
     int getBitsPerSample() const noexcept { return (int) bitsPerSample; }
@@ -329,7 +333,7 @@ private:
 
     std::unique_ptr<Sink> sink;
     std::unique_ptr<Encoder> encoder;   // FLAC, or another's: then sink is only what it writes to
-    bool isAiff = false, floating = false, failed = false;
+    bool isAiff = false, floating = false, failed = false, finished = false;
     unsigned int numChannels = 0, bitsPerSample = 0;
     double sampleRate = 0;
     int channelMask = 0;

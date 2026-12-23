@@ -616,7 +616,7 @@ bool writeWav (const kf::File& f, const kf::audio::Buffer<float>& audio, int sam
 {
     const int depth = bits == 32 ? 32 : bits == 16 ? 16 : 24;
     auto w = audiofile::writer ("wav", f, rate, audio.getNumChannels(), depth, meta, depth == 32);
-    return w && audiofile::write (*w, audio, 0, samples);
+    return w && audiofile::writeWhole (*w, audio, 0, samples);
 }
 } // namespace
 
