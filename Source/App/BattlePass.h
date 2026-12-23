@@ -57,6 +57,8 @@ public:
 
 private:
     Controller& c;
+    std::uint32_t activitySeen = 0;
+    int quietTicks = 0;
     std::unique_ptr<tools::ToolProcessor> tool;
     std::unique_ptr<SettingsWindow> shownIn;
     void timerCallback() override;

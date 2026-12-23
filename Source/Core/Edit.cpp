@@ -636,6 +636,14 @@ Id duplicateClip (Project& p, Id clipId)
     if (! c) return 0;
     Clip copy = *c;
     copy.start = c->end();
+    // After a clip that's right where it would go, and that it would hide whole, such as the
+    // copy made last time (UAT 23 December).
+    for (bool hides = true; hides;)
+    {
+        hides = false;
+        for (auto& x : owner->clips())
+            if (x.id != clipId && x.start == copy.start && x.end() <= copy.end()) { copy.start = x.end(); hides = true; break; }
+    }
     copy.locked = false;
     for (auto& n : copy.midi.notes) n.id = p.newId();
     return addClip (p, owner->id, copy);
@@ -1120,6 +1128,45 @@ void writeValue (AutomationLane& lane, Tick from, Tick to, double value)
     if (to < from) std::swap (from, to);
     eraseIf (lane.points, [from, to] (const AutoPoint& p) { return p.tick > from && p.tick <= to; });
     addPoint (lane, { to, value, 0, false });
+}
+
+void returnToLane (AutomationLane& lane, const AutomationLane& original, Tick at)
+{
+    if (original.points.empty()) return;
+    // A tick later, so the last value written stays where it was let go of.
+    const Tick back = at + 1;
+    for (auto& p : original.points) if (p.tick == back) return;   // a point of its own there already
+    const AutoPoint* before = nullptr;
+    const AutoPoint* after = nullptr;
+    for (auto& p : original.points)
+    {
+        if (p.tick <= back) before = &p;
+        else if (after == nullptr) after = &p;
+    }
+    addPoint (lane, { back, valueAt (original, back, 0.5), 0, before != nullptr && before->step });
+    // The rest of a bend, taken up part of the way through: a few points along it.
+    if (before != nullptr && after != nullptr && ! before->step && std::abs (before->curve) > 1e-6)
+        for (int i = 1; i < 12; ++i)
+            if (const Tick t = back + (after->tick - back) * i / 12; t > back && t < after->tick) addPoint (lane, { t, valueAt (original, t, 0.5) });
+}
+
+void leaveLane (AutomationLane& lane, const AutomationLane& original, Tick at)
+{
+    if (original.points.empty() || at <= 0) return;
+    const Tick last = at - 1;
+    for (auto& p : original.points) if (p.tick == last) return;
+    const bool step = std::any_of (original.points.begin(), original.points.end(), [last] (const AutoPoint& p) { return p.tick <= last; })
+                    && std::prev (std::upper_bound (original.points.begin(), original.points.end(), last, [] (Tick t, const AutoPoint& p) { return t < p.tick; }))->step;
+    // Up to a bend's middle it was as it is; the line it's cut into is drawn by a few points.
+    const auto next = std::upper_bound (original.points.begin(), original.points.end(), last, [] (Tick t, const AutoPoint& p) { return t < p.tick; });
+    if (next != original.points.begin() && next != original.points.end())
+        if (const auto& from = *std::prev (next); ! from.step && std::abs (from.curve) > 1e-6)
+        {
+            for (auto& p : lane.points) if (p.tick == from.tick) p.curve = 0;
+            for (int i = 1; i < 12; ++i)
+                if (const Tick t = from.tick + (last - from.tick) * i / 12; t > from.tick && t < last) addPoint (lane, { t, valueAt (original, t, 0.5) });
+        }
+    addPoint (lane, { last, valueAt (original, last, 0.5), 0, step });
 }
 
 void writeTrim (AutomationLane& lane, const AutomationLane& original, Tick from, Tick to, double delta)

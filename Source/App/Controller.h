@@ -285,6 +285,7 @@ public:
     //==========================================================================
     // Files.
     void newProject();
+    int songsOpened = 0;   // new, or opened: what's kept of the last song's (where it's scrolled, its loudness) goes
     // One of the track colours for a new track, at random (0212): never the grey, and none
     // a second time while there's one that fewer of the song's tracks have.
     static std::uint32_t randomTrackColour (const Project&);
@@ -720,8 +721,20 @@ private:
     std::uint32_t lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
     kf::String lastBackupText;
     double recordFromSeconds = 0;
-    struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0; };
+    struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0;
+                     std::vector<AutoTarget> targets; };   // those written so far
     void finishWriting();
+    void anotherSong();
+    // A knob, or a JSFX's window, of one of Kalibre's own devices in the hand (UAT 23 December):
+    // its settings before, and once it's let go of, one undo step if they've changed.
+    struct Turning { Id device = 0; int param = -1, held = 0, version = 0; kf::String name; std::string state; };
+    Turning turning;
+    struct Turned { Id device = 0; int param = -1; std::uint32_t at = 0, change = 0; size_t steps = 0; };
+    Turned turned;   // the last such step: a wheel's next notch joins it
+    void beginTurning (Id device, int param, const kf::String& name);
+    void endTurning (Id device);
+    void jsfxHeld (DeviceInstance&, bool down);
+    bool ownerWrites (Id track) const;   // its automation mode writes what's moved now
     Writing writing;
 
     void syncEngine();

@@ -114,6 +114,7 @@ public:
     // Its plug-in made afresh at the next sync, from the song's state (Load Again, 0192).
     void remake (Id device);
     Id deviceOf (const kf::audio::Processor* p) const;   // the song's device playing it, or 0
+    Id deviceIdOf (const DeviceInstance*) const;
     std::string stateOf (Id device, Id version) const;
     std::string araStateOf (Id device) const;
     // How many channels a plug-in's sidechain input has (0: none).
@@ -183,6 +184,10 @@ public:
     std::function<void (const kf::String&)> onMessage;
     std::function<void()> onAudioReady;
     std::function<void()> onDevicePluginChanged;   // a plug-in's own state changed
+    // A plug-in just loaded often says it's changed as it finishes loading: not believed until
+    // it's been quiet this long (or a hand turns something in it), so a song isn't Edited
+    // merely by opening it (UAT 23 December).
+    std::uint32_t settleMs = 5000;
 
     //==========================================================================
     struct RenderOptions
@@ -204,6 +209,7 @@ public:
         bool dither = true;
         kf::String format = "wav";        // wav, aiff, flac, mp3
         int mp3Kbps = 320;
+        bool playEverything = false;        // tests: with tracks soloed, every other track's plug-ins played too, though not heard
         Metadata metadata;                  // the song's details, written into the file (decision 0041)
     };
     // Renders the project as it would play (not in real time) into a file.
@@ -280,8 +286,14 @@ private:
         return d.offLatencyRate > 0 ? kf::roundToInt (d.offLatency * rate / d.offLatencyRate) : d.offLatency;
     }   // the Note Splitters' outputs, by (device, output) (decision 0083)
     std::map<Id, DeviceInstance*> araOwner;   // the device each ARA session was started on
+    struct Settling { std::uint32_t made = 0, last = 0; };
+    std::map<const DeviceInstance*, Settling> settling;   // plug-ins just loaded (message thread)
+    bool stillSettling (const DeviceInstance*);
+    std::atomic<int> cardLatency { 0 };   // how late the card plays, in samples
+    int latencyCountdown = 0;
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
+    bool renderHeardOnly = false;   // rendering: a track not heard for another's solo isn't played (UAT 23 December)
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)
     std::map<Id, std::unique_ptr<AraSession>> araSessions;
     // Kalibre's own MIDI inputs, when its own devices are asked for (0193, layer 6).
@@ -356,7 +368,6 @@ private:
     int dropoutBase = 0;
     void measureLoad();
     std::shared_ptr<bool> aliveToken = std::make_shared<bool> (true);   // for messages sent to the message thread
-    Id deviceIdOf (const DeviceInstance*) const;
     void bury (Node::Ptr);
 };
 

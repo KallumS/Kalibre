@@ -400,7 +400,11 @@ void ContainerProcessor::setState (const std::uint8_t* data, std::size_t size)
         r.name = e->getStringAttribute ("name").toStdString();
         r.uid = e->getIntAttribute ("uid");
         kf::String error;
-        if (loadPlugin (i, r, error))
+        // The same plug-in is kept, and left alone if it's set the same (a knob's undo).
+        const auto& has = slots[(size_t) i];
+        const bool same = has.plugin != nullptr && has.ref.format == r.format && has.ref.identifier == r.identifier && has.ref.uid == r.uid;
+        if (same && editors::setAlready (*has.plugin, e->getStringAttribute ("state"))) continue;
+        if (same || loadPlugin (i, r, error))
         {
             std::string state;
             kf::base64::blockFromText (e->getStringAttribute ("state"), state);
@@ -657,11 +661,10 @@ public:
         shown = i;
         if (i >= 0)
             if (auto* plug = proc.slot (i).plugin.get())
-                if (plug->hasEditor())
-                {
-                    inner = editors::open (*plug);
-                    if (inner) { addAndMakeVisible (*inner); inner->addWatcher (this); }
-                }
+            {
+                inner = editors::openOwn (*plug);
+                if (inner) { addAndMakeVisible (*inner); inner->addWatcher (this); }
+            }
         for (auto* r : rows) r->name.setToggleState (r->i == shown && inner != nullptr, false);
         fitToInner();
         repaint();

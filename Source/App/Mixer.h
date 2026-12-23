@@ -34,13 +34,14 @@ public:
     void paint (kf::draw::Canvas&) override;
     void resized() override;
     void tick();
+    double truePeakShown() const { return tp; }   // tests
 
 private:
     Controller& c;
     theme::HouseButton reset { "Reset", "Start measuring the integrated loudness and range again." };
     std::vector<float> history;   // short-term, once a tick
     double m = -100, s = -100, i = -100, lra = 0, tp = -100, corr = 0;
-    float heldPeak = -100;
+    int songSeen = 0;
     uikf::Children jucePart { *this };
 };
 
@@ -55,6 +56,7 @@ public:
     // Where a track's strip can be seen in the mixer: clipped to the scrolling
     // part when it's in it (tests: the master's is always all there, the UAT).
     kf::draw::IntRect stripShown (Id) const;
+    Id stripIdOf (const kf::ui::View&) const;   // the track whose strip this is, or 0 (tests)
 
 private:
     Controller& c;
@@ -64,6 +66,7 @@ private:
     kf::OwnedArray<Strip> strips;
     LoudnessPanel loudness;
     kf::String shape;
+    int songSeen = 0;
     // Thousands of tracks (0175): strips are kept by track and made only for new ones;
     // only those in sight are updated and metered, the rest when scrolled to.
     std::set<Id> stale;                        // out of sight when the song changed

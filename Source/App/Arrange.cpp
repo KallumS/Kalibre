@@ -704,6 +704,8 @@ void Arrange::resized()
 
 void Arrange::changeListenerCallback (kf::ChangeBroadcaster*)
 {
+    // Another song starts at bar 1 and its first track (UAT 23 December).
+    if (std::exchange (songSeen, c.songsOpened) != c.songsOpened) { timeline.startTick = 0; scrollY = 0; }
     // The chord lane is read again only when the notes might have changed.
     const auto stamp = (std::uint32_t) c.history.size() * 7919u + (std::uint32_t) c.project.nextId;
     if (stamp != chordsFor && c.showChordLane)

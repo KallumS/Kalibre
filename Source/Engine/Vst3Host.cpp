@@ -664,9 +664,11 @@ public:
     // Its window, if it has one (asked by making a view and letting it go).
     bool hasWindow() const override
     {
-        if (holder != nullptr && holder->getActiveEditor() != nullptr) return true;
-        return makeView() != nullptr;
+        if (windowSeen || (holder != nullptr && holder->getActiveEditor() != nullptr)) return true;
+        windowSeen = makeView() != nullptr;
+        return windowSeen;
     }
+    mutable bool windowSeen = false;   // it's made one before: not asked again, making one is slow
     // The device holding it (its window is that one's panel), set by create.
     DeviceInstance* holder = nullptr;
     std::unique_ptr<kf::plugins::PluginView> openView() override;
@@ -1735,8 +1737,10 @@ private:
 
 std::unique_ptr<kf::plugins::PluginView> Instance::openView()
 {
-    if (auto v = makeView()) return std::make_unique<OwnView> (std::move (v));
-    return nullptr;
+    auto v = makeView();
+    if (v == nullptr) return nullptr;
+    windowSeen = true;
+    return std::make_unique<OwnView> (std::move (v));
 }
 
 tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { return owner.beginGesture (id); }

@@ -64,6 +64,12 @@ bool setJsfxSlider (kf::audio::Parameter&, double value);
 // Transient Shuffler's Print does), handed to the message thread (0094).
 using JsfxExport = std::function<void (DeviceInstance&, const kf::audio::Buffer<float>&, double sampleRate)>;
 void setJsfxExportHandler (JsfxExport);
+// A hand on a JSFX's own window, taking hold (true) and letting go (false): what it changed is
+// one undo step (UAT 23 December). The script's sliders are told of after they've moved, and
+// some move by themselves, so they don't say what a hand did.
+using JsfxHand = std::function<void (DeviceInstance&, bool down)>;
+void setJsfxHandHandler (JsfxHand);
+bool jsfxTellingSliders();   // a gesture heard now is a script's sliders being told of (message thread)
 
 // Which track a JSFX is on, and where in its chain, as REAPER's get_host_placement
 // answers (decision 0153): Legato Creator's two halves find each other by it. Set by

@@ -248,21 +248,19 @@ public:
         auto m = meterArea();
         g.setColour (theme::roll);
         g.fillRect (m);
-        auto level = [] (float peak) { return kf::limit (0.0f, 1.0f, (kf::audio::gainToDecibels (peak, -60.0f) + 60.0f) / 66.0f); };
+        const auto shown = metered (m.getHeight());
+        metersDrawn = shown;
         for (int ch = 0; ch < 2; ++ch)
         {
             auto bar = m.withWidth (m.getWidth() / 2).translated (ch * m.getWidth() / 2, 0).reduced (1, 0);
-            const float v = level (meter[ch]);
-            const auto filled = bar.withTop (bar.getBottom() - kf::roundToInt ((float) bar.getHeight() * v));
-            const float db = kf::audio::gainToDecibels (meter[ch], -60.0f);
-            g.setColour (db > -0.1f ? theme::warn : db > -6.0f ? theme::meterAmber : theme::meterGreen);
+            const auto filled = bar.withTop (bar.getBottom() - shown.peak[ch]);
+            g.setColour (shown.colour[ch] == 2 ? theme::warn : shown.colour[ch] == 1 ? theme::meterAmber : theme::meterGreen);
             g.fillRect (filled);
             // RMS (decision 0038): the average level, a light line across the peak bar.
-            const float rv = level (rms[ch]);
-            if (rv > 0.0f)
+            if (shown.average[ch] >= 0)
             {
                 g.setColour (theme::playhead);
-                g.fillRect (bar.getX(), bar.getBottom() - kf::roundToInt ((float) bar.getHeight() * rv), bar.getWidth(), 2);
+                g.fillRect (bar.getX(), bar.getBottom() - shown.average[ch], bar.getWidth(), 2);
             }
         }
         // The track's plug-ins' share of the processor (decision 0038).
@@ -273,13 +271,36 @@ public:
             g.drawText ("CPU " + ui::number (cpu * 100.0, cpu < 0.1 ? 1 : 0) + "%", uikf::area (*this).removeFromBottom (theme::px (16)).reduced (4, 0),
                         kf::draw::centredLeft, false);
         }
-        if (held > 1.0f)
+        if (shown.clipped)
         {
             // Clipping: red mark at the top of the meter (a shape too: it fills the top cell).
             g.setColour (theme::warn);
             g.fillRect (m.withHeight (4));
         }
     }
+
+    // What the meter shows, in points: drawn again only when it's different (UAT 23 December).
+    struct Metered
+    {
+        int peak[2] {}, average[2] { -1, -1 }, colour[2] {};
+        bool clipped = false;
+        bool operator== (const Metered&) const = default;
+    };
+    Metered metered (int high) const
+    {
+        const auto level = [] (float peak) { return kf::limit (0.0f, 1.0f, (kf::audio::gainToDecibels (peak, -60.0f) + 60.0f) / 66.0f); };
+        Metered m;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            m.peak[ch] = kf::roundToInt ((float) high * level (meter[ch]));
+            const float db = kf::audio::gainToDecibels (meter[ch], -60.0f);
+            m.colour[ch] = db > -0.1f ? 2 : db > -6.0f ? 1 : 0;
+            if (const float a = level (rms[ch]); a > 0.0f) m.average[ch] = kf::roundToInt ((float) high * a);
+        }
+        m.clipped = held > 1.0f;
+        return m;
+    }
+    Metered metersDrawn;
 
     kf::draw::IntRect meterArea() const
     {
@@ -309,9 +330,10 @@ public:
         held *= 0.98f;
         if (auto* f = c.engine.fader (id)) { rms[0] = f->rmsL.load(); rms[1] = f->rmsR.load(); }
         const double now = c.engine.trackCpu (id);
-        if (std::abs (now - cpu) > 0.0005) { cpu = now; repaint(); }
+        const auto shown = [] (double x) { return kf::roundToInt (x * (x < 0.1 ? 1000.0 : 100.0)); };   // as it's written
+        if (shown (now) != shown (cpu)) { cpu = now; repaint(); }
         const auto m = meterArea().expanded (2);
-        repaint (m.getX(), m.getY(), m.getWidth(), m.getHeight());
+        if (! (metered (meterArea().getHeight()) == metersDrawn)) repaint (m.getX(), m.getY(), m.getWidth(), m.getHeight());
     }
 
     // Shift-click chooses every strip from the last one clicked to this one;
@@ -349,25 +371,29 @@ LoudnessPanel::LoudnessPanel (Controller& ctrl) : c (ctrl)
     {
         if (auto* f = c.engine.fader (c.project.master.id)) f->resetLoudness = true;
         history.clear();
-        heldPeak = -100;
+        repaint();
     };
 }
 
 void LoudnessPanel::tick()
 {
+    if (std::exchange (songSeen, c.songsOpened) != c.songsOpened) { history.clear(); repaint(); }   // another song's
+    const auto reads = [this] { return std::array { kf::roundToInt (m * 10), kf::roundToInt (s * 10), kf::roundToInt (i * 10), kf::roundToInt (lra * 10), kf::roundToInt (tp * 10), kf::roundToInt (corr * 100) }; };
+    const auto before = reads();
+    bool more = false;
     if (auto* f = c.engine.fader (c.project.master.id))
     {
         const auto& meter = f->loudnessMeter;
         m = meter.momentary(); s = meter.shortTerm(); i = meter.integrated();
         lra = meter.range(); tp = meter.truePeakDb(); corr = meter.correlation();
-        heldPeak = kf::largest (heldPeak, (float) tp);
         if (c.engine.isPlaying())
         {
+            more = true;
             history.push_back ((float) s);
             if (history.size() > 600) history.erase (history.begin());   // a minute at ten a second
         }
     }
-    repaint();
+    if (more || reads() != before) repaint();
 }
 
 void LoudnessPanel::paint (kf::draw::Canvas& canvas)
@@ -384,7 +410,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
     struct Line { const char* name; kf::String text; const char* unit; };
     const Line lines[] {
         { "Momentary", value (m), "LUFS" }, { "Short-term", value (s), "LUFS" }, { "Integrated", value (i), "LUFS" },
-        { "Range", value (lra), "LU" }, { "True peak", value (heldPeak), "dBTP" }, { "Correlation", kf::String (corr, 2), "" },
+        { "Range", value (lra), "LU" }, { "True peak", value (tp), "dBTP" }, { "Correlation", kf::String (corr, 2), "" },
     };
     for (auto& line : lines)
     {
@@ -392,7 +418,7 @@ void LoudnessPanel::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
         g.drawText (line.name, row, kf::draw::centredLeft, false);
-        g.setColour (kf::String (line.name) == "True peak" && heldPeak > -1.0f ? theme::warnText : theme::text);
+        g.setColour (kf::String (line.name) == "True peak" && tp > -1.0 ? theme::warnText : theme::text);
         g.setFont (theme::font (theme::bodyPoints, true));
         const bool none = line.text == ui::u8 ("\xe2\x80\x94");
         g.drawText (line.text + (kf::String (line.unit).isEmpty() || none ? kf::String() : " " + kf::String (line.unit)), row, kf::draw::centredRight, false);
@@ -519,6 +545,7 @@ bool Mixer::inSight (const Strip& s) const
 
 void Mixer::changeListenerCallback (kf::ChangeBroadcaster*)
 {
+    if (std::exchange (songSeen, c.songsOpened) != c.songsOpened) viewport.setViewPosition (0, 0);   // another song's first strip
     // Room made first: JUCE's String grew by exactly what's added, copying itself
     // each time, and thousands of tracks made that the mixer's slowest part (0175).
     kf::String s;
@@ -569,6 +596,12 @@ kf::draw::IntRect Mixer::stripShown (Id id) const
             return r.getIntersection (uikf::area (*this));
         }
     return {};
+}
+
+Id Mixer::stripIdOf (const kf::ui::View& v) const
+{
+    for (auto* s : strips) if (s == &v) return s->id;
+    return 0;
 }
 
 void Mixer::resized()

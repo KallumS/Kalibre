@@ -77,8 +77,7 @@ DevicePanel* DeviceInstance::createEditor()
     // panel of its own (a plug-in apart: its helper's window over it), that.
     if (plugin != nullptr)
     {
-        if (! plugin->hasWindow()) return nullptr;
-        if (found != panels().end()) return found->second (*this);
+        if (found != panels().end()) return plugin->hasWindow() ? found->second (*this) : nullptr;
         auto v = plugin->openView();
         return v != nullptr ? new PluginViewEditor (*this, std::move (v)) : nullptr;
     }

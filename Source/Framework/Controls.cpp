@@ -1089,9 +1089,31 @@ void Slider::mouseDoubleClick (const Mouse&)
     if (isEnabled()) returnToDefault();
 }
 
+namespace
+{
+// A swipe going sideways over a slider in a view that scrolls that way is the view's (UAT 23
+// December: the mixer's faders moved): until this time, its small ups and downs too.
+double sidewaysUntil = 0;   // message thread
+
+bool scrollsAcross (const View& v)
+{
+    for (auto* p = v.parent(); p != nullptr; p = p->parent())
+        if (auto* port = dynamic_cast<const Viewport*> (p))
+            if (port->canScrollAcross()) return true;
+    return false;
+}
+}
+
 void Slider::mouseWheel (const Mouse& m, const Wheel& w)
 {
     if (! isEnabled() || ! wheelEnabled) { passWheelOn(); return; }
+    const bool across = std::abs (w.deltaX) > std::abs (w.deltaY);
+    if ((across || (m.time < sidewaysUntil && m.time > sidewaysUntil - 1.0)) && scrollsAcross (*this))
+    {
+        if (across) sidewaysUntil = m.time + 0.3;
+        passWheelOn();
+        return;
+    }
     // Some systems send a wheel twice: one a moment.
     if (m.time == lastWheelTime) return;
     lastWheelTime = m.time;

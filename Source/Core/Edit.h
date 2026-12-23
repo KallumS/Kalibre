@@ -205,6 +205,10 @@ void removePointsIn (AutomationLane&, Tick from, Tick to);
 // Writes a value at a tick as a performer would: Touch and Latch replace what
 // was there from the last write to here.
 void writeValue (AutomationLane&, Tick from, Tick to, double value);
+// Let go of at `at` in Touch or Trim: just after it the lane is `original` again (nothing if that had no points).
+void returnToLane (AutomationLane&, const AutomationLane& original, Tick at);
+// Taken hold of at `at`: the lane up to it stays as `original` has it, instead of leading to the first value written.
+void leaveLane (AutomationLane&, const AutomationLane& original, Tick at);
 // Trim mode: over [from, to] the lane becomes what it was (`original`) moved by `delta`.
 void writeTrim (AutomationLane&, const AutomationLane& original, Tick from, Tick to, double delta);
 // Copy and paste: the points of [from, to), from `from`, with its two edges' values.

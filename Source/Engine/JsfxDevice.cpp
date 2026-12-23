@@ -105,6 +105,9 @@ namespace
 {
 class JsfxProcessor;
 
+JsfxHand& jsfxHand() { static JsfxHand handler; return handler; }
+bool tellingSliders = false;   // message thread
+
 //==============================================================================
 // One host parameter per slider the JSFX declares, hidden ones included, so
 // automation and last-touched reach everything the window can change. The
@@ -454,9 +457,11 @@ private:
                 if (v != p->sliderValue())
                 {
                     p->syncing = true;
+                    tellingSliders = true;
                     p->beginChangeGesture();
                     p->setValueNotifyingHost ((float) p->fromYsfx (v));
                     p->endChangeGesture();
+                    tellingSliders = false;
                     p->setSliderValue (v);
                     p->syncing = false;
                 }
@@ -677,6 +682,7 @@ public:
             view = std::make_unique<JsfxView>();   // Kalibre's own (0199 layer 7, piece 6, step 9)
             addAndMakeVisible (*view);
             view->setEffect (p.effect());
+            view->onHand = [this] (bool down) { if (jsfxHand() && proc.holder != nullptr) jsfxHand() (*proc.holder, down); };
             ysfx_get_gfx_dim (p.effect(), dim);
         }
         else
@@ -795,6 +801,9 @@ int jsfxPlacement (DeviceInstance& p)
     auto* j = kfOf<JsfxProcessor> (&p);
     return j != nullptr ? j->placeTrack.load() : -100;
 }
+
+void setJsfxHandHandler (JsfxHand handler) { jsfxHand() = std::move (handler); }
+bool jsfxTellingSliders() { return tellingSliders; }
 
 void setJsfxExportHandler (JsfxExport handler)
 {

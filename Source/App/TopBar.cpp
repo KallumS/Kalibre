@@ -391,8 +391,15 @@ void TopBar::update()
         }
         grid.value = c.snap ? g : kf::String ("Off");
     }
-    for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &cpu, &load }) r->repaint();
-    repaint();
+    // Twenty times a second: only what reads differently is drawn again (UAT 23 December: the
+    // whole bar was each time, a third of an idle Kalibre's work).
+    for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &cpu, &load }) r->repaintIfChanged();
+    if (const auto now = lineNow(); now != lineDrawn) { lineDrawn = now; repaint(); }
+}
+
+std::tuple<kf::String, bool, bool, bool, bool> TopBar::lineNow() const
+{
+    return { line, lineIsMessage, c.messageIsWarning, undoMessage.isVisible(), actMessage.isVisible() };
 }
 
 std::vector<int> TopBar::heldPitches() const

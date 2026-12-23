@@ -204,6 +204,7 @@ void Engine::audioDeviceAboutToStart (kf::audio::Device* device)
     rate = device->getCurrentSampleRate();
     blockSize = device->getCurrentBufferSizeSamples();
     startedInputs = device->getActiveInputChannels().countNumberOfSetBits();
+    cardLatency = device->getOutputLatencyInSamples();
     graph.setWorkgroup (workgroupOf (*device));   // the workers are audio threads too (decision 0078)
     apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
@@ -281,7 +282,7 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
     {
         // Sync messages are timed to when this block is heard.
         double latencyMs = 0;
-        if (auto* d = deviceManager.getCurrentAudioDevice()) latencyMs = d->getOutputLatencyInSamples() * 1000.0 / rate;
+        latencyMs = cardLatency.load (std::memory_order_relaxed) * 1000.0 / rate;
         syncDevices.block (c, *map, kf::time::msCounterHiRes() + latencyMs, kf::largest (1, quantum));
     }
     if (c.playing)
@@ -500,6 +501,7 @@ void Engine::touched (DeviceInstance* p, int index, float value, int gesture)
     if (kf::messages::isThisTheMessageThread())
     {
         if (quietTouches > 0) return;   // a state being put back, not a hand (0133)
+        if (gesture == 1) settling.erase (p);
         send();
     }
     else kf::messages::post (send);
@@ -531,7 +533,19 @@ void Engine::audioProcessorChanged (DeviceInstance* p, const DeviceInstance::Cha
         });
     if (d.nonParameterStateChanged && onDevicePluginChanged)
         // Only while this engine lives: a message can arrive after it has gone (a test's engine, or a song closed).
-        kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken)] { if (! alive.expired() && onDevicePluginChanged) onDevicePluginChanged(); });
+        kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken), p] { if (! alive.expired() && ! stillSettling (p) && onDevicePluginChanged) onDevicePluginChanged(); });
+}
+
+// Whether a plug-in that says it's changed is only finishing loading.
+bool Engine::stillSettling (const DeviceInstance* p)
+{
+    const auto it = settling.find (p);
+    if (it == settling.end()) return false;
+    const auto now = kf::time::msCounter();
+    // Not for ever, for one that never stops saying so.
+    if (now - it->second.last >= settleMs || now - it->second.made >= settleMs * 4) { settling.erase (it); return false; }
+    it->second.last = now;
+    return true;
 }
 
 // Delay compensation and automation (0096): a track's lanes are drawn for the
@@ -599,6 +613,7 @@ void Engine::newSong()
 void Engine::bury (Node::Ptr node)
 {
     if (! node) return;
+    settling.erase (deviceInstanceOf (node));
     // An X/Y Morph's corners' windows go with it, not when it's finally let go of (0114).
     if (auto* morph = kfOf<MorphProcessor> (deviceInstanceOf (node)))
         for (int c = 0; c < 4; ++c) morph->closeCornerWindow (c);
@@ -642,6 +657,13 @@ void Engine::letGoOfOld (std::uint32_t now)
 void Engine::timerCallback()
 {
     if (++loadCountdown >= 10) { loadCountdown = 0; measureLoad(); }
+    // How late the card plays can change as it runs (JACK's connections): asked here, never on
+    // the audio thread, where each block's asking was most of an idle Kalibre's work (UAT 23 December).
+    if (++latencyCountdown >= 100)
+    {
+        latencyCountdown = 0;
+        if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr && d->isPlaying()) cardLatency = d->getOutputLatencyInSamples();
+    }
     letGoOfOld (kf::time::msCounter());
     for (auto& [id, t] : tracks)
         if (auto* s = kfOf<TrackSource> (t.source ? t.source->getProcessor() : nullptr)) s->data.collect();
@@ -846,6 +868,7 @@ Engine::Node::Ptr Engine::nodeForDevice (const Device& d, Id version, kf::String
         for (int i = 1; i < instance->getBusCount (false); ++i)
             if (auto* bus = instance->getBus (false, i)) bus->enable (true);
     instance->addListener (this);
+    if (instance->asPlugin() != nullptr) { const auto now = kf::time::msCounter(); settling[instance.get()] = { now, now }; }
     auto node = graph.addNode (std::make_unique<TimedPlugin> (std::move (instance)));
     if (auto old = allDevices[vid]) { if (auto* d = deviceInstanceOf (old)) d->removeListener (this); bury (old); }
     allDevices[vid] = node;
@@ -967,6 +990,11 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
         return false;
     };
 
+    // Exporting with something soloed (a file per track): a track not heard goes nowhere, so an
+    // offline plan doesn't play it at all; only its sends before the fader, still heard, are
+    // (UAT 23 December: every file took as long as the whole song, every plug-in played).
+    const auto unplayed = [&] (const Track& t) { return rendering && renderHeardOnly && anySolo && ! heard (t); };
+
     // The wiring, as numbers: rebuilt only when it changes. Each part after a mark of its
     // own (no id or setting is ever one), so no two wirings give the same list. Numbers,
     // not text: with thousands of tracks the text took longer than all the rest (layer 3).
@@ -985,7 +1013,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
             if (auto it = deviceNodes.find (t->sourceDevice); it != deviceNodes.end() && it->second)
                 newShape.insert (newShape.end(), { M::source, (std::int64_t) t->sourceDevice, t->sourcePair, (std::int64_t) it->second->nodeID.uid });
         newShape.insert (newShape.end(), { M::trackStart, (std::int64_t) t->id, (int) t->kind, (std::int64_t) lookup.outputOf (t->id), t->id == live ? 1 : 0,
-                                           t->armed ? 1 : 0, t->armed ? (int) t->armFor : 0, (int) t->monitor, t->input.audioChannel });
+                                           t->armed ? 1 : 0, t->armed ? (int) t->armFor : 0, (int) t->monitor, t->input.audioChannel, unplayed (*t) ? 1 : 0 });
         // The node's own number too: a device replaced by another under the same id is rewired.
         for (auto& d : t->devices)
             if (d.active && wantedDevices.count (d.id))
@@ -1116,6 +1144,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 auto* proc = deviceNodes[d.id]->getProcessor();
                 const int sc = sidechainChannels (d.id);
                 if (sc <= 0) continue;
+                if (const auto* key = lookup.track (d.sidechainFrom); key != nullptr && unplayed (*key)) continue;   // it'd hear silence
                 const int first = proc->getChannelIndexInProcessBlockBuffer (true, 1, 0);
                 for (int ch = 0; ch < sc; ++ch)
                     graph.addConnection ({ { from->second.fader->nodeID, kf::smallest (ch, 1) }, { deviceNodes[d.id]->nodeID, first + ch } }, Kind::none);
@@ -1151,6 +1180,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 // a folder or return feeding one of its sidechains, and what feeds those.
                 connectChannels (nodes.fader->nodeID, audioOut->nodeID, kf::smallest (busChannels, graph.getTotalNumOutputChannels()));
             }
+            else if (unplayed (*t)) {}
             else if (toOut)
             {
                 if (only == 0 && ! (t->isCue() && cue == nullptr))
@@ -1190,6 +1220,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
                 keep.insert (s.target);
                 auto& sendNode = nodes.sends[s.target];
                 if (! sendNode) sendNode = graph.addNode (std::make_unique<SendGain>(), {}, Kind::none);
+                if (! s.preFader && unplayed (*t)) continue;
                 // In surround the fader's output is many channels: a post-fader send takes the
                 // stereo sound before it and follows the fader's level instead.
                 connectAudio (s.preFader || surroundMix ? preFader[t->id] : nodes.fader->nodeID, sendNode->nodeID);
@@ -1395,6 +1426,7 @@ void Engine::sync (const Project& project, Id live, const kf::File& folder)
             f->volumeDb = (float) t->volumeDb;
             f->pan = (float) t->pan;
             f->audible = heard (*t) && t->enabled;
+            if (unplayed (*t)) f->level = 0.0f;   // what follows it hears silence
             f->phaseInvert = t->phaseInvert;
             f->mono = t->mono;
             f->format = (int) project.surround;
@@ -1594,6 +1626,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     graph.setPlayConfigDetails (0, outChannels, rate, 512);
     graph.prepareToPlay (rate, 512);   // the graph's ends take on the channels before wiring
     rendering = true;   // the Cue track isn't in what's exported (decision 0051)
+    renderHeardOnly = ! o.playEverything;
     sync (project, 0, folder);
 
     // Clips still loading are waited for (a render must not miss them).

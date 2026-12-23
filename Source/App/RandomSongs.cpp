@@ -289,6 +289,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     selectedClip = 0;
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
     std::set<Id> every;
     for (auto& t : project.tracks) for (auto& d : t.devices) every.insert (d.id);

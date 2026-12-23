@@ -818,9 +818,12 @@ private:
     bool known = false;    // late, and told
 };
 
+static int viewsMade = 0;   // for the tests (kalibreTestViewsMade)
+
 IPlugView* PLUGIN_API Controller::createView (FIDString name)
 {
     if (shared == nullptr || name == nullptr || std::strcmp (name, Vst::ViewType::kEditor) != 0 || view != nullptr) return nullptr;
+    ++viewsMade;
     return new View (*this);
 }
 
@@ -1344,6 +1347,8 @@ KT_EXPORT IPluginFactory* PLUGIN_API GetPluginFactory()
 // How many times its file has been started and not ended, for the tests.
 static int started = 0;
 KT_EXPORT int kalibreTestStarted() { return started; }
+// How many windows its plug-ins have made.
+KT_EXPORT int kalibreTestViewsMade() { return kaltest::viewsMade; }
 
 #if defined (__APPLE__)
 KT_EXPORT bool bundleEntry (void*) { ++started; return true; }

@@ -49,6 +49,7 @@ Controller::Controller (Engine& e) : engine (e)
     PluginApart::onGone = [this] (PluginApart& p) { pluginStopped (engine.deviceOf (&p), p.getName(), p.whyGone()); };
     insertToolBlock = [this] (DeviceInstance& from, const ToolBlock& b) { return placeToolBlock (from, b); };
     setJsfxExportHandler ([this] (DeviceInstance& from, const kf::audio::Buffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
+    setJsfxHandHandler ([this] (DeviceInstance& d, bool down) { jsfxHeld (d, down); });
     engine.cache.onReady = [this] { syncEngine(); sendChangeMessage(); };
     // Kalibre Drums (0105): each edit in its window one undo step; its Random Samples from the Sounds tab.
     DrumMachine::edit = [this] (DrumMachine& dm, const kf::String& label, std::function<void()> change)
@@ -205,6 +206,7 @@ Controller::~Controller()
     stopTimer();
     PluginApart::onGone = nullptr;
     setJsfxExportHandler ({});
+    setJsfxHandHandler ({});
     reaperScripts.reset();
     engine.cache.onReady = nullptr;
     DrumMachine::edit = nullptr;
@@ -335,6 +337,7 @@ std::map<Id, int> Controller::deviceStates() const
     std::map<Id, int> out;
     for (auto& t : project.tracks) for (auto& d : t.devices) out[d.id] = d.stateVersion;
     for (auto& d : project.master.devices) out[d.id] = d.stateVersion;
+    for (auto& t : project.cue) for (auto& d : t.devices) out[d.id] = d.stateVersion;
     return out;
 }
 
@@ -358,6 +361,7 @@ void Controller::reloadChangedStates (const std::map<Id, int>& was)
     };
     for (auto& t : project.tracks) reload (t);
     reload (project.master);
+    for (auto& t : project.cue) reload (t);
 }
 
 void Controller::carryPlayingStates (const Project& was)
@@ -1293,8 +1297,16 @@ void Controller::newProject()
     selectedClip = 0;
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
     sendChangeMessage();
+}
+
+// A song just opened, or a new one: the views and the loudness start again (UAT 23 December).
+void Controller::anotherSong()
+{
+    ++songsOpened;
+    if (auto* f = engine.fader (project.master.id)) f->resetLoudness = true;
 }
 
 kf::File Controller::projectFolder() const
@@ -1463,6 +1475,7 @@ bool Controller::open (const kf::File& f)
     selectedClip = 0;
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
     say ("Opened " + f.getFileNameWithoutExtension() + ".", false, false, false);
     // Files that have moved since (decision 0041).
@@ -2911,8 +2924,65 @@ void Controller::touched (const Engine::Touch& t)
     target.device = t.device;
     target.param = t.param;
     target.paramName = t.name.toStdString();
+    // One undo step for Kalibre's own devices, unless the move's written as automation, which is
+    // a step itself. A JSFX's sliders, told of after they've moved, only name what its window's hand did.
+    const bool telling = jsfxTellingSliders();
+    if (t.gesture == 1 && ! telling) beginTurning (t.device, t.param, t.name);
+    if (t.gesture == 1 && telling && turning.device == t.device && turning.param < 0) { turning.param = t.param; turning.name = t.name; }
     writeAutomation (owner->id, target, t.value, t.gesture);
+    if ((writing.on && writing.track == owner->id) || (t.gesture == 2 && ownerWrites (owner->id))) turning = {};
+    else if (t.gesture == 2 && ! telling) endTurning (t.device);
     if (changed) sendChangeMessage();
+}
+
+bool Controller::ownerWrites (Id track) const
+{
+    const auto* t = project.track (track);
+    return t != nullptr && engine.isPlaying() && t->autoMode != AutoMode::Read && t->autoMode != AutoMode::Off;
+}
+
+void Controller::beginTurning (Id device, int param, const kf::String& name)
+{
+    const auto* d = project.device (device);
+    if (d == nullptr || d->plugin.format != "Kalibre") return;   // others' plug-ins have an undo of their own
+    if (turning.held > 0 && turning.device == device) { ++turning.held; return; }   // two at once: the X/Y pad
+    turning = { device, param, 1, d->stateVersion, name, engine.stateOf (device) };
+}
+
+void Controller::endTurning (Id device)
+{
+    if (turning.held == 0 || turning.device != device || --turning.held > 0) return;
+    const auto was = std::exchange (turning, {});
+    auto* d = project.device (device);
+    // Its own window has made a step of it (Kalibre Drums, a preset).
+    if (d == nullptr || d->stateVersion != was.version || was.state.empty()) return;
+    auto now = engine.stateOf (device);
+    if (now.empty() || now == was.state) return;
+    const auto at = kf::time::msCounter();
+    dirty = true;
+    if (turned.device == device && turned.param == was.param && at - turned.at < 400 && turned.steps == history.size() && turned.change == changeCount)
+    {
+        d->state = std::move (now);   // the wheel's next notch
+        turned.at = at;
+        return;
+    }
+    d->state = was.state;
+    Project before = project;
+    d->state = std::move (now);
+    ++d->stateVersion;
+    history.push (before, (was.name.isNotEmpty() ? was.name : kf::String (d->plugin.name)).toStdString());
+    ++changeCount;
+    turned = { device, was.param, at, changeCount, history.size() };
+    sendChangeMessage();
+}
+
+void Controller::jsfxHeld (DeviceInstance& inst, bool down)
+{
+    const Id device = engine.deviceIdOf (&inst);
+    if (device == 0 || settingByChance) return;
+    if (down) { beginTurning (device, -1, {}); return; }
+    // The script hears it on its next frame, and Kalibre of its sliders a little after.
+    kf::Timer::callAfterDelay (250, [this, device, here = std::weak_ptr<bool> (alive)] { if (! here.expired()) endTurning (device); });
 }
 
 void Controller::writeAutomation (Id trackId, const AutoTarget& target, double value, int gesture)
@@ -2925,11 +2995,21 @@ void Controller::writeAutomation (Id trackId, const AutoTarget& target, double v
         writing.on = true;
         writing.before = project;
         writing.track = trackId;
+        writing.targets.clear();
         writing.lastTick = playhead();
     }
     auto& lane = edit::laneFor (*owner, target, value);
     if (lane.id == 0) lane.id = project.newId();
     const Tick now = playhead();
+    // What the lane said up to the touch stays (UAT 23 December): the first value written isn't led up to.
+    const bool first = std::find (writing.targets.begin(), writing.targets.end(), target) == writing.targets.end();
+    if (first)
+    {
+        writing.targets.push_back (target);
+        if (const auto* was = writing.before.track (trackId); was != nullptr && owner->autoMode != AutoMode::Trim)
+            for (auto& l : was->automation) if (l.target == target) edit::leaveLane (lane, l, now);
+    }
+    const Tick from = first ? now : writing.lastTick;
     if (owner->autoMode == AutoMode::Trim)
     {
         // Trim (decision 0038): the lane keeps its shape, moved by how far the hand moved
@@ -2943,11 +3023,17 @@ void Controller::writeAutomation (Id trackId, const AutoTarget& target, double v
             const double delta = value - writing.trimFrom;
             edit::writeTrim (lane, *original, writing.trimStart, now, delta);
         }
-        else edit::writeValue (lane, writing.lastTick, now, value);
+        else edit::writeValue (lane, from, now, value);
     }
-    else edit::writeValue (lane, writing.lastTick, now, value);
+    else edit::writeValue (lane, from, now, value);
     writing.lastTick = now;
-    if (gesture == 2 && (owner->autoMode == AutoMode::Touch || owner->autoMode == AutoMode::Trim)) finishWriting();
+    if (gesture == 2 && (owner->autoMode == AutoMode::Touch || owner->autoMode == AutoMode::Trim))
+    {
+        // Let go: what it said before from here on (UAT 23 December).
+        if (const auto* was = writing.before.track (trackId))
+            for (auto& l : was->automation) if (l.target == target) edit::returnToLane (lane, l, now);
+        finishWriting();
+    }
 }
 
 void Controller::finishWriting()

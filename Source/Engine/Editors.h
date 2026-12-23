@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "Base64.h"
 #include "Clock.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
@@ -36,8 +37,23 @@ using Owned = std::unique_ptr<DevicePanel, Closer>;
 inline DevicePanel* open (DeviceInstance& d)
 {
     if (auto* old = d.getActiveEditor()) close (old);
-    DevicePanel* e = d.hasEditor() ? d.createEditorAndMakeActive() : nullptr;
+    // Not asked first whether it has one: a VST3 can only answer by making its whole window,
+    // which Kontakt 8 takes seconds over (UAT 23 December).
+    DevicePanel* e = d.createEditorAndMakeActive();
     return e != nullptr ? e : new GenericPanel (d);
+}
+// The same, but only its own: nullptr if it has none.
+inline DevicePanel* openOwn (DeviceInstance& d)
+{
+    if (auto* old = d.getActiveEditor()) close (old);
+    return d.createEditorAndMakeActive();
+}
+
+// Whether a device's settings are already these (as text, blockToText's).
+inline bool setAlready (DeviceInstance& d, const kf::String& state)
+{
+    const auto now = d.getStateInformation();
+    return kf::base64::blockToText (now.data(), now.size()) == state;
 }
 
 // Size limits, whoever's they are (a panel's BoundsConstrainer, the tests' JUCE editor's).

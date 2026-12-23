@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <tuple>
+#include <utility>
+
 #include "Messages.h"
 #include "BattlePass.h"
 #include "Controller.h"
@@ -130,6 +133,8 @@ private:
         std::function<void()> onRightClick;
         bool big = false, over = false;   // over: the pointer is (its edge drawn)
         void paint (kf::draw::Canvas&) override;
+        void repaintIfChanged() { if (drawn != std::pair (label, value)) { drawn = { label, value }; repaint(); } }
+        std::pair<kf::String, kf::String> drawn;
         void mouseEnter (const kf::ui::Mouse&) override { over = true; repaint(); }
         void mouseExit (const kf::ui::Mouse&) override { over = false; repaint(); }
         void mouseDown (const kf::ui::Mouse& m) override
@@ -151,6 +156,7 @@ private:
     kf::String line;          // what the message line shows now
     kf::ui::Motion lineComes { *this, 1.0f };   // a message coming in (0207)
     bool lineIsMessage = false;
+    std::tuple<kf::String, bool, bool, bool, bool> lineDrawn, lineNow() const;   // the message line's looks, drawn and now
 
     // The CPU reading: the highest of the last few seconds, changed only that often.
     double cpuPeak = 0, cpuShown = 0;

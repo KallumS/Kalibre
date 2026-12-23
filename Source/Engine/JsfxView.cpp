@@ -518,6 +518,7 @@ void JsfxView::visibilityChanged() { impl->window.isVisible = isVisible(); }
 void JsfxView::mouseDown (const kf::ui::Mouse& e)
 {
     passing->pressed (e.position);
+    if (onHand) onHand (true);
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     uint32_t buttons = 0;
@@ -535,6 +536,7 @@ void JsfxView::mouseUp (const kf::ui::Mouse& e)
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     impl->input.buttons = 0;
+    if (onHand) onHand (false);
 }
 
 void JsfxView::mouseWheel (const kf::ui::Mouse& e, const kf::ui::Wheel& w)
@@ -542,8 +544,10 @@ void JsfxView::mouseWheel (const kf::ui::Mouse& e, const kf::ui::Wheel& w)
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     const float pixelFactor = kf::largest (1.0f, pixelScale());   // ysfx's m_pixelFactor: the screen's
+    if (onHand) onHand (true);
     impl->input.wheel += w.deltaY / pixelFactor;
     impl->input.hwheel += w.deltaX / pixelFactor;
+    if (onHand) onHand (false);
 }
 
 } // namespace kal

@@ -1568,6 +1568,121 @@ TEST ("UAT 22 December: a plug-in whose window stays wide however short it's mad
     window.setVisible (false);
 }
 
+// The test VST3's file, as the system has it loaded.
+static kf::File insideTheTestVst3 (const kf::plugins::Description& d)
+{
+    const kf::File bundle (d.fileOrIdentifier);
+   #if KF_MAC
+    return bundle.getChildFile ("Contents/MacOS").getChildFile (bundle.getFileNameWithoutExtension());
+   #else
+    kf::File inside;
+    for (auto& f : bundle.getChildFile ("Contents").findChildFiles (kf::File::findFiles, true))
+        if (f.hasFileExtension ("so;vst3")) inside = f;
+    return inside;
+   #endif
+}
+
+TEST ("UAT 23 December: choosing a track makes its plug-in's window once, not three times (Kontakt 8 held Kalibre up for seconds)")
+{
+    kal::testing::TheLook look;
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id other = edit::addTrack (c.project, TrackKind::Track, "Other"), t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    c.focusTrack = other;
+    c.selectedTracks = { other };
+    c.zoneTab = ZoneTab::Devices;
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::Instrument);
+    c.refresh();
+    MainWindow window (c, false);
+    MainView& view = window.view();
+    view.showLowerZone();
+    CHECK (waitUntil ([&] { return engine.deviceInstance (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    kf::DynamicLibrary lib;
+    CHECK (lib.open (insideTheTestVst3 (d).getFullPathName()));
+    auto* made = (int (*)()) lib.getFunction ("kalibreTestViewsMade");
+    CHECK (made != nullptr);
+    auto* rack = rackIn (view);
+    CHECK (rack != nullptr);
+    if (made == nullptr || rack == nullptr) { window.setVisible (false); return; }
+    const int before = made();
+    c.focusOn (t);
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ (made() - before, 1);
+    // Shown again, and moved out to a window of its own: once each.
+    c.focusOn (other);
+    kf::messages::runDispatchLoopUntil (100);
+    c.focusOn (t);
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    CHECK_EQ (made() - before, 2);
+    rack->float_ (dev);
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ (made() - before, 3);
+    // Asked again and again whether it has one: known.
+    for (int i = 0; i < 5; ++i) CHECK (engine.deviceInstance (dev)->hasEditor());
+    CHECK_EQ (made() - before, 3);
+    rack->dock (dev);
+    window.setVisible (false);
+}
+
+TEST ("UAT 23 December: a song just opened isn't Edited because its plug-ins say they've changed as they finish loading; it is once one's been turned by hand, or has settled")
+{
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::Instrument);
+    c.refresh();
+    const auto song = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-uat23-edited.kalibre");
+    c.file = song;
+    CHECK (c.save());
+    // As VST3's setDirty and restartComponent, CLAP's mark_dirty and an AU's do.
+    const auto says = [&]
+    {
+        if (auto* p = engine.deviceInstance (dev)) p->get().tellStateChanged (kf::audio::Processor::Changed::settings);
+        kf::messages::runDispatchLoopUntil (20);
+    };
+    CHECK (c.open (song));
+    CHECK (engine.deviceInstance (dev) != nullptr);
+    says();
+    kf::messages::runDispatchLoopUntil (100);
+    says();
+    CHECK (! c.dirty);
+    auto* knob = engine.deviceInstance (dev)->getParameters()[0];
+    knob->beginChangeGesture();
+    knob->setValueNotifyingHost (0.4f);
+    knob->endChangeGesture();
+    kf::messages::runDispatchLoopUntil (20);
+    c.dirty = false;
+    says();
+    CHECK (c.dirty);
+    // Settled: believed.
+    engine.settleMs = 150;
+    CHECK (c.open (song));
+    says();
+    CHECK (! c.dirty);
+    kf::messages::runDispatchLoopUntil (300);
+    says();
+    CHECK (c.dirty);
+    song.deleteFile();
+}
+
 TEST ("UAT 22 December: as Kalibre ends each VST3's file is told so (bundleExit), once its plug-ins are gone and not before (never told, Kontakt 8 crashed Kalibre as it quit)")
 {
     const auto d = testVst3();

@@ -152,6 +152,7 @@ bool Controller::newFromTemplate (const kf::File& f)
     selectedClip = 0;
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
     say ("A new song from the template " + f.getFileNameWithoutExtension().quoted() + ".");
     return true;
@@ -243,7 +244,6 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
     Engine::RenderOptions o;
     o.start = project.loop.on ? project.tempo.secondsAt (project.loop.start) : 0.0;
     o.end = project.loop.on ? project.tempo.secondsAt (project.loop.end) : project.tempo.secondsAt (project.songEnd());
-    o.loudnessTarget = b.loudness;
     o.tail = 0;
     o.ringOut = b.ringOut;
     o.secondPass = b.secondPass;
@@ -251,17 +251,29 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
     int made = 0;
     if (b.mixWav) { o.format = "wav"; ok = exportAudio (folder.getChildFile (song + ".wav"), o, false) && ok; ++made; }
     if (b.mixMp3) { o.format = "mp3"; ok = exportAudio (folder.getChildFile (song + ".mp3"), o, false) && ok; ++made; }
+    // The mix at a loudness is a file of its own, the plain ones left as they are (UAT 23 December).
+    kf::String loud;
+    if (b.loudness < 0)
+    {
+        o.format = "wav";
+        o.loudnessTarget = b.loudness;
+        ok = exportAudio (folder.getChildFile (song + " (" + kf::String (kf::roundToInt (b.loudness)) + " LUFS).wav"), o, false) && ok;
+        o.loudnessTarget = 0;
+        ++made;
+        loud = engine.lastExportLoudness < b.loudness - 0.2
+                 ? " The one at " + kf::String (kf::roundToInt (b.loudness)) + " LUFS came to " + ui::number (engine.lastExportLoudness, 1) + ": any louder, its peaks would go over " + ui::number (o.truePeakCeiling, 0) + " dBTP."
+                 : " The mix for streaming is at " + ui::number (engine.lastExportLoudness, 1) + " LUFS.";
+    }
     if (b.stems)
     {
         auto stemsFolder = folder.getChildFile ("Tracks");
         stemsFolder.createDirectory();
         o.format = "wav";
-        o.loudnessTarget = 0;
         ok = exportAudio (stemsFolder.getChildFile (song + ".wav"), o, true) && ok;
         ++made;
     }
     if (b.midi) { ok = exportMidi (folder.getChildFile (song + ".mid")) && ok; ++made; }
-    if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + ".");
+    if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + "." + loud);
     return ok;
 }
 
@@ -704,6 +716,7 @@ bool Controller::importDawProject (const kf::File& f)
     selectedClips.clear();
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
     kf::String msg = "Opened " + f.getFileName() + " as a new song (save it to keep it).";
     if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";

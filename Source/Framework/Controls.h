@@ -464,6 +464,8 @@ public:
     bool keyPressed (const Key&) override;
     // Uses the wheel if it can scroll that way (true if it did).
     bool useWheel (const Mouse&, const Wheel&);
+    // Whether there's more of it to the side than's seen, and a wheel may go there.
+    bool canScrollAcross() const { return content != nullptr && (showH || allowH) && content->bounds().w > (float) holder.getWidth(); }
 
 private:
     struct Holder final : View

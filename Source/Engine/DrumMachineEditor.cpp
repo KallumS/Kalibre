@@ -443,9 +443,9 @@ public:
         editors::close (std::exchange (inner, nullptr));
         shown = i;
         shownPlugin = proc.padPlugin (i);
-        if (shownPlugin && shownPlugin->hasEditor())
+        if (shownPlugin)
         {
-            inner = editors::open (*shownPlugin);
+            inner = editors::openOwn (*shownPlugin);
             if (inner) addAndMakeVisible (*inner);
         }
         resized();

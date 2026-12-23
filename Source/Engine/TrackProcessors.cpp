@@ -98,7 +98,7 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
         old = peakR.load();
         while (pk[1] > old && ! peakR.compare_exchange_weak (old, pk[1])) {}
         level = std::max (pk[0], pk[1]);
-        if (measureLoudness.load())
+        if (measureLoudness.load() && ! isNonRealtime())   // what's played, not what's exported
         {
             if (resetLoudness.exchange (false)) loudnessMeter.reset();
             loudnessMeter.process (b.getWritePointer (0), b.getWritePointer (1), n);
@@ -191,7 +191,7 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
         rmsL = (float) std::sqrt (meanL);
         rmsR = (float) std::sqrt (meanR);
     }
-    if (measureLoudness.load())
+    if (measureLoudness.load() && ! isNonRealtime())   // what's played, not what's exported
     {
         if (resetLoudness.exchange (false)) loudnessMeter.reset();
         loudnessMeter.process (l, r, n);

@@ -144,6 +144,9 @@ public:
     void filesDropped (const std::vector<kf::String>&, int x, int y);
 
     Timeline timeline;
+    // How far down the tracks it's scrolled.
+    int scrolledDown() const { return scrollY; }
+    void scrollDownTo (int y) { scrollY = kf::largest (0, y); layoutRows(); repaint(); }
     float xOfTick (Tick t) const { return xOf (t); }   // where a moment is, across the arrangement
     // The track headers: at small text sizes no narrower than 150 points, so names still fit beside the buttons.
     int headerWidth() const { return kf::largest (150, theme::px (220)); }
@@ -177,6 +180,7 @@ private:
     kf::ui::View headerColumn;
     theme::ScrollBar vbar { true }, hbar { false };   // Kalibre's own (0197 layer 4)
     int scrollY = 0;
+    int songSeen = c.songsOpened;
 
     // A row is a track's clips, one of its automation lanes, or one of its takes.
     struct Row

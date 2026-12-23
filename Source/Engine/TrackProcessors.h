@@ -110,6 +110,7 @@ public:
     // Loudness (decision 0033): measured on the master.
     std::atomic<bool> measureLoudness { false }, resetLoudness { false };
     loudness::Meter loudnessMeter;
+    double meteredAt = 0;   // the rate it was last made ready for
 
     kf::String getName() const override { return "Fader"; }
     void prepareToPlay (double rate, int block) override
@@ -125,7 +126,8 @@ public:
         muteCurveSamples = 0;
         smoothedGain.reset (rate, 0.02);
         for (auto& sp : speaker) sp.reset (rate, 0.02);
-        loudnessMeter.prepare (rate);
+        // Kept when it's made ready again at the same rate, as adding a track does (UAT 23 December).
+        if (rate != meteredAt) { meteredAt = rate; loudnessMeter.prepare (rate); }
     }
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
 

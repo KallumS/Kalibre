@@ -212,6 +212,19 @@ private:
     double seconds;
 };
 
+// Passes sound through, counting the blocks it plays: the tests see that a render plays only
+// what's heard (UAT 23 December, 3).
+class CountTest : public LatencyTest
+{
+public:
+    explicit CountTest (int which) : LatencyTest (0), count (blocksCounted()[(size_t) (which & 7)]) {}
+    kf::String getName() const override { return "Count Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override { ++count; LatencyTest::processBlock (b, m); }
+
+private:
+    std::atomic<int>& count;
+};
+
 std::unique_ptr<DeviceInstance> held (std::unique_ptr<kf::audio::Processor> p)
 {
     return std::make_unique<DeviceInstance> (std::move (p));
@@ -363,6 +376,12 @@ private:
 };
 } // namespace
 
+std::array<std::atomic<int>, 8>& blocksCounted()
+{
+    static std::array<std::atomic<int>, 8> counts {};
+    return counts;
+}
+
 std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager& pm)
 {
     if (ref.identifier == "test-arp") return held (std::make_unique<ArpTest>());
@@ -389,6 +408,8 @@ std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager
         return held (std::make_unique<GainTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
     if (kf::String (ref.identifier).startsWith ("test-busy:"))
         return held (std::make_unique<BusyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue()));
+    if (kf::String (ref.identifier).startsWith ("test-count:"))
+        return held (std::make_unique<CountTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue()));
     if (kf::String (ref.identifier).startsWith ("test-latency:"))
         return held (std::make_unique<LatencyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue()));
     return nullptr;
@@ -732,7 +753,11 @@ void MorphProcessor::setState (const std::uint8_t* data, std::size_t size)
             r.identifier = e->getStringAttribute ("identifier");
             r.name = e->getStringAttribute ("name");
             r.uid = e->getIntAttribute ("uid");
-            if (loadPlugin (c, r, error))
+            // The same plug-in is kept, and left alone if it's set the same (a knob's undo).
+            const auto& has = corners[(size_t) c];
+            const bool same = has.kind == Corner::Kind::Plugin && has.plugin != nullptr && has.ref.format == r.format && has.ref.identifier == r.identifier && has.ref.uid == r.uid;
+            if (same && editors::setAlready (*has.plugin, e->getStringAttribute ("state"))) continue;
+            if (same || loadPlugin (c, r, error))
             {
                 std::string state;
                 kf::base64::blockFromText (e->getStringAttribute ("state"), state);

@@ -2,6 +2,7 @@
 #include <random>
 #include "Check.h"
 #include "Edit.h"
+#include "Song.h"
 
 using namespace kal;
 
@@ -560,4 +561,68 @@ TEST ("automation: a lane read place after place gives what reading each afresh 
         }
     }
     CHECK_EQ (wrong, 0);
+}
+
+TEST ("UAT 23 December: a clip duplicated twice from the same one makes a second copy after the first, not one hiding it")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Drums");
+    const Id clip = edit::addMidiClip (p, t, 0, PPQ * 4);
+    const Id one = edit::duplicateClip (p, clip), two = edit::duplicateClip (p, clip);
+    CHECK_EQ (p.clip (one)->start, PPQ * 4);
+    CHECK_EQ (p.clip (two)->start, PPQ * 8);
+    // A linked copy too; and one already lined up after those.
+    const Id three = song::duplicateLinked (p, clip);
+    CHECK_EQ (p.clip (three)->start, PPQ * 12);
+    // Only a clip it would wholly hide is passed over: one that starts later is overlapped as ever.
+    const Id u = edit::addTrack (p, TrackKind::Track, "Bass");
+    const Id a = edit::addMidiClip (p, u, 0, PPQ * 4);
+    const Id longer = edit::addMidiClip (p, u, PPQ * 5, PPQ * 8);
+    const Id b = edit::duplicateClip (p, a);
+    CHECK_EQ (p.clip (b)->start, PPQ * 4);
+    CHECK_EQ (p.clip (longer)->start, PPQ * 5);
+    // Its own twin exactly beneath the place it's going, on another track, is no matter.
+    CHECK_EQ (p.track (u)->clips().size(), (size_t) 3);
+}
+
+TEST ("UAT 23 December: a lane written over in Touch goes back to what it said once the control's let go; one with nothing on it before stays where it was left")
+{
+    AutomationLane was;
+    edit::addPoint (was, { 0, 0.2 });
+    edit::addPoint (was, { PPQ * 16, 0.6 });
+    auto lane = was;
+    edit::writeValue (lane, PPQ * 4, PPQ * 4, 0.9);
+    edit::writeValue (lane, PPQ * 4, PPQ * 6, 0.8);
+    edit::returnToLane (lane, was, PPQ * 6);
+    CHECK (std::abs (edit::valueAt (lane, PPQ * 6, 0) - 0.8) < 1e-9);
+    for (Tick at : { PPQ * 6 + 1, PPQ * 8, PPQ * 12, PPQ * 16, PPQ * 20 })
+        CHECK (std::abs (edit::valueAt (lane, at, 0) - edit::valueAt (was, at, 0)) < 1e-6);
+    // A step keeps its shape too, and a bent line passes where it did at the join.
+    AutomationLane steps;
+    edit::addPoint (steps, { 0, 0.1, 0, true });
+    edit::addPoint (steps, { PPQ * 8, 0.7, 0, true });
+    lane = steps;
+    edit::writeValue (lane, PPQ, PPQ * 2, 0.5);
+    edit::returnToLane (lane, steps, PPQ * 2);
+    CHECK (std::abs (edit::valueAt (lane, PPQ * 7, 0) - 0.1) < 1e-9);
+    CHECK (std::abs (edit::valueAt (lane, PPQ * 9, 0) - 0.7) < 1e-9);
+    // A bend goes on along its curve, and what came before the touch stays as it was.
+    AutomationLane bent;
+    edit::addPoint (bent, { 0, 0.1, 0.8 });
+    edit::addPoint (bent, { PPQ * 16, 0.9 });
+    lane = bent;
+    edit::leaveLane (lane, bent, PPQ * 6);
+    edit::writeValue (lane, PPQ * 6, PPQ * 6, 0.9);
+    edit::writeValue (lane, PPQ * 6, PPQ * 8, 0.9);
+    edit::returnToLane (lane, bent, PPQ * 8);
+    for (Tick at = 0; at < PPQ * 16; at += PPQ / 4)
+    {
+        if (at >= PPQ * 6 && at <= PPQ * 8) { CHECK (std::abs (edit::valueAt (lane, at, 0) - 0.9) < 1e-9); continue; }
+        CHECK (std::abs (edit::valueAt (lane, at, 0) - edit::valueAt (bent, at, 0)) < 0.01);
+    }
+    // Nothing on it before.
+    AutomationLane none, made;
+    edit::writeValue (made, 0, PPQ, 0.5);
+    edit::returnToLane (made, none, PPQ);
+    CHECK_EQ (made.points.size(), (size_t) 1);
 }
