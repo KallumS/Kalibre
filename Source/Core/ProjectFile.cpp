@@ -14,7 +14,8 @@ NLOHMANN_JSON_SERIALIZE_ENUM (EventType, { { EventType::Controller, "cc" }, { Ev
                                            { EventType::ChannelPressure, "pressure" }, { EventType::PolyPressure, "polyPressure" },
                                            { EventType::ProgramChange, "program" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (WarpMode, { { WarpMode::Off, "off" }, { WarpMode::Repitch, "repitch" },
-                                          { WarpMode::Granular, "granular" }, { WarpMode::Spectral, "spectral" } })
+                                          { WarpMode::Granular, "granular" }, { WarpMode::Spectral, "spectral" },
+                                          { WarpMode::Beats, "beats" }, { WarpMode::Voice, "voice" }, { WarpMode::Texture, "texture" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (DeviceRole, { { DeviceRole::MidiFx, "midiFx" }, { DeviceRole::Instrument, "instrument" },
                                             { DeviceRole::AudioFx, "audioFx" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (Clip::Kind, { { Clip::Kind::Midi, "midi" }, { Clip::Kind::Audio, "audio" } })
@@ -48,7 +49,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiData, notes, events, runs)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (WarpMarker, sourceSeconds, tick)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AudioData, file, sourceStart, sourceLength, fileSampleRate, fileChannels, gainDb,
                                                  fadeIn, fadeOut, reversed, transpose, warp, sourceBpm, markers, renderedFile,
-                                                 startFine, endFine, inverted)
+                                                 startFine, endFine, inverted, grainMs, grainRandom)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (PluginRef, format, identifier, name, manufacturer, uid, isInstrument, description)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Device, id, role, plugin, state, bypassed, active, useAra, araState, sidechainFrom, editorScale,
                                                  stateB, onB, matchLoudness, midiTo, offLatency, offLatencyRate, windowOff)

@@ -227,7 +227,8 @@ struct Writer
         for (int k = 2; usedAudio.count (path) && out.audio.end() == std::find_if (out.audio.begin(), out.audio.end(), [&] (auto& x) { return x.first == path && x.second == c.audio.file; }); ++k)
             path = "audio/" + std::to_string (k) + " " + name;
         if (! usedAudio.count (path)) { usedAudio.insert (path); out.audio.push_back ({ path, c.audio.file }); }
-        const char* algorithm = c.audio.warp == WarpMode::Repitch ? "repitch" : c.audio.warp == WarpMode::Granular ? "granular" : "stretch";
+        const char* algorithm = c.audio.warp == WarpMode::Repitch ? "repitch" : c.audio.warp == WarpMode::Granular ? "granular"
+                              : c.audio.warp == WarpMode::Beats ? "beats" : c.audio.warp == WarpMode::Voice ? "voice" : c.audio.warp == WarpMode::Texture ? "texture" : "stretch";
         w.open ("Audio", { { "channels", std::to_string (c.audio.fileChannels) }, { "duration", num (c.audio.sourceStart + c.audio.sourceLength) },
                            { "sampleRate", num (c.audio.fileSampleRate) }, { "algorithm", algorithm }, { "id", id() } });
         w.empty ("File", { { "path", path } });
@@ -613,7 +614,10 @@ struct Reader
             {
                 const auto algorithm = audio->attr ("algorithm");
                 c.audio.warp = algorithm.find ("repitch") != std::string::npos || algorithm.find ("Repitch") != std::string::npos ? WarpMode::Repitch
-                             : algorithm.find ("granular") != std::string::npos || algorithm.find ("texture") != std::string::npos ? WarpMode::Granular
+                             : algorithm.find ("granular") != std::string::npos ? WarpMode::Granular
+                             : algorithm.find ("texture") != std::string::npos ? WarpMode::Texture
+                             : algorithm.find ("beats") != std::string::npos ? WarpMode::Beats
+                             : algorithm.find ("voice") != std::string::npos ? WarpMode::Voice
                              : WarpMode::Spectral;
                 c.audio.markers = marks;
                 // Where it starts: in beats of the content, or (in seconds of the file) found on the warps.

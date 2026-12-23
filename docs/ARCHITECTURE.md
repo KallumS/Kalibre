@@ -77,7 +77,8 @@
 | `Engine/AraHost.*` | ARA documents for plug-ins like Melodyne (0028). |
 | `Engine/AraModel.*` | Kalibre's own ARA document model, `kal::ara` (0199 layer 7, piece 5c, step 8; written again, 0201 step 10). |
 | `Engine/SyncDevices.*` | Clock and timecode out, clock in, Ableton Link (0034). |
-| `Engine/Warp.*` | Audio in memory, and warping (0022); what no clip asked for at the last sync is let go of (0103). |
+| `App/WarpMenu.*` | A clip's Warp menu, and Texture's question (0219). |
+| `Engine/Warp.*` | Audio in memory, and warping (0022, 0219); what no clip asked for at the last sync is let go of (0103). |
 | `Engine/ParallelGraph.*` | The graph played on every performance core: a plan made after each rebuild, nodes taken by the audio thread and workers as their inputs finish (0078). |
 | `Engine/AudioFiles.*` | 32-bit float WAV, the one format Kalibre keeps audio in (0079). |
 | `Engine/Swap.h` | Handing new data to the audio thread without locks; `peek` is what the audio thread took last, `latest` the newest posted (message thread, 0148). |

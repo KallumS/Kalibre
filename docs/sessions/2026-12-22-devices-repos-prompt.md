@@ -5,21 +5,22 @@ and track colours (0212) and the browser's maps (0213) has ended. Paste everythi
 
 ---
 
-Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209), the devices' own repositories (0210, pushed), dead code (0211), a full UAT of Build 946 (docs/uat/2026-12-23/README.md), clips and track colours (0212), the browser's maps (0213), and everything 23 December's UAT found (0214), stronger track colours, a set for the dark themes and one for the light (0215), a Notepad device (0216), track presets by a right-click and in the browser (0217), sample rate conversion written again (0218).
+Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209), the devices' own repositories (0210, pushed), dead code (0211), a full UAT of Build 946 (docs/uat/2026-12-23/README.md), clips and track colours (0212), the browser's maps (0213), and everything 23 December's UAT found (0214), stronger track colours, a set for the dark themes and one for the light (0215), a Notepad device (0216), track presets by a right-click and in the browser (0217), sample rate conversion written again (0218), Beats, Voice and Texture to warp with (0219).
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/uat-gpl-v3, draft pull request KallumS/Kalibre#66 into main (never push to main). Always cd there first.
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. Read the build that carries 0214 to 0218 (the newest on the branch), once. Build 947 passed on Linux and Windows; its Mac part never got a machine. Look at "App tests, Kalibre's own way" too, which can fail without failing the build.
-2. Add Beats, Voice and Texture, three more ways to warp (session record), and start a build with them in. Once that one passes: the UAT of the audio and every export I asked for (docs/uat/AUDIO-AND-EXPORT-PLAN.md). Report what's found before fixing anything.
+1. Read the build that carries 0214 to 0219 (the newest on the branch), once; Build 949 carried 0214 to 0218 and failed on Linux and Windows (the session record says what; mended but for the arrangement's older picture, below), its Mac part never given a machine. A failed app test stops that system's app being packed. Build 947 passed on Linux and Windows; its Mac part never got a machine. Look at "App tests, Kalibre's own way" too, which can fail without failing the build.
+2. Once it passes: the UAT of the audio and every export I asked for (docs/uat/AUDIO-AND-EXPORT-PLAN.md). Report what's found before fixing anything.
 3. My answers to what's under "Waiting for my word".
 4. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
 5. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
 6. Before you stop: "To try on the Mac" up to date, the chat backed up, and the next prompt.
 
 Waiting for my word:
+- What to mend from the review of the code (23 December: the session record's "Left, in order", first entry). Nothing from it is changed yet.
 - "draw (0196, layer 2): the piano roll, the arrangement and the meters drawn through a kept list..." compares the arrangement with a picture kept from JUCE (a dark clip, pale notes), which my new clip colours can't match, so it fails here and on GitHub. The test is as it was.
 - May Reverberator and Filter Drawer rest when silent? Afterwards they'd differ by about 0.0000000000000002, far below hearing, so not the same to the bit (0202's last part).
 - Orchestration Helper's, Starting Blocks' and Starting Blocks Notation's own Mac apps aren't made on GitHub any more: their workflows ask for "macos-14", which is gone. May each ask for a newer one?

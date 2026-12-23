@@ -25,3 +25,5 @@ spectral warp keeps each sound at its moment…" holds clicks to within 2 ms
 of where the tempo puts them, stretched and transposed (0.5 ms measured).
 
 *23 December 2026: Repitch reads from the exact place, through 0218's weights; it had asked by whole ticks, and held and jumped.*
+
+*23 December 2026: three more ways, Beats, Voice and Texture, and Spectral the same at every render ([0219](0219-beats-voice-texture.md)).*

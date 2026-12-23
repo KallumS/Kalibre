@@ -33,6 +33,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   you open it again. The sound passes untouched.
 - **Track presets by a right-click, and in the browser** (0217): right-click a track > **Save as a Track Preset…** (plug-ins and settings,
   no clips); the browser's **Presets** tab lists them in every project: double-click to add one. Saving over one now asks first.
+- **Three more ways to warp** (0219), in a clip's Warp menu: **Beats** moves each drum hit and leaves its sound alone, **Voice** keeps a singer's
+  character when the pitch moves, **Texture** makes pads from grains you shape (Warp > Texture…).
+- **Spectral is the same every time**: past double length, an export was never quite what was heard.
 - **Sample rate conversion is far better** (0218): files at another rate than the song's keep their top end and gain no false tones,
   in clips, Drums, Drum Pads, the Clip Launcher and the browser. They're on time to the sample, too (they came 2 late).
 - **Repitch is clean**: it held and jumped, which made high sounds into noise.
@@ -53,7 +56,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **Transient Shuffler puts a sample in the row it's dropped on**, even as soon as its window opens.
 - **The sample editor shows a Reversed clip backwards.**
 - **The Clip Launcher's rows can be read** at the rack's usual height.
-- **An empty list in the browser says why**, and its buttons' names fit when it's narrow.
+- **An empty list in the browser says why**, and its buttons' names fit when it's narrow (on Windows too: **Listed** is the short name for each library's own order).
+- **Linux: a note's or clip's shading stays inside it.** It spilled a few pixels onto the grid beside it.
 - **Send To works on every chosen track.** Unfreezing done for you takes no step in Undo. A factory preset is ticked only
   while its knobs are as it set them. No more "-0.00". A menu low on the screen opens upwards. Strips that scroll into sight
   don't flash old levels. File > Open twice shows the one panel.

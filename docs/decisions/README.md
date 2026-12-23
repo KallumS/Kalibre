@@ -220,3 +220,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0216. A Notepad, a device to type notes into](0216-a-notepad-device.md)
 - [0217. Track presets by a right-click, and in the browser](0217-track-presets-in-the-browser.md)
 - [0218. Sample rate conversion, Repitch, and long files](0218-sample-rate-conversion.md)
+- [0219. Beats, Voice and Texture: three more ways to warp](0219-beats-voice-texture.md)

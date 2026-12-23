@@ -8,6 +8,10 @@
 
 #include <signalsmith-stretch/signalsmith-stretch.h>
 
+#include <cmath>
+#include <cstdint>
+#include <limits>
+
 namespace kal
 {
 
@@ -133,6 +137,159 @@ std::optional<double> AudioCache::unstretchedStart (const Clip& clip, const Temp
     return first;
 }
 
+namespace
+{
+// A hit's own start. The hit finder looks at 5 ms at a time and can take the ringing of the
+// sound before for it, 5 ms early: this is where it first stands above that ringing.
+int startOfHit (const kf::audio::Buffer<float>& b, int found, double rate)
+{
+    const int look = (int) (0.010 * rate), end = kf::smallest (b.getNumSamples(), found + look);
+    const auto loudness = [&b] (int i) { return kf::largest (std::abs (b.getSample (0, i)), std::abs (b.getSample (1, i))); };
+    float ringing = 0, top = 0;
+    for (int i = kf::largest (0, found - look); i < found; ++i) ringing = kf::largest (ringing, loudness (i));
+    for (int i = found; i < end; ++i) top = kf::largest (top, loudness (i));
+    const float above = kf::largest (top * 0.1f, ringing * 1.2f);
+    for (int i = found; i < end; ++i) if (loudness (i) >= above) return i;
+    return found;
+}
+
+// Beats (0219): the sound cut at its hits, each played at its own time and never stretched.
+// `place` is where in the file (its frames) each frame of the song is.
+void playBeats (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double pitch, const std::function<double (int)>& place)
+{
+    const int frames = out.getNumSamples(), srcFrames = source.getNumSamples();
+    // Before a hit, the one before gives way to it over this long: at the hit itself it's the only one.
+    const int lead = kf::largest (8, (int) (0.003 * rate));
+    struct Piece { int from, at; };   // the hit in the file, and in the song
+    std::vector<Piece> pieces { { (int) std::llround (place (0)), 0 } };
+    int nextHit = std::numeric_limits<int>::max();   // the first past the clip's end: its start isn't heard either
+
+    // Always from the whole file, so a clip cut in two finds the hits it did.
+    int done = 0;   // every frame before it plays something before the next hit
+    const int early = (int) (0.001 * rate);   // cut this long before each, so all of its start is there
+    for (const int found : audiotools::transients (source.getArrayOfReadPointers(), 2, srcFrames, rate))
+    {
+        const int hit = startOfHit (source, found, rate);
+        if (hit - pieces.front().from < 2 * lead) continue;
+        int before = done, after = done;
+        while (after < frames && place (after) < hit) { before = after; after += 256; }
+        after = kf::smallest (after, frames);
+        if (after >= frames && place (frames) < hit) { nextHit = hit - early; break; }
+        while (after - before > 1)
+        {
+            const int middle = before + (after - before) / 2;
+            (place (middle) < hit ? before : after) = middle;
+        }
+        done = before;
+        const int at = hit - place (before) < place (after) - hit ? before : after;
+        const int cut = at - (int) std::llround (early / pitch);
+        if (cut - pieces.back().at >= 2 * lead) pieces.push_back ({ hit - early, cut });
+    }
+
+    kf::dsp::VarispeedReader reader;
+    const float* const from[] { source.getReadPointer (0), source.getReadPointer (1) };
+    for (size_t k = 0; k < pieces.size(); ++k)
+    {
+        const auto& p = pieces[k];
+        const bool last = k + 1 == pieces.size();
+        const int next = last ? frames : pieces[k + 1].at;              // the next hit, in the song
+        const int nextFrom = last ? nextHit : pieces[k + 1].from;       // and in the file
+        const int gives = last ? frames : next - lead;                  // where it begins to give way
+        // Where its own sound runs out, just before the next hit's begins in the file. Played slower (or
+        // higher), that's before the next hit is due: it fades there, and there's a gap.
+        const double runsOut = nextFrom == std::numeric_limits<int>::max() ? frames + lead : p.at + (nextFrom - lead - p.from) / pitch;
+        const bool gap = runsOut < gives - lead / 2;
+        const int end = gap ? kf::smallest (frames, (int) runsOut) : next;
+        const int fade = gap ? kf::limit (lead, (int) (0.03 * rate), (end - p.at) / 3) : lead;
+        for (int o = kf::largest (0, k == 0 ? 0 : p.at - lead); o < end; ++o)
+        {
+            float gain = 1.0f;
+            if (o < p.at) gain = 0.5f - 0.5f * std::cos (kf::pi<float> * (float) (o - (p.at - lead)) / (float) lead);
+            else if (gap && o >= end - fade) gain = 0.5f + 0.5f * std::cos (kf::pi<float> * (float) (o - (end - fade)) / (float) fade);
+            else if (! gap && ! last && o >= gives) gain = 0.5f + 0.5f * std::cos (kf::pi<float> * (float) (o - gives) / (float) lead);
+            float both[2];
+            reader.read (from, 2, srcFrames, p.from + (o - p.at) * pitch, pitch, both);   // untransposed, the file's own samples
+            for (int c = 0; c < 2; ++c)
+                if (gain == 1.0f && o >= p.at) out.setSample (c, o, both[c]);
+                else out.addSample (c, o, gain * both[c]);
+        }
+    }
+}
+
+// Chance, but the same chance each time: the nth of them, -1 to 1.
+double chance (std::uint64_t n)
+{
+    n = (n + 1) * 0x9e3779b97f4a7c15ull;
+    n = (n ^ (n >> 30)) * 0xbf58476d1ce4e5b9ull;
+    n = (n ^ (n >> 27)) * 0x94d049bb133111ebull;
+    return (double) ((n ^ (n >> 31)) >> 11) / (double) (1ull << 52) - 1.0;
+}
+
+// Texture (0219): grains of the length asked for, two at once, each up to `random` of its
+// length from its place. Grains that don't line up add up quieter than ones that do, by how much
+// depends on the sound: so each moment is brought to the level its grains have in the file.
+void playTexture (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double pitch, double grainMs, double random, const std::function<double (int)>& place)
+{
+    const int frames = out.getNumSamples(), srcFrames = source.getNumSamples();
+    const int hop = kf::largest (16, (int) (kf::limit (5.0, 2000.0, grainMs) * 0.001 * rate / 2.0)), grain = hop * 2;
+    // In place, one grain gives way to the next as their waves add up; scattered, as their powers do.
+    const double shape = 1.0 - 0.5 * kf::limit (0.0, 1.0, random * 10.0);
+    std::vector<float> window ((size_t) grain);
+    double squares = 0;
+    for (int i = 0; i < grain; ++i)
+    {
+        window[(size_t) i] = (float) std::pow (0.5 - 0.5 * std::cos (kf::twoPi<double> * i / grain), shape);
+        squares += (double) window[(size_t) i] * window[(size_t) i];
+    }
+    const int count = (frames + grain) / hop + 4;   // the kth starts at (k - 1) hops
+    std::vector<double> wanted ((size_t) count), had ((size_t) count);
+    kf::dsp::VarispeedReader reader;
+    const float* const from[] { source.getReadPointer (0), source.getReadPointer (1) };
+    for (int k = 0; k < count; ++k)
+    {
+        const int start = (k - 1) * hop;
+        const double middle = place (kf::limit (0, frames - 1, start + grain / 2)) + chance ((std::uint64_t) k) * kf::limit (0.0, 1.0, random) * grain;
+        const double first = std::round (middle - grain / 2 * pitch);   // on a sample: untransposed, a grain is the file's own
+        for (int i = 0; i < grain; ++i)
+        {
+            float both[2];
+            reader.read (from, 2, srcFrames, first + i * pitch, pitch, both);
+            for (int c = 0; c < 2; ++c)
+            {
+                const float v = window[(size_t) i] * both[c];
+                wanted[(size_t) k] += (double) v * v;
+                if (start + i >= 0 && start + i < frames) out.addSample (c, start + i, v);
+            }
+        }
+    }
+    for (int k = 0; k < count; ++k)
+        for (int i = 0, o = (k - 1) * hop; i < grain; ++i, ++o)
+            if (o >= 0 && o < frames)
+                for (int c = 0; c < 2; ++c) had[(size_t) k] += std::pow ((double) window[(size_t) i] * out.getSample (c, o), 2.0);
+    // Over a few grains, and a tenth of a second at least, so it's the level that's followed and not the wave.
+    const int about = kf::largest (4, (int) (0.05 * rate / hop));
+    std::vector<double> sumWanted ((size_t) count + 1), sumHad ((size_t) count + 1), gain ((size_t) count);
+    for (int k = 0; k < count; ++k)
+    {
+        sumWanted[(size_t) k + 1] = sumWanted[(size_t) k] + wanted[(size_t) k];
+        sumHad[(size_t) k + 1] = sumHad[(size_t) k] + had[(size_t) k];
+    }
+    for (int k = 0; k < count; ++k)
+    {
+        const auto a = (size_t) kf::largest (0, k - about), b = (size_t) kf::smallest (count, k + about + 1);
+        const double w = sumWanted[b] - sumWanted[a], h = sumHad[b] - sumHad[a];
+        gain[(size_t) k] = h > squares * 1.0e-12 ? kf::limit (0.5, 2.0, std::sqrt (w / h)) : 1.0;
+    }
+    for (int o = 0; o < frames; ++o)
+    {
+        const double at = (double) (o - grain / 2) / hop + 1.0;   // between the middles of two grains
+        const int k = kf::limit (0, count - 2, (int) at);
+        const auto g = (float) (gain[(size_t) k] + (gain[(size_t) k + 1] - gain[(size_t) k]) * kf::limit (0.0, 1.0, at - k));
+        for (int c = 0; c < 2; ++c) out.setSample (c, o, out.getSample (c, o) * g);
+    }
+}
+} // namespace
+
 std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const Clip& clip, const TempoMap& tempo, double rate)
 {
     auto out = std::make_shared<CachedAudio>();
@@ -230,11 +387,22 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
             }
             break;
         }
+        case WarpMode::Beats:
+            playBeats (source, out->buffer, rate, std::pow (2.0, a.transpose / 12.0), sourceFrameAt);
+            break;
+        case WarpMode::Texture:
+            playTexture (source, out->buffer, rate, std::pow (2.0, a.transpose / 12.0), a.grainMs, a.grainRandom, sourceFrameAt);
+            break;
+        case WarpMode::Voice:
         case WarpMode::Spectral:
         {
-            signalsmith::stretch::SignalsmithStretch<float> stretch;
+            // Its chance (used past double length) from a number of its own, so what's exported is what
+            // was heard; until 0219 it came from the clock, and no two renders were the same.
+            signalsmith::stretch::SignalsmithStretch<float> stretch (1L);
             stretch.presetDefault (2, (float) rate);
             stretch.setTransposeSemitones ((float) a.transpose);
+            // Voice (0219): the formants, a mouth's own shape, stay where they are as the note moves.
+            if (a.warp == WarpMode::Voice) stretch.setFormantFactor (1.0f, true);
             // Chunks of a sixteenth note, each stretched by its own ratio, so
             // tempo ramps and warp markers are followed as they go.
             const int chunk = kf::largest (256, (int) (rate * 0.03));
@@ -296,6 +464,7 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
         k << "warp:" << f.getFullPathName() << "@" << rate << ":" << (int) a.warp << ":" << a.sourceStart << ":"
           << a.sourceBpm << ":" << a.transpose << ":" << (int) a.reversed << ":" << clip.start << ":" << clip.offset
           << ":" << clip.length << ":" << clip.loopLength;
+        if (a.warp == WarpMode::Texture) k << ":" << a.grainMs << ":" << a.grainRandom;
         for (auto& m : a.markers) k << ":" << m.sourceSeconds << "/" << m.tick;
         for (auto& tp : tempo.tempos()) k << "|" << tp.tick << "/" << tp.bpm << "/" << (int) tp.rampToNext;
         key = k;

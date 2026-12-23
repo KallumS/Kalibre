@@ -131,7 +131,7 @@ Every feature asked for, then the list of basic DAW features
 | Folders in folders, summing, with plug-ins | Yes | Tested (0005) |
 | Retrospective recording, MIDI and audio | Yes | Transport > Capture MIDI / Capture Audio; tested (0017) |
 | Sample rate conversion | Yes, to hear on the Mac | Files at another rate than the song's are converted as they load: kept to 20 kHz, nothing added above -110 dB, on time to the sample; tested (0218) |
-| Warping: granular, spectral, repitch | Yes | All three, from the file's tempo or warp markers, tested (0022). Markers are added at the cursor (right-click > Warp) and dragged along the clip |
+| Warping: repitch, beats, granular, texture, spectral, voice | Yes; beats, voice and texture to hear on the Mac | All six (0219), from the file's tempo or warp markers, tested (0022). Markers are added at the cursor (right-click > Warp) and dragged along the clip |
 | Offline effects on clips | Yes | Right-click a clip > Offline Effects (0026): add plug-ins, Edit Their Settings (their windows in the Devices tab, 0039), Render |
 | Piano roll mouse rules | Yes | Exactly as asked, tested (0009), with the Select tool (0092); choosing notes as everywhere else since 16 November (0053); a new note is as long as the last one added, clicked or stretched |
 | Menus in the title bar | Yes | The Mac's menu bar (0027); every menu the Mac's own there, and on Windows and Linux drawn by Kalibre itself as JUCE's were (0199 layer 5) |

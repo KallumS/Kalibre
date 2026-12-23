@@ -71,7 +71,7 @@ Beats, Voice and Texture are held to 25 to 31 too, and each to what it's for:
 | # | Check | Right when |
 | --- | --- | --- |
 | 39 | Beats, a drum loop at every tempo in 26 | Each hit's first 20 ms is the file's own, to the bit; no click where one gives way to the next |
-| 40 | Voice, transposed 3, 5, 7 and 12 semitones each way | The pitch moves and the vowel's peaks stay, within 5%; beside Spectral, where they move |
+| 40 | Voice, transposed 3, 5, 7 and 12 semitones each way | The pitch moves and the vowel's peaks stay, within 2 dB of the voice's own shape; beside Spectral, where they move |
 | 41 | Texture, its grain size and randomness from end to end | As loud as the file within 1 dB; the same each time it's played and exported |
 
 Stretched sound is never the original's to the bit, in any program, so the numbers are given rather than a null, with files to listen to.

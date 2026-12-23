@@ -587,9 +587,16 @@ void CairoCanvas::drawPicture (const PictureRef& p, Rect to, float opacity)
     auto* s = cairo_image_surface_create_for_data ((unsigned char*) const_cast<uint32_t*> (p->pixels.data()), CAIRO_FORMAT_ARGB32,
                                                    p->width, p->height, p->width * 4);
     cairo_save (ctx (cr));
+    // Kept to its place, its edges' own pixels out to them, as on the Mac and Windows: without, a small
+    // picture stretched wide fades out over its last half pixel and as far again beyond (a note's
+    // shading spilled onto the grid beside it; Build 949).
+    cairo_new_path (ctx (cr));
+    cairo_rectangle (ctx (cr), to.x, to.y, to.w, to.h);
+    cairo_clip (ctx (cr));
     cairo_translate (ctx (cr), to.x, to.y);
     cairo_scale (ctx (cr), to.w / (float) p->width, to.h / (float) p->height);
     cairo_set_source_surface (ctx (cr), s, 0, 0);
+    cairo_pattern_set_extend (cairo_get_source (ctx (cr)), CAIRO_EXTEND_PAD);
     cairo_pattern_set_filter (cairo_get_source (ctx (cr)), CAIRO_FILTER_GOOD);
     cairo_paint_with_alpha (ctx (cr), opacity);
     cairo_restore (ctx (cr));

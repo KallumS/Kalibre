@@ -9,6 +9,7 @@
 #include "TrackPresets.h"
 #include "PluginMenu.h"
 #include "TransientQuestion.h"
+#include "WarpMenu.h"
 #include "ToolPicker.h"
 
 #include "Song.h"
@@ -1381,7 +1382,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
     g.setFont (theme::font (theme::smallPoints));
     kf::String label (clip.name);
     if (! clip.isMidi() && clip.audio.warp != WarpMode::Off)
-        label << "  " << (clip.audio.warp == WarpMode::Spectral ? "spectral" : clip.audio.warp == WarpMode::Granular ? "granular" : "repitch");
+        label << "  " << warpLabel (clip.audio.warp);
     if (! clip.offlineFx.chain.empty()) label << "  fx";
     // An alias clip (decision 0074): two links of a chain at the top right; edits reach every copy.
     if (clip.link != 0 && title.getWidth() > 30.0f)
@@ -2774,56 +2775,8 @@ void Arrange::clipMenu (Id id)
     m.addItem ("Lock", true, clip->locked, [this, id] { c.apply ("Lock Clip", [id] (Project& p) { if (auto* cl = p.clip (id)) cl->locked = ! cl->locked; }); });
     if (! clip->isMidi())
     {
-        kf::ui::Menu warp, transpose, offline;
-        const char* names[] { "Off: Its Own Speed", "Repitch: Like Tape", "Granular: Drums and Textures", "Spectral: Tonal and Mixes" };
-        for (int i = 0; i < 4; ++i)
-            warp.addItem (names[i], true, (int) clip->audio.warp == i, [this, id, i]
-            {
-                c.apply ("Warp", [id, i] (Project& p)
-                {
-                    auto* cl = p.clip (id);
-                    if (! cl) return;
-                    cl->audio.warp = (WarpMode) i;
-                    // Warping with no tempo known: assume it was played at the project's.
-                    if (i != 0 && cl->audio.sourceBpm <= 0 && cl->audio.markers.size() < 2)
-                        cl->audio.sourceBpm = p.tempo.bpmAt (cl->start);
-                });
-            });
-        warp.addSeparator();
-        warp.addItem (ui::u8 ("The File's Tempo\xe2\x80\xa6"), [this, id]
-        {
-            kf::ui::Question w ("The File's Tempo", "BPM the audio was played at. It's stretched to the project's tempo.");
-            w.addText ("bpm", own (kf::String (c.project.clip (id)->audio.sourceBpm, 2)));
-            w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
-            w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
-            uikf::ask (w, [this, id] (int ok, const kf::ui::Question& asked)
-            {
-                if (ok != 1) return;
-                const double bpm = asked.text ("bpm").getDoubleValue();
-                if (bpm < 20 || bpm > 400) return;
-                c.apply ("File Tempo", [id, bpm] (Project& p)
-                {
-                    auto* cl = p.clip (id);
-                    if (! cl) return;
-                    cl->audio.sourceBpm = bpm;
-                    if (cl->audio.warp == WarpMode::Off) cl->audio.warp = WarpMode::Spectral;
-                    cl->length = (Tick) std::llround (cl->audio.sourceLength * bpm / 60.0 * PPQ) - cl->offset;
-                });
-            });
-        });
-        warp.addItem ("Add a Warp Marker at the Cursor", clip->start <= c.cursor && clip->end() > c.cursor, false, [this, id]
-        {
-            c.apply ("Warp Marker", [this, id] (Project& p)
-            {
-                auto* cl = p.clip (id);
-                if (! cl) return;
-                const Tick rel = c.cursor - (cl->start - cl->offset);
-                const double src = AudioCache::sourceSecondsAt (cl->audio, rel);
-                cl->audio.markers.push_back ({ src < 0 ? cl->audio.sourceStart + p.tempo.secondsAt (c.cursor) - p.tempo.secondsAt (cl->start - cl->offset) : src, rel });
-                if (cl->audio.warp == WarpMode::Off) cl->audio.warp = WarpMode::Spectral;
-            });
-        });
-        m.addSubMenu ("Warp", warp);
+        kf::ui::Menu transpose, offline;
+        m.addSubMenu ("Warp", warpMenu (c, id));
         for (int s : { -12, -7, -5, -2, -1, 0, 1, 2, 5, 7, 12 })
             transpose.addItem ((s > 0 ? "+" : "") + kf::String (s), true, std::abs (clip->audio.transpose - s) < 0.01, [this, id, s]
             {

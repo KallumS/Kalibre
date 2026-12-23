@@ -1175,7 +1175,7 @@ kf::ui::Part Browser::orderRow()
                  [this] { shownOrder().favouritesOnly = ! shownOrder().favouritesOnly; orderChanged(); }, true, o.favouritesOnly };
     only.switches = true;
     // Short, to fit its quarter of the row; the menu says them in full.
-    const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "As Listed" : "A to Z";
+    const kf::String name = o.shuffled ? "Shuffled" : o.order == browse::Order::ZToA ? "Z to A" : o.order == browse::Order::Listed ? "Listed" : "A to Z";
     const kf::String type = tab == Tab::Patches ? "By Player" : "By Type", star = only.text, order = name + kf::String::fromUTF8 (" \xe2\x96\xbe");
     std::vector<std::pair<kf::String, kf::ui::Part>> four;
     four.push_back ({ type, by (type.toRawUTF8(), "Under headings by type: instruments and effects, or each player's patches.", browse::Grouping::ByType).named ("by type") });

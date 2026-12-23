@@ -683,8 +683,12 @@ TEST ("UAT 23 December, small things: the sample editor shows a Reversed clip ba
     {
         const auto pic = editor.snapshot (1.0f);
         int n = 0;
+        // Nothing within two steps of the ground: its shading is the ground's own colour, which Linux' drawing
+        // can round to one beside it (Build 949).
         const auto ground = theme::lane.getARGB();
-        for (int y = 45; y < 200; ++y) for (int x = from; x < to; ++x) if (pic.pixel (x, y) != ground) ++n;
+        const auto apart = [&] (std::uint32_t p) { int most = 0; for (int s : { 0, 8, 16 }) most = std::max (most, std::abs ((int) ((p >> s) & 255) - (int) ((ground >> s) & 255))); return most; };
+        for (int y = 45; y < 200; ++y) for (int x = from; x < to; ++x) if (apart (pic.pixel (x, y)) > 2) ++n;
+        std::printf ("    %d to %d across: %d of the waveform\n", from, to, n);
         return n;
     };
     editor->load();

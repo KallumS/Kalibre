@@ -1661,6 +1661,29 @@ TEST ("clips (0212): notes, drum hits and steps in the lower zone are shaded a l
     }
 }
 
+TEST ("clips (0212): a small picture stretched wide, as a shading is, stays in its place, and reaches its edges")
+{
+    auto small = kf::draw::Picture::make (4, 64);
+    for (auto& p : small->pixels) p = 0xffffffff;
+    const auto im = kf::draw::Image::drawn (200, 60, 1.0f, [&] (kf::draw::Canvas& g)
+    {
+        g.setColour (kf::draw::Colour (0xff000000));
+        g.fillAll();
+        g.drawPicture (small, { 40.0f, 15.0f, 120.0f, 30.0f }, 1.0f);
+    });
+    int spilled = 0, least = 255;
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 200; ++x)
+        {
+            const int v = (int) (im.pixel (x, y) & 255);
+            if (x < 40 || x >= 160 || y < 15 || y >= 45) spilled += v != 0;
+            else least = std::min (least, v);
+        }
+    std::printf ("    spilled past its place: %d pixels; the faintest in it %d of 255\n", spilled, least);
+    CHECK_EQ (spilled, 0);
+    CHECK (least >= 250);
+}
+
 TEST ("clips (0212): the sample editor's waveform is shaded a little from its top to its foot, and still seen (3:1) at its foot, in every theme and track colour")
 {
     SoundRig r (2);

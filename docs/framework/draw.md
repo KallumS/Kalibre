@@ -104,7 +104,7 @@ A picture (a spectrogram, an icon, a film's frame) is a `kf::draw::Picture`:
 its pixels made once, premultiplied `0xAARRGGBB`, with a number of its own.
 Keep the `PictureRef` while it's the same picture; new pixels are a new one.
 `drawPicture (picture, rect, opacity)` stretches it to the rectangle,
-smoothed. A `kf::draw::Image` ([image.md](image.md)) shares its pixels as
+smoothed, and never past it (on Linux it did until 23 December 2026: Cairo fades a stretched picture's edge out over half of one of its own pixels each way). A `kf::draw::Image` ([image.md](image.md)) shares its pixels as
 one (`Image::shared()`); the card keeps its own copy of each by its number
 (`docs/framework/gpu.md`). (`pictureOf (juce::Image)` made one from JUCE's
 image until JUCE went.)
@@ -285,3 +285,4 @@ system's maths), made by `Tests/App/Chance.h`'s numbers, the same everywhere.
   box's caret and the words chosen), JUCE's shaper behind them.
 - 21 December 2026 (0201): `Shape` written again for Kalibre, not after JUCE's code: a curve cut into lines by halving it in a function that calls itself (`Flattener`), in place of a stack of pieces, giving the same lines in the same order from the same sums; the shapes' building and fitting in clearer steps. 20,000 shapes and 20,000 placements made by chance match the kept answers.
 - 21 December 2026 (0201): `Draw.cpp`'s colours and word fitting written again for Kalibre, and `Draw.h`'s notes without JUCE: the six hue sectors a table of which channel takes which value (`sectors`), the blends' two-channels-at-once step a function (`stepTowards`), `fitText` in its three plain stages (one line, more lines, squeezed); every sum in the same form, so every colour and fitting is as it was. The colour, label, theme and picture tests pass unchanged.
+- 23 December 2026: Linux's `drawPicture` kept to its rectangle, its edges' pixels out to them (Build 949 found a note's shading on the grid beside it; app test "clips (0212): a small picture stretched wide…").

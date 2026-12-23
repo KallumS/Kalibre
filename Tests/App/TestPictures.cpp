@@ -596,7 +596,7 @@ TEST ("browser: plug-ins by developer, a star for favourites, only those, A to Z
         browser->favouritesOnlyButton().triggerClick();
         kf::messages::runDispatchLoopUntil (50);
         CHECK_EQ (rowsOf (*browser), String ("Acme|Mid Synth, favourite"));
-        // The order menu: A to Z, Z to A, Shuffle; As Listed only for patches.
+        // The order menu: A to Z, Z to A, Shuffle; Listed only for patches.
         auto menu = browser->orderMenu();
         testing::Words items;
         for (auto& item : menu.items()) if (item.text.isNotEmpty()) items.add (kf::String (item.text));

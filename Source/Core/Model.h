@@ -159,6 +159,9 @@ enum class WarpMode
     Repitch,    // speed and pitch change together, like tape
     Granular,   // grains: good for drums and textures
     Spectral,   // phase vocoder: good for anything tonal and for mixes
+    Beats,      // cut at its hits, each moved and none stretched: drums and loops (0219)
+    Voice,      // Spectral, its formants kept where they are when it's transposed: singers (0219)
+    Texture,    // grains of a chosen size, scattered by chance: pads and sound design (0219)
 };
 
 struct WarpMarker
@@ -188,6 +191,7 @@ struct AudioData
     // Where each edge really is, in seconds from its tick: under a tick either
     // way, so an edge can sit on the very sample of a zero crossing (decision 0054).
     double startFine = 0, endFine = 0;
+    double grainMs = 80, grainRandom = 0.25;   // Texture's: how long a grain is, and how far from its place, 0 to 1 of its length (0219)
 
     bool operator== (const AudioData&) const = default;
 };

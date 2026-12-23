@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "DawProject.h"
 #include "Edit.h"
 #include "ProjectFile.h"
 
@@ -72,4 +73,32 @@ TEST ("file: versions' own devices, a Summing track and the Cue track survive sa
     CHECK (back.cue.front().kind == TrackKind::Cue);
     CHECK_EQ (back.track (t)->versions[0].devices.front().plugin.name, std::string ("Piano"));
     CHECK (back.tracks[1].kind == TrackKind::Summing);
+}
+
+TEST ("file: every way to warp, and Texture's grains, survive saving, in a DAWproject too; a song from before them has the usual grains (0219)")
+{
+    for (const auto mode : { WarpMode::Off, WarpMode::Repitch, WarpMode::Granular, WarpMode::Spectral, WarpMode::Beats, WarpMode::Voice, WarpMode::Texture })
+    {
+        Project p;
+        const Id t = edit::addTrack (p, TrackKind::Track, "Loop");
+        Clip c;
+        c.id = p.newId();
+        c.kind = Clip::Kind::Audio;
+        c.length = PPQ * 4;
+        c.audio.file = "/loop.wav";
+        c.audio.sourceLength = 2;
+        c.audio.sourceBpm = 120;
+        c.audio.warp = mode;
+        c.audio.grainMs = 200;
+        c.audio.grainRandom = 0.6;
+        p.track (t)->clips().push_back (c);
+        CHECK (roundTrips (p));
+        const auto back = dawproject::read (dawproject::write (p, "1.0").projectXml, {});
+        CHECK (back.ok && ! back.project.tracks.empty() && ! back.project.tracks.front().clips().empty());
+        if (back.ok && ! back.project.tracks.empty() && ! back.project.tracks.front().clips().empty())
+            CHECK_EQ ((int) back.project.tracks.front().clips().front().audio.warp, (int) mode);
+    }
+    const auto old = file::load ("{\"kalibre\":1,\"tracks\":[{\"id\":5,\"versions\":[{\"clips\":[{\"id\":6,\"kind\":\"audio\",\"audio\":{\"warp\":\"granular\"}}]}]}]}");
+    CHECK (old.has_value());
+    if (old) CHECK_EQ (old->tracks.front().clips().front().audio.grainMs, 80.0);
 }

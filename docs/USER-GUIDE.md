@@ -630,7 +630,7 @@ For audio clips, also:
 
 | Item | Does |
 | --- | --- |
-| **Warp** | Granular, spectral or repitch; **The File's Tempo…**; **Add a Warp Marker at the Cursor**. |
+| **Warp** | How it follows the tempo ([Warping](#warping)); **Texture…**; **The File's Tempo…**; **Add a Warp Marker at the Cursor**. |
 | **Transpose** | Pitch-shift. |
 | **Normalise** | The clip's gain so its loudest peak is at -0.3 dB. The file isn't changed. |
 | **Strip Silence** | One clip for each stretch with sound in it. |
@@ -643,9 +643,22 @@ For audio clips, also:
 
 ### Warping
 
-Audio follows the song's tempo when it's warped. Choose the way in **Warp**:
-**granular**, **spectral** or **repitch** (faster is higher, like tape). Kalibre
-works from the file's own tempo (**The File's Tempo…**) or from warp markers:
+Audio follows the song's tempo when it's warped. Right-click the clip and choose the way in **Warp**:
+
+| Way | For | What it does |
+| --- | --- | --- |
+| **Repitch** | A tape's sound | Faster is higher, slower is lower. |
+| **Beats** | Drums and loops | Moves each hit and leaves its sound alone, so it stays punchy. Much slower, there's a gap after each. |
+| **Granular** | Drums and textures | Short grains of the sound, closer together or further apart. |
+| **Texture** | Pads and sound design | Grains you shape: **Warp > Texture…** sets **Grain Size** (short is grainy, long is smooth) and **Randomness**. |
+| **Spectral** | Tonal sounds and whole mixes | Smooth at any tempo. |
+| **Voice** | Singers and solo instruments | As Spectral, and **Transpose** keeps the singer's or player's character. |
+
+At its own tempo, a clip that isn't transposed plays exactly as it is, whichever you choose.
+
+![Texture's Grain Size and Randomness](guide/texture-question.png)
+
+Kalibre works from the file's own tempo (**The File's Tempo…**) or from warp markers:
 right-click > Warp > **Add a Warp Marker at the Cursor**, then drag a marker
 along the clip to move that moment.
 
