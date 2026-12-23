@@ -41,7 +41,14 @@ public:
 
         // Front to back, in a surround mix (decision 0040), beside the pan.
         const bool surround = c.project.surround != SurroundFormat::Stereo && ! master && ! t->isFolder();
+        // Sends, as small knobs: one added opens, one gone closes up (0207). Where there isn't the
+        // height for a row each, the first is beside the pan and the rest three or four to a row, so
+        // the fader keeps its room (UAT 23 December).
+        const auto place = sendsPlaced();
+        std::vector<Part> sends;
+        const auto many = [&] (int from) { return centred (small ("+" + kf::String ((int) t->sends.size() - from)), across / 4, px (14), px (14)); };
         Part knobs = surround ? row ({ centred (panKnob (*t), px (34), px (34), px (40)).wide (across / 2), centred (depthKnob (*t), px (34), px (34), px (40)).rest() })
+                   : place.beside ? row ({ centred (panKnob (*t), px (40), px (40), px (40)).wide (across - px (30)), centred (sendKnob (t->sends.front()), px (28), px (28), px (40)).rest() })
                               : centred (panKnob (*t), px (40), px (40), px (40));
 
         Press mute { "M", "Mute.", [this] { muted(); } };
@@ -65,14 +72,28 @@ public:
                 four.push_back (button (std::move (p)).wide (side));
             }
 
-        // Sends, as small knobs: one added opens, one gone closes up (0207).
-        std::vector<Part> sends;
         const float open = kf::largest (0.0f, sendsOpen.now());
-        for (size_t i = 0; i < t->sends.size(); ++i)
-        {
-            const int high = kf::roundToInt ((float) px (28) * kf::limit (0.0f, 1.0f, open - (float) i));
-            sends.push_back (row ({ space(), sendKnob (t->sends[i]).wide (high), space() }).high (high));
-        }
+        if (! place.close)
+            for (size_t i = 0; i < t->sends.size(); ++i)
+            {
+                const int high = kf::roundToInt ((float) px (28) * kf::limit (0.0f, 1.0f, open - (float) i));
+                sends.push_back (row ({ space(), sendKnob (t->sends[i]).wide (high), space() }).high (high));
+            }
+        else
+            for (int r = 0, at = place.beside ? 1 : 0; r < place.rows; ++r)
+            {
+                std::vector<Part> some;
+                some.push_back (space());
+                for (int k = 0; k < place.each && at < (int) t->sends.size(); ++k, ++at)
+                {
+                    // The last place says how many more there are, if there isn't room for them all.
+                    const bool last = r == place.rows - 1 && k == place.each - 1 && at + 1 < (int) t->sends.size();
+                    some.push_back ((last ? many (at) : centred (sendKnob (t->sends[(size_t) at]), kf::smallest (place.high, across / place.each), place.high, place.high)).wide (across / place.each));
+                    if (last) at = (int) t->sends.size();
+                }
+                some.push_back (space());
+                sends.push_back (row (std::move (some)).high (place.high));
+            }
 
         // Which argument is worked out first is the compiler's choice: asked before it's given away.
         const bool switches = ! four.empty();
@@ -83,7 +104,7 @@ public:
                                 when (! cue, third (switched (ui::u8 ("\xc3\x98"), "Invert the polarity.", "Invert Polarity", &Track::phaseInvert, t->phaseInvert))) }).high (px (24)),
                          button (switched ("Mono", cue ? "Mono, heard only: exports stay stereo." : "Mono: both sides play the two mixed together.", "Mono", &Track::mono, t->mono)).inset (1, 1).high (px (22)),
                          when (switches, centred (row (std::move (four)), side * 4 + 3 * 2, side, px (22)).high (px (22))),
-                         column (std::move (sends)).high (kf::roundToInt (open * (float) px (28))),
+                         column (std::move (sends)).high (place.total),
                          row ({ faderOf (*t).rest(), gap (px (12)) }).rest(),   // the meter beside it
                          gap (px (16)) });   // the CPU reading
     }
@@ -309,17 +330,48 @@ public:
         return r.removeFromRight (theme::px (10));
     }
 
-    // Name, pan, the buttons, the versions and the sends: what's above the fader.
-    int topHeight() const
+    // Name, pan, the buttons and the versions: what's above the sends.
+    int fixedHeight() const
     {
         const auto* t = c.project.track (id);
         const bool hasVersions = t && t->holdsClips();
-        return theme::px (22) + theme::px (40) + theme::px (24) + theme::px (22) + (hasVersions ? theme::px (22) : 0)
-             + kf::roundToInt (kf::largest (0.0f, sendsOpen.now()) * (float) theme::px (28));
+        return theme::px (22) + theme::px (40) + theme::px (24) + theme::px (22) + (hasVersions ? theme::px (22) : 0);
+    }
+    int topHeight() const { return fixedHeight() + sendsPlaced().total; }
+
+    // Where the sends go in the height there is: a row each, or close together.
+    struct SendsPlaced
+    {
+        bool close = false, beside = false;   // beside: the first is beside the pan
+        int rows = 0, each = 3, high = 0, total = 0;   // each: so many to a row
+    };
+    SendsPlaced sendsPlaced() const
+    {
+        SendsPlaced p;
+        const auto* t = c.project.track (id);
+        const int n = t ? (int) t->sends.size() : 0;
+        const float open = kf::largest (0.0f, sendsOpen.now());
+        p.total = kf::roundToInt (open * (float) theme::px (28));
+        // The fader: its box, and no less than this of it to move along.
+        const int room = getHeight() - 4 * 2 - fixedHeight() - theme::px (16) - theme::px (16 + 44);
+        if (n == 0 || n * theme::px (28) <= room) return p;
+        p.close = true;
+        p.beside = c.project.surround == SurroundFormat::Stereo || t->isFolder();
+        const int left = n - (p.beside ? 1 : 0);
+        const int least = theme::px (15);
+        const int most = kf::largest (p.beside ? 0 : 1, room / least);
+        if (left > most * 3) p.each = 4;
+        p.rows = kf::smallest ((left + p.each - 1) / p.each, most);
+        p.high = p.rows > 0 ? kf::limit (least, theme::px (28), room / p.rows) : 0;
+        p.total = kf::roundToInt ((float) (p.rows * p.high) * kf::limit (0.0f, 1.0f, open / (float) n));
+        return p;
     }
 
     void tick()
     {
+        // Come into sight: what's been waiting since it was last seen is old (UAT 23 December).
+        if (! std::exchange (seen, true))
+            if (auto* f = c.engine.fader (id)) for (int ch = 0; ch < 2; ++ch) { f->takePeak (ch); meter[ch] = 0; }
         if (auto* f = c.engine.fader (id))
             for (int ch = 0; ch < 2; ++ch)
             {
@@ -358,6 +410,7 @@ public:
     kf::ui::Motion sendsOpen { *this, -1.0f, [this] { if (getWidth() > 0) update(); repaint(); } };   // how many there's room for (0207)
     float meter[2] {}, rms[2] {};
     float held = 0;
+    bool seen = false;   // in sight at the last look
     double cpu = 0;
     Project before;
 };
@@ -575,7 +628,7 @@ void Mixer::timerCallback()
     // Only the strips in sight meter; those scrolled into sight catch up first.
     for (auto* s : strips)
     {
-        if (! inSight (*s)) continue;
+        if (! inSight (*s)) { s->seen = false; continue; }
         if (stale.count (s->id)) { s->follow(); stale.erase (s->id); }
         s->tick();
     }

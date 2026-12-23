@@ -13,6 +13,7 @@
 #include <queue>
 #include <thread>
 #include <tuple>
+#include <utility>
 
 namespace kal
 {
@@ -36,11 +37,15 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
     struct Input
     {
         uint32_t mods = 0, buttons = 0;
-        int32_t x = 0, y = 0;
+        int32_t x = 0, y = 0;   // in the picture's pixels, set as the frame's sent
         double wheel = 0, hwheel = 0;
         std::queue<std::tuple<uint32_t, uint32_t, bool>> keys;   // mods, key, pressed
         std::vector<kf::String> dropped;   // Kalibre: dropped since the last frame's message
     } input;
+    // Where the pointer is, and where the files waiting were let go of, in the view's own points:
+    // the picture's scale can change before the next frame (the first does as a window opens), and
+    // the pointer move on (UAT 23 December: a sample went to Transient Shuffler's other row).
+    kf::draw::Point pointer { 0, 0 }, droppedAt { 0, 0 };
 
     struct WindowState { bool hasFocus = false, isVisible = false, mouseOver = false, justReopened = true; } window;
 
@@ -325,11 +330,7 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
 
     void keyModifiersNow() { input.mods = modifiers (kf::ui::modifiersNow()); }
 
-    void pointerAt (kf::draw::Point p)
-    {
-        input.x = kf::roundToInt (p.x * target->bitmapScale);
-        input.y = kf::roundToInt (p.y * target->bitmapScale);
-    }
+    void pointerAt (kf::draw::Point p) { pointer = p; }
 
     // The picture's size: the view's (or the JSFX's own, the first time), in the screen's pixels.
     bool updateTarget (int newWidth, int newHeight, int newRetina)
@@ -367,6 +368,7 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         uint32_t dim[2] {};
         ysfx_get_gfx_dim (effect, dim);
         const bool retina = ysfx_gfx_wants_retina (effect);
+        const bool first = ! initialised;   // drawn at the JSFX's own size: files wait for the view's
         if (initialised ? updateTarget (-1, -1, -1) : updateTarget ((int) dim[0], (int) dim[1], retina ? 1 : 0))
         {
             dirty = true;
@@ -377,14 +379,15 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         f.dirty = dirty;
         f.input.mods = input.mods;
         f.input.buttons = input.buttons;
-        f.input.x = input.x;
-        f.input.y = input.y;
+        const bool dropping = ! first && ! input.dropped.empty();
+        const auto at = dropping ? droppedAt : pointer;
+        f.input.x = kf::roundToInt (at.x * target->bitmapScale);
+        f.input.y = kf::roundToInt (at.y * target->bitmapScale);
         f.input.wheel = input.wheel;
         f.input.hwheel = input.hwheel;
         f.input.keys = std::move (input.keys);
         input.keys = {};
-        f.input.dropped = std::move (input.dropped);
-        input.dropped.clear();
+        if (dropping) f.input.dropped = std::exchange (input.dropped, {});
         input.wheel = input.hwheel = 0;
         f.window = window;
         window.justReopened = false;
@@ -440,6 +443,7 @@ void JsfxView::filesDropped (const std::vector<kf::String>& files, kf::draw::Poi
 {
     impl->keyModifiersNow();
     impl->pointerAt (at);
+    impl->droppedAt = at;
     impl->input.dropped = files;   // Kalibre: sent with the next frame's pointer
 }
 

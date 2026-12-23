@@ -551,10 +551,11 @@ TEST ("UAT 23 December: scrolled sideways over a fader or a knob, a view that sc
     row.setSize (400, 220);
     double now = 1.0;
     const auto wheel = [&] (float x, float y) { now += 0.02; row.window.wheel ({ 40, 90 }, { x, y, false, true, false }, {}, now); };
-    for (int i = 0; i < 6; ++i) wheel (-0.1f, i % 2 ? 0.02f : -0.12f);   // a hand's sideways swipe is never quite level
+    for (int i = 0; i < 6; ++i) wheel (-0.1f, i % 2 ? -0.12f : 0.02f);   // a hand's sideways swipe is never quite level
     CHECK_EQ (row->fader.getValue(), 0.5);
     CHECK (row->across.getViewPositionX() > 0);
-    // Later, up and down is the fader's.
+    // Later, up and down is the fader's (back under the pointer).
+    row->across.setViewPosition (0, 0);
     now += 2.0;
     wheel (0.0f, 0.2f);
     CHECK (row->fader.getValue() != 0.5);

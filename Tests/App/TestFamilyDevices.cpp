@@ -1013,6 +1013,57 @@ TEST ("family devices: Transient Shuffler puts a sample dropped on a row in that
     CHECK_EQ (lost, 0);
 }
 
+TEST ("family devices: Transient Shuffler puts a sample in the row it's dropped on as soon as its window opens, and if the mouse moves on at once (UAT 23 December)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const auto longOne = writeShufflerSample ("LongAtOnce.wav", false, 48000);
+    for (const bool movedOn : { false, true })
+    {
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Hits");
+        const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("transient-shuffler")), DeviceRole::AudioFx);
+        c.refresh();
+        auto* inst = engine.deviceInstance (dev);
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        inst->prepareToPlay (48000, 512);
+        auto e = testing::openedWindow (*inst);
+        CHECK (*e);
+        if (! *e) return;
+        e->showOnScreen();
+        auto* target = testing::findIn<kf::ui::DropTarget> (**e);
+        kf::ui::View* view = nullptr;
+        for (auto* child : (*e)->children()) if (child->getWidth() > 100) view = child;
+        CHECK (target != nullptr && view != nullptr);
+        if (target == nullptr || view == nullptr) return;
+        auto waitFor = [&] (std::function<bool()> done, int ms)
+        {
+            const auto until = kf::time::msCounter() + (std::uint32_t) ms;
+            while (! done() && kf::time::msCounter() < until) { kf::messages::runDispatchLoopUntil (5); play (*inst, 1); }
+            return done();
+        };
+        if (movedOn) waitFor ([&] { return jsfxVariable (*inst, "rowB_y") > 0; }, 3000);
+        // Row B is about two thirds of the way down the window, row A above the middle.
+        const float half = (float) view->getHeight() * 0.64f;
+        target->dropped ({ kf::String (("file:" + longOne.getFullPathName()).toStdString()), nullptr,
+                           { view->bounds().x + (float) (view->getWidth() / 2), view->bounds().y + half } });
+        if (movedOn)
+        {
+            kf::ui::Mouse m;
+            m.position = { 100.0f, (float) view->getHeight() * 0.42f };
+            view->mouseMove (m);
+        }
+        waitFor ([&] { return jsfxArray (*inst, "s_len", 0) > 0 || jsfxArray (*inst, "s_len", 1) > 0; }, 5000);
+        const double y = inView (*inst, jsfxVariable (*inst, "rowB_y")), high = inView (*inst, jsfxVariable (*inst, "rowB_h"));
+        if (half <= y || half >= y + high) std::printf ("    row B is %.0f to %.0f of %d, dropped at %.0f\n", y, y + high, view->getHeight(), half);
+        CHECK (half > y && half < y + high);   // it was row B
+        CHECK_EQ (jsfxArray (*inst, "s_len", 0), 0.0);
+        CHECK_EQ (jsfxArray (*inst, "s_len", 1), 48000.0);
+    }
+}
+
 TEST ("family devices: Transient Shuffler's window drawing leaves its 8 voices alone: the controls' new values aren't its voice count (Build 887)")
 {
     // EEL2's names ignore case: the window's "nv" (each control's new value) was the
