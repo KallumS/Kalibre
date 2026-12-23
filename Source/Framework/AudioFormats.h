@@ -244,8 +244,13 @@ struct WriterOptions
     // ("NumSampleLoops", "Loop0Start" ...), the instrument, cues, their labels, notes
     // and regions, RIFF INFO ("INAM", "IART" ...), the ISRC, ACID's and Tracktion's
     // loop info, and ASWG's tags ("project", "category" ...) in its iXML; in an AIFF
-    // markers, comments and the instrument.
+    // markers, comments, the instrument, and its name, author and annotation ("NAME", "AUTH",
+    // "ANNO"); in a FLAC, an Ogg Vorbis or an Opus "id3title", "id3artist", "id3album",
+    // "id3comment", "id3date", "id3genre", "id3trackNumber" and "isrc".
     Metadata metadata;
+
+    // AIFF: an ID3v2 tag, whole, put in as it is ("ID3 ", where players look for the rest).
+    std::vector<std::uint8_t> id3;
 };
 
 // A WAV or AIFF written byte for byte as Kalibre always has written them, from floats
@@ -338,7 +343,7 @@ private:
     double sampleRate = 0;
     int channelMask = 0;
     unsigned long long lengthInSamples = 0, bytesWritten = 0;
-    std::string bext, ixml, axml, smpl, inst, cue, list, listInfo, acid, trkn, mark, comt;   // the tag chunks
+    std::string bext, ixml, axml, smpl, inst, cue, list, listInfo, acid, trkn, mark, comt, words;   // the tag chunks
     std::vector<unsigned char> block;
     std::vector<int> scratch;
 };

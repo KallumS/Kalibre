@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Resampler.h"
 #include "AudioBuffer.h"
 #include "Locks.h"
 #include "DeviceInstance.h"
@@ -222,6 +223,7 @@ private:
         double head = 0, untilGrain = 0;       // Granular: where it's reading, the next grain
         bool released = false;
         bool sustained = false;                // its key's up, the pedal holding it (0220)
+        bool round = false;                    // it's been round its loop
         std::array<Grain, 24> grains;
         kf::Random random;
         kf::audio::ADSR env;
@@ -236,6 +238,7 @@ private:
     int auditionSeen = 0;
     void renderPreview (kf::audio::Buffer<float>&, float gain);
     kf::audio::Buffer<float> data;
+    kf::dsp::LiveReader reader;              // reads `data`, at any key's speed (0221)
     std::vector<audiotools::HitCandidate> candidates;   // every hit at the highest sensitivity, made on load
     // The slice `index` at the sensitivity chosen: [from, to). False when there's no such slice. No allocation.
     bool sliceBounds (int index, double start, double end, double& from, double& to) const;

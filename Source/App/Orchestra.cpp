@@ -620,6 +620,30 @@ bool writeWav (const kf::File& f, const kf::audio::Buffer<float>& audio, int sam
 }
 } // namespace
 
+// The tracks whose plug-ins may play differently each time (any but Kalibre's own), that can be
+// played once and that kept: not one another track's plugged into, or that hears another.
+std::vector<const Track*> Controller::playedOnce() const
+{
+    std::set<Id> tied;
+    for (auto& t : project.tracks)
+    {
+        if (t.sourceDevice != 0)
+            for (auto& x : project.tracks)
+                if (std::any_of (x.devices.begin(), x.devices.end(), [&t] (const Device& d) { return d.id == t.sourceDevice; })) { tied.insert (x.id); tied.insert (t.id); }
+        for (auto& d : t.devices)
+        {
+            if (d.sidechainFrom != 0) tied.insert (t.id);
+            for (const auto to : d.midiTo) { tied.insert (t.id); tied.insert (to); }
+        }
+    }
+    std::vector<const Track*> out;
+    for (auto& t : project.tracks)
+        if (t.kind == TrackKind::Track && ! t.frozen && ! t.mute && ! t.clips().empty() && tied.count (t.id) == 0
+            && std::any_of (t.devices.begin(), t.devices.end(), [] (const Device& d) { return d.active && ! d.bypassed && (d.plugin.format != "Kalibre" || kf::String (d.plugin.identifier).startsWith ("test-")); }))
+            out.push_back (&t);
+    return out;
+}
+
 bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
 {
     folder.createDirectory();
@@ -633,8 +657,8 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
     o.start = loop ? project.tempo.secondsAt (project.loop.start) : 0.0;
     o.end = loop ? project.tempo.secondsAt (project.loop.end) : project.tempo.secondsAt (project.songEnd());
     o.format = j.format == "mp3" || j.format == "flac" || j.format == "aiff" ? kf::String (j.format) : kf::String ("wav");
-    o.bitDepth = j.bitDepth;
-    o.dither = j.bitDepth < 32;
+    o.bitDepth = Engine::depthFor (o.format, j.bitDepth);
+    o.dither = o.bitDepth < 32;
     if (j.sampleRate > 0) o.sampleRate = j.sampleRate;
     o.loudnessTarget = j.loudness;
     o.metadata = project.metadata;
@@ -665,9 +689,33 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             o.secondPass = false;
             o.ringOut = false;
             o.tail = j.ringOut ? 4.0 : 0.0;   // every file the same length
-            const auto tmp = kf::File::createTempFile ("kalibre-mix.wav");
             kf::String error;
-            bool ok = engine.render (project, projectFolder(), tmp, o, [] (float) { return true; }, error);
+            // A plug-in with chance in it (a synth's drift, a sampler's round robins) plays a little
+            // differently each time, and what differed was heard in The Rest. So each track with one is
+            // played once, and that's what the mix and its own file are both made from (0221).
+            std::vector<kf::File> once;
+            Project base = project;
+            for (auto* t : playedOnce())
+            {
+                auto alone = aloneInCopy (t->id, {}, false);
+                if (auto* x = alone.track (t->id)) x->phaseInvert = false;
+                const auto f = kf::File::createTempFile ("kalibre-stem.wav");
+                if (! engine.renderTrack (alone, t->id, projectFolder(), f, 0, o.end, o.tail, error)) { f.deleteFile(); continue; }
+                once.push_back (f);
+                auto* x = base.track (t->id);
+                x->frozen = true;
+                x->frozenFile = f.getFullPathName().toStdString();
+            }
+            engine.keepFrozenLoaded = true;
+            struct Tidy
+            {
+                Engine& engine;
+                std::vector<kf::File>& files;
+                ~Tidy() { engine.keepFrozenLoaded = false; for (auto& f : files) f.deleteFile(); }
+            };
+            const Tidy tidy { engine, once };
+            const auto tmp = kf::File::createTempFile ("kalibre-mix.wav");
+            bool ok = engine.render (base, projectFolder(), tmp, o, [] (float) { return true; }, error);
             kf::audio::Buffer<float> mix;
             double rate = 0;
             ok = ok && readAudio (tmp, mix, rate);
@@ -679,7 +727,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             int written = 0;
             for (auto* t : stemTracks (project))
             {
-                Project copy = project;
+                Project copy = base;
                 for (auto& x : copy.tracks) x.solo = x.id == t->id;
                 for (auto& d : copy.master.devices) d.bypassed = true;
                 const auto out = sub.getChildFile (safeName (kf::String (t->name)) + ".wav");
@@ -746,16 +794,24 @@ bool Controller::runExportQueue (const kf::File& folder)
     if (project.exportQueue.empty()) { say ("The export queue is empty: add the exports you want to do again first.", true); return false; }
     bool ok = true;
     int done = 0;
+    exportNotes.clear();
     std::vector<kf::String> warnings;   // what an export warned of is kept, not covered by the next (the UAT: a mix that clipped)
     for (auto& j : project.exportQueue)
     {
         if (onExportProgress) onExportProgress ((float) done / (float) project.exportQueue.size());
+        heldUnderPeaks = false;
         const bool fine = exportJob (j, folder);
         ok = fine && ok;
-        if (messageIsWarning || ! fine) warnings.push_back (kf::String (j.name) + ": " + message);
+        if (messageIsWarning || ! fine) { warnings.push_back (kf::String (j.name) + ": " + message); exportNotes.push_back (warnings.back()); }
+        else if (heldUnderPeaks) exportNotes.push_back (kf::String (j.name) + ": " + message);
         ++done;
     }
-    if (warnings.empty()) say ("Did every export in the queue (" + kf::String (done) + ") into " + folder.getFullPathName() + ".");
+    if (warnings.empty())
+    {
+        const auto held = exportNotes.size();
+        say ("Did every export in the queue (" + kf::String (done) + ") into " + folder.getFullPathName() + "."
+             + (held == 0 ? kf::String() : " " + kf::join (exportNotes, " ")));
+    }
     else say ("Did the exports in the queue (" + kf::String (done) + ") into " + folder.getFullPathName() + ", but " + kf::join (warnings, " ") , true);
     return ok;
 }

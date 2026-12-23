@@ -412,8 +412,14 @@ public:
         bool armed = false;
         bool armedMidi = false;       // armed for MIDI (decision 0064)
         bool readAutomation = true;
+        // Frozen: where its clips end, in seconds; past it its render's only the tail, which is heard
+        // when an export records the tail, as its plug-ins' would be (0221). -1: not frozen.
+        double frozenEnds = -1;
         bool summing = false;         // a Summing track: silent while it records the master (decision 0052)
         Fader* fader = nullptr;
+        // Which this is: another's list of notes is looked through afresh for where it's playing (0221).
+        const std::uint64_t made = ++everMade;
+        static inline std::atomic<std::uint64_t> everMade { 0 };
     };
 
     // The lanes of what comes after its plug-ins: its fader and its sends. Apart from the rest,
@@ -498,6 +504,8 @@ private:
     Shared& shared;
     size_t nextMidi = 0;
     double lastEnd = -1;
+    std::uint64_t playingFrom = 0;    // the Data `nextMidi` is a place in
+    void letGoOfGone (const Data&, int at, kf::midi::Buffer&);
     // Note chance, velocity and timing (decision 0061): rolled as each note
     // comes up; a note played late waits here, in a list that never grows.
     playback::Dice dice;

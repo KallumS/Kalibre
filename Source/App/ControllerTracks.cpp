@@ -116,15 +116,14 @@ void Controller::folderFromSelection()
     else focusOn (made);
 }
 
-bool Controller::renderTrackAudio (Id id, const std::set<Id>& onlyClips, double start, double end, double tail,
-                                   const kf::File& out, kf::String& error, bool instrumentsOnly, std::function<void (Project&)> adjust)
+Project Controller::aloneInCopy (Id id, const std::set<Id>& onlyClips, bool instrumentsOnly) const
 {
-    storeDeviceStates();
     // The whole song, so no other plug-in is unloaded; only this track goes out, at unity.
     Project copy = project;
     for (auto& t : copy.tracks) t.solo = false;
+    copy.metronome.on = false;
     auto* t = copy.track (id);
-    if (! t) { error = "There's no such track."; return false; }
+    if (! t) return copy;
     t->frozen = false;
     t->mute = false;
     t->volumeDb = 0;
@@ -136,14 +135,34 @@ bool Controller::renderTrackAudio (Id id, const std::set<Id>& onlyClips, double 
     }), t->automation.end());
     if (! onlyClips.empty())
         t->clips().erase (std::remove_if (t->clips().begin(), t->clips().end(), [&] (const Clip& c) { return onlyClips.count (c.id) == 0; }), t->clips().end());
-    copy.metronome.on = false;
     // Only what the instruments play: effects (a reverb) bypassed, their delay kept.
     if (instrumentsOnly)
         for (auto& d : t->devices) if (d.role == DeviceRole::AudioFx) d.bypassed = true;
+    return copy;
+}
+
+bool Controller::renderTrackAudio (Id id, const std::set<Id>& onlyClips, double start, double end, double tail,
+                                   const kf::File& out, kf::String& error, bool instrumentsOnly, std::function<void (Project&)> adjust, bool tillSilent)
+{
+    if (! project.track (id)) { error = "There's no such track."; return false; }
+    storeDeviceStates();
+    auto copy = aloneInCopy (id, onlyClips, instrumentsOnly);
     if (adjust) adjust (copy);
-    const bool ok = engine.renderTrack (copy, id, projectFolder(), out, start, end, tail, error);
+    const bool ok = engine.renderTrack (copy, id, projectFolder(), out, start, end, tail, error, tillSilent);
     syncEngine();
     return ok;
+}
+
+// All of the track's clips, and what rings on after them till it's silent. Its Polarity isn't in
+// it: the frozen track's own fader still turns it over (it came out turned over twice; 0221).
+bool Controller::renderFrozen (Id id, const kf::File& out, kf::String& error)
+{
+    const auto* t = project.track (id);
+    if (t == nullptr) return false;
+    Tick end = 0;
+    for (auto& c : t->clips()) end = std::max (end, c.end());
+    return renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error, false,
+                             [id] (Project& p) { if (auto* x = p.track (id)) x->phaseInvert = false; }, true);
 }
 
 void Controller::freeze (Id id, bool on)
@@ -163,11 +182,9 @@ void Controller::freeze (Id id, bool on)
         return;
     }
     if (t->frozen) return;
-    Tick end = 0;
-    for (auto& c : t->clips()) end = std::max (end, c.end());
     const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " frozen", ".wav");
     kf::String error;   // filled by the engine
-    if (! renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
+    if (! renderFrozen (id, out, error))
     {
         say ("The track couldn't be frozen. " + error, true);
         return;
@@ -219,12 +236,10 @@ void Controller::refreezeMissing()
     for (auto& t : project.tracks)
     {
         if (! t.frozen || (! t.frozenFile.empty() && kf::File (kf::String (t.frozenFile)).existsAsFile())) continue;
-        Tick end = 0;
-        for (auto& c : t.clips()) end = std::max (end, c.end());
         const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t.name) + " frozen", ".wav");
         kf::String error;   // filled by the engine
         const Id id = t.id;
-        if (renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
+        if (renderFrozen (id, out, error))
         {
             if (auto* x = project.track (id)) x->frozenFile = out.getFullPathName().toStdString();
             syncEngine();
@@ -438,7 +453,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
         const double start = project.tempo.secondsAt (from), end = project.tempo.secondsAt (to);
         const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " bounce", ".wav");
         kf::String error;   // filled by the engine
-        if (! renderTrackAudio (tid, clips, start, end, 4.0, out, error)) { say ("The clips couldn't be bounced. " + error, true); return; }
+        if (! renderTrackAudio (tid, clips, start, end, 4.0, out, error, false, {}, true)) { say ("The clips couldn't be bounced. " + error, true); return; }
         // Its tail kept to where it goes quiet, never shorter than the clips.
         double seconds = end - start, rate = engine.sampleRate();
         {
@@ -475,6 +490,15 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
                 t->output = source.output;
                 t->sends = source.sends;
                 t->colour = source.colour;
+                // What moves its fader and its sends isn't in the sound, so it moves the new one's (0221).
+                t->autoMode = source.autoMode;
+                for (auto lane : source.automation)
+                    if (lane.target.kind == AutoTarget::Kind::Volume || lane.target.kind == AutoTarget::Kind::Pan
+                        || lane.target.kind == AutoTarget::Kind::Mute || lane.target.kind == AutoTarget::Kind::SendLevel)
+                    {
+                        lane.id = p.newId();
+                        t->automation.push_back (std::move (lane));
+                    }
             }
             Clip c;
             c.kind = Clip::Kind::Audio;

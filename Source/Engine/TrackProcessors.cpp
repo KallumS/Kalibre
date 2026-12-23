@@ -380,22 +380,63 @@ void mixRegion (const playback::AudioRegion& r, const kf::audio::Buffer<float>& 
     }
 }
 
+// The song's changed as it plays: a note that's sounding and has no end to come any more (it was
+// taken out, or cut short to before now) is ended here, or it would sound till everything stops.
+void TrackSource::letGoOfGone (const Data& d, int at, kf::midi::Buffer& midi)
+{
+    int left = 0;
+    for (const auto count : sounding) left += count > 0 ? 1 : 0;
+    if (left == 0) return;
+    std::array<bool, 16 * 128> ends {};
+    const auto& list = d.compiled.midi;
+    std::array<bool, 16 * 128> met {};
+    for (size_t i = nextMidi; i < list.size() && left > 0; ++i)
+    {
+        const int status = list[i].bytes[0] & 0xF0;
+        if (status != 0x80 && status != 0x90) continue;
+        const auto key = (size_t) ((list[i].bytes[0] & 15) * 128 + (list[i].bytes[1] & 127));
+        if (sounding[key] <= 0 || met[key]) continue;
+        met[key] = true;
+        ends[key] = status == 0x80 || list[i].bytes[2] == 0;
+        --left;
+    }
+    for (size_t key = 0; key < sounding.size(); ++key)
+        if (sounding[key] > 0 && ! ends[key])
+        {
+            const std::uint8_t off[] { (std::uint8_t) (0x80 | (key / 128)), (std::uint8_t) (key % 128), 0 };
+            midi.addEvent (off, 3, at);
+            sounding[key] = 0;
+        }
+}
+
 void TrackSource::playSegment (const Data& d, double from, double to, int offset, int length,
                                kf::audio::Buffer<float>& audio, kf::midi::Buffer& midi)
 {
     const double rate = shared.now().rate > 0 ? shared.now().rate : this->rate;
     // MIDI from the compiled list.
     const auto& list = d.compiled.midi;
-    if (std::abs (from - lastEnd) > 1e-6)
+    // One block's end and the next's start are the same moment, but not the same number to the last
+    // bit: a note on the edge is the next block's, whichever side of either it falls (0221).
+    const double hair = 1.0e-3 / rate;
+    const bool another = std::exchange (playingFrom, d.made) != d.made;
+    if (std::abs (from - lastEnd) <= 1e-6)
     {
-        nextMidi = playback::firstAtOrAfter (list, from);
+        if (another)
+        {
+            nextMidi = playback::firstAtOrAfter (list, from - hair);
+            letGoOfGone (d, offset, midi);
+        }
+    }
+    else
+    {
+        nextMidi = playback::firstAtOrAfter (list, from - hair);
         waitingCount = 0;       // a jump: what was waiting belonged to where it was
         skipped.fill (0);
         // A note that starts here had its bend, or its articulation's switch, just before: told now (0208).
         for (size_t i = playback::firstAtOrAfter (list, from - playback::longestLead); i < nextMidi; ++i)
             if (playback::owedAt (list[i], from)) emit (d, list[i].bytes, list[i].size, offset, midi);
     }
-    auto sampleOf = [&] (double s) { return offset + kf::limit (0, length - 1, (int) ((s - from) * rate)); };
+    auto sampleOf = [&] (double s) { return offset + kf::limit (0, length - 1, (int) std::floor ((s - from) * rate + 1.0e-3)); };
     // Notes played late, whose moment has come.
     auto flushWaiting = [&] (double until)
     {
@@ -410,10 +451,9 @@ void TrackSource::playSegment (const Data& d, double from, double to, int offset
             else ++i;
         }
     };
-    while (nextMidi < list.size() && list[nextMidi].seconds < to)
+    while (nextMidi < list.size() && list[nextMidi].seconds < to - hair)
     {
         const auto& m = list[nextMidi++];
-        if (m.seconds < from) continue;
         const int status = m.bytes[0] & 0xF0, key = (m.bytes[0] & 15) * 128 + (m.bytes[1] & 127);
         if (status == 0x90 && m.bytes[2] > 0 && (m.chance < 100 || m.velocityRange > 0 || m.jitter > 0))
         {
@@ -807,6 +847,9 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
             playSegment (*d, from, to, at, length, audio, midi);
         });
     }
+
+    else if (! clock.playing && clock.ringsFrom >= 0 && d->frozenEnds >= 0 && d->frozenEnds <= clock.ringsFrom + 1.0e-3)
+        playSegment (*d, clock.start, clock.start + n / clock.rate, 0, n, audio, midi);
 
     // Modulators: one value a block, pushed onto their targets.
     modulation::Clock mc { clock.rate, n, clock.playing, clock.ppq, clock.bpm };

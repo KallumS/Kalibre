@@ -715,6 +715,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     bool ok = true;
     // How far it's got, said as it goes (the UAT): over every file, for stems.
     int files = 1, file = 0;
+    int silent = 0;
     if (stems)
         files = kf::largest (1, (int) std::count_if (project.tracks.begin(), project.tracks.end(), [this] (const Track& t)
         {
@@ -729,30 +730,48 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
         ok = engine.render (project, projectFolder(), f, options, progress, error);
     else
     {
-        // A file per track, each soloed in turn.
+        // A file per track, each soloed in turn; none for one with nothing to play, which was a file
+        // of silence (0221).
+        std::vector<kf::String> names;
         for (auto& t : project.tracks)
         {
             if (t.isFolder() && ! project.childrenOf (t.id).empty()) continue;
             Project copy = project;
             for (auto& x : copy.tracks) x.solo = x.id == t.id;
-            const auto out = f.getParentDirectory().getChildFile (f.getFileNameWithoutExtension() + " - "
-                                                                  + kf::String (t.name).replaceCharacters ("/\\:", "---"))
-                                .withFileExtension (f.getFileExtension());
-            ok = engine.render (copy, projectFolder(), out, options, progress, error) && ok;
+            // Two tracks of one name are two files.
+            const auto plain = kf::String (t.name).replaceCharacters ("/\\:", "---");
+            auto name = plain;
+            for (int n = 2; kf::contains (names, name.toLowerCase()); ++n) name = plain + " " + kf::String (n);
+            names.push_back (name.toLowerCase());
+            const auto out = f.getParentDirectory().getChildFile (f.getFileNameWithoutExtension() + " - " + name + f.getFileExtension());
+            const bool rendered = engine.render (copy, projectFolder(), out, options, progress, error);
+            ok = rendered && ok;
+            if (rendered && engine.lastExportSilent) { out.deleteFile(); ++silent; }
             ++file;
         }
     }
     syncEngine();
+    // Made at the interface's rate; said when that isn't the song's own (0221).
+    const auto rateSaid = [this]
+    {
+        const double at = engine.lastExportRate;
+        if (at <= 0 || project.sampleRate <= 0 || std::abs (at - project.sampleRate) < 0.5) return kf::String();
+        return " It's at " + ui::number (at / 1000.0, at == std::floor (at / 1000.0) * 1000.0 ? 0 : 1) + " kHz, the audio device's rate; the song's own is "
+             + ui::number (project.sampleRate / 1000.0, project.sampleRate == std::floor (project.sampleRate / 1000.0) * 1000.0 ? 0 : 1) + " kHz.";
+    }();
+    heldUnderPeaks = ok && options.loudnessTarget < 0 && ! stems && engine.lastExportLoudness < options.loudnessTarget - 0.2;
     if (ok && options.loudnessTarget < 0 && ! stems)
         say ("Exported " + f.getFileName() + " at " + kf::String (engine.lastExportLoudness, 1) + " LUFS"
              + (engine.lastExportLoudness > options.loudnessTarget + 0.2 || engine.lastExportLoudness < options.loudnessTarget - 0.2
-                    ? " (held back so its peaks stay under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : "."));
+                    ? " (held back so its peaks stay under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : ".") + rateSaid);
     else if (ok && ! stems && engine.lastExportWhole && engine.lastExportPeak > 1.0f)
         // Whole numbers stop at full scale: what went past it was cut off (the UAT, decision 0133).
         say ("Exported " + f.getFileName() + ", but it clips: its loudest moment is "
              + ui::number (kf::audio::gainToDecibels (engine.lastExportPeak), 1)
              + " dB over full scale. Turn the master down, or export at 32-bit float.", true);
-    else if (ok) say (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".");
+    else if (ok)
+        say (kf::String (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".")
+             + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " had nothing to play: no file for it." : " had nothing to play: no files for them.") : kf::String()) + rateSaid);
     else say ("The export didn't finish. " + error, true);
     return ok;
 }

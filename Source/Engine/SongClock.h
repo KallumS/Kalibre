@@ -36,6 +36,7 @@ struct Clock
     double rate = 48000;
     double ppq = 0;            // quarter notes at the block's start
     double bpm = 120;
+    double ringsFrom = -1;     // an export's tail: where the song ended, everything only ringing on from there (0221); -1 otherwise
     double recordFrom = -1.0e9; // nothing before this is recorded: a count-in's clicks (decision 0133)
 
     // The clock of the part this thread is playing, when that isn't the block's (0204).

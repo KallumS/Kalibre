@@ -485,6 +485,12 @@ public:
                 g.setFont (theme::font());
                 g.drawFittedText ("Off: unloaded, settings kept. Switch it on to load it again.", body, kf::draw::centred, 4);
             }
+            else if (Track* owner = nullptr; ! c.engine.deviceInstance (id) && c.project.device (id, &owner) != nullptr && owner != nullptr && owner->frozen)
+            {
+                g.setColour (theme::textSecondary);
+                g.setFont (theme::font());
+                g.drawFittedText ("The track's frozen: this is unloaded, its settings kept. Unfreeze the track to change it.", body, kf::draw::centred, 4);
+            }
             else if (! c.engine.deviceInstance (id))
             {
                 g.setColour (theme::warnText);

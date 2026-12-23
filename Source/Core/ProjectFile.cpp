@@ -279,7 +279,11 @@ std::optional<Project> load (const std::string& text, std::string* error)
     }
     catch (const std::exception& e)
     {
-        if (error) *error = std::string ("The project couldn't be read: ") + e.what();
+        // In plain words (0221); what the reader said is for whoever looks into it.
+        (void) e;
+        if (error)
+            *error = text.find_first_not_of (" \t\r\n") == std::string::npos ? "The song couldn't be opened: the file is empty."
+                                                                             : "The song couldn't be opened: the file is damaged, or isn't a Kalibre song.";
         return std::nullopt;
     }
 }

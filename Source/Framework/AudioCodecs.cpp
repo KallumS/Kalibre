@@ -165,6 +165,15 @@ constexpr std::pair<const char*, const char*> oggTags[] = { { "encoder", "ENCODE
                                                             { "id3album", "ALBUM" }, { "id3comment", "COMMENT" }, { "id3date", "DATE" },
                                                             { "id3genre", "GENRE" }, { "id3trackNumber", "TRACKNUMBER" } };
 
+// Each tag Kalibre has a name for and the options give, by the file's name.
+template <typename Add>
+void addOggTags (const Metadata& m, Add&& add)
+{
+    for (const auto& [name, tag] : oggTags)
+        if (const auto found = m.find (String (name)); found != m.end() && found->second.isNotEmpty())
+            add (tag, found->second.toRawUTF8());
+}
+
 // A tag's text: UTF-8, as Vorbis comments are, kept as it is; one that isn't (another
 // program's Latin-1, or damaged bytes) taken a byte a letter (21 December, audio-files.md).
 String oggTagText (const char* value)
@@ -454,6 +463,22 @@ struct FlacEncoder final : Writer::Encoder
         FLAC__stream_encoder_set_sample_rate (encoder, (unsigned int) o.sampleRate);
         FLAC__stream_encoder_set_blocksize (encoder, 0);
         FLAC__stream_encoder_set_do_escape_coding (encoder, true);
+        // Its tags, as Vorbis comments, when it has any.
+        addOggTags (o.metadata, [this] (const char* tag, const char* text) { said.push_back (std::string (tag) + "=" + text); });
+        if (const auto isrc = o.metadata.find ("isrc"); isrc != o.metadata.end() && isrc->second.isNotEmpty()) said.push_back ("ISRC=" + isrc->second.toStdString());
+        if (! said.empty())
+        {
+            comments.type = FLAC__METADATA_TYPE_VORBIS_COMMENT;
+            comments.length = 8;   // the writer's name's length and how many there are (the name itself is the library's to add)
+            for (auto& s : said)
+            {
+                entries.push_back ({ (FLAC__uint32) s.size(), reinterpret_cast<FLAC__byte*> (s.data()) });
+                comments.length += 4 + (unsigned) s.size();
+            }
+            comments.data.vorbis_comment.num_comments = (FLAC__uint32) entries.size();
+            comments.data.vorbis_comment.comments = entries.data();
+            FLAC__stream_encoder_set_metadata (encoder, blocks, 1);
+        }
         ok = FLAC__stream_encoder_init_stream (encoder, wrote, seekTo, tellAt, gotInfo, this) == FLAC__STREAM_ENCODER_INIT_STATUS_OK;
     }
 
@@ -523,6 +548,10 @@ struct FlacEncoder final : Writer::Encoder
 
     Writer::Sink& sink;
     FLAC__StreamEncoder* encoder = nullptr;
+    std::vector<std::string> said;
+    std::vector<FLAC__StreamMetadata_VorbisComment_Entry> entries;
+    FLAC__StreamMetadata comments {};
+    FLAC__StreamMetadata* blocks[1] { &comments };
     unsigned int channels, bits;
     long long streamStart;
     bool ok = false;
@@ -542,15 +571,6 @@ int channelsGiven (const int* const* data, int most)
     int n = 0;
     while (n < most && data[n] != nullptr) ++n;
     return n;
-}
-
-// Each tag Kalibre has a name for and the options give, by the file's name.
-template <typename Add>
-void addOggTags (const Metadata& m, Add&& add)
-{
-    for (const auto& [name, tag] : oggTags)
-        if (const auto found = m.find (String (name)); found != m.end() && found->second.isNotEmpty())
-            add (tag, found->second.toRawUTF8());
 }
 
 struct OggVorbisEncoder final : Writer::Encoder

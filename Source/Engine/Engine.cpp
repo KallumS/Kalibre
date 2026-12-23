@@ -26,6 +26,7 @@
 #include "HardwareInsert.h"
 #include "Surround.h"
 #include "Mp3Writer.h"
+#include "ProjectTools.h"
 #include "NoteSplitter.h"
 #include "MorphProcessor.h"
 #include "SplitProcessor.h"
@@ -883,9 +884,28 @@ std::unique_ptr<kf::audio::Writer> exportWriter (const kf::File& out, const Engi
     // The song's details: RIFF INFO and ISRC in a WAV (decision 0041).
     kf::audio::Metadata tags;
     const auto& m = o.metadata;
-    if (o.format == "wav")
+    auto put = [&tags] (const char* key, const std::string& v) { if (! v.empty()) tags[key] = kf::String (v); };
+    std::vector<std::uint8_t> id3;
+    if (o.format == "aiff")
     {
-        auto put = [&tags] (const char* key, const std::string& v) { if (! v.empty()) tags[key] = kf::String (v); };
+        put ("NAME", m.title);
+        put ("AUTH", m.artist);
+        put ("ANNO", m.comment);
+        id3 = projecttools::id3v2 (m);
+    }
+    else if (o.format == "flac")
+    {
+        put ("id3title", m.title);
+        put ("id3artist", m.artist);
+        put ("id3album", m.album);
+        put ("id3genre", m.genre);
+        put ("id3comment", m.comment);
+        if (m.year > 0) put ("id3date", std::to_string (m.year));
+        if (m.trackNumber > 0) put ("id3trackNumber", std::to_string (m.trackNumber));
+        put ("isrc", m.isrc);
+    }
+    else
+    {
         put (kf::audio::tags::riffInfoTitle, m.title);
         put (kf::audio::tags::riffInfoArtist, m.artist);
         put (kf::audio::tags::riffInfoProductName, m.album);
@@ -896,7 +916,7 @@ std::unique_ptr<kf::audio::Writer> exportWriter (const kf::File& out, const Engi
         put (kf::audio::tags::internationalStandardRecordingCode, m.isrc);
     }
     return audiofile::writer (o.format == "aiff" || o.format == "flac" ? kf::String (o.format) : kf::String ("wav"),
-                              out, rate, channels, o.bitDepth, tags);
+                              out, rate, channels, o.bitDepth, tags, false, id3);
 }
 
 // An export's sound into its file, all of it, and the file finished: false if any wouldn't go (0220).
@@ -966,9 +986,11 @@ void Engine::levelExport (kf::audio::Buffer<float>& result, const RenderOptions&
     }
 }
 
-bool Engine::render (const Project& project, const kf::File& folder, const kf::File& out, const RenderOptions& o,
+bool Engine::render (const Project& project, const kf::File& folder, const kf::File& out, const RenderOptions& given,
                      std::function<bool (float)> progress, kf::String& error)
 {
+    auto o = given;
+    o.bitDepth = depthFor (o.format, o.bitDepth);
     const bool wasPlaying = playing.load();
     const Id wasLive = liveTrack;
     playing = false;
@@ -991,6 +1013,9 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         if (! waiting) break;
         kf::Thread::sleep (50);
     }
+    // And the frozen tracks' sound, loaded here and now: one just frozen was silent in it (0221).
+    for (const auto& t : project.tracks)
+        if (t.frozen && ! t.frozenFile.empty()) cache.file (kf::File (t.frozenFile));
     sync (project, 0, folder);
 
     const double renderRate = rate;
@@ -1012,6 +1037,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     if (! writer && ! mp3)
     {
         error = "The file couldn't be written.";
+        if (out.existsAsFile() && out.getSize() == 0) out.deleteFile();   // none left with nothing in it
         graph.setNonRealtime (false);
         deviceManager.addAudioCallback (this);
         rendering = false;
@@ -1025,7 +1051,8 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     // Record the Tail, as much as rings on until it's silent (0097).
     const int passFrames = kf::largest (1, (int) std::ceil ((o.end - o.start) * renderRate - 1.0e-6));
     int frames = kf::largest (passFrames, (int) std::ceil (((o.end - o.start) + o.tail) * renderRate - 1.0e-6));
-    const int ringCap = o.ringOut ? (int) std::ceil (kf::largest (0.0, o.ringOutMax) * renderRate) : 0;
+    const bool untilSilent = o.ringOut || o.tillSilent;
+    const int ringCap = untilSilent ? (int) std::ceil (kf::largest (0.0, o.ringOutMax) * renderRate) : 0;
     const int capacity = frames + ringCap;
     // How late the output is: the plan's count (what can be heard), else the graph's.
     int latency = graph.outputLatency();
@@ -1044,7 +1071,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     bool wrapped = ! o.secondPass;
     const int songFrames = frames;        // what's played of the song before ringing out
     const float silent = kf::audio::decibelsToGain (-96.0f);
-    const int quietFor = (int) (0.25 * renderRate);
+    const int quietFor = (int) ((o.ringOut ? 0.25 : 1.0) * renderRate);
     int lastLoud = -1;
     bool cancelled = false, first = true;
     for (int done = -latency - unheard; done < frames;)
@@ -1061,6 +1088,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
             c.wrapTo = o.start;
         }
         c.playing = ! ringing;
+        c.ringsFrom = ringing ? o.end + kf::largest (0.0, o.tail) : -1.0;
         c.recording = false;
         c.start = o.start + (double) pos / renderRate;
         c.samples = n;
@@ -1093,8 +1121,8 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         if (c.wrapAt >= 0) { pos = n - c.wrapAt; wrapped = true; }
         else pos += n;
         done += n;
-        // Ringing out: on until it's been silent a quarter of a second, or the most allowed.
-        if (o.ringOut && done >= songFrames)
+        // Ringing out: on until it's been silent long enough, or the most allowed.
+        if (untilSilent && done >= songFrames)
         {
             if (done - kf::largest (lastLoud + 1, songFrames) >= quietFor || done >= capacity)
             {
@@ -1116,10 +1144,33 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     bool whole = false;
     if (! cancelled)
     {
+        lastExportSilent = result.getMagnitude (0, frames) < 1.0e-6f;   // an idle reverb leaves 1e-16 everywhere
         levelExport (result, o, renderRate);
         lastExportPeak = result.getMagnitude (0, frames);
         lastExportWhole = mp3 || ! writer->isFloatingPoint();
-        if (mp3) whole = writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error);
+        if (mp3)
+        {
+            whole = writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error);
+            // To a loudness, it's that loud and its peaks are under the ceiling as it's played: an MP3's
+            // peaks go a little past what it was made from, so it's listened to, and put right (0221).
+            for (int again = 0; whole && o.loudnessTarget < 0; ++again)
+            {
+                auto r = kf::audio::Reader::openAny (out);
+                if (! r) break;
+                kf::audio::Buffer<float> back (2, (int) r->lengthInSamples);
+                if (! r->read (back.getArrayOfWritePointers(), 2, 0, back.getNumSamples())) break;
+                const double playedAt = r->sampleRate;
+                r.reset();
+                const auto played = loudness::measure (back.getReadPointer (0), back.getReadPointer (1), back.getNumSamples(), playedAt);
+                if (played.integrated <= loudness::silence + 1) break;
+                lastExportLoudness = played.integrated;
+                const double by = std::min (o.loudnessTarget - played.integrated, o.truePeakCeiling - played.truePeak);
+                if (again == 5 || (by > -0.05 && (by < 0.15 || again > 1))) break;
+                result.applyGain (kf::audio::decibelsToGain ((float) (by - 0.02)));
+                lastExportPeak = result.getMagnitude (0, frames);
+                whole = writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error);
+            }
+        }
         else
         {
             whole = writeExport (*writer, result);
@@ -1127,10 +1178,12 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         }
     }
     writer.reset();
+    lastExportRate = mp3 && renderRate != 44100.0 && renderRate != 48000.0 && renderRate != 32000.0 ? 48000.0 : renderRate;
     if (! whole) out.deleteFile();   // cancelled, or only some of it there
 
     graph.setNonRealtime (false);
     c.playing = false;
+    c.ringsFrom = -1;
     playing = wasPlaying;
     deviceManager.addAudioCallback (this);
     // Wired again for the interface's channels.
@@ -1141,13 +1194,14 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
 }
 
 bool Engine::renderTrack (const Project& project, Id track, const kf::File& folder, const kf::File& out,
-                          double start, double end, double tail, kf::String& error)
+                          double start, double end, double tail, kf::String& error, bool tillSilent)
 {
     renderOnlyTrack = track;
     RenderOptions o;
     o.start = start;
     o.end = end;
     o.tail = tail;
+    o.tillSilent = tillSilent;
     o.bitDepth = 32;           // 32-bit float WAV (decision 0079)
     o.dither = false;
     o.format = "wav";

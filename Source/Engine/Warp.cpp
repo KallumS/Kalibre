@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <limits>
 
 namespace kal
@@ -155,7 +156,7 @@ int startOfHit (const kf::audio::Buffer<float>& b, int found, double rate)
 
 // Beats (0219): the sound cut at its hits, each played at its own time and never stretched.
 // `place` is where in the file (its frames) each frame of the song is.
-void playBeats (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double pitch, const std::function<double (int)>& place)
+void playBeats (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double pitch, const std::function<double (double)>& place)
 {
     const int frames = out.getNumSamples(), srcFrames = source.getNumSamples();
     // Before a hit, the one before gives way to it over this long: at the hit itself it's the only one.
@@ -228,7 +229,7 @@ double chance (std::uint64_t n)
 // Texture (0219): grains of the length asked for, two at once, each up to `random` of its
 // length from its place. Grains that don't line up add up quieter than ones that do, by how much
 // depends on the sound: so each moment is brought to the level its grains have in the file.
-void playTexture (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double pitch, double grainMs, double random, const std::function<double (int)>& place)
+void playTexture (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double pitch, double grainMs, double random, const std::function<double (double)>& place)
 {
     const int frames = out.getNumSamples(), srcFrames = source.getNumSamples();
     const int hop = kf::largest (16, (int) (kf::limit (5.0, 2000.0, grainMs) * 0.001 * rate / 2.0)), grain = hop * 2;
@@ -288,6 +289,231 @@ void playTexture (const kf::audio::Buffer<float>& source, kf::audio::Buffer<floa
         for (int c = 0; c < 2; ++c) out.setSample (c, o, out.getSample (c, o) * g);
     }
 }
+
+// Granular: 50 ms grains, each giving way to the next over half of it. Where a hit is, both play
+// it at its own time, so it's one hit; between them, a grain starts a little (12 ms at most) from
+// its place, where its wave goes on from the last one's: laid down just where they fell, a held note
+// came out a semitone and more from its pitch, or 3 dB quieter (UAT 23 December).
+void playGranular (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double pitch, const std::function<double (double)>& place)
+{
+    const int frames = out.getNumSamples(), srcFrames = source.getNumSamples();
+    const int hop = kf::largest (32, (int) (0.025 * rate)), grain = hop * 2;
+    const int reach = (int) (0.012 * rate), along = kf::largest (16, (int) (hop * pitch));   // how far a grain moves, and how much of it is compared
+    std::vector<int> hits;
+    for (const int found : audiotools::transients (source.getArrayOfReadPointers(), 2, srcFrames, rate)) hits.push_back (startOfHit (source, found, rate));
+
+    // How alike the sound from `b` is to the sound from `a`, 1 at most; every `step`th sample looked at.
+    const float* const from[] { source.getReadPointer (0), source.getReadPointer (1) };
+    const auto alike = [&] (std::int64_t a, std::int64_t b, int step)
+    {
+        double xy = 0, xx = 1.0e-12, yy = 1.0e-12;
+        const auto first = kf::largest<std::int64_t> (0, kf::largest (-a, -b)), last = kf::smallest<std::int64_t> (along, kf::smallest (srcFrames - a, srcFrames - b));
+        for (int c = 0; c < 2; ++c)
+            for (auto i = first; i < last; i += step)
+            {
+                const double x = from[c][a + i], y = from[c][b + i];
+                xy += x * y; xx += x * x; yy += y * y;
+            }
+        return xy / std::sqrt (xx * yy);
+    };
+
+    kf::dsp::VarispeedReader reader;
+    double last = 0;                      // where the grain before this one starts, in the file
+    std::vector<float> before ((size_t) hop * 2), now ((size_t) hop * 2);   // the second half of that one, and the first of this
+    size_t nextHit = 0;
+    for (int start = -hop; start < frames; start += hop)
+    {
+        const double middle = place (start + hop), due = middle - hop * pitch;
+        double begins = due;
+        // The hit nearest its middle, of those it covers.
+        while (nextHit < hits.size() && hits[nextHit] < due) ++nextHit;
+        double anchored = -1, nearest = 1.0e18;
+        for (size_t k = nextHit; k < hits.size() && hits[k] < due + grain * pitch; ++k)
+            if (const double off = std::abs (hits[k] - middle); off < nearest) { nearest = off; anchored = hits[k]; }
+        const double goesOn = last + hop * pitch;
+        const auto a = (std::int64_t) std::llround (goesOn);
+        double match = 1.0;
+        if (anchored >= 0)
+        {
+            // Where the hit is due in the song: near the middle, the song's as good as straight.
+            const double speed = (place (start + grain) - place (start)) / grain;
+            const double at = speed > 1.0e-6 ? start + hop + (anchored - middle) / speed : start + hop;
+            begins = anchored - (at - start) * pitch;
+            if (start > -hop) match = alike (a, (std::int64_t) std::llround (begins), 1);
+        }
+        else if (start > -hop)
+        {
+            const auto b = (std::int64_t) std::llround (due);
+            int best = 0;
+            double most = -2;
+            for (int off = -reach; off <= reach; off += 2)
+                if (const double is = alike (a, b + off, 3) - 0.05 * std::abs (off) / reach; is > most) { most = is; best = off; }
+            most = -2;
+            for (int off = best - 2, to = best + 2; off <= to; ++off)
+                if (const double is = alike (a, b + off, 1); is > most) { most = is; best = off; }
+            // Between two samples, where a curve through the three beside it is highest.
+            const double l = alike (a, b + best - 1, 1), r = alike (a, b + best + 1, 1), curve = l - 2.0 * most + r;
+            const double part = curve < -1.0e-15 ? kf::limit (-1.0, 1.0, 0.5 * (l - r) / curve) : 0.0;
+            begins = (double) (b + best) + part + (goesOn - (double) a);
+            match = most;
+        }
+        match = kf::limit (0.0, 1.0, match);
+        for (int i = 0; i < hop; ++i)
+        {
+            float both[2];
+            reader.read (from, 2, srcFrames, begins + i * pitch, pitch, both);
+            for (int c = 0; c < 2; ++c) now[(size_t) (i * 2 + c)] = both[c];
+        }
+        for (int i = 0; i < hop; ++i)
+        {
+            const int o = start + i;
+            if (o < 0 || o >= frames) continue;
+            // Two alike add up to one; two that aren't add up quieter, so they're brought up by as much.
+            const double in = 0.5 - 0.5 * std::cos (kf::pi<double> * i / hop), away = 1.0 - in;
+            const double level = 1.0 / std::sqrt (in * in + away * away + 2.0 * match * in * away);
+            for (int c = 0; c < 2; ++c) out.setSample (c, o, (float) (level * (in * now[(size_t) (i * 2 + c)] + away * before[(size_t) (i * 2 + c)])));
+        }
+        for (int i = 0; i < hop; ++i)
+        {
+            float both[2];
+            reader.read (from, 2, srcFrames, begins + (hop + i) * pitch, pitch, both);
+            for (int c = 0; c < 2; ++c) before[(size_t) (i * 2 + c)] = both[c];
+        }
+        last = begins;
+    }
+}
+
+// Spectral and Voice. Transposed, the sound's stretched by that much too and then read back at that
+// speed: moved by the stretcher itself, a held note came out up to a quarter of a semitone off (0221).
+struct Stretching
+{
+    static constexpr double chunkSeconds = 0.03;   // stretched by its own ratio, so tempo ramps and warp markers are followed as they go
+    static int chunkFor (double rate) { return kf::largest (256, (int) (rate * chunkSeconds)); }
+
+    // `out` filled from its start, read past its end as far as it looks ahead; `place`: where in the file each frame of it is.
+    static void stretch (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double semitones, bool voice, const std::function<double (double)>& place)
+    {
+        const int frames = out.getNumSamples(), srcFrames = source.getNumSamples(), chunk = chunkFor (rate);
+        // Its chance (used past double length) from a number of its own, so what's exported is what
+        // was heard; until 0219 it came from the clock, and no two renders were the same.
+        signalsmith::stretch::SignalsmithStretch<float> s (1L);
+        s.presetDefault (2, (float) rate);
+        // Voice (0219): the formants, a mouth's own shape, moved the other way here, so they end where they were.
+        const bool mouth = voice && std::abs (semitones) > 1.0e-9;
+        if (mouth) s.setFormantSemitones ((float) -semitones, false);
+        std::vector<std::vector<float>> in (2), made (2, std::vector<float> ((size_t) chunk));
+        const int latencyIn = s.inputLatency(), latencyOut = s.outputLatency();
+        auto sourceAt = [&] (int c, int p) { return p >= 0 && p < srcFrames ? source.getSample (c, p) : 0.0f; };
+        // The note it's singing, which tells the voice's harmonics from its mouth's shape. Left to guess,
+        // the stretcher took none at all for one in tune with its own formants, and lost the voice.
+        double note = 150.0;
+        std::vector<float> heard (4096);
+        const auto listen = [&] (int at)
+        {
+            if (! mouth) return;
+            for (int i = 0; i < (int) heard.size(); ++i) heard[(size_t) i] = 0.5f * (sourceAt (0, at - 2048 + i) + sourceAt (1, at - 2048 + i));
+            if (const double hz = audiotools::pitchOf (heard.data(), (int) heard.size(), rate); hz > 50.0 && hz < 1200.0) note = hz;
+            s.setFormantBase ((float) (note / rate));
+        };
+        // Signalsmith's way to start a sound ("Seeking and starting" in its README): its
+        // processing time is inputLatency samples before the first input it's given, so it's
+        // given the clip's first inputLatency samples, and from then on its input runs that far
+        // ahead of where it's playing. (Until 21 December the samples before the clip were
+        // given: every sound came inputLatency samples late, 60 ms at 48 kHz, stretched.)
+        double readPos = place (0);   // where it's playing, in the source
+        listen ((int) readPos + latencyIn / 2);
+        for (int c = 0; c < 2; ++c)
+        {
+            in[(size_t) c].resize ((size_t) latencyIn);
+            for (int i = 0; i < latencyIn; ++i) in[(size_t) c][(size_t) i] = sourceAt (c, (int) readPos + i);
+        }
+        const double speed = (place (chunk) - readPos) / (double) chunk;
+        s.seek (in, latencyIn, speed > 0 ? speed : 1.0);
+        int written = -latencyOut;
+        for (int o = 0; written < frames; o += chunk, written += chunk)
+        {
+            const double next = place (o + chunk);
+            const int inCount = kf::largest (1, (int) std::llround (next - readPos));
+            for (int c = 0; c < 2; ++c)
+            {
+                in[(size_t) c].resize ((size_t) inCount);
+                for (int i = 0; i < inCount; ++i) in[(size_t) c][(size_t) i] = sourceAt (c, (int) readPos + latencyIn + i);
+            }
+            readPos += inCount;
+            listen ((int) readPos + latencyIn / 2);
+            s.process (in, inCount, made, chunk);
+            for (int i = 0; i < chunk; ++i)
+                if (const int dest = written + i; dest >= 0 && dest < frames)
+                    for (int c = 0; c < 2; ++c) out.setSample (c, dest, made[(size_t) c][(size_t) i]);
+        }
+    }
+
+    // Each moment as loud as the file is there, over a twentieth of a second: keeping the
+    // mouth's shape changes how loud the harmonics add up to.
+    static void asLoud (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, const std::function<double (double)>& place)
+    {
+        const int frames = out.getNumSamples(), hop = kf::largest (16, (int) (rate / 100.0)), count = frames / hop + 2;
+        const auto powers = [] (const kf::audio::Buffer<float>& b)
+        {
+            std::vector<double> sum ((size_t) b.getNumSamples() + 1);
+            for (int i = 0; i < b.getNumSamples(); ++i)
+                sum[(size_t) i + 1] = sum[(size_t) i] + (double) b.getSample (0, i) * b.getSample (0, i) + (double) b.getSample (1, i) * b.getSample (1, i);
+            return sum;
+        };
+        const auto in = powers (source), had = powers (out);
+        const auto mean = [reach = (int) (rate / 20.0)] (const std::vector<double>& sum, double at)
+        {
+            const auto n = (std::int64_t) sum.size() - 1, m = (std::int64_t) std::llround (at);
+            const auto a = kf::limit<std::int64_t> (0, n, m - reach), b = kf::limit<std::int64_t> (0, n, m + reach);
+            return b > a ? (sum[(size_t) b] - sum[(size_t) a]) / (double) (b - a) : 0.0;
+        };
+        std::vector<double> gain ((size_t) count);
+        for (int k = 0; k < count; ++k)
+        {
+            const double w = mean (in, place (k * hop)), h = mean (had, k * hop);
+            gain[(size_t) k] = h > 1.0e-12 ? kf::limit (0.5, 3.0, std::sqrt (w / h)) : 1.0;
+        }
+        for (int o = 0; o < frames; ++o)
+        {
+            const auto k = (size_t) (o / hop);
+            const auto g = (float) (gain[k] + (gain[k + 1] - gain[k]) * (double) (o % hop) / hop);
+            for (int c = 0; c < 2; ++c) out.setSample (c, o, out.getSample (c, o) * g);
+        }
+    }
+
+    static void play (const kf::audio::Buffer<float>& source, kf::audio::Buffer<float>& out, double rate, double semitones, bool voice, const std::function<double (double)>& place)
+    {
+        if (std::abs (semitones) < 1.0e-9) { stretch (source, out, rate, 0, voice, place); return; }
+        const double pitch = std::pow (2.0, semitones / 12.0);
+        const int frames = out.getNumSamples();
+        kf::audio::Buffer<float> longer (2, (int) std::ceil (frames * pitch) + 256);
+        stretch (source, longer, rate, semitones, voice, [&] (double at) { return place (at / pitch); });
+        kf::dsp::VarispeedReader reader;
+        const float* const from[] { longer.getReadPointer (0), longer.getReadPointer (1) };
+        for (int o = 0; o < frames; ++o)
+        {
+            float both[2];
+            reader.read (from, 2, longer.getNumSamples(), o * pitch, pitch, both);
+            for (int c = 0; c < 2; ++c) out.setSample (c, o, both[c]);
+        }
+        if (voice) asLoud (source, out, rate, place);
+    }
+};
+
+// How much past a clip's end each way of warping looks, in seconds: that much more is made and
+// cut off, so where the clip ends doesn't change what comes before (a clip cut in two is as it was).
+double looksPast (const AudioData& a)
+{
+    switch (a.warp)
+    {
+        case WarpMode::Off: case WarpMode::Repitch: return 0.0;
+        case WarpMode::Granular: return 0.06;
+        case WarpMode::Beats: return 0.1;
+        case WarpMode::Texture: { const double grain = kf::limit (5.0, 2000.0, a.grainMs) * 0.001; return 0.1 + grain * 5.0; }
+        case WarpMode::Voice: case WarpMode::Spectral: return 0.2;
+    }
+    return 0.0;
+}
 } // namespace
 
 std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const Clip& clip, const TempoMap& tempo, double rate)
@@ -300,15 +526,17 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
     const double t0 = tempo.secondsAt (contentStart);
     const double seconds = tempo.secondsAt (contentStart + contentLength) - t0;
     const int frames = kf::largest (1, (int) std::ceil (seconds * rate));
-    out->buffer.setSize (2, frames);
+    const int made = frames + (int) std::ceil (looksPast (a) * rate);
+    out->buffer.setSize (2, made);
     out->buffer.clear();
+    const auto keepWhatsAsked = [&] { if (made > frames) out->buffer.setSize (2, frames, true, false, true); };
 
     kf::audio::Buffer<float> source (src.buffer);
     if (a.reversed) source.reverse (0, source.getNumSamples());
     const int srcFrames = source.getNumSamples();
 
     // Where in the file each output frame reads from, in the file's frames.
-    auto sourceFrameAt = [&] (int frame) -> double
+    auto sourceFrameAt = [&] (double frame) -> double
     {
         const double ticks = tempo.ticksAt (t0 + frame / rate) - (double) contentStart;
         const double s = audiotools::sourceSecondsBetween (a, ticks);
@@ -333,6 +561,7 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
                     if (p >= 0 && p < srcFrames) o[i] = s[p];
                 }
             }
+            keepWhatsAsked();
             return out;
         }
 
@@ -359,34 +588,8 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
             break;
         }
         case WarpMode::Granular:
-        {
-            // 50 ms Hann grains every 25 ms: the windows sum to one.
-            const int grain = kf::largest (64, (int) (0.05 * rate));
-            const int hop = grain / 2;
-            const double pitch = std::pow (2.0, a.transpose / 12.0);
-            std::vector<float> window ((size_t) grain);
-            for (int i = 0; i < grain; ++i) window[(size_t) i] = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) i / (float) grain);
-            for (int start = -hop; start < frames; start += hop)
-            {
-                const int centre = kf::limit (0, frames - 1, start + grain / 2);
-                const double from = sourceFrameAt (centre) - grain / 2 * pitch;
-                for (int i = 0; i < grain; ++i)
-                {
-                    const int o = start + i;
-                    if (o < 0 || o >= frames) continue;
-                    const double pos = from + i * pitch;
-                    const int p = (int) pos;
-                    if (p < 0 || p + 1 >= srcFrames) continue;
-                    const float f = (float) (pos - p);
-                    for (int c = 0; c < 2; ++c)
-                    {
-                        const auto* s = source.getReadPointer (c);
-                        out->buffer.addSample (c, o, window[(size_t) i] * (s[p] + (s[p + 1] - s[p]) * f));
-                    }
-                }
-            }
+            playGranular (source, out->buffer, rate, std::pow (2.0, a.transpose / 12.0), sourceFrameAt);
             break;
-        }
         case WarpMode::Beats:
             playBeats (source, out->buffer, rate, std::pow (2.0, a.transpose / 12.0), sourceFrameAt);
             break;
@@ -395,56 +598,10 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
             break;
         case WarpMode::Voice:
         case WarpMode::Spectral:
-        {
-            // Its chance (used past double length) from a number of its own, so what's exported is what
-            // was heard; until 0219 it came from the clock, and no two renders were the same.
-            signalsmith::stretch::SignalsmithStretch<float> stretch (1L);
-            stretch.presetDefault (2, (float) rate);
-            stretch.setTransposeSemitones ((float) a.transpose);
-            // Voice (0219): the formants, a mouth's own shape, stay where they are as the note moves.
-            if (a.warp == WarpMode::Voice) stretch.setFormantFactor (1.0f, true);
-            // Chunks of a sixteenth note, each stretched by its own ratio, so
-            // tempo ramps and warp markers are followed as they go.
-            const int chunk = kf::largest (256, (int) (rate * 0.03));
-            std::vector<std::vector<float>> in (2), outBuf (2, std::vector<float> ((size_t) chunk));
-            const int latencyIn = stretch.inputLatency(), latencyOut = stretch.outputLatency();
-            // Signalsmith's way to start a sound ("Seeking and starting" in its README): its
-            // processing time is inputLatency samples before the first input it's given, so it's
-            // given the clip's first inputLatency samples, and from then on its input runs that far
-            // ahead of where it's playing. (Until 21 December the samples before the clip were
-            // given: every sound came inputLatency samples late, 60 ms at 48 kHz, stretched.)
-            double readPos = sourceFrameAt (0);   // where it's playing, in the source
-            auto sourceAt = [&] (int c, int p) { return p >= 0 && p < srcFrames ? source.getSample (c, p) : 0.0f; };
-            {
-                std::vector<std::vector<float>> pre (2, std::vector<float> ((size_t) latencyIn, 0.0f));
-                for (int c = 0; c < 2; ++c)
-                    for (int i = 0; i < latencyIn; ++i) pre[(size_t) c][(size_t) i] = sourceAt (c, (int) readPos + i);
-                const double rate = (sourceFrameAt (kf::smallest (frames - 1, chunk)) - readPos) / (double) chunk;
-                stretch.seek (pre, latencyIn, rate > 0 ? rate : 1.0);
-            }
-            int written = -latencyOut;
-            for (int o = 0; o < frames + latencyOut; o += chunk)
-            {
-                const double next = sourceFrameAt (kf::smallest (frames - 1, o + chunk));
-                const int inCount = kf::largest (1, (int) std::llround (next - readPos));
-                for (int c = 0; c < 2; ++c)
-                {
-                    in[(size_t) c].resize ((size_t) inCount);
-                    for (int i = 0; i < inCount; ++i) in[(size_t) c][(size_t) i] = sourceAt (c, (int) readPos + latencyIn + i);
-                }
-                readPos += inCount;
-                stretch.process (in, inCount, outBuf, chunk);
-                for (int i = 0; i < chunk; ++i)
-                {
-                    const int dest = written + i;
-                    if (dest < 0 || dest >= frames) continue;
-                    for (int c = 0; c < 2; ++c) out->buffer.setSample (c, dest, outBuf[(size_t) c][(size_t) i]);
-                }
-                written += chunk;
-            }
+            Stretching::play (source, out->buffer, rate, a.transpose, a.warp == WarpMode::Voice, sourceFrameAt);
             break;
-        }
     }
+    keepWhatsAsked();
     return out;
 }
 

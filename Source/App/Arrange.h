@@ -288,6 +288,7 @@ private:
     Project dragBefore;
     Id dragLane = 0;
 
+    double peaksRate = 0;                            // the rate they were read at
     std::map<kf::String, std::vector<float>> peaks;   // a file's overview, for drawing
 
     kf::draw::IntRect laneArea() const;

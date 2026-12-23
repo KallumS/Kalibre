@@ -805,9 +805,15 @@ bool KalibreSampler::load (const kf::File& f, kf::String& error)
     if (reader->numChannels == 1) b.copyFrom (1, 0, b, 0, 0, b.getNumSamples());
     // Its hits, found once here, so a slice sensitivity can be chosen while it plays (0095).
     auto hits = audiotools::hitCandidates (b.getArrayOfReadPointers(), 2, b.getNumSamples(), reader->sampleRate);
+    kf::dsp::LiveReader ready;
+    {
+        const float* const from[] { b.getReadPointer (0), b.getReadPointer (1) };
+        ready.prepare (from, 2, b.getNumSamples());
+    }
     {
         const kf::SpinLock::ScopedLockType lock (swapLock);
         data = std::move (b);
+        this->reader = std::move (ready);
         candidates = std::move (hits);
         fileRate = reader->sampleRate;
         sampleFile = f;
@@ -822,6 +828,7 @@ void KalibreSampler::unload()
 {
     {
         const kf::SpinLock::ScopedLockType lock (swapLock);
+        reader.clear();
         data.setSize (2, 0);
         candidates.clear();
         sampleFile = kf::File();
@@ -903,30 +910,24 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
     const kf::SpinLock::ScopedTryLockType lock (swapLock);
     if (! lock.isLocked() || data.getNumSamples() == 0) { midi.clear(); return; }
     const int len = data.getNumSamples();
-    const double start = value (Start) * len, end = kf::largest (start + 1.0, (double) value (End) * len);
+    // On whole samples, so at its own key it plays the file's own.
+    const double start = std::round (value (Start) * len), end = kf::largest (start + 1.0, std::round ((double) value (End) * len));
     const bool looping = value (Loop) > 0.5f;
-    const double loopStart = kf::limit (start, end - 1.0, (double) value (LoopStart) * len);
+    const double loopStart = kf::limit (start, end - 1.0, std::round ((double) value (LoopStart) * len));
     const float cutoff = value (Cutoff), res = value (Resonance), sense = value (VelSense);
     const float gain = kf::audio::decibelsToGain (value (Volume));
     const double base = fileRate / rate;
     const float root = value (Root), tune = value (Tune);
     const auto how = mode();
     const double speed = value (Speed);
-    const double tapeSpeed = kf::largest (0.05, speed);   // Keys and Slices: faster is higher, as tape
+    // Keys and Slices: faster is higher, as tape. One is one, though its dial's a hair off it.
+    const double tapeSpeed = std::abs (speed - 1.0) < 1.0e-5 ? 1.0 : kf::largest (0.05, speed);
     // Granular (0095): grains of `grainLength` output samples, one every `grainEvery`.
     const int grainLength = kf::largest (16, (int) (value (GrainSize) * rate));
     const double grainEvery = rate / kf::largest (1.0f, value (Density));
     const double spray = value (Spray);
     const float grainGain = 1.0f / std::sqrt (kf::largest (1.0f, (float) grainLength / (float) grainEvery * 0.5f));
     const double fadeSamples = fileRate * 0.003;   // a slice's last 3 ms fade, so its cut never clicks
-
-    auto read = [&] (int ch, double pos)
-    {
-        if (pos < 0 || pos >= len - 1) return 0.0f;
-        const int i0 = (int) pos;
-        const float frac = (float) (pos - i0);
-        return data.getSample (ch, i0) + (data.getSample (ch, i0 + 1) - data.getSample (ch, i0)) * frac;
-    };
 
     auto renderTo = [&] (int from, int to)
     {
@@ -959,8 +960,10 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                     {
                         if (! gr.on) continue;
                         const float w = 0.5f - 0.5f * std::cos (kf::twoPi<float> * (float) gr.age / (float) gr.length);
-                        sl += read (0, gr.pos) * w;
-                        sr += read (1, gr.pos) * w;
+                        float both[2] {};
+                        reader.read (gr.pos, gr.step, both, kf::dsp::LiveReader::Quality::light);
+                        sl += both[0] * w;
+                        sr += both[1] * w;
                         gr.pos += gr.step;
                         if (++gr.age >= gr.length || gr.pos >= end) gr.on = false;
                     }
@@ -982,18 +985,23 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
                     const double stop = how == PlayMode::Slices ? v.sliceEnd : end;
                     if (v.pos >= stop)
                     {
-                        if (looping && how == PlayMode::Keys) v.pos = loopStart + std::fmod (v.pos - end, kf::largest (1.0, end - loopStart));
+                        if (looping && how == PlayMode::Keys) { v.pos = loopStart + std::fmod (v.pos - end, kf::largest (1.0, end - loopStart)); v.round = true; }
                         else { v.env.reset(); break; }
                     }
-                    sl = read (0, v.pos);
-                    sr = read (1, v.pos);
+                    float both[2] {};
+                    const double step = v.step * bendStep;
+                    // A loop to the file's very end goes on from its start, not into silence.
+                    const bool on = looping && how == PlayMode::Keys && end >= len && (v.round || v.pos > start + 64.0 * (step + 1.0));
+                    reader.read (v.pos, step, both, kf::dsp::LiveReader::Quality::fine, on ? loopStart : -1.0);
+                    sl = both[0];
+                    sr = both[1];
                     if (how == PlayMode::Slices && stop - v.pos < fadeSamples)
                     {
                         const float f = (float) kf::largest (0.0, (stop - v.pos) / fadeSamples);
                         sl *= f;
                         sr *= f;
                     }
-                    v.pos += v.step * bendStep;
+                    v.pos += step;
                 }
                 if (cutoff < 19999.0f)
                 {
@@ -1024,10 +1032,12 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
             chosen->note = msg.getNoteNumber();
             chosen->velocity = msg.getFloatVelocity();
             chosen->released = false;
-            chosen->sustained = false;
+            chosen->sustained = chosen->round = false;
             chosen->pos = sliceFrom;
             chosen->sliceEnd = sliceTo;
-            const double pitch = how == PlayMode::Slices ? tune : msg.getNoteNumber() - root + tune;
+            // On the dials' own steps, a whole key and a hundredth: they're read back a hair off them.
+            const double fine = std::round ((double) tune * 100.0) / 100.0;
+            const double pitch = how == PlayMode::Slices ? fine : msg.getNoteNumber() - kf::roundToInt (root) + fine;
             chosen->step = base * std::pow (2.0, pitch / 12.0) * (how == PlayMode::Granular ? 1.0 : tapeSpeed);
             chosen->head = start + (double) value (Position) * (end - start);
             chosen->untilGrain = 0;
@@ -1083,14 +1093,9 @@ void KalibreSampler::renderPreview (kf::audio::Buffer<float>& audio, float gain)
             // fadeStep < 0: fading in; > 0: fading out, gone at 0.
             if (p.fadeStep < 0) p.fade = kf::smallest (1.0f, p.fade - p.fadeStep);
             else if (p.fadeStep > 0) { p.fade -= p.fadeStep; if (p.fade <= 0) { p.pos = -1; return; } }
-            const int i0 = (int) p.pos;
-            const float frac = (float) (p.pos - i0), g = gain * p.fade;
-            for (int ch = 0; ch < kf::smallest (2, audio.getNumChannels()); ++ch)
-            {
-                const int src = kf::smallest (ch, data.getNumChannels() - 1);
-                const float s = data.getSample (src, i0) + (data.getSample (src, i0 + 1) - data.getSample (src, i0)) * frac;
-                audio.addSample (ch, i, s * g);
-            }
+            float both[2] {};
+            reader.read (p.pos, step, both);
+            for (int ch = 0; ch < kf::smallest (2, audio.getNumChannels()); ++ch) audio.addSample (ch, i, both[ch] * gain * p.fade);
             p.pos += step;
         }
     };

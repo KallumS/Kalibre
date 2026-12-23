@@ -119,6 +119,11 @@ kf::ui::Menu warpMenu (Controller& c, Id id)
                 if (mode != WarpMode::Off && cl->audio.sourceBpm <= 0 && cl->audio.markers.size() < 2)
                     cl->audio.sourceBpm = p.tempo.bpmAt (cl->start);
             });
+            // Off plays the file as it is, its transposing with it; it isn't forgotten (0221).
+            if (const auto* cl = c.project.clip (id); mode == WarpMode::Off && cl != nullptr && std::abs (cl->audio.transpose) > 1.0e-6)
+                c.say ("Warp is off: the clip plays as it was recorded. Its transposing ("
+                       + kf::String (cl->audio.transpose > 0 ? "+" : "") + ui::number (cl->audio.transpose, cl->audio.transpose == std::round (cl->audio.transpose) ? 0 : 2)
+                       + " semitones) is kept, and heard again when it's warped.", false, true);
         });
     warp.addSeparator();
     warp.addItem (ui::u8 ("Texture\xe2\x80\xa6"), clip->audio.warp == WarpMode::Texture, false, [&c, id] { askTexture (c, id); });

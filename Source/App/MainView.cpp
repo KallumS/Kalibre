@@ -699,6 +699,9 @@ void MainView::exportAudio (bool stems, double loudnessTarget)
     const bool passWas = s ? s->getBoolValue ("exportSecondPass", false) : false;
     kf::ui::Question w (stems ? "Export Every Track" : "Export the Mix",
                         kf::String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp);
+    const int bitsWere = s ? s->getIntValue ("exportBits", 24) : 24;
+    w.addChoice ("bits", { "16-bit", "24-bit", ui::u8 ("32-bit Float (WAV; AIFF and FLAC are 24-bit)") }, "Bit Depth");
+    w.choose ("bits", bitsWere == 16 ? 0 : bitsWere == 32 ? 2 : 1);
     exportTick (w, "Record the Tail", tailWas);
     exportTick (w, "Export the Second Pass", passWas);
     w.addButton (ui::u8 ("Choose Where\xe2\x80\xa6"), 1, kf::ui::Question::Key::returnKey);
@@ -706,16 +709,17 @@ void MainView::exportAudio (bool stems, double loudnessTarget)
     uikf::ask (w, [this, stems, loudnessTarget] (int r, const kf::ui::Question& asked)
     {
         const bool ringOut = asked.ticked ("Record the Tail"), secondPass = asked.ticked ("Export the Second Pass");
+        const int depths[] { 16, 24, 32 }, bits = depths[kf::limit (0, 2, asked.chosen ("bits"))];
         if (r != 1) return;
-        if (auto* st = settings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); }
-        exportAudioTo (stems, loudnessTarget, ringOut, secondPass);
+        if (auto* st = settings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); st->setValue ("exportBits", bits); }
+        exportAudioTo (stems, loudnessTarget, ringOut, secondPass, bits);
     });
 }
 
-void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
+void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass, int bits)
 {
     chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
-                          [this, stems, loudnessTarget, ringOut, secondPass] (const kf::ui::FilePanel::Chosen& fc)
+                          [this, stems, loudnessTarget, ringOut, secondPass, bits] (const kf::ui::FilePanel::Chosen& fc)
     {
         auto f = fc.getResult();
         if (f == kf::File()) return;
@@ -729,7 +733,8 @@ void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, b
         o.end = p.loop.on ? p.tempo.secondsAt (p.loop.end) : p.tempo.secondsAt (p.songEnd());
         o.format = f.getFileExtension().trimCharactersAtStart (".").toLowerCase();
         if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
-        if (o.format == "flac") o.bitDepth = 24;
+        o.bitDepth = Engine::depthFor (o.format, bits);
+        o.dither = o.bitDepth < 32;
         o.loudnessTarget = loudnessTarget;
         c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
         // After the save panel has gone and the message shows, not inside its callback.

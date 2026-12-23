@@ -202,6 +202,9 @@ public:
         // (releases, reverbs, delays) rings until it's silent, at most ringOutMax seconds.
         bool ringOut = false;
         double ringOutMax = 30.0;
+        // Freeze and bounce (0221): the song played on past `tail` till a second's gone by silent,
+        // at most ringOutMax more: its lanes and modulators go on, as the song would.
+        bool tillSilent = false;
         // The Second Pass (0097): the range played once unheard, then exported the second
         // time through, so what rings past its end is heard at its start (a loop that loops).
         bool secondPass = false;
@@ -224,7 +227,7 @@ public:
     // One track, through its own plug-ins, into a 32-bit float WAV (freeze and bounce,
     // decision 0080). The others' plug-ins stay loaded but aren't played.
     bool renderTrack (const Project&, Id track, const kf::File& folder, const kf::File& out,
-                      double start, double end, double tail, kf::String& error);
+                      double start, double end, double tail, kf::String& error, bool tillSilent = false);
 
     // Offline effects on one audio clip: its audio through a chain, into a new file.
     bool renderOfflineFx (const Clip&, const kf::File& source, const kf::File& out, kf::String& error);
@@ -239,7 +242,13 @@ public:
     Shared shared;
     AudioCache cache;
     SyncDevices syncDevices;   // MIDI clock, timecode, Link (decision 0034)
+    // The depth a file of this kind is written with, asked for `bits`: AIFF and FLAC hold whole
+    // numbers of 24 bits at most (0221).
+    static int depthFor (const kf::String& format, int bits) { return format == "aiff" || format == "flac" ? kf::limit (16, 24, bits) : bits; }
     double lastExportLoudness = loudness::silence;   // what the last export measured, after its gain
+    bool lastExportSilent = false;                   // nothing over -120 dBFS in it, before any dither
+    double lastExportRate = 0;                       // the rate it was written at
+    bool keepFrozenLoaded = false;                   // a frozen track's plug-ins stay loaded, unplayed: frozen only for an export (0221)
     float lastExportPeak = 0;                        // its loudest sample, as written (1 is full scale, 0133)
     bool lastExportWhole = false;                    // written in whole numbers (16 or 24 bits, MP3): over 1 clips
 

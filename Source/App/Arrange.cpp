@@ -975,10 +975,16 @@ void Arrange::timerCallback()
 //==============================================================================
 const std::vector<float>& Arrange::peaksFor (const kf::String& file)
 {
+    // Read at the rate the sound's played at: another device's rate, and each is as long as it was (0221).
+    if (std::abs (c.engine.sampleRate() - peaksRate) > 0.5) { peaks.clear(); peaksRate = c.engine.sampleRate(); }
     auto it = peaks.find (file);
     if (it != peaks.end()) return it->second;
+    // One kept in the song's own folder is told from there. Not there: looked for again, as it may be yet.
+    static const std::vector<float> none;
+    const auto where = c.resolve (file.toStdString());
+    if (! where.existsAsFile()) return none;
     auto& out = peaks[file];
-    if (auto audio = c.engine.cache.file (kf::File (file)))
+    if (auto audio = c.engine.cache.file (where))
     {
         // One peak per 256 samples.
         const auto& b = audio->buffer;

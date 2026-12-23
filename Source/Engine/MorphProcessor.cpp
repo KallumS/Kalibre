@@ -129,6 +129,27 @@ private:
     float gain;
 };
 
+// Plays quiet noise over what comes in, never the same twice, as a synth's drift is (0221).
+class ChanceTest : public LatencyTest
+{
+public:
+    ChanceTest() : LatencyTest (0) {}
+    kf::String getName() const override { return "Chance Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
+    {
+        LatencyTest::processBlock (b, m);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                now = now * 1664525u + 1013904223u;
+                b.addSample (ch, i, (float) (std::int32_t) now * (0.1f / 2147483648.0f));
+            }
+    }
+
+private:
+    std::uint32_t now = (std::uint32_t) kf::time::msCounter() * 2654435761u;
+};
+
 // Passes sound on until it has played so many samples, then puts out what isn't a number, as
 // a filter that has blown up does: until it's reset, or for good (0220).
 class BrokenTest : public LatencyTest
@@ -419,6 +440,7 @@ std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager
     if (ref.identifier == "scaleview") return makeScaleView();   // decision 0093
     if (ref.identifier == "notepad") return makeNotepad();   // decision 0216
     if (auto t = makeLuaTool (ref)) return t;   // the family's ReaImGui tools (decision 0068)
+    if (ref.identifier == "test-chance") return held (std::make_unique<ChanceTest>());
     if (ref.identifier == "test-sidechain") return held (std::make_unique<SidechainTest>());
     if (ref.identifier == "test-multiout") return held (std::make_unique<MultiOutTest>());
     if (ref.identifier == "xy-morph") return held (std::make_unique<MorphProcessor> (pm));

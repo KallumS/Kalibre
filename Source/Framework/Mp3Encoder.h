@@ -56,8 +56,8 @@ public:
     std::span<const std::uint8_t> encode (const std::int16_t* const* channels);
     std::span<const std::uint8_t> encodeInterleaved (const std::int16_t* samples);
 
-    // What's left once the last pass is given (shine_flush: its whole bytes; as shine, a
-    // frame's last bits still in the cache are left out).
+    // What's left once the last pass is given: the last frame's last bytes (as shine, up to three
+    // still in the cache are left out: shine_flush).
     std::span<const std::uint8_t> flush();
 
     struct State;

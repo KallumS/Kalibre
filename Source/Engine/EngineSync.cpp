@@ -185,8 +185,13 @@ void Engine::syncNodes (Syncing& s)
             nodes.gate = graph.addNode (std::make_unique<FxGate> (shared), {}, Kind::none);
             nodes.blend = graph.addNode (std::make_unique<FxBlend>(), {}, Kind::none);
         }
-        if (t->frozen) continue;   // a frozen track's plug-ins are unloaded
         const Id active = t->version().id;
+        if (t->frozen)   // a frozen track's plug-ins are unloaded
+        {
+            for (auto& d : t->devices)
+                if (keepFrozenLoaded && allDevices.count ({ active, d.id })) wantedNodes.insert ({ active, d.id });
+            continue;
+        }
         for (auto& d : t->devices)
         {
             if (! d.active) continue;
@@ -677,6 +682,7 @@ std::vector<std::shared_ptr<const CachedAudio>> Engine::regionAudioOf (const Syn
         frozen.id = t.id;
         frozen.kind = Clip::Kind::Audio;
         frozen.audio.file = t.frozenFile;
+        frozen.audio.warp = WarpMode::Off;
         audio.push_back (cache.forClip (frozen, project.tempo, folder));
         return audio;
     }
@@ -764,6 +770,9 @@ std::unique_ptr<TrackSource::Data> Engine::playingData (Syncing& s, const Track&
         // A frozen track plays its render, from the song's start, instead of its clips.
         data->compiled.midi.clear();
         data->compiled.audio.clear();
+        Tick ends = 0;
+        for (const auto& c : t.clips()) ends = std::max (ends, c.end());
+        data->frozenEnds = project.tempo.secondsAt (ends) + kf::largest (0.0, t.delayMs * 0.001);
         Clip frozen;
         frozen.id = t.id;
         frozen.kind = Clip::Kind::Audio;

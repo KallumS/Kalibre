@@ -167,7 +167,11 @@ kf::String describe (const ExportJob& j)
     if (audio)
     {
         if (j.what == ExportJob::What::AddingStems) s << ", 32-bit float WAV";
-        else s << ", " << kf::String (j.format).toUpperCase() << (j.format == "mp3" ? kf::String() : ", " + kf::String (j.bitDepth) + (j.bitDepth == 32 ? "-bit float" : "-bit"));
+        else
+        {
+            const int bits = Engine::depthFor (j.format, j.bitDepth);
+            s << ", " << kf::String (j.format).toUpperCase() << (j.format == "mp3" ? kf::String() : ", " + kf::String (bits) + (bits == 32 ? "-bit float" : "-bit"));
+        }
         if (j.what != ExportJob::What::Loop) s << (j.span == ExportJob::Span::Loop ? ", the loop range" : ", the whole song");
         if (j.loudness < 0) s << ", " << ui::number (j.loudness, 0) << " LUFS";
     }
@@ -184,7 +188,7 @@ void addExport (Controller& c, std::function<void()> then)
     w.choose ("what", 0);
     w.addChoice ("format", { "WAV", "AIFF", "FLAC", "MP3" }, "Format");
     w.choose ("format", 0);
-    w.addChoice ("bits", { "16-bit", "24-bit", "32-bit Float" }, "Bit Depth");
+    w.addChoice ("bits", { "16-bit", "24-bit", "32-bit Float (WAV; AIFF and FLAC are 24-bit)" }, "Bit Depth");
     w.choose ("bits", 1);
     w.addChoice ("span", { "The Whole Song", "The Loop Range" }, "Range");
     w.choose ("span", 0);
@@ -203,7 +207,7 @@ void addExport (Controller& c, std::function<void()> then)
         j.format = formats[kf::limit (0, 3, asked.chosen ("format"))];
         const int bits[] { 16, 24, 32 };
         j.bitDepth = bits[kf::limit (0, 2, asked.chosen ("bits"))];
-        if (j.format == "flac" && j.bitDepth == 32) j.bitDepth = 24;
+        j.bitDepth = Engine::depthFor (j.format, j.bitDepth);
         j.span = asked.chosen ("span") == 1 ? ExportJob::Span::Loop : ExportJob::Span::Song;
         const double louds[] { 0, -14, -16, -23 };
         j.loudness = louds[kf::limit (0, 3, asked.chosen ("loud"))];
@@ -252,7 +256,16 @@ void exportQueue (Controller& c, uikf::FilePanels& chooser)
             {
                 if (! fc.getResult().isDirectory()) return;
                 c.say ("Exporting" + ellipsis);
-                kf::messages::post ([&c, f = fc.getResult()] { c.runExportQueue (f); });
+                kf::messages::post ([&c, f = fc.getResult()]
+                {
+                    c.runExportQueue (f);
+                    if (c.exportNotes.empty()) return;
+                    // All of what there is to say of them: the message line hasn't the room (0221).
+                    kf::ui::Question said ("Export Queue", "The exports are done. These have something to know about:");
+                    said.addLines (c.exportNotes, kf::limit (3, 8, (int) c.exportNotes.size() + 1), 560);
+                    said.addButton ("OK", 0, kf::ui::Question::Key::returnKey);
+                    uikf::ask (said, [] (int, const kf::ui::Question&) {});
+                });
             });
         }
     });

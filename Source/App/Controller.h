@@ -344,6 +344,10 @@ public:
     bool importDawProjectTracks (const kf::File&, bool turnedOff = false);   // JUCE's file: a list of them takes one too
     bool importDawProjectTracks (const std::vector<kf::File>&, bool turnedOff = false);
     bool exportAudio (const kf::File&, const Engine::RenderOptions&, bool stems);
+    bool heldUnderPeaks = false;           // the last export's peaks kept it under the loudness it was to have
+    std::vector<kf::String> exportNotes;   // what there was to say of the last queue's exports, one each
+    // The song with one track alone at unity, as renderTrackAudio plays it.
+    Project aloneInCopy (Id track, const std::set<Id>& onlyClips, bool instrumentsOnly) const;
 
     // A project's files (decision 0041; ProjectFiles.cpp).
     kf::File resolve (const std::string& path) const;   // absolute, or from the project's folder
@@ -421,7 +425,8 @@ public:
     // `start` to `end` seconds and `tail` more, into a 32-bit float WAV. Nothing else is unloaded.
     bool renderTrackAudio (Id track, const std::set<Id>& onlyClips, double start, double end, double tail,
                            const kf::File& out, kf::String& error, bool instrumentsOnly = false,
-                           std::function<void (Project&)> adjust = {});   // changes to the copy rendered, never the song
+                           std::function<void (Project&)> adjust = {},   // changes to the copy rendered, never the song
+                           bool tillSilent = false);                      // past the tail, on until it's fallen silent (0221)
 
     // Fix Note Timings and Volume (decision 0085): Note Position & Volume Fixer,
     // built in. The clip's track rendered quietly (its instruments, no effects),
@@ -438,6 +443,7 @@ public:
     NoteFixOptions lastNoteFix;   // what the dialog chose last
     // After Undo or Redo: a frozen track whose render was deleted by Unfreeze is rendered again.
     void refreezeMissing();
+    bool renderFrozen (Id track, const kf::File& out, kf::String& error);   // what a frozen track plays (0221)
     Id newMidiClip (Id track, Tick start, Tick length);
     void deleteSelection();
     void duplicateSelection();
@@ -688,6 +694,7 @@ public:
     kf::String trackFootnote (Id track) const;
     // The export queue (0165): every export kept with the song, done in one go.
     bool runExportQueue (const kf::File& folder);
+    std::vector<const Track*> playedOnce() const;
     bool exportJob (const ExportJob&, const kf::File& folder);
     // Half Time Record and Quick Sample Record (0166): the next recording only.
     void recordHalfTime();
