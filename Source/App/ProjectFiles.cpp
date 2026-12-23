@@ -614,7 +614,7 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
             {
                 std::string bytes;
                 in->readIntoString (bytes);
-                return kf::String::fromUTF8 (bytes.data(), (int) bytes.size()).toStdString();   // as JUCE's MemoryBlock::toString
+                return kf::textFromBytes (bytes).toStdString();   // whatever it's written in: bytes that aren't UTF-8 couldn't be saved again (0220)
             }
         return {};
     };

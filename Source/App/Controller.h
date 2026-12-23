@@ -295,6 +295,8 @@ public:
     bool saveAs (const kf::File&);
     kf::File projectFolder() const;
     kf::File autosaveFile() const;   // a copy every few minutes, never over the project itself
+    // While recording: says so once if a take can't be written (0220). From the timer.
+    void watchRecording();
     void autosave();
     // Backups (decision 0073): every 15 minutes while it has changed, a copy
     // of its own, dated, in the project folder's Backups (or Kalibre's own,
@@ -752,6 +754,7 @@ private:
     std::vector<song::TrackMix> lastMix;   // the mix as last synced, for grouped tracks
     void timerCallback() override;
     void finishRecording();
+    bool toldDisk = false, toldLost = false;   // watchRecording has said so, this recording
 };
 
 } // namespace kal

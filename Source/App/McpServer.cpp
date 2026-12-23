@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "JsonText.h"
 #include "Maths.h"
 #include "McpServer.h"
 #include "Url.h"
@@ -172,7 +173,7 @@ kf::String McpServer::desktopSetup()
 {
     const auto exe = kf::File::getSpecialLocation (kf::File::currentExecutableFile).getFullPathName();
     mcp::json j = { { "mcpServers", { { "kalibre", { { "command", exe.toStdString() }, { "args", { bridgeFlag } } } } } } };
-    return kf::String (j.dump (2));
+    return kf::String (jsonText (j, 2));
 }
 
 kf::String McpServer::claudeCodeSetup()

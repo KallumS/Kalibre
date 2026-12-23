@@ -200,7 +200,7 @@ TrackSource::TrackSource (Shared& s, Id track)
 
 TrackSource::~TrackSource()
 {
-    writing = false;
+    letGoOfWriter();
     writer.reset();
 }
 
@@ -242,24 +242,50 @@ kf::audio::Buffer<float> TrackSource::recentInput (double seconds) const
     return out;
 }
 
-void TrackSource::startRecording (const kf::File& f, double rate)
+bool TrackSource::startRecording (const kf::File& f, double rate)
 {
     // Recordings are 32-bit float WAV, as all Kalibre's own audio (decision 0079).
-    auto w = audiofile::floatWav (f, rate, 2);
-    if (! w) return;
+    return startRecording (audiofile::floatWav (f, rate, 2), f);
+}
+
+TrackSource::RecordingTrouble TrackSource::recordingTrouble() const
+{
+    if (writer == nullptr) return lastTrouble;
+    return { writer->failed(), (double) writer->lost() / writerRate };
+}
+
+// The audio thread says it's using the writer before it looks whether it may, and this
+// says it may not before looking whether it is: one of the two always sees the other.
+void TrackSource::letGoOfWriter()
+{
+    writing = false;
+    while (inWriter.load()) kf::Thread::sleep (1);
+}
+
+bool TrackSource::startRecording (std::unique_ptr<kf::audio::Writer> w, const kf::File& f)
+{
+    letGoOfWriter();
+    writer.reset();
+    lastTrouble = {};
+    if (! w) return false;
     recordFile = f;
+    writerRate = w->getSampleRate() > 0 ? w->getSampleRate() : 48000.0;
     recordStart = 0;
     recordBegun = false;
     writer = std::make_unique<kf::audio::ThreadedWriter> (std::move (w), 1 << 17);
     writing = true;
+    return true;
 }
 
 kf::File TrackSource::stopRecording()
 {
-    writing = false;
-    // The audio thread may be mid-write: give it a block to see the flag.
-    kf::Thread::sleep (30);
-    writer.reset();
+    letGoOfWriter();
+    if (writer != nullptr)
+    {
+        const bool whole = writer->finish();
+        lastTrouble = { ! whole, (double) writer->lost() / writerRate };
+        writer.reset();
+    }
     return recordFile;
 }
 
@@ -702,6 +728,7 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
         historyWrite = w;
     }
 
+    if (writeIt) inWriter = true;   // before `writing` is asked (letGoOfWriter)
     if (writeIt && writing && writer && clock.recording && clock.playing)
     {
         // During a count-in nothing is written: the take starts on the sample
@@ -719,9 +746,10 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
                 recordBegun.store (true);
             }
             const float* chans[2] { live.getReadPointer (0, from), live.getReadPointer (1, from) };
-            writer->write (chans, n - from);
+            writer->record (chans, n - from);
         }
     }
+    if (writeIt) inWriter = false;
 
     // Live MIDI: kept (it only arrives when this track is the one played),
     // and remembered with its place in the song when recording.

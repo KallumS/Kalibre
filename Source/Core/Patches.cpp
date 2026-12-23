@@ -1,4 +1,5 @@
 #include "Patches.h"
+#include "JsonText.h"
 
 #include <nlohmann/json.hpp>
 
@@ -237,7 +238,7 @@ std::string sineState (const std::string& sineId, const std::string& title)
     inst["title"] = title;
     inst["midiChannel"] = "1";
     j["instruments"] = nlohmann::ordered_json::array ({ inst });
-    return fxbAround (j.dump() + "\n", "D355", 0x100, 1);
+    return fxbAround (jsonText (j) + "\n", "D355", 0x100, 1);
 }
 
 //==============================================================================

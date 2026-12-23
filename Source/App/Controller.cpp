@@ -956,6 +956,8 @@ void Controller::record()
         logActivity (activity::Kind::Record, "Recording on " + kf::join (names, ", ") + " from bar " + kf::String (project.tempo.barAt (from) + 1));
     }
     const auto folder = recordingsFolder();
+    toldDisk = toldLost = false;
+    std::vector<TrackSource*> begun;
     for (auto id : armed)
     {
         // Nothing left over from before.
@@ -969,9 +971,19 @@ void Controller::record()
             const auto* t = project.track (id);
             // A Summing track records the master (decision 0052); others armed for audio their input.
             if (t && (t->kind == TrackKind::Summing || (t->input.audioChannel >= 0 && t->armedAudio())))
-                s->startRecording (folder.getNonexistentChildFile (kf::String (t->name).replaceCharacters ("/\\:", "---") + " "
-                                                                   + kf::Time::now().formatted ("%Y-%m-%d %H%M%S"), ".wav"),
-                                   engine.sampleRate());
+            {
+                if (! s->startRecording (folder.getNonexistentChildFile (kf::String (t->name).replaceCharacters ("/\\:", "---") + " "
+                                                                         + kf::Time::now().formatted ("%Y-%m-%d %H%M%S"), ".wav"),
+                                         engine.sampleRate()))
+                {
+                    // Better not to start than to play into nothing (0220).
+                    for (auto* other : begun) other->stopRecording().deleteFile();
+                    say (kf::String (t->name) + "'s recording couldn't be made in " + folder.getFullPathName()
+                         + ", so nothing is recording. Check the disk has room and that folder can be written to.", true);
+                    return;
+                }
+                begun.push_back (s);
+            }
         }
     }
     wasRecording = true;
@@ -981,10 +993,39 @@ void Controller::record()
     play();
 }
 
+namespace
+{
+// Said when a take isn't whole: while it's recorded, and once it's finished (0220).
+kf::String aboutTake (const kf::String& track, const TrackSource::RecordingTrouble& t)
+{
+    if (t.disk) return "The disk stopped taking " + track + "'s recording: it may be full. What was recorded before that is kept.";
+    if (t.lostSeconds > 0) return "The disk couldn't keep up with " + track + "'s recording: "
+                                + (t.lostSeconds < 0.1 ? kf::String ("a moment") : kf::String (t.lostSeconds, 1) + " seconds") + " of it is silent.";
+    return {};
+}
+} // namespace
+
+void Controller::watchRecording()
+{
+    if (! wasRecording || (toldDisk && toldLost)) return;
+    for (auto& t : project.tracks)
+    {
+        if (! t.armed) continue;
+        const auto* s = engine.recordSource (t.id);
+        if (s == nullptr || ! s->isRecording()) continue;
+        const auto trouble = s->recordingTrouble();
+        auto& told = trouble.disk ? toldDisk : toldLost;
+        if (told || ! (trouble.disk || trouble.lostSeconds > 0)) continue;
+        told = true;
+        say (aboutTake (t.name, trouble), true);
+    }
+}
+
 void Controller::finishRecording()
 {
     wasRecording = false;
     engine.setRecording (false);
+    std::vector<kf::String> troubles;   // said at the end, so nothing's said over them
     // What each armed track recorded: one clip, or a take per pass of the loop (decision 0029).
     struct Recorded { Id track; std::vector<Clip> passes; };
     std::vector<Recorded> made;
@@ -999,11 +1040,14 @@ void Controller::finishRecording()
         {
             auto* s = rs;
             const auto f = s->stopRecording();
+            const auto trouble = s->recordingTrouble();
+            if (const auto what = aboutTake (t.name, trouble); what.isNotEmpty()) troubles.push_back (what);
             const double startSeconds = s->recordStartSeconds();
             const bool began = s->recordBegan();
             double seconds = 0, sr = 0;
             int channels = 0;
-            if (began && AudioCache::describe (f, seconds, sr, channels) && seconds > 0.05)
+            const bool readable = began && AudioCache::describe (f, seconds, sr, channels);
+            if (readable && seconds > 0.05)
             {
                 Clip c;
                 c.kind = Clip::Kind::Audio;
@@ -1042,6 +1086,11 @@ void Controller::finishRecording()
                 }
                 made.push_back ({ t.id, looping ? comp::audioPasses (c, seconds, project.tempo, project.loop.start, project.loop.end)
                                                 : std::vector<Clip> { c } });
+            }
+            else if (began && ! readable)
+            {
+                // Never thrown away unasked: it may still be rescued.
+                if (! trouble.disk) troubles.push_back (kf::String (t.name) + "'s recording couldn't be read back. It's been left at " + f.getFullPathName() + ".");
             }
             else f.deleteFile();
         }
@@ -1162,7 +1211,11 @@ void Controller::finishRecording()
             if (! audio.empty()) rec.passes = audio;
         }
     }
-    if (made.empty()) return;
+    if (made.empty())
+    {
+        if (! troubles.empty()) say (kf::join (troubles, " "), true);
+        return;
+    }
     int takes = 0;
     apply ("Record", [&made, &takes] (Project& p)
     {
@@ -1199,7 +1252,8 @@ void Controller::finishRecording()
             v.takesShown = true;
         }
     });
-    if (takes > 0) say ("Recorded " + kf::String (takes) + " takes. The newest plays; drag across another take's lane to use it there instead.", false, true);
+    if (! troubles.empty()) say (kf::join (troubles, " "), true, true);
+    else if (takes > 0) say ("Recorded " + kf::String (takes) + " takes. The newest plays; drag across another take's lane to use it there instead.", false, true);
     else say ("Recorded " + kf::String ((int) made.size()) + (made.size() == 1 ? " take." : " takes."), false, true);
 }
 
@@ -1379,7 +1433,9 @@ void Controller::autosave()
 {
     if (! dirty || project.tracks.empty()) return;
     storeDeviceStates();
-    autosaveFile().replaceWithText (kf::String (file::save (stampedForSaving())));
+    const auto f = autosaveFile();
+    if (! f.replaceWithText (kf::String (file::save (stampedForSaving()))))
+        say ("The autosave couldn't be written to " + f.getParentDirectory().getFullPathName() + ". Save the song now, and check the disk has room.", true);
 }
 
 kf::File Controller::backupsFolder() const
@@ -1412,7 +1468,11 @@ bool Controller::backup()
     auto nameAt = [&] (kf::Time t) { return folder.getChildFile (stem + " " + t.formatted ("%Y-%m-%d %H.%M.%S.") + kf::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
     while (nameAt (when).exists()) when += 1;   // a millisecond
     const auto f = nameAt (when);
-    if (! f.replaceWithText (text)) return false;
+    if (! f.replaceWithText (text))
+    {
+        say ("The song's backup couldn't be written to " + folder.getFullPathName() + ". Check the disk has room.", true);
+        return false;
+    }
     lastBackupText = text;
     auto all = backups();
     for (size_t i = backupsKept; i < all.size(); ++i) all[i].deleteFile();
@@ -3505,6 +3565,7 @@ void Controller::timerCallback()
 {
     tickWorkClock (kf::time::msCounterHiRes() / 1000.0);
     if (reaperScripts) reaperScripts->sync();   // MIDI Production Center's loader while there's one (0093)
+    watchRecording();
     // Every three minutes, while not recording.
     const auto now = kf::time::msCounter();
     if (now - lastAutosave > 180000 && ! wasRecording)

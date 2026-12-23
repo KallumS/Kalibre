@@ -1410,6 +1410,8 @@ struct FileSink final : Writer::Sink
         return written == n;
     }
 
+    bool flush() override { return std::fflush (file) == 0; }
+
     std::FILE* file;
     long long filePlace = 0;
 };
@@ -2044,7 +2046,7 @@ bool Writer::flush()
     const auto end = sink->position;
     writeHeader();
     sink->position = end;
-    return true;
+    return sink->flush() && ! failed;
 }
 
 bool Writer::writeInts (const int* const* data, int numSamples)

@@ -90,6 +90,7 @@ struct Writer::Sink
 {
     virtual ~Sink() = default;
     virtual bool writeAt (long long at, const void* data, size_t n) = 0;
+    virtual bool flush() { return true; }   // what's been written handed to the system
     long long position = 0;
 
     bool write (const void* data, size_t n)

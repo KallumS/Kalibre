@@ -1,4 +1,5 @@
 #include "Library.h"
+#include "JsonText.h"
 #include "NoteNames.h"
 #include "DrumSounds.h"
 
@@ -332,7 +333,7 @@ std::string toJson (const Settings& s)
     j["drumsOnly"] = s.drumsOnly;
     j["drumKind"] = s.drumKind;
     j["open"] = std::vector<std::string> (s.open.begin(), s.open.end());
-    return j.dump (1);
+    return jsonText (j, 1);
 }
 
 bool fromJson (const std::string& text, Settings& s)

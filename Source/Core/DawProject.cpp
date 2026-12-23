@@ -1,4 +1,5 @@
 #include "DawProject.h"
+#include "JsonText.h"
 
 #include "AudioTools.h"
 #include "Edit.h"
@@ -394,7 +395,7 @@ Written write (const Project& p, const std::string& appVersion)
     w.empty ("Scenes");
     w.close();
     wr.out.projectXml = w.str();
-    if (! wr.curves.empty()) wr.out.kalibreAutomation = nlohmann::json { { "curves", wr.curves } }.dump (1);
+    if (! wr.curves.empty()) wr.out.kalibreAutomation = jsonText (nlohmann::json { { "curves", wr.curves } }, 1);
 
     xml::Writer meta { "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n" };
     meta.open ("MetaData");

@@ -1,4 +1,5 @@
 #include "ProjectFile.h"
+#include "JsonText.h"
 
 #include <nlohmann/json.hpp>
 
@@ -144,7 +145,7 @@ std::string save (const Project& p)
         j["songVersion"] = p.songVersion;
         j["otherVersion"] = nlohmann::json::parse (*p.otherVersion.json);
     }
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 std::string saveMaps (const std::vector<ArticulationMap>& maps)
@@ -152,7 +153,7 @@ std::string saveMaps (const std::vector<ArticulationMap>& maps)
     nlohmann::json j;
     j["kalibreArticulationMaps"] = formatVersion;
     j["maps"] = maps;
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 std::vector<ArticulationMap> loadMaps (const std::string& text)
@@ -172,7 +173,7 @@ std::string saveTrackPreset (const std::vector<Track>& tracks, const std::vector
     j["kalibreTrackPreset"] = formatVersion;
     j["tracks"] = tracks;
     j["maps"] = maps;
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 bool loadTrackPreset (const std::string& text, std::vector<Track>& tracks, std::vector<ArticulationMap>& maps)
@@ -191,7 +192,7 @@ bool loadTrackPreset (const std::string& text, std::vector<Track>& tracks, std::
 std::string mapToJson (const ArticulationMap& m)
 {
     nlohmann::json j = m;
-    return j.dump();
+    return jsonText (j);
 }
 
 std::optional<ArticulationMap> mapFromJson (const std::string& text)

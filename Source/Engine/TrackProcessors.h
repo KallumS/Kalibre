@@ -450,8 +450,13 @@ public:
     // Recording (message thread starts and stops; audio thread writes).
     // Its writing thread runs only once it records (thousands of tracks, 0175): none idle.
     bool writerRunning() const { return writer != nullptr; }   // the writer's thread lives as long as it
-    void startRecording (const kf::File&, double rate);
+    // False if the file couldn't be made: nothing is recorded.
+    bool startRecording (const kf::File&, double rate);
+    bool startRecording (std::unique_ptr<kf::audio::Writer>, const kf::File&);
     kf::File stopRecording();
+    // What went wrong with the take being recorded, or the last one (0220).
+    struct RecordingTrouble { bool disk = false; double lostSeconds = 0; };
+    RecordingTrouble recordingTrouble() const;
     bool isRecording() const { return writer != nullptr; }
     double recordStartSeconds() const { return recordStart; }
     // Whether anything was written: a take can start before zero (decision 0133).
@@ -508,6 +513,10 @@ private:
     void drawAutomation (const Data&, int samples);
 
     std::unique_ptr<kf::audio::ThreadedWriter> writer;
+    std::atomic<bool> inWriter { false };   // the audio thread is using it now
+    void letGoOfWriter();                   // ...and once this returns it won't again
+    double writerRate = 48000;
+    RecordingTrouble lastTrouble;
     double recordStart = 0;
     std::atomic<bool> recordBegun { false };
     kf::File recordFile;

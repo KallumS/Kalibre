@@ -1,4 +1,5 @@
 #include "Maths.h"
+#include "JsonText.h"
 #include "AgentTools.h"
 #include "OwnTypes.h"
 #include "NoteNames.h"
@@ -232,7 +233,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         for (auto& t : p.tracks) tracks.push_back (trackJson (c, t));
         song["tracks"] = tracks;
         song["master"] = trackJson (c, p.master);
-        return Reply::ok (song.dump (1));
+        return Reply::ok (jsonText (song, 1));
     }, true);
 
     tool ("list_plugins", "The plug-ins and Kalibre's own devices that can be added, with their kind (MIDI effect, instrument or audio "
@@ -245,7 +246,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             if (search.isEmpty() || d.name.containsIgnoreCase (search) || d.maker.containsIgnoreCase (search) || d.format.containsIgnoreCase (search))
                 out.push_back ({ { "name", d.name.toStdString() }, { "maker", d.maker.toStdString() }, { "format", d.format.toStdString() },
                                  { "kind", roleName (d.role) } });
-        return Reply::ok (out.dump (1));
+        return Reply::ok (jsonText (out, 1));
     }, true);
 
     //--------------------------------------------------------------------------
@@ -270,7 +271,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             else c.addBuiltIn (made, instrument->builtIn, instrument->role);
         }
         c.say ("An AI agent made the track " + kf::String (c.project.track (made)->name) + ".", false, true);
-        return Reply::ok (trackJson (c, *c.project.track (made)).dump (1));
+        return Reply::ok (jsonText (trackJson (c, *c.project.track (made)), 1));
     });
 
     tool ("update_track", "Changes a track: its name, volume (dB), pan (-1 left to 1 right), mute, solo, or arms it for recording.",
@@ -295,7 +296,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             x->armed = flagOr (a, "armed", x->armed);
         });
         const auto* now = c.project.track (id);
-        return Reply::ok (trackJson (c, now ? *now : c.project.master).dump (1));
+        return Reply::ok (jsonText (trackJson (c, now ? *now : c.project.master), 1));
     });
 
     tool ("delete_track", "Deletes a track, its clips and plug-ins (a folder's tracks with it). One undo step.",
@@ -336,7 +337,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                 c.say ("An AI agent added " + d->name + " to " + kf::String (c.project.track (track)->name) + ".", false, true);
                 json j = deviceJson (c, x);
                 if (! c.engine.deviceInstance (x.id)) j["warning"] = "It couldn't be loaded.";
-                return Reply::ok (j.dump (1));
+                return Reply::ok (jsonText (j, 1));
             }
         return Reply::fail ("It couldn't be added to that track (the Cue track takes audio effects only).");
     });
@@ -391,7 +392,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                              { "text", readableValue (*p).toStdString() } });
             if (out.size() >= 400) break;
         }
-        return Reply::ok (out.dump (1));
+        return Reply::ok (jsonText (out, 1));
     }, true);
 
     tool ("set_plugin_parameter", "Sets a device's parameter, by index or name, to a value from 0 to 1 (get_plugin_parameters shows "
@@ -441,7 +442,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
             if (auto* cl = p.clip (made); cl && ! name.empty()) cl->name = name;
         });
         if (! made) return Reply::fail ("The clip couldn't be made.");
-        return Reply::ok (clipJson (*c.project.clip (made), c.project.tempo).dump (1));
+        return Reply::ok (jsonText (clipJson (*c.project.clip (made), c.project.tempo), 1));
     });
 
     tool ("get_clip", "A clip in detail: where it is, and a MIDI clip's notes (id, pitch, start and length in beats from the clip's "
@@ -459,7 +460,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                                    { "length_beats", beatsOf (n.length) }, { "velocity", n.velocity } });
             j["notes"] = notes;
         }
-        return Reply::ok (j.dump (1));
+        return Reply::ok (jsonText (j, 1));
     }, true);
 
     tool ("add_notes", "Writes notes into a MIDI clip, as one undo step. Each note: pitch (MIDI number, 60 is middle C), start_beat "
@@ -533,7 +534,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
                 y->muted = flagOr (a, "muted", y->muted);
             }
         });
-        return Reply::ok (clipJson (*c.project.clip (clip), c.project.tempo).dump (1));
+        return Reply::ok (jsonText (clipJson (*c.project.clip (clip), c.project.tempo), 1));
     });
 
     tool ("delete_clip", "Deletes a clip.", object ({ { "clip", integer ("The clip's id.") } }, { "clip" }), [&c] (const json& a)
@@ -552,7 +553,7 @@ void addAgentTools (mcp::Server& server, Controller& c)
         Id made = 0;
         change (c, "Duplicate Clip", [&] (Project& p) { made = edit::duplicateClip (p, clip); });
         if (! made) return Reply::fail ("It couldn't be duplicated.");
-        return Reply::ok (clipJson (*c.project.clip (made), c.project.tempo).dump (1));
+        return Reply::ok (jsonText (clipJson (*c.project.clip (made), c.project.tempo), 1));
     });
 
     tool ("clip_action", "Does something to a clip: reverse (backwards), invert (MIDI upside down; audio's polarity), "
