@@ -113,6 +113,7 @@ public:
     std::string stateOf (Id device) const;
     // Its plug-in made afresh at the next sync, from the song's state (Load Again, 0192).
     void remake (Id device);
+    std::vector<Id> brokenDevices();   // those that put out what isn't a number since last asked (0220); quick when none has
     Id deviceOf (const kf::audio::Processor* p) const;   // the song's device playing it, or 0
     Id deviceIdOf (const DeviceInstance*) const;
     std::string stateOf (Id device, Id version) const;
@@ -274,6 +275,7 @@ private:
     void endAra (Id device, bool pluginGoes);
     std::map<VersionedId, Node::Ptr> allDevices;
     std::map<VersionedId, std::string> allKeys;   // what each node was made from, to notice a swap
+    std::uint32_t brokenSeen = 0;
     std::map<Id, Node::Ptr> deviceNodes;          // the playing versions' devices, by device id
     std::map<Id, Id> trackOf;                     // each playing device's track
     Id tailRead = 0;                              // the device whose tail was last read (measureLoad)

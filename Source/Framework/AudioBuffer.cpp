@@ -5,7 +5,9 @@
 #include "AudioBuffer.h"
 
 #if defined (__APPLE__)
- #include <Accelerate/Accelerate.h>
+ #include <cstring>
+#include <cstdint>
+#include <Accelerate/Accelerate.h>
 #endif
 
 namespace kf::audio::vec
@@ -46,4 +48,18 @@ void addWithMultiply (double* d, const double* s, double m, int n) { addWithMult
 #endif
 void copy (float* d, const float* s, int n)                       { if (n > 0) std::memcpy (d, s, (std::size_t) n * sizeof (float)); }
 void copy (double* d, const double* s, int n)                     { if (n > 0) std::memcpy (d, s, (std::size_t) n * sizeof (double)); }
+
+bool allFinite (const float* from, int n) noexcept
+{
+    // Infinite and not-a-number both have every bit of the exponent set: whole numbers, which
+    // the compiler does many at a time.
+    std::uint32_t bad = 0;
+    for (int i = 0; i < n; ++i)
+    {
+        std::uint32_t bits;
+        std::memcpy (&bits, from + i, sizeof (bits));
+        bad |= (std::uint32_t) ((bits & 0x7f800000u) == 0x7f800000u);
+    }
+    return bad == 0;
+}
 } // namespace kf::audio::vec

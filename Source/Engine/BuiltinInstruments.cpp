@@ -1,4 +1,5 @@
 #include "Locks.h"
+#include <utility>
 #include <cassert>
 #include "OwnedArray.h"
 #include "DevicePanel.h"
@@ -613,6 +614,7 @@ void KalibreSynth::noteOn (int note, float velocity)
     v.note = note;
     v.velocity = velocity;
     v.age = ++counter;
+    v.sustained = false;
     if (! v.amp.isActive()) { v.ic1 = v.ic2 = v.ic1r = v.ic2r = 0; v.phase1 = v.phase2 = 0; }
     v.amp.setParameters (adsr (value (AA), value (AD), value (AS), value (AR)));
     v.filter.setParameters (adsr (value (FA), value (FD), value (FS), value (FR)));
@@ -624,7 +626,21 @@ void KalibreSynth::noteOn (int note, float velocity)
 void KalibreSynth::noteOff (int note)
 {
     for (auto& v : voices)
-        if (v.note == note) { v.amp.noteOff(); v.filter.noteOff(); v.note = -1; }
+        if (v.note == note)
+        {
+            v.note = -1;
+            if (pedal) v.sustained = true;
+            else { v.amp.noteOff(); v.filter.noteOff(); }
+        }
+}
+
+// The sustain pedal: up, it lets go of the notes whose keys are up already.
+void KalibreSynth::setPedal (bool down)
+{
+    pedal = down;
+    if (down) return;
+    for (auto& v : voices)
+        if (std::exchange (v.sustained, false)) { v.amp.noteOff(); v.filter.noteOff(); }
 }
 
 void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
@@ -636,6 +652,7 @@ void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
     const double glideCoeff = std::exp (-1.0 / (kf::largest (0.001, (double) value (Glide)) * rate));
     const float gain = kf::audio::decibelsToGain (value (Volume));
     const double bendRatio = std::pow (2.0, bend * 2.0 / 12.0);
+    const double vibratoStep = kf::twoPi<double> * 5.5 / rate;
     for (auto& v : voices)
     {
         if (! v.amp.isActive()) continue;
@@ -644,7 +661,9 @@ void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
         for (int i = 0; i < n; ++i)
         {
             v.freq = v.target + (v.freq - v.target) * glideCoeff;
-            const double vib = 1.0 + wheel * 0.01 * std::sin (vibrato);
+            // Its place at each sample, not the block's: stepping once a block, it was a different
+            // vibrato at every buffer size (0220).
+            const double vib = wheel > 0 ? 1.0 + wheel * 0.01 * std::sin (vibrato + vibratoStep * i) : 1.0;
             const double f = v.freq * bendRatio * vib;
             const double dt1 = f / rate, dt2 = f * ratio2 / rate;
             const double s = oscillator (w1, v.phase1, dt1) * (1.0 - mix) + oscillator (w2, v.phase2, dt2) * mix
@@ -660,7 +679,7 @@ void KalibreSynth::render (kf::audio::Buffer<float>& out, int start, int n)
             r[i] += x * a;
         }
     }
-    vibrato += kf::twoPi<double> * 5.5 * n / rate;
+    vibrato += vibratoStep * n;
     if (vibrato > 1000.0) vibrato = std::fmod (vibrato, kf::twoPi<double>);
 }
 
@@ -677,7 +696,8 @@ void KalibreSynth::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buff
         else if (msg.isNoteOff()) noteOff (msg.getNoteNumber());
         else if (msg.isPitchWheel()) bend = (float) (msg.getPitchWheelValue() - 8192) / 8192.0f;
         else if (msg.isControllerOfType (1)) wheel = (float) msg.getControllerValue() / 127.0f;
-        else if (msg.isAllNotesOff() || msg.isAllSoundOff()) for (auto& v : voices) { v.amp.reset(); v.filter.reset(); v.note = -1; }
+        else if (msg.isControllerOfType (64)) setPedal (msg.getControllerValue() >= 64);
+        else if (msg.isAllNotesOff() || msg.isAllSoundOff()) for (auto& v : voices) { v.amp.reset(); v.filter.reset(); v.note = -1; v.sustained = false; }
     }
     if (at < audio.getNumSamples()) render (audio, at, audio.getNumSamples() - at);
     midi.clear();
@@ -685,8 +705,9 @@ void KalibreSynth::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buff
 
 void KalibreSynth::reset()
 {
-    for (auto& v : voices) { v.amp.reset(); v.filter.reset(); v.note = -1; v.ic1 = v.ic2 = v.ic1r = v.ic2r = 0; }
+    for (auto& v : voices) { v.amp.reset(); v.filter.reset(); v.note = -1; v.sustained = false; v.ic1 = v.ic2 = v.ic1r = v.ic2r = 0; }
     bend = wheel = 0;
+    pedal = false;
     vibrato = 0;
     lastNote = -1;
 }
@@ -1003,6 +1024,7 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
             chosen->note = msg.getNoteNumber();
             chosen->velocity = msg.getFloatVelocity();
             chosen->released = false;
+            chosen->sustained = false;
             chosen->pos = sliceFrom;
             chosen->sliceEnd = sliceTo;
             const double pitch = how == PlayMode::Slices ? tune : msg.getNoteNumber() - root + tune;
@@ -1016,10 +1038,16 @@ void KalibreSampler::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
         }
         else if (msg.isNoteOff())
         {
-            for (auto& v : voices) if (v.note == msg.getNoteNumber()) { v.env.noteOff(); v.released = true; v.note = -1; }
+            for (auto& v : voices) if (v.note == msg.getNoteNumber())
+            {
+                v.note = -1;
+                if (pedal) v.sustained = true;
+                else { v.env.noteOff(); v.released = true; }
+            }
         }
         else if (msg.isPitchWheel()) bend = (float) (msg.getPitchWheelValue() - 8192) / 8192.0f;
-        else if (msg.isAllNotesOff() || msg.isAllSoundOff()) for (auto& v : voices) { v.env.reset(); v.note = -1; }
+        else if (msg.isControllerOfType (64)) setPedal (msg.getControllerValue() >= 64);
+        else if (msg.isAllNotesOff() || msg.isAllSoundOff()) for (auto& v : voices) { v.env.reset(); v.note = -1; v.sustained = false; }
     }
     if (at < audio.getNumSamples()) renderTo (at, audio.getNumSamples());
     renderPreview (audio, gain);
@@ -1071,8 +1099,18 @@ void KalibreSampler::renderPreview (kf::audio::Buffer<float>& audio, float gain)
     auditionShown = preview.pos >= 0 && len > 0 ? (float) (preview.pos / len) : -1.0f;
 }
 
+void KalibreSampler::setPedal (bool down)
+{
+    pedal = down;
+    if (down) return;
+    for (auto& v : voices)
+        if (std::exchange (v.sustained, false)) { v.env.noteOff(); v.released = true; }
+}
+
 void KalibreSampler::reset()
 {
+    pedal = false;
+    for (auto& v : voices) v.sustained = false;
     for (auto& v : voices)
     {
         v.env.reset();

@@ -537,6 +537,7 @@ private:
     std::array<modulation::Runner, 32> runners;
     std::array<Id, 32> runnerIds {};
     std::array<Waiting, 256> waiting {};
+    std::array<bool, 16> pedalDown {};                 // the sustain pedal, as last sent: let up when playing stops (0220)
     std::array<std::uint16_t, 16 * 128> sounding {};   // notes we started and haven't ended
     std::array<std::uint16_t, 16 * 128> skipped {};    // note-ons not played this time, whose note-offs are dropped too
 public:

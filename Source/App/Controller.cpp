@@ -1021,6 +1021,40 @@ void Controller::watchRecording()
     }
 }
 
+void Controller::watchBroken()
+{
+    for (const Id id : engine.brokenDevices())
+    {
+        Track* track = nullptr;
+        const auto* d = project.device (id, &track);
+        auto* inst = engine.deviceInstance (id);
+        if (d == nullptr || inst == nullptr) continue;
+        const kf::String name = kf::String (d->plugin.name.empty() ? std::string ("A device") : d->plugin.name)
+                              + (track != nullptr ? " on " + kf::String (track->name) : kf::String());
+        const auto now = std::max<std::uint32_t> (1, kf::time::msCounter());
+        const auto was = resetAt.find (id);
+        if (was != resetAt.end() && was->second == 0) continue;   // said already
+        if (was != resetAt.end() && now - was->second < 10000)
+        {
+            was->second = 0;
+            sayWithAction (name + " keeps putting out broken sound, so it's silent. The rest of the song plays on.", "Load Again", [this, id]
+            {
+                storeDeviceStates();
+                engine.remake (id);
+                resetAt.erase (id);
+                refresh();
+                dismiss();
+            });
+            continue;
+        }
+        resetAt[id] = now;
+        inst->suspendProcessing (true);
+        inst->reset();
+        inst->suspendProcessing (false);
+        say (name + " put out broken sound for a moment: it was silenced and started afresh.", true);
+    }
+}
+
 void Controller::finishRecording()
 {
     wasRecording = false;
@@ -1703,6 +1737,16 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
         apply (label.isNotEmpty() ? label : kf::String ("Import MIDI"), [&] (Project& p)
         {
             Id target = makeTrack ? makeTrack (p) : trackId;
+            // Its parts, each by its own name; the first keeps the file's when it's the only one.
+            const auto isPart = [&mf] (int i)
+            {
+                for (int e = 0; e < mf.getTrack (i)->getNumEvents(); ++e)
+                    if (const auto& m = mf.getTrack (i)->getEventPointer (e)->message; ! m.isMetaEvent() && ! m.isSysEx()) return true;
+                return false;
+            };
+            int parts = 0;
+            for (int i = 0; i < mf.getNumTracks(); ++i) parts += isPart (i) ? 1 : 0;
+            bool nameFirst = makeTrack != nullptr && parts > 1;
             for (int i = 0; i < mf.getNumTracks(); ++i)
             {
                 auto seq = *mf.getTrack (i);
@@ -1711,6 +1755,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
                 c.kind = Clip::Kind::Midi;
                 c.name = f.getFileNameWithoutExtension().toStdString();
                 c.start = at;
+                std::string partName;
                 for (int e = 0; e < seq.getNumEvents(); ++e)
                 {
                     const auto& m = seq.getEventPointer (e)->message;
@@ -1725,6 +1770,14 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
                         c.midi.events.push_back ({ t, EventType::Controller, m.getChannel() - 1, m.getControllerNumber(), m.getControllerValue() });
                     else if (m.isPitchWheel())
                         c.midi.events.push_back ({ t, EventType::PitchBend, m.getChannel() - 1, 0, m.getPitchWheelValue() });
+                    else if (m.isChannelPressure())
+                        c.midi.events.push_back ({ t, EventType::ChannelPressure, m.getChannel() - 1, 0, m.getChannelPressureValue() });
+                    else if (m.isAftertouch())
+                        c.midi.events.push_back ({ t, EventType::PolyPressure, m.getChannel() - 1, m.getNoteNumber(), m.getAfterTouchValue() });
+                    else if (m.isProgramChange())
+                        c.midi.events.push_back ({ t, EventType::ProgramChange, m.getChannel() - 1, 0, m.getProgramChangeNumber() });
+                    else if (m.isTrackNameEvent() && partName.empty())
+                        partName = m.getTextFromTextMetaEvent().trim().toStdString();
                     else if (m.isTempoMetaEvent() && i == 0 && at == 0)
                         p.tempo.setTempoAt (t, 60.0 / m.getTempoSecondsPerQuarterNote());
                     else if (m.isTimeSignatureMetaEvent() && i == 0 && at == 0)
@@ -1734,9 +1787,10 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
                         p.tempo.setMeterAt (p.tempo.barAt (t), num, den);
                     }
                 }
-                if (c.midi.notes.empty()) continue;
+                if (c.midi.notes.empty() && c.midi.events.empty()) continue;
                 Tick end = 0;
                 for (auto& n : c.midi.notes) end = std::max (end, n.end());
+                if (c.midi.notes.empty()) for (auto& e : c.midi.events) end = std::max (end, e.tick + 1);   // a part of controllers alone
                 // Whole bars counted from where it goes, not to the next bar line,
                 // so a file put on beat 3 keeps its length and its copies land on
                 // the beat (the UAT).
@@ -1745,7 +1799,9 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
                 c.length = (end + barTicks - 1) / barTicks * barTicks;
                 edit::sortNotes (c.midi);
                 if (! p.track (target) || ! p.track (target)->holdsClips())
-                    target = edit::addTrack (p, TrackKind::Track, f.getFileNameWithoutExtension().toStdString());
+                    target = edit::addTrack (p, TrackKind::Track, partName.empty() ? f.getFileNameWithoutExtension().toStdString() : partName);
+                else if (nameFirst && ! partName.empty()) p.track (target)->name = partName;
+                nameFirst = false;
                 edit::addClip (p, target, c);
                 target = 0;   // each further MIDI track on a track of its own
             }
@@ -1806,6 +1862,76 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     return true;
 }
 
+namespace
+{
+// A track's MIDI as it's heard, at the ticks it's written at (its delays and articulations'
+// switches are Kalibre's own, and stay out of a file for others): notes, controllers, bends,
+// pressure and programs; an MPE track's notes each on a channel of its own, as they're played (0042).
+kf::midi::Sequence midiOf (const Track& t)
+{
+    using M = kf::midi::Message;
+    struct Told { Tick at; int order; M message; };   // at the same moment: notes' ends, then controllers, then notes
+    std::vector<Told> told;
+    std::array<Tick, 16> busy {};   // MPE: when each channel is free
+    if (t.mpe)
+        for (auto [cc, v] : { std::pair { 101, 0 }, std::pair { 100, 6 }, std::pair { 6, 15 } })
+            told.push_back ({ 0, 0, M::controllerEvent (1, cc, v) });
+    for (auto& c : t.clips())
+    {
+        if (! c.isMidi() || c.muted) continue;
+        const bool loops = c.loopLength > 0;
+        for (Tick base = c.start - c.offset; base < c.end(); base += c.loopLength)
+        {
+            const Tick passEnd = loops ? std::min (c.end(), base + c.loopLength) : c.end();
+            for (auto& n : c.midi.notes)
+            {
+                const Tick a = base + n.start, b = std::min (a + n.length, passEnd);
+                if (n.muted || a < c.start || b <= a) continue;
+                int channel = (n.channel & 15) + 1;
+                if (t.mpe)
+                {
+                    int best = 1;   // 2 to 16, the one free longest; 1 is the zone's own
+                    for (int ch = 2; ch < 16; ++ch) if (busy[(size_t) ch] < busy[(size_t) best]) best = ch;
+                    busy[(size_t) best] = b;
+                    channel = best + 1;
+                    const auto express = [&] (Tick at, const NoteExpression& e)
+                    {
+                        told.push_back ({ at, 1, M::pitchWheel (channel, mpe::bendValue (e.bend)) });
+                        told.push_back ({ at, 1, M::channelPressureChange (channel, (int) std::lround (e.pressure * 127)) });
+                        told.push_back ({ at, 1, M::controllerEvent (channel, 74, (int) std::lround (e.timbre * 127)) });
+                    };
+                    express (a, mpe::expressionAt (n, 0));
+                    for (auto& e : n.expression) if (e.tick > 0 && a + e.tick < b) express (a + e.tick, e);
+                }
+                told.push_back ({ a, 2, M::noteOn (channel, n.pitch, (std::uint8_t) std::clamp (n.velocity, 1, 127)) });
+                told.push_back ({ b, 0, M::noteOff (channel, n.pitch) });
+            }
+            for (auto& e : c.midi.events)
+            {
+                const Tick a = base + e.tick;
+                if (a < c.start || a >= passEnd) continue;
+                const int channel = (e.channel & 15) + 1;
+                switch (e.type)
+                {
+                    case EventType::Controller:      told.push_back ({ a, 1, M::controllerEvent (channel, e.number, e.value) }); break;
+                    case EventType::PitchBend:       told.push_back ({ a, 1, M::pitchWheel (channel, e.value) }); break;
+                    case EventType::ChannelPressure: told.push_back ({ a, 1, M::channelPressureChange (channel, e.value) }); break;
+                    case EventType::PolyPressure:    told.push_back ({ a, 1, M::aftertouchChange (channel, e.number, e.value) }); break;
+                    case EventType::ProgramChange:   told.push_back ({ a, 1, M::programChange (channel, e.value) }); break;
+                }
+            }
+            if (! loops) break;
+        }
+    }
+    std::stable_sort (told.begin(), told.end(), [] (const Told& a, const Told& b) { return a.at != b.at ? a.at < b.at : a.order < b.order; });
+    kf::midi::Sequence seq;
+    seq.addEvent (M::textMetaEvent (3, t.name));
+    for (auto& x : told) seq.addEvent (x.message, (double) x.at);
+    seq.updateMatchedPairs();
+    return seq;
+}
+} // namespace
+
 bool Controller::exportMidi (const kf::File& f)
 {
     kf::midi::MidiFile mf;
@@ -1816,33 +1942,10 @@ bool Controller::exportMidi (const kf::File& f)
     for (auto& m : project.tempo.meters())
         conductor.addEvent (kf::midi::Message::timeSignatureMetaEvent (m.numerator, m.denominator), (double) project.tempo.barStart (m.bar));
     mf.addTrack (conductor);
-    for (auto& t : project.tracks)
-    {
-        kf::midi::Sequence seq;
-        seq.addEvent (kf::midi::Message::textMetaEvent (3, t.name));
-        for (auto& c : t.clips())
-        {
-            if (! c.isMidi() || c.muted) continue;
-            const Tick content = c.loopLength > 0 ? c.loopLength : std::numeric_limits<Tick>::max() / 4;
-            for (Tick base = c.start - c.offset; base < c.end(); base += content)
-            {
-                for (auto& n : c.midi.notes)
-                {
-                    const Tick a = base + n.start;
-                    if (a < c.start || a >= c.end()) continue;
-                    const Tick b = std::min (a + n.length, c.end());
-                    seq.addEvent (kf::midi::Message::noteOn (n.channel + 1, n.pitch, (std::uint8_t) n.velocity), (double) a);
-                    seq.addEvent (kf::midi::Message::noteOff (n.channel + 1, n.pitch), (double) b);
-                }
-                if (c.loopLength <= 0) break;
-            }
-        }
-        seq.updateMatchedPairs();
-        mf.addTrack (seq);
-    }
-    f.deleteFile();
-    kf::FileOutputStream out (f);
-    if (! out.openedOk() || ! mf.writeTo (out)) { say ("The MIDI file couldn't be written.", true); return false; }
+    for (auto& t : project.tracks) mf.addTrack (midiOf (t));
+    // Whole before it takes the place of what was there (0220).
+    kf::MemoryOutputStream out;
+    if (! mf.writeTo (out) || ! f.replaceWithData (out.getData(), out.getDataSize())) { say ("The MIDI file couldn't be written.", true); return false; }
     say ("Exported " + f.getFileName() + ".");
     return true;
 }
@@ -3566,6 +3669,7 @@ void Controller::timerCallback()
     tickWorkClock (kf::time::msCounterHiRes() / 1000.0);
     if (reaperScripts) reaperScripts->sync();   // MIDI Production Center's loader while there's one (0093)
     watchRecording();
+    watchBroken();
     // Every three minutes, while not recording.
     const auto now = kf::time::msCounter();
     if (now - lastAutosave > 180000 && ! wasRecording)

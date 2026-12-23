@@ -13,6 +13,7 @@
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
+#include <limits>
 #include <array>
 #include "MorphProcessor.h"
 #include "Notepad.h"
@@ -126,6 +127,29 @@ public:
 
 private:
     float gain;
+};
+
+// Passes sound on until it has played so many samples, then puts out what isn't a number, as
+// a filter that has blown up does: until it's reset, or for good (0220).
+class BrokenTest : public LatencyTest
+{
+public:
+    BrokenTest (int samples, bool always) : LatencyTest (0), after (samples), forGood (always) {}
+    kf::String getName() const override { return "Broken Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
+    {
+        LatencyTest::processBlock (b, m);
+        for (int i = 0; i < b.getNumSamples(); ++i, ++played)
+            if (played >= after && (forGood || ! mended))
+                for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, i, ch == 0 ? std::numeric_limits<float>::quiet_NaN() : std::numeric_limits<float>::infinity());
+    }
+    void reset() override { if (played >= after) mended = true; }
+
+private:
+    const int after;
+    const bool forGood;
+    long long played = 0;
+    bool mended = false;
 };
 
 // A gain with one parameter, read once at the start of each call as most
@@ -408,6 +432,9 @@ std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager
     if (ref.identifier == "hardware-insert") return held (std::make_unique<HardwareInsert>());
     if (kf::String (ref.identifier).startsWith ("test-gain:"))
         return held (std::make_unique<GainTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
+    if (kf::String (ref.identifier).startsWith ("test-broken:"))
+        return held (std::make_unique<BrokenTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue(),
+                                                   kf::String (ref.identifier).endsWith (":always")));
     if (kf::String (ref.identifier).startsWith ("test-busy:"))
         return held (std::make_unique<BusyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue()));
     if (kf::String (ref.identifier).startsWith ("test-count:"))

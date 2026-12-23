@@ -326,7 +326,8 @@ void TrackSource::stopAll (kf::midi::Buffer& midi, int at)
             }
         }
         const std::uint8_t pedalUp[] { (std::uint8_t) (0xB0 | ch), 64, 0 };
-        if (any) midi.addEvent (pedalUp, 3, at);
+        if (any || pedalDown[(size_t) ch]) midi.addEvent (pedalUp, 3, at);   // held notes' keys may all be up already
+        pedalDown[(size_t) ch] = false;
     }
 }
 
@@ -348,6 +349,7 @@ void TrackSource::emit (const Data& d, const std::uint8_t* bytes, int size, int 
         if (c == 0) return;
         --c;
     }
+    if (status == 0xB0 && bytes[1] == 64) pedalDown[(size_t) ch] = bytes[2] >= 64;
     midi.addEvent (bytes, size, at);
 }
 
@@ -470,6 +472,11 @@ void TrackSource::playSegment (const Data& d, double from, double to, int offset
             audio.setSample (0, offset + s, (float) mixL[(size_t) s]);
             audio.setSample (1, offset + s, (float) mixR[(size_t) s]);
         }
+    // A sound file can hold samples that aren't numbers: each is silence, or it would stay
+    // in every device after it (0220).
+    for (int ch = 0; any && ch < 2; ++ch)
+        if (auto* x = audio.getWritePointer (ch, offset); ! kf::audio::vec::allFinite (x, length))
+            for (int s = 0; s < length; ++s) if (! std::isfinite (x[s])) x[s] = 0.0f;
 }
 
 // Every lane of its plug-ins, sample by sample (decision 0089): read at the song's ticks at each

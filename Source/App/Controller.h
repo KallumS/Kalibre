@@ -297,6 +297,9 @@ public:
     kf::File autosaveFile() const;   // a copy every few minutes, never over the project itself
     // While recording: says so once if a take can't be written (0220). From the timer.
     void watchRecording();
+    // A device that puts out what isn't a number is reset, and said; one that goes on is offered
+    // to be loaded again (0220). From the timer.
+    void watchBroken();
     void autosave();
     // Backups (decision 0073): every 15 minutes while it has changed, a copy
     // of its own, dated, in the project folder's Backups (or Kalibre's own,
@@ -754,6 +757,7 @@ private:
     std::vector<song::TrackMix> lastMix;   // the mix as last synced, for grouped tracks
     void timerCallback() override;
     void finishRecording();
+    std::map<Id, std::uint32_t> resetAt;   // watchBroken's: when each was last reset, 0 once given up on
     bool toldDisk = false, toldLost = false;   // watchRecording has said so, this recording
 };
 

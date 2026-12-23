@@ -276,7 +276,12 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
     hw.sends.clear();
     playerOwn.play (ins, numIns, outs, numOuts, n);
     for (int ch = 0; ch < numOuts; ++ch)
-        if (outs[ch]) kf::audio::vec::add (outs[ch], hw.sends.getReadPointer (ch), n);
+        if (outs[ch])
+        {
+            kf::audio::vec::add (outs[ch], hw.sends.getReadPointer (ch), n);
+            // The last guard: what isn't a number never reaches the card (0220).
+            if (! kf::audio::vec::allFinite (outs[ch], n)) std::fill_n (outs[ch], n, 0.0f);
+        }
     hw.live = false;
     if (map)
     {
@@ -809,6 +814,17 @@ void Engine::remake (Id device)
 {
     for (auto& [vid, key] : allKeys)
         if (vid.second == device) key.clear();   // no longer what the device is: made again, the old one let go
+}
+
+std::vector<Id> Engine::brokenDevices()
+{
+    std::vector<Id> broken;
+    const auto now = TimedPlugin::anyBroken.load (std::memory_order_acquire);
+    if (now == brokenSeen) return broken;
+    brokenSeen = now;
+    for (auto& [id, node] : deviceNodes)
+        if (auto* t = node ? kfOf<TimedPlugin> (node->getProcessor()) : nullptr; t != nullptr && t->brokenBlocks.exchange (0) > 0) broken.push_back (id);
+    return broken;
 }
 
 std::string Engine::stateOf (Id device) const

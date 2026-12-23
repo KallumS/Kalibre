@@ -68,6 +68,13 @@ public:
     // Audio-thread time spent in the plug-in, in high-resolution ticks.
     std::atomic<std::int64_t> busyTicks { 0 };
 
+    // Blocks in which it put out what isn't a number (infinite, or NaN, as a filter blown up
+    // does): silenced here, since a single one would stay in every filter, fader and meter
+    // after it for good (0220). Counted for the app, which resets it and says so; `anyBroken`
+    // is all of them together, so it needn't look at each.
+    std::atomic<int> brokenBlocks { 0 };
+    static inline std::atomic<std::uint32_t> anyBroken { 0 };
+
     // The track's tap, on the device whose MIDI is recorded when armed for MIDI (decision 0064).
     std::atomic<MidiTap*> tap { nullptr };
 
@@ -191,6 +198,7 @@ public:
                 if (automated) playInPieces (audio, midi, *pieces);
                 else playInner (audio, midi, pieces);
                 crashcontext::audioPlugin = outer;
+                silenceIfBroken (audio, n);
                 if (canRest) resting.gave (audio, totalChannels (false), midi, n, device->get().saysItSleeps());
             }
         }
@@ -217,6 +225,18 @@ public:
     void setState (const std::uint8_t* d, std::size_t n) override { device->setStateInformation (d, (int) n); }
 
 private:
+    void silenceIfBroken (kf::audio::Buffer<float>& audio, int n)
+    {
+        bool fine = true;
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch) fine = fine && kf::audio::vec::allFinite (audio.getReadPointer (ch), n);
+        if (fine) return;
+        audio.clear();
+        brokenBlocks.fetch_add (1, std::memory_order_relaxed);
+        anyBroken.fetch_add (1, std::memory_order_release);
+        // An export doesn't wait for the app: put right here, and it goes on.
+        if (device->isNonRealtime()) device->reset();
+    }
+
     Resting resting;                                                  // the audio thread's
     std::atomic<bool> startResting { true }, restingNow { false };    // to be listened to afresh; resting (for the app and tests)
     std::uint32_t wokenSeen = 0;

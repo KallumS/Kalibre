@@ -107,12 +107,15 @@ private:
         kf::audio::ADSR amp, filter;
         float ic1 = 0, ic2 = 0, ic1r = 0, ic2r = 0;   // the filter's state, left and right
         std::uint32_t age = 0;
+        bool sustained = false;   // its key's up, the pedal holding it (0220)
         kf::Random noise;
     };
     std::array<Voice, 16> voices;
     double rate = 48000;
     std::uint32_t counter = 0;
     float bend = 0, wheel = 0;
+    bool pedal = false;
+    void setPedal (bool down);
     double vibrato = 0;
     int lastNote = -1;
     int program = 0;
@@ -218,6 +221,7 @@ private:
         double sliceEnd = -1;                  // Slices: where this one's slice ends
         double head = 0, untilGrain = 0;       // Granular: where it's reading, the next grain
         bool released = false;
+        bool sustained = false;                // its key's up, the pedal holding it (0220)
         std::array<Grain, 24> grains;
         kf::Random random;
         kf::audio::ADSR env;
@@ -239,6 +243,8 @@ private:
     kf::File sampleFile;
     kf::SpinLock swapLock;
     float bend = 0;
+    bool pedal = false;
+    void setPedal (bool down);
     void seedGrains();
 
     void writeExtra (kf::XmlElement&) const override;
