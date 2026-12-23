@@ -4,6 +4,7 @@
 // writes them to a folder of their own for lilv.
 #pragma once
 
+#include <cstddef>
 #include <vector>
 
 namespace kal::lv2bundles

@@ -79,9 +79,11 @@ public:
 
     // Where things are now, in the view (also for tests).
     std::optional<kf::draw::Rect> cellOf (const std::string& key) const;
+    std::optional<kf::draw::Point> starOf (const std::string& key) const;   // where its star's drawn, trailing included
     float zoom() const { return seen.zoom; }
     bool namesShown() const { return nearness() > 0.0f; }   // near enough to read
     void settle();                       // a flight's end, now
+    bool trailing() const { return trail.x != 0.0f || trail.y != 0.0f || speed.x != 0.0f || speed.y != 0.0f; }
 
     void paint (kf::draw::Canvas&) override;
     void resized() override;
@@ -115,10 +117,16 @@ private:
 
     Eye seen, from, to;
     kf::ui::Motion flight;
+    // Panned, the map goes with the hand, and what's on it trails a little, each thing by its own
+    // depth, then swings to rest (0215): how far behind, in points on the view, and how fast.
+    kf::draw::Point trail, speed;
+    kf::ui::Motion swing;                // its clock: a minute, begun again for as long as it takes
+    float swungAt = 0;
     bool placed = false, moved = false;  // seen once; and by hand since
     kf::String sought;
     int matches = 0, favourites = 0, asked = 0;
     std::string chosen, over;
+    std::string downOn;                  // the one under a press, so a click's on what was seen there
     std::string pressed;                 // the one a click chose, so a double-click's second opens only that
     std::optional<Eye> grabbed;          // a drag's start
     std::map<std::uint32_t, kf::draw::PictureRef> glows;
@@ -130,6 +138,11 @@ private:
     Eye fitted() const;
     Eye limited (Eye) const;
     void show (Eye);
+    void pan (Eye);                      // by hand: shown there, what's on it trailing
+    void swings();
+    kf::draw::Point behind (kf::draw::Point, float depth) const;   // 0: goes with the map; 1: left where it was
+    float depthOf (int thing) const;
+    kf::draw::Rect cellNow (int thing) const;                      // as it's drawn, trailing
     void flyTo (Eye);
     void flyTo (int thing);
     void flyTo (const galaxy::Disc&);

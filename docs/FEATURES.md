@@ -137,7 +137,7 @@ Every feature asked for, then the list of basic DAW features
 | Ideas from the orchestral DAW | Yes | Asked for on 9 December from an orchestral DAW (docs/research/ORCHESTRAL-DAW.md); each below |
 | Double at the octave, remove duplicate notes | Yes | Edit menu; one undo step each; tested (0157) |
 | Rename and duplicate tracks in batches | Yes | Track > Rename the Chosen Tracks… (Horn 1 to 4), Duplicate Several Times…; tested (0157) |
-| Track colours | Yes, to try on the Mac | Sixteen; every new track is given one at random, none twice until all are used; its clips, notes and waveforms wear it; clips 75% opaque with a slight gradient, as notes, drum hits and waveforms have in the lower zone; tested (0212) |
+| Track colours | Yes, to try on the Mac | Sixteen strong ones; every new track is given one at random, none twice until all are used; its clips, notes and waveforms wear it; clips 18% see-through with a slight gradient, as notes, drum hits and waveforms have in the lower zone; what's in a clip, and note names, black or white, whichever reads better; tested (0212, 0215) |
 | Note colours by velocity or pitch, chord tones on notes | Yes | View > Note Colours, Chord Tones on Notes; kept between songs; rendered (0157) |
 | Playable ranges | Yes | Read from the track's name (about 80 instruments, shorthands) or Track > Playable Range…; the keys outside dimmed; tested (0157) |
 | Who doubles a note | Yes | Point at a note: the tracks playing it too outlined in the arrangement and named in the message line; tested (0157) |

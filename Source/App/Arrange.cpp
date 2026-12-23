@@ -1345,19 +1345,21 @@ void Arrange::drawComing (Pen& g, const Track& t, const Clip& clip, kf::draw::Re
 void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen)
 {
     const auto col = clip.colour ? kf::draw::Colour (clip.colour) : trackColour (t);
-    // 75% opaque, the grid showing through (the musician's ask, 13 December and 23 December).
-    constexpr float opacity = 0.75f;
+    // 82% opaque, the grid showing through (the musician's ask, 13 December and 23 December).
+    constexpr float opacity = theme::clipOpacity;
+    // Its notes and waveform: black or white, whichever reads better on its colour (0215). An FX clip has words in it instead.
+    const auto marks = t.isFx() ? theme::text : theme::clipMarks (col, clip.muted);
+    const bool darkMarks = theme::contrast (marks, kf::draw::Colour (0xffffffff)) > 4.5;
     const auto whole = r;
     auto title = r.removeFromTop (kf::smallest (16.0f, r.getHeight() * 0.4f));
     {
         // Under the name bar there's nothing, so the grid shows through that as much.
         Pen::ScopedSaveState keep (g);
         g.reduceClipRegion (whole.toNearestInt().withTop (title.toNearestInt().getBottom()));
-        // Words in it (an FX clip's effects) want 7:1; notes and a waveform are shapes (0215).
         g.setColour ((t.isFx() ? theme::underWords (col, clip.muted ? 0.35f : 0.55f) : theme::clipBody (col, clip.muted)).withAlpha (opacity));
         g.fillRoundedRectangle (whole, 4.0f);
-        // Shaded a little toward its foot (0212), away from the words' own colour, so they read as well.
-        g.drawPicture (theme::clipShade(), r.reduced (1.0f, 0.0f).withHeight (r.getHeight() - 1.0f));
+        // Shaded a little, lighter at the top (0212), away from what's on it, so that reads as well.
+        g.drawPicture (theme::clipShade (darkMarks ? kf::draw::Colour (0xff000000) : kf::draw::Colour (0xffffffff)), r.reduced (1.0f, 0.0f).withHeight (r.getHeight() - 1.0f));
     }
     g.setColour (chosen ? theme::accent : col.withMultipliedBrightness (0.9f));
     g.drawRoundedRectangle (whole.reduced (0.5f), 4.0f, chosen ? 2.0f : 1.0f);
@@ -1419,11 +1421,10 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
         if (lo > hi) { g.restoreState(); return; }
         lo -= 2; hi += 2;
         const float rowH = kf::largest (1.0f, r.getHeight() / (float) (hi - lo + 1));
-        g.setColour (theme::text.withAlpha (clip.muted ? 0.4f : 0.9f));
+        g.setColour (marks.withAlpha (clip.muted ? 0.6f : 1.0f));
         const Tick content = clip.loopLength > 0 ? clip.loopLength : std::numeric_limits<Tick>::max() / 4;
         // Only what can be seen (0196): a clip of 100,000 notes drew every one.
         const auto seen = laneArea();
-        const bool darkNotes = lighting && theme::contrast (theme::text, kf::draw::Colour (0xffffffff)) > 4.5;
         for (Tick base = clip.start - clip.offset; base < clip.end(); base += content)
         {
             for (auto& n : clip.midi.notes)
@@ -1435,21 +1436,21 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
                 const kf::draw::Rect note (x0, r.getBottom() - (float) (n.pitch - lo + 1) * rowH, kf::largest (1.0f, x1 - x0 - 1.0f), kf::largest (1.0f, rowH - 0.5f));
                 if (const float lit = lighting ? litOf (clip, n, base) : 0.0f; lit > 0.0f)
                 {
-                    // The playhead's on it: lighter, with a little light round it. In a light theme
-                    // the notes are dark, and stay so, or they'd be lost in it.
-                    g.setColour (kf::draw::Colour (0xffffffff).withAlpha ((darkNotes ? 0.9f : 0.4f) * lit));
+                    // The playhead's on it: lighter, with a little light round it. Black notes stay so,
+                    // or they'd be lost in it.
+                    g.setColour (kf::draw::Colour (0xffffffff).withAlpha ((darkMarks ? 0.9f : 0.4f) * lit));
                     g.fillRoundedRectangle (note.expanded (2.0f), 2.0f);
-                    g.setColour (darkNotes ? theme::text : theme::lit (theme::text, lit));
+                    g.setColour (marks);
                     g.fillRect (note);
-                    g.setColour (theme::text.withAlpha (0.9f));
+                    g.setColour (marks);
                     continue;
                 }
                 g.fillRect (note);
             }
             if (clip.loopLength <= 0) break;
-            g.setColour (theme::text.withAlpha (0.25f));
+            g.setColour (marks.withAlpha (0.25f));
             g.fillRect (xOf (base + content), r.getY(), 1.0f, r.getHeight());
-            g.setColour (theme::text.withAlpha (clip.muted ? 0.4f : 0.9f));
+            g.setColour (marks.withAlpha (clip.muted ? 0.6f : 1.0f));
         }
     }
     else
@@ -1460,9 +1461,8 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
             const double rate = c.engine.sampleRate();
             const float mid = r.getCentreY(), half = r.getHeight() * 0.5f;
             const double gain = std::pow (10.0, clip.audio.gainDb / 20.0);
-            const auto waveColour = theme::text.withAlpha (clip.muted ? 0.35f : 0.85f + 0.15f * litSample);
+            const auto waveColour = marks.withAlpha (clip.muted ? 0.6f : 1.0f);
             const float trailFrom = lighting ? xOf ((Tick) playing.fades()) - 1.0f : 0.0f, trailTo = lighting ? xOf ((Tick) playing.tick()) : 0.0f;
-            const bool darkWave = lighting && theme::contrast (theme::text, kf::draw::Colour (0xffffffff)) > 4.5;   // a light theme's
             g.setColour (waveColour);
             const auto& tempo = c.project.tempo;
             const double clipStartSec = tempo.secondsAt (clip.start);
@@ -1484,11 +1484,11 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
                 const float just = lighting && x >= trailFrom && x <= trailTo ? playing.lit (tickAt (x), tickAt (x + 1.0f)) : 0.0f;
                 if (just > 0.0f)
                 {
-                    g.setColour (kf::draw::Colour (0xffffffff).withAlpha ((darkWave ? 0.6f : 0.24f) * just));
+                    g.setColour (kf::draw::Colour (0xffffffff).withAlpha ((darkMarks ? 0.6f : 0.24f) * just));
                     g.fillRect (x, r.getY(), 1.0f, r.getHeight());
                     g.setColour (kf::draw::Colour (0xffffffff).withAlpha (0.5f * just));
                     g.fillRect (x, mid - h - 2.0f, 1.0f, h * 2.0f + 4.0f);
-                    g.setColour (darkWave ? theme::text : theme::lit (theme::text, just));
+                    g.setColour (marks);
                 }
                 g.fillRect (x, mid - h, 1.0f, kf::largest (1.0f, h * 2.0f));
                 if (just > 0.0f) g.setColour (waveColour);
@@ -1516,7 +1516,8 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
         const float full = r.getRight() - r.getX();
         const float inW = kf::limit (0.0f, full, xOf (tempo.tickAt (tempo.secondsAt (clip.start) + clip.audio.fadeIn)) - xOf (clip.start));
         const float outW = kf::limit (0.0f, full, xOf (clip.end()) - xOf (tempo.tickAt (tempo.secondsAt (clip.end()) - clip.audio.fadeOut)));
-        g.setColour (theme::ink.withAlpha (0.45f));
+        // Away from the waveform's own colour, so it's still seen under it.
+        g.setColour (t.isFx() || ! darkMarks ? theme::ink.withAlpha (0.45f) : kf::draw::Colour (0xffffffff).withAlpha (0.45f));
         if (inW > 0.5f)
         {
             kf::draw::Path p;

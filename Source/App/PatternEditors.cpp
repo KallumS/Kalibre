@@ -104,7 +104,7 @@ static kf::draw::Colour hitsColour (Controller& c)
     return owner != nullptr ? kf::draw::Colour (owner->colour) : theme::control;
 }
 
-// Words on a hit: in the ink, or light on a dark patch where its colour's too deep for that.
+// Words on a hit: black, or white on a dark patch where its colour's too deep for that.
 static void hitWords (Pen& g, const kf::String& words, kf::draw::IntRect r, kf::draw::Colour colour)
 {
     g.setFont (theme::font (theme::smallPoints));
@@ -116,7 +116,7 @@ static void hitWords (Pen& g, const kf::String& words, kf::draw::IntRect r, kf::
         g.setColour (theme::namePatch (colour));
         g.fillRoundedRectangle (r.toFloat().withSizeKeepingCentre (w, h), 2.0f);
     }
-    g.setColour (patch ? theme::text : theme::ink);
+    g.setColour (theme::nameOn (colour));
     g.drawText (words, r, kf::draw::centred, false);
 }
 
@@ -429,7 +429,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
             {
                 // The chosen option's value, as a bar (velocity, as a shape too), and in figures where there's room.
                 const double value = valueAt (l, s);
-                g.setColour (theme::ink);
+                g.setColour (theme::blackOrWhite (theme::noteBody (colour)));
                 const float h = (cell.getHeight() - 4) * (float) (value / noteopt::highest (kind));
                 g.fillRect (cell.getX() + 2, cell.getBottom() - 2 - h, 2.0f, h);
                 // Repeats: the cell cut into as many (decision 0063).
@@ -698,7 +698,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             g.drawPicture (theme::noteShade(), bar.reduced (1.5f));
             // The chosen option's value, as a bar inside (velocity unless another is chosen), and in figures.
             const float share = (float) (stepValue (s, kind) / noteopt::highest (kind));
-            g.setColour (theme::ink);
+            g.setColour (theme::blackOrWhite (full));
             g.fillRect (bar.getX() + 3, bar.getBottom() - 4 - (bar.getHeight() - 8) * share, 3.0f, (bar.getHeight() - 8) * share);
             // Repeats: the bar cut into as many (decision 0063).
             for (int k = 1; k < s.repeat; ++k)

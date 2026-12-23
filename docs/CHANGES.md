@@ -18,7 +18,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   colour comes twice until all are used, and none is the grey.
 - **Sixteen track colours**, not eight.
 - **The sample editor's waveform is in its track's colour**, as the piano roll's notes are.
-- **Clips have a slight gradient and are 10% more see-through** (75%), so the bar lines show through them, their name bars too.
+- **Clips have a slight gradient and are a little more see-through** (18%, from 15%), so the bar lines show through them, their name bars too.
 - **Notes, drum hits and waveforms in the lower zone have a slight gradient too.**
 - **A map of what's in the browser** (0213): **Map** in Plug-ins, Presets, Patches and Sounds opens it all in a
   window to move around in, like a galaxy: plug-ins with their pictures, patches and presets by name, sounds with
@@ -26,7 +26,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **Track colours are stronger**, near the primaries, not pastels (0215): sixteen, chosen by the musician. Clips, notes in
   the piano roll, the sample editor's waveform and the mixer all have them, and so do hits in Drums, Steps and the Euclidean sequencer,
   which were the theme's yellow. Songs you've saved open in the new ones.
-- **The browser's maps are in the theme's colours**, and change with it.
+- **Notes and waveforms in a clip are black or white**, whichever reads better on its colour, and note names in the lower zone too (0215).
+- **The browser's maps are in the theme's colours**, and change with it; pan one and its stars trail a little, then swing to rest.
 - **A full UAT of Build 946**, with a song made for it: [what was found](uat/2026-12-23/README.md). All of it fixed since:
 - **Choosing a Kontakt track no longer freezes Kalibre for ten seconds**: its window is made once, not three times.
 - **Automation in Touch goes back to the lane** when you let go.

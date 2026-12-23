@@ -522,10 +522,11 @@ inside folders. A folded folder shows where its tracks have clips.
 | **F** | Zoom to fit the whole song. |
 | The Hand and Zoom tools | [Section 6](#6-the-toolbox). |
 
-Clips are a little see-through (75%), so the bar lines show through them, and
+Clips are a little see-through (18%), so the bar lines show through them, and
 wear their track's colour. A new track is given one of fifteen at random; to
 change it, right-click the track > **Colour** (sixteen, with the grey). Its notes
 in the lower zone wear it too, hits in Drums, Steps and the Euclidean sequencer among them.
+What's in a clip is black or white, whichever reads better on the colour.
 
 ### Making clips
 

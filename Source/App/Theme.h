@@ -238,14 +238,19 @@ double contrast (Colour, Colour);
 Colour noteBody (Colour track, float shade = 1.0f);
 bool nameNeedsPatch (Colour track);
 Colour namePatch (Colour track);
-// A clip in the arrangement: as strong as its notes and waveform, drawn in the words' colour, can stand on.
+Colour nameOn (Colour track);              // black on the note itself, or white on the patch
+// A clip in the arrangement: its track's full colour, a little see-through; its notes and waveform on it in black
+// or white, whichever reads better on what's seen (4.58:1 at the least, on any colour there is).
+inline constexpr float clipOpacity = 0.82f;
+Colour blackOrWhite (Colour behind);
 Colour clipBody (Colour track, bool muted);
+Colour clipMarks (Colour track, bool muted);
 Colour clearOf (Colour, Colour behind, double ratio = 4.5);   // a shape's colour, its hue kept, as far from what's behind it as it needs to be seen
 // The slight shade over a clip, a note and a waveform (0212): a picture, clear at one end,
-// stretched to whatever wears it. clipShade darkens to the foot (in a light theme, whitens),
-// away from the words' colour; noteShade whitens to the top, away from the ink's; waveShade
+// stretched to whatever wears it, lighter at the top. clipShade darkens to the foot under white marks and whitens to the top under black,
+// so they read as well all the way down; noteShade whitens to the top; waveShade
 // goes toward the ground it's on.
-const kf::draw::PictureRef& clipShade();
+const kf::draw::PictureRef& clipShade (Colour marks);
 const kf::draw::PictureRef& noteShade();
 kf::draw::PictureRef waveShade (Colour ground);
 Colour lit (Colour, float howMuch);   // a note or a sample as the playhead's on it (0207): so much lighter, 0 to 1

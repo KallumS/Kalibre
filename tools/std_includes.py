@@ -42,6 +42,7 @@ def provided(f,seen):
             out|=provided(target,seen)
     cache[f]=out
     return out
+plain={'cstddef','cstring','cstdlib','cstdio','cwchar','string','cmath','algorithm','memory','functional'}   # each brings it
 bad=0
 for f in sorted(files):
     if f.endswith('Juce.h') or f.endswith('Juce.cpp'): pass
@@ -51,5 +52,7 @@ for f in sorted(files):
     # JUCE's own headers bring all of these, as on every system
     if any(h.startswith('juce_') for h in have) or usesjuce: continue
     miss=[h for h,r in need.items() if re.search(r,t) and h not in have]
+    # size_t without std:: in front: Linux's <vector> alone has only std::size_t (Build 948).
+    if re.search(r'(?<![:\w])size_t\b',t) and not have & plain: miss.append('cstddef')
     if miss: bad+=1; print(f+': '+' '.join(miss))
 print(bad,'files')

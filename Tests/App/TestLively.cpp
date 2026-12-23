@@ -1622,10 +1622,16 @@ TEST ("clips (0212): notes, drum hits and steps in the lower zone are shaded a l
             const auto with = r.pictureOf (v);
             Rig::keep (r.pictureOf (v, 2.0f), String ("shaded-") + name + "-" + String (i));
             // Where it came, and a little in from its right edge: past its name and the bar that says its velocity.
-            int x0 = 1 << 20, y0 = x0, x1 = -1, y1 = -1;
-            for (int y = 0; y < (int) ((float) with.getHeight() * (from == NoteFrom::Roll ? 0.7f : 1.0f)); ++y)   // not the roll's velocities
-                for (int x = 0; x < with.getWidth(); ++x)
-                    if (with.pixel (x, y) != without.pixel (x, y)) { x0 = std::min (x0, x); x1 = std::max (x1, x); y0 = std::min (y0, y); y1 = std::max (y1, y); }
+            // The rows that changed the most, and those joined to them: not the roll's velocities, nor anything else that
+            // moved (Linux' menu bar is in the window, and all of it lower down; Build 948).
+            const auto changed = [&] (int y) { int n = 0; for (int x = 0; x < with.getWidth(); ++x) n += with.pixel (x, y) != without.pixel (x, y); return n; };
+            int most = 0;
+            for (int y = 0; y < with.getHeight(); ++y) if (changed (y) > changed (most)) most = y;
+            int x0 = 1 << 20, y0 = most, x1 = -1, y1 = most;
+            while (y0 > 0 && changed (y0 - 1) * 2 > changed (most)) --y0;
+            while (y1 < with.getHeight() - 1 && changed (y1 + 1) * 2 > changed (most)) ++y1;
+            for (int x = 0; x < with.getWidth(); ++x)
+                if (with.pixel (x, (y0 + y1) / 2) != without.pixel (x, (y0 + y1) / 2)) { x0 = std::min (x0, x); x1 = std::max (x1, x); }
             CHECK (x1 > x0 + 8 && y1 > y0 + 6);
             const auto at = [&] (float down) { return with.pixel (x1 - 5, y0 + (int) std::lround ((float) (y1 - y0) * down)); };
             const double top = brightness (at (0.25f)), foot = brightness (at (0.8f));
@@ -1747,8 +1753,10 @@ TEST ("track colours (0215): a note's name reads at 7:1 on every colour in every
             for (float shade : { 0.55f, 0.75f, 1.0f })
             {
                 const auto body = theme::noteBody (col, shade);
-                if (theme::nameNeedsPatch (col)) CHECK (theme::contrast (theme::text, theme::namePatch (col)) >= 7.0);
-                else CHECK (theme::contrast (theme::ink, body) >= 7.0);
+                // In black or white: black on the note itself, or white on the patch.
+                if (theme::nameNeedsPatch (col)) CHECK (theme::contrast (theme::nameOn (col), theme::namePatch (col)) >= 7.0);
+                else CHECK (theme::contrast (theme::nameOn (col), body) >= 7.0);
+                CHECK_EQ (theme::nameOn (col).getARGB(), theme::nameNeedsPatch (col) ? 0xffffffffu : 0xff000000u);
                 CHECK (theme::contrast (theme::ink, body) >= 3.0);
                 if (col != theme::trackColours().front()) CHECK (hueApart (body, col) < 0.03f);
             }
@@ -1756,29 +1764,51 @@ TEST ("track colours (0215): a note's name reads at 7:1 on every colour in every
     theme::usePalette (was);
 }
 
-TEST ("track colours (0215): a clip in the arrangement is a strong colour too, its notes and waveform still 4.5:1 on it")
+TEST ("track colours (0215): a clip in the arrangement is its track's full colour, its notes and waveform black or white on it, whichever reads better, 4.5:1 or more in every theme")
 {
     const int was = theme::currentPalette();
-    for (int i = 0; i < (int) theme::palettes().size(); ++i)
-    {
-        theme::usePalette (i);
-        for (auto col : theme::trackColours()) for (bool muted : { false, true }) CHECK (theme::contrast (theme::text, theme::clipBody (col, muted)) >= 4.5);
-    }
-    theme::usePalette (0);
+    const theme::Colour black (0xff000000), white (0xffffffff);
     SoundRig r (6);
     auto& a = r.arrange();
     a.timeline.pixelsPerTick = 100.0 / PPQ;
-    for (size_t k = 1; k < theme::trackColours().size(); ++k)
+    int blacks = 0, whites = 0;
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
     {
-        const auto col = theme::trackColours()[k];
-        r.change ([&] (Project& p) { for (auto& t : p.tracks) t.colour = col.getARGB(); });
-        r.go (400);
-        const auto im = r.pictureOf (a);
-        const auto area = a.clipArea (r.piece);
-        const auto at = im.pixel ((int) a.xOfTick (PPQ * 5 + PPQ / 8), (int) area.getY() + 20);
-        if (spread (at) < 62) std::printf ("    colour %d: %08x\n", (int) k + 1, at);
-        CHECK (spread (at) >= 62);
+        theme::usePalette (i);
+        double least = 100;
+        int palest = 255;
+        for (size_t k = 0; k < theme::trackColours().size(); ++k)
+        {
+            const auto col = theme::trackColours()[k];
+            for (bool muted : { false, true })
+            {
+                // As it's seen, over the lane's ground.
+                const auto seen = theme::roll.interpolatedWith (theme::clipBody (col, muted), theme::clipOpacity);
+                const auto marks = theme::clipMarks (col, muted);
+                CHECK (marks == black || marks == white);
+                CHECK (theme::contrast (marks, seen) >= 4.5);
+                CHECK (theme::contrast (marks, seen) >= std::max (theme::contrast (black, seen), theme::contrast (white, seen)));
+                if (! muted) (marks == black ? blacks : whites)++;
+            }
+            if (i != 0 && i != 4) continue;   // drawn in the first, dark, and the light one
+            r.change ([&] (Project& p) { for (auto& t : p.tracks) t.colour = col.getARGB(); });
+            r.go (400);
+            const auto im = r.pictureOf (a);
+            const auto area = a.clipArea (r.piece);
+            const int x = (int) a.xOfTick (PPQ * 5 + PPQ / 8);
+            // The waveform across its middle, and the clip above it and below it.
+            const theme::Colour wave (im.pixel (x, (int) (area.getY() + 16.0f + (area.getHeight() - 16.0f) * 0.5f)));
+            for (float y : { area.getY() + 20.0f, area.getBottom() - 4.0f }) least = std::min (least, theme::contrast (wave, theme::Colour (im.pixel (x, (int) y))));
+            if (k > 0) palest = std::min (palest, spread (im.pixel (x, (int) area.getBottom() - 4)));
+            if (k == 1 || k == 4 || k == 13) Rig::keep (r.pictureOf (a, 2.0f), "marks-" + String (i) + "-" + String ((int) k));
+        }
+        if (i != 0 && i != 4) continue;
+        std::printf ("    theme %d: waveforms at least %.1f:1 on their clips; the least strong clip %d of 255\n", i, least, palest);
+        CHECK (least >= 4.5);
+        CHECK (palest >= 100);
     }
+    std::printf ("    black on %d, white on %d\n", blacks, whites);
+    CHECK (blacks > 0 && whites > 0);
     theme::usePalette (was);
 }
 

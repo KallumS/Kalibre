@@ -329,15 +329,20 @@ Colour underWords (Colour c, float depth, Colour words)
     return reach (fade (c, depth), words, 7.1);
 }
 
+static const Colour black (0xff000000), white (0xffffffff);
+Colour blackOrWhite (Colour behind) { return contrast (black, behind) >= contrast (white, behind) ? black : white; }
+
 // By the full colour, not each note's own shade of it, so a track's notes are all named the same way.
-bool nameNeedsPatch (Colour c) { return contrast (c, ink) < 7.0; }
-Colour namePatch (Colour c) { return underWords (c, 0.32f); }
+bool nameNeedsPatch (Colour c) { return contrast (c, black) < 7.0; }   // no colour of those offered is deep enough for white
+Colour nameOn (Colour c) { return nameNeedsPatch (c) ? white : black; }
+Colour namePatch (Colour c) { return reach (black.interpolatedWith (c, 0.32f), white, 7.1); }
 Colour noteBody (Colour c, float shade)
 {
-    // Its outline and the marks in it are in the ink: shapes, so 3:1.
-    return nameNeedsPatch (c) ? reach (fade (c, shade), ink, 3.2) : underWords (c, shade, ink);
+    // Its outline is in the ink: a shape, so 3:1.
+    return nameNeedsPatch (c) ? reach (fade (c, shade), ink, 3.2) : underWords (c, shade, black);
 }
-Colour clipBody (Colour c, bool muted) { return reach (fade (c, muted ? 0.5f : 0.8f), text, 4.6); }
+Colour clipBody (Colour c, bool muted) { return muted ? fade (c, 0.5f) : c; }
+Colour clipMarks (Colour c, bool muted) { return blackOrWhite (roll.interpolatedWith (clipBody (c, muted), clipOpacity)); }
 
 Colour clearOf (Colour c, Colour behind, double ratio) { return reach (c, behind, ratio); }
 
@@ -371,10 +376,10 @@ static kf::draw::PictureRef shade (Colour c, float top, float foot)
     return p;
 }
 
-const kf::draw::PictureRef& clipShade()
+const kf::draw::PictureRef& clipShade (Colour marks)
 {
-    static const auto dark = shade (Colour (0xff000000), 0.0f, 0.34f), light = shade (Colour (0xffffffff), 0.0f, 0.45f);
-    return palettes()[(size_t) paletteNow].light ? light : dark;
+    static const auto darker = shade (black, 0.0f, 0.2f), lighter = shade (white, 0.26f, 0.0f);
+    return marks == white ? darker : lighter;
 }
 
 const kf::draw::PictureRef& noteShade()

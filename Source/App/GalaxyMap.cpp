@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace kal
 {
@@ -27,6 +28,10 @@ galaxy::Cells cellsFor (const GalaxyMap::Subject& s)
 // The same for a star each time, so which are drawn, and how big, doesn't change as the map moves.
 std::uint32_t mixed (std::uint32_t n) { n *= 2654435761u; return n ^ (n >> 15); }
 float between (float a, float b, float t) { return a + (b - a) * t; }
+// How much of a pan each kind of thing trails by. The galaxies' names go with the hand, to be read.
+constexpr float homeDepth = 0.5f, clusterDepth = 0.32f, leastStar = 0.04f, mostStar = 0.42f;
+constexpr float mostTrail = 64.0f;   // points
+constexpr double swingRate = 13.0, swingLoss = 0.55, swingMs = 60000.0;   // a turn and a bit in half a second, once past its place and back
 float ramp (float v, float from, float to) { return kf::limit (0.0f, 1.0f, (v - from) / (to - from)); }
 } // namespace
 
@@ -42,7 +47,7 @@ GalaxyMap::GalaxyMap (Subject s) : about (std::move (s)), cells (cellsFor (about
     e.y = from.y + (to.y - from.y) * along;
     seen = t >= 1.0f ? to : e;
     repaint();
-})
+}), swing (*this, 0.0f, [this] { swings(); })
 {
     describe (kf::ui::Role::group, about.title);
     setWantsKeyboardFocus (true);
@@ -201,6 +206,56 @@ void GalaxyMap::show (Eye e)
     repaint();
 }
 
+void GalaxyMap::pan (Eye e)
+{
+    const auto was = seen;
+    show (e);
+    trail.x += (float) ((was.x - seen.x) * seen.zoom);
+    trail.y += (float) ((was.y - seen.y) * seen.zoom);
+    if (const float far = std::hypot (trail.x, trail.y), most = scaled (mostTrail); far > most) { trail.x *= most / far; trail.y *= most / far; }
+    if (! trailing() || swing.isMoving()) return;
+    swungAt = 0;
+    swing.to (1.0f, { swingMs, kf::ui::Timing::Curve::even });   // at once at its end where nothing moves: at rest
+}
+
+// A weight on a spring, worked out for as long as it's been since the last frame, whatever that is.
+void GalaxyMap::swings()
+{
+    if (! trailing()) return;
+    const double t = (swing.now() - swungAt) * swingMs / 1000.0;
+    swungAt = swing.now();
+    const double loss = swingLoss * swingRate, turn = swingRate * std::sqrt (1.0 - swingLoss * swingLoss);
+    const double left = std::exp (-loss * t), c = std::cos (turn * t), s = std::sin (turn * t);
+    const auto along = [&] (float& at, float& going)
+    {
+        const double x = at, v = going, b = (v + loss * x) / turn;
+        at = (float) (left * (x * c + b * s));
+        going = (float) (left * (v * c - (loss * b + turn * x) * s));
+    };
+    along (trail.x, speed.x);
+    along (trail.y, speed.y);
+    if (std::hypot (trail.x, trail.y) < 0.3f && std::hypot (speed.x, speed.y) < 4.0f) trail = speed = {};
+    repaint();
+    if (! trailing() || swing.now() >= 1.0f)
+    {
+        const bool more = trailing();
+        const auto t0 = std::exchange (trail, {}), s0 = std::exchange (speed, {});   // nothing to do as it goes back to its start
+        swing.jump (0.0f);
+        if (! more) return;
+        trail = t0; speed = s0; swungAt = 0;
+        swing.to (1.0f, { swingMs, kf::ui::Timing::Curve::even });
+    }
+}
+
+kf::draw::Point GalaxyMap::behind (kf::draw::Point p, float depth) const { return { p.x - trail.x * depth, p.y - trail.y * depth }; }
+
+// A star's own, the same each time; near enough to read, a little of it, so names stay clear of one another.
+float GalaxyMap::depthOf (int i) const
+{
+    const float own = (float) ((mixed ((std::uint32_t) i + 7u) >> 9) & 0xff) / 255.0f;
+    return between (leastStar, mostStar, own) * between (1.0f, 0.2f, nearness());
+}
+
 void GalaxyMap::flyTo (Eye e)
 {
     const auto target = limited (e);
@@ -258,12 +313,19 @@ kf::draw::Rect GalaxyMap::cell (int i) const
     return { p.x - w * 0.5f, p.y - h * 0.5f, w, h };
 }
 
+kf::draw::Rect GalaxyMap::cellNow (int i) const
+{
+    const auto r = cell (i);
+    const auto p = behind ({ r.x, r.y }, depthOf (i));
+    return { p.x, p.y, r.w, r.h };
+}
+
 kf::draw::Point GalaxyMap::starPoint (int i) const
 {
     const auto dice = mixed ((std::uint32_t) i + 1u);
     const float out = 0.8f * (1.0f - nearness());
     const auto& at = stars[(size_t) i].at;
-    return onView ({ at.x + ((float) (dice & 0xff) / 255.0f - 0.5f) * cells.width() * out, at.y + ((float) ((dice >> 8) & 0xff) / 255.0f - 0.5f) * cells.height() * out });
+    return behind (onView ({ at.x + ((float) (dice & 0xff) / 255.0f - 0.5f) * cells.width() * out, at.y + ((float) ((dice >> 8) & 0xff) / 255.0f - 0.5f) * cells.height() * out }), depthOf (i));
 }
 
 std::optional<kf::draw::Rect> GalaxyMap::cellOf (const std::string& key) const
@@ -271,6 +333,13 @@ std::optional<kf::draw::Rect> GalaxyMap::cellOf (const std::string& key) const
     const auto it = byKey.find (key);
     if (it == byKey.end()) return std::nullopt;
     return cell (it->second);
+}
+
+std::optional<kf::draw::Point> GalaxyMap::starOf (const std::string& key) const
+{
+    const auto it = byKey.find (key);
+    if (it == byKey.end()) return std::nullopt;
+    return starPoint (it->second);
 }
 
 int GalaxyMap::clusterAt (kf::draw::Point p) const
@@ -285,21 +354,26 @@ int GalaxyMap::clusterAt (kf::draw::Point p) const
 
 int GalaxyMap::at (kf::draw::Point p) const
 {
-    const int k = clusterAt (p);
-    if (k < 0) return -1;
-    if (nearness() > 0.5f)
-    {
-        for (int i : clusters[(size_t) k].stars)
-            if (cell (i).expanded (scaled (4)).contains (p)) return i;
-        return -1;
-    }
+    const bool cellsShown = nearness() > 0.5f;
     // A star: the nearest, a few points away at most.
     int best = -1;
     float least = scaled (9);
-    for (int i : clusters[(size_t) k].stars)
+    // Trailing, it may be drawn a little outside its cluster.
+    const float spare = std::hypot (trail.x, trail.y) * mostStar;
+    for (auto& k : clusters)
     {
-        const auto s = starPoint (i);
-        if (const float d = std::hypot (p.x - s.x, p.y - s.y); d < least) { least = d; best = i; }
+        const auto middle = onView (k.disc.at);
+        if (std::hypot (p.x - middle.x, p.y - middle.y) > k.disc.r * seen.zoom + spare) continue;
+        for (int i : k.stars)
+        {
+            if (cellsShown)
+            {
+                if (cellNow (i).expanded (scaled (4)).contains (p)) return i;
+                continue;
+            }
+            const auto s = starPoint (i);
+            if (const float d = std::hypot (p.x - s.x, p.y - s.y); d < least) { least = d; best = i; }
+        }
     }
     return best;
 }
@@ -335,6 +409,8 @@ void GalaxyMap::mouseDown (const kf::ui::Mouse& m)
 {
     settle();
     if (m.clicks <= 1) pressed.clear();
+    const int under = at (m.position);
+    downOn = under >= 0 ? things[(size_t) under].key : std::string();
     if (m.isPopupMenu())
     {
         const int i = at (m.position);
@@ -353,14 +429,19 @@ void GalaxyMap::mouseDrag (const kf::ui::Mouse& m)
     if (! grabbed || ! m.movedSinceDown) return;
     setMouseCursor (kf::ui::Cursor::Kind::draggingHand);
     const auto by = m.offsetFromDown();
-    show ({ grabbed->x - by.x / grabbed->zoom, grabbed->y - by.y / grabbed->zoom, grabbed->zoom });
+    pan ({ grabbed->x - by.x / grabbed->zoom, grabbed->y - by.y / grabbed->zoom, grabbed->zoom });
 }
 
 void GalaxyMap::mouseUp (const kf::ui::Mouse& m)
 {
     setMouseCursor (kf::ui::Cursor::Kind::normal);
     if (! std::exchange (grabbed, std::nullopt) || m.movedSinceDown || m.clicks > 1) return;
-    const int i = at (m.position), k = clusterAt (m.position);
+    // What was under the press: a star still swinging to rest may have gone on since.
+    const auto it = byKey.find (downOn);
+    const int i = it != byKey.end() ? it->second : -1;
+    int k = clusterAt (m.position);
+    for (int n = 0; k < 0 && i >= 0 && n < (int) clusters.size(); ++n)   // drawn just outside its own
+        if (const auto& in = clusters[(size_t) n].stars; std::find (in.begin(), in.end(), i) != in.end()) k = n;
     if (nearness() > 0.5f)
     {
         if (i < 0) return;
@@ -377,8 +458,7 @@ void GalaxyMap::mouseUp (const kf::ui::Mouse& m)
 void GalaxyMap::mouseDoubleClick (const kf::ui::Mouse& m)
 {
     // Only what the first click chose: one that flew somewhere opens nothing.
-    const int i = at (m.position);
-    if (m.isPopupMenu() || pressed.empty() || i < 0 || things[(size_t) i].key != pressed) return;
+    if (m.isPopupMenu() || pressed.empty() || downOn != pressed) return;
     openChosen();
 }
 
@@ -408,7 +488,7 @@ void GalaxyMap::mouseWheel (const kf::ui::Mouse& m, const kf::ui::Wheel& w)
     }
     settle();
     // As far as the fingers went (a delta is that over 512 points or so).
-    show ({ seen.x - w.deltaX * 512.0f / seen.zoom, seen.y - w.deltaY * 512.0f / seen.zoom, seen.zoom });
+    pan ({ seen.x - w.deltaX * 512.0f / seen.zoom, seen.y - w.deltaY * 512.0f / seen.zoom, seen.zoom });
 }
 
 void GalaxyMap::mouseMagnify (const kf::ui::Mouse& m, float scale) { zoomAt (m.position, scale); }
@@ -513,24 +593,24 @@ void GalaxyMap::paint (kf::draw::Canvas& canvas)
         g.drawFittedText (about.none, view.reduced (scaled (24)).toNearestInt(), kf::draw::centred, 4);
         return;
     }
-    const auto shown = [&] (const galaxy::Disc& d, float more = 1.0f)
+    const auto shown = [&] (const galaxy::Disc& d, float more, float depth)
     {
-        const auto p = onView (d.at);
+        const auto p = behind (onView (d.at), depth);
         const float r = d.r * seen.zoom * more;
         return kf::draw::Rect (p.x - r, p.y - r, r * 2, r * 2);
     };
     // Each galaxy's own light, and a little more for each cluster in it; fainter close to.
     const float near = nearness();
     for (int i = 0; i < (int) homes.size(); ++i)
-        if (const auto r = shown (homes[(size_t) i].disc, 1.35f); r.overlaps (view))
+        if (const auto r = shown (homes[(size_t) i].disc, 1.35f, homeDepth); r.overlaps (view))
             g.drawPicture (glow (colourOf (i)), r, between (0.34f, 0.16f, near));
     std::vector<int> visible;
     int inView = 0;
     for (int i = 0; i < (int) clusters.size(); ++i)
     {
         const auto& k = clusters[(size_t) i];
-        const auto r = shown (k.disc, 1.15f);
-        if (! r.overlaps (view)) continue;
+        const auto r = shown (k.disc, 1.15f, clusterDepth);
+        if (! r.overlaps (view.expanded (std::hypot (trail.x, trail.y) * mostStar))) continue;
         visible.push_back (i);
         inView += (int) k.stars.size();
         if (r.w > scaled (12)) g.drawPicture (glow (colourOf (k.galaxy)), r, between (0.3f, 0.14f, near));
@@ -583,7 +663,7 @@ void GalaxyMap::paintNames (Pen& g, const Cluster& k, float opacity, std::uint32
     const auto colour = colourOf (k.galaxy);
     for (int i : k.stars)
     {
-        const auto r = cell (i);
+        const auto r = cellNow (i);
         if (! r.overlaps (view)) continue;
         const auto& s = stars[(size_t) i];
         const auto& t = things[(size_t) i];

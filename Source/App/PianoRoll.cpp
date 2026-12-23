@@ -435,14 +435,15 @@ void PianoRoll::draw (Pen& g)
                 g.setFont (theme::font (kf::smallest (11.0f, rowHeight - 2)));
                 const auto name = kf::String (harmony::noteName (scale, shown.pitch));
                 const auto room = r.withTrimmedRight (badgeWidth);
-                // On a colour too deep for the ink, light words on a patch of the same colour, darker (0215).
-                const bool patch = ! hollow && ! chosen && ! doomed && c.noteColours == Controller::NoteColours::Track && theme::nameNeedsPatch (trackCol);
+                // Black, or on a colour too deep for that white on a patch of the same colour, darker (0215).
+                const bool plain = ! hollow && ! chosen && ! doomed && c.noteColours == Controller::NoteColours::Track;
+                const bool patch = plain && theme::nameNeedsPatch (trackCol);
                 if (patch)
                 {
                     g.setColour (theme::namePatch (trackCol));
                     g.fillRoundedRectangle (room.withWidth (kf::smallest (room.getWidth(), (float) kf::draw::textWidthInt (name, g.getCurrentFont()) + 6.0f)).reduced (0.5f, 1.0f), 2.0f);
                 }
-                g.setColour (hollow || patch ? theme::text : theme::ink);
+                g.setColour (hollow ? theme::text : plain ? theme::nameOn (trackCol) : theme::ink);
                 g.drawText (name, room.reduced (3, 0).toNearestInt(), kf::draw::centredLeft, false);
             }
             if (moving && preview.action == roll::Action::CopyNotes) {}

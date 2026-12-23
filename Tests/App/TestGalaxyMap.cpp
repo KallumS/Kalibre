@@ -257,6 +257,85 @@ TEST ("galaxy map (0213): a flight is a fifth of a second, ends where it would w
     CHECK (! m.wantsFrames());
 }
 
+TEST ("galaxy map (0215): panned, the stars trail the hand each by its own depth, swing a little past their places when it stops, and are at rest within a second")
+{
+    if (kf::ui::systemReducesMotion()) return;
+    MapRig r;
+    auto& m = r.map();
+    m.zoomBy (1.6f);
+    r.go (400);
+    CHECK (! m.wantsFrames());
+    const kf::ui::Modifiers left { kf::ui::Modifiers::leftButton };
+    const auto keys = m.subject().things();
+    std::vector<kf::draw::Point> was;
+    for (auto& t : keys) was.push_back (*m.starOf (t.key));
+    const auto from = r.inWindow ({ 500, 300 });
+    const auto place = r.middle ("0.0.0");
+    r.held.window.mouseDown (from, left, 5.0);
+    r.held.window.mouseDrag ({ from.x + 50, from.y }, left, 5.1);
+    CHECK (std::abs (r.middle ("0.0.0").x - place.x - 50) < 0.6f);   // the map's with the hand
+    float least = 1000, most = -1000;
+    for (size_t i = 0; i < keys.size(); ++i) { const float by = m.starOf (keys[i].key)->x - was[i].x; least = std::min (least, by); most = std::max (most, by); }
+    std::printf ("    50 points by hand: the stars %.1f to %.1f\n", least, most);
+    CHECK (least > 20 && most < 50.6f && most - least > 10);
+    r.keep ("map-trailing");
+    r.held.window.mouseUp ({ from.x + 50, from.y }, left, 5.2);
+    CHECK (m.wantsFrames());
+    // On to its place, a little past it, and back.
+    float past = 0;
+    for (int t = 0; t < 1000; t += 10)
+    {
+        r.go (0);
+        for (size_t i = 0; i < keys.size(); ++i) past = std::max (past, m.starOf (keys[i].key)->x - was[i].x - 50);
+    }
+    std::printf ("    past their places by up to %.1f\n", past);
+    CHECK (past > 0.8f && past < 6.0f);
+    CHECK (! m.wantsFrames());
+    int off = 0;
+    for (size_t i = 0; i < keys.size(); ++i) { const auto p = *m.starOf (keys[i].key); off += std::abs (p.x - was[i].x - 50) > 0.6f || std::abs (p.y - was[i].y) > 0.6f; }
+    CHECK_EQ (off, 0);
+    // No movement asked for: there at once, and no frames wanted.
+    kf::ui::setMotionOn (false);
+    r.held.window.mouseDown (from, left, 9.0);
+    r.held.window.mouseDrag ({ from.x - 50, from.y }, left, 9.1);
+    CHECK (! m.wantsFrames());
+    for (size_t i = 0; i < keys.size(); ++i) off += std::abs (m.starOf (keys[i].key)->x - was[i].x) > 0.6f;
+    CHECK_EQ (off, 0);
+    r.held.window.mouseUp ({ from.x - 50, from.y }, left, 9.2);
+}
+
+TEST ("galaxy map (0215): a click while the stars are still swinging is on the one that's seen there, from far off and near")
+{
+    if (kf::ui::systemReducesMotion()) return;
+    for (float nearer : { 2.2f, 8.0f })
+    {
+        MapRig r;
+        auto& m = r.map();
+        m.look ("thing 0.0.0");
+        m.nextFound();   // brought to the middle
+        r.go (400);
+        m.look ({});
+        m.fit();
+        r.go (400);
+        m.nextFound();
+        r.go (400);
+        if (nearer < 4.0f) { m.zoomBy (0.36f); r.go (400); }
+        const auto key = m.chosenKey();
+        CHECK_EQ (m.namesShown(), nearer > 4.0f);
+        r.chose.clear();
+        kf::ui::Mouse at;
+        kf::ui::Wheel w;
+        w.smooth = true;
+        w.deltaX = 0.08f;
+        for (int i = 0; i < 6; ++i) { m.mouseWheel (at, w); r.go (0); }
+        CHECK (m.trailing());
+        const auto star = nearer < 4.0f ? *m.starOf (key) : r.middle (key.c_str());
+        CHECK (m.localBounds().contains (star));
+        r.click (star);
+        CHECK (r.chose == (std::vector<std::string> { key }));
+    }
+}
+
 TEST ("galaxy map (0213): what's in it changed, it stays where it's looked at; asked again with nothing new, nothing moves")
 {
     MapRig r;

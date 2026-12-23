@@ -376,7 +376,9 @@ TEST ("battle pass (0205): it follows the theme while it's open, and its coins a
         for (auto* page : { "pass", "shop", "loot" })
         {
             bp.run (String ("ui.modals = {}; ui.tab = '") + page + "'; return 'ok'");
+            bp.frameNow();   // a slow CI Mac hadn't drawn the page yet, only waited for (Build 948)
             kf::messages::runDispatchLoopUntil (120);
+            bp.frameNow();
             const auto im = w->snapshot (1.0f);
             const auto s = see (im);
             std::printf ("    %s, %s: ground %d, chosen %d, gold %d, orange %d\n", p.name, page, s.ground, s.chosen, s.gold, s.orange);

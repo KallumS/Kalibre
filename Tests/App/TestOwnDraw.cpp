@@ -437,7 +437,7 @@ TEST ("draw (0196, layer 6): the window isn't held while the graphics card gets 
     kf::gpu::ViewDrawing::remakeWith (nullptr);   // the usual way again
 }
 
-TEST ("arrangement: audio and MIDI clips are drawn at 75% opacity, so the grid shows through them")
+TEST ("arrangement: audio and MIDI clips are drawn at 82% opacity, so the grid shows through them")
 {
     DrawSong s (16);
     Clip audio;
@@ -471,7 +471,7 @@ TEST ("arrangement: audio and MIDI clips are drawn at 75% opacity, so the grid s
         const bool body = call.f[4] == 4.0f, bar = call.f[4] == 3.5f;
         if (! body && ! bar) continue;
         (body ? bodies : bars)++;
-        CHECK_EQ ((int) (colour >> 24), 191);   // 75% of 255 (85% until 0212)
+        CHECK_EQ ((int) (colour >> 24), 209);   // 82% of 255 (85% until 0212, 75% until 0215: the musician's numbers)
     }
     CHECK (bodies >= 2 && bars >= 2);           // the MIDI clip and the audio one
 }
