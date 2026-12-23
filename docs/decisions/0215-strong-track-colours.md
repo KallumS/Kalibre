@@ -49,7 +49,8 @@ The test of a clip's opacity (`TestOwnDraw.cpp`) asks for 80% now, as the musici
 
 "draw (0196, layer 2): ... through a kept list" holds the arrangement to the picture JUCE drew of it, whose clip was dark with pale
 notes. A clip in the look chosen here can't match that: 28 pixels in 1,000 are far from JUCE's, where 3 are allowed, all of them in the clip but the words' edges.
-The test is as it was, and fails, until the musician says what it should ask.
+The musician said yes, 23 December: the clip's place alone is left out of that one comparison. All round it is held to JUCE's as before
+(no pixel far from it), and the byte-for-byte half still covers the clip; what's drawn in a clip is held by the tests below.
 
 Tested (`TestLively.cpp`, "track colours (0215)"; `TestGalaxyMap.cpp`), every colour in every theme: names 7:1 at any velocity,
 clips' contents 4.5:1 (a muted clip's are drawn fainter on purpose, as before), measured on what's drawn in the first theme and the light one. The words' rule (7:1) is kept. Of 0212's tests, new the

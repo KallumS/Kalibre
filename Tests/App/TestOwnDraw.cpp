@@ -90,8 +90,9 @@ template <typename View> Image juceDrawing (View& view)
 // onto the same canvas: the two pictures, byte for byte. And Kalibre's picture
 // held to JUCE's of the same view, kept: no more than 3 pixels in 1,000 far from
 // JUCE's (the meters' honest differences, its words' edges, are 1.6 in 1,000; the
-// piano roll's notes drawn hollow, 9.8).
-template <typename View> bool sameThroughList (View& view, const char* name)
+// piano roll's notes drawn hollow, 9.8). `changed`: a place drawn otherwise since,
+// left out of the comparison with JUCE's, and of that alone.
+template <typename View> bool sameThroughList (View& view, const char* name, kf::draw::IntRect changed = {})
 {
     const auto direct = software (view);
     kf::draw::List list;
@@ -101,7 +102,16 @@ template <typename View> bool sameThroughList (View& view, const char* name)
     }
     const auto played = Image::drawn (view.getWidth(), view.getHeight(), 1.0f, [&] (kf::draw::Canvas& c) { list.playTo (c); });
     const bool same = direct.isValid() && played.isValid() && direct.get()->pixels == played.get()->pixels;
-    const int off = testing::keptUi::offFromJuce (kf::String ("draw/") + name, direct, juceDrawing (view), 3);
+    auto held = direct;
+    if (! changed.isEmpty())
+    {
+        // JUCE's own pixels there, so nothing in it can differ; all round it is held as before.
+        const auto juce = testing::keptUi::juceDrew (kf::String ("draw/") + name, juceDrawing (view));
+        if (juce.getWidth() != direct.getWidth() || juce.getHeight() != direct.getHeight()) return false;
+        for (int y = changed.getY(); y < changed.getBottom(); ++y)
+            for (int x = changed.getX(); x < changed.getRight(); ++x) held.setPixel (x, y, juce.pixel (x, y));
+    }
+    const int off = testing::keptUi::offFromJuce (kf::String ("draw/") + name, held, juceDrawing (view), 3);
     return same && off == 0 && list.size() > 0;
 }
 }
@@ -124,7 +134,12 @@ TEST ("draw (0196, layer 2): the piano roll, the arrangement and the meters draw
     arrange.timeline.pixelsPerTick = 100.0 / PPQ;
     s.c.refresh();
     kf::messages::runDispatchLoopUntil (20);
-    CHECK (sameThroughList (arrange, "arrangement"));
+    // A clip is its track's full colour with black or white notes now, not JUCE's day's dark
+    // one with pale notes (0212, 0215): the clip's place is left out of JUCE's comparison,
+    // as the musician chose (23 December). "track colours (0215)" holds what's drawn in it.
+    const auto clip = arrange.clipArea (s.clip).getSmallestIntegerContainer().getIntersection ({ 0, 0, arrange.getWidth(), arrange.getHeight() });
+    CHECK (! clip.isEmpty());
+    CHECK (sameThroughList (arrange, "arrangement", clip));
 
     MetersView meters (s.c);
     meters.setSize (900, 400);
