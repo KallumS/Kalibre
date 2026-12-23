@@ -1302,10 +1302,22 @@ void Controller::newProject()
     sendChangeMessage();
 }
 
+// Tracks, clips and sections in the paler colours offered before wear the ones in their places now (0215).
+void Controller::inTodaysColours (Project& p)
+{
+    const auto now = [] (std::uint32_t& c) { c = theme::savedTrackColour (c); };
+    const auto track = [&now] (Track& t) { now (t.colour); for (auto& v : t.versions) { for (auto& clip : v.clips) now (clip.colour); for (auto& take : v.takes) for (auto& clip : take.clips) now (clip.colour); } };
+    for (auto& t : p.tracks) track (t);
+    for (auto& t : p.cue) track (t);
+    track (p.master);
+    for (auto& s : p.sections) now (s.colour);
+}
+
 // A song just opened, or a new one: the views and the loudness start again (UAT 23 December).
 void Controller::anotherSong()
 {
     ++songsOpened;
+    inTodaysColours (project);
     engine.locate (0);   // or the playhead stayed where the song before was left
     if (auto* f = engine.fader (project.master.id)) f->resetLoudness = true;
 }
@@ -2507,7 +2519,7 @@ void Controller::chooseSongVersion (int index)
     selectedClip = 0;
     selectedClips.clear();
     selectedNotes.clear();
-    if (apply ("Song Version " + kf::String (index + 1), [index] (Project& p) { edit::selectSongVersion (p, index); }))
+    if (apply ("Song Version " + kf::String (index + 1), [index] (Project& p) { edit::selectSongVersion (p, index); inTodaysColours (p); }))
         say ("Song version " + kf::String (index + 1) + ". Version " + kf::String (2 - index) + "'s plug-ins are unloaded, their settings kept.", false, true);
     if (wasPlaying) { engine.locate (at); engine.play(); }
 }

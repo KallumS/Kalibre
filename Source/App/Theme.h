@@ -146,18 +146,23 @@ void setScriptsOwnLook (bool);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
 void deviceColours (kf::draw::Image&);
 
-// Track colours offered (all R < G < B except the warm ones, which are content).
+// Track colours offered: the grey, then fifteen strong ones near the primaries, which the musician
+// chose from a picture of them (0215). Content, so not from the theme's ramp; away from the accent's yellow.
 inline const std::vector<Colour>& trackColours()
 {
     static const std::vector<Colour> c {
-        Colour (0xffA9AFBA), Colour (0xff6FA8DC), Colour (0xff7FC8B6), Colour (0xff9DCB7A),
-        Colour (0xffE3C26F), Colour (0xffE89A6B), Colour (0xffE07A86), Colour (0xffB892D9),
-        // Eight more (0212), a little stronger, in the gaps between those.
-        Colour (0xff7387F2), Colour (0xff45C4E0), Colour (0xff55C96B), Colour (0xffA9B545),
-        Colour (0xffF285C6), Colour (0xffF0605A), Colour (0xffA07DF0), Colour (0xffB5835A),
+        Colour (0xffA9AFBA), Colour (0xff1F78FF), Colour (0xff00CDB0), Colour (0xff78DC14),   // grey, blue, turquoise, lime
+        Colour (0xffFFBE00), Colour (0xffFF7A0F), Colour (0xffFF3A72), Colour (0xffD94BFF),   // gold, orange, rose, magenta
+        Colour (0xff5A5CFF), Colour (0xff12C4FF), Colour (0xff14C93C), Colour (0xffBEDC00),   // indigo, sky, green, chartreuse
+        Colour (0xffFF52B8), Colour (0xffFF2626), Colour (0xff9340FF), Colour (0xffC25A10),   // pink, red, purple, rust
     };
     return c;
 }
+// A saved song's track colour: one of the paler sixteen before those (0212) is the one in its place now, any other itself.
+std::uint32_t savedTrackColour (std::uint32_t);
+// The browser's maps' galaxies (0213), by number: the theme's own, from its ground's hue toward its
+// accent's, never quite there (the accent is what's chosen), each 4.5:1 on the darkest ground.
+Colour galaxyColour (int which);
 
 // The piano roll's notes coloured by velocity (decision 0157): the track colours' blue when
 // soft, through teal, green and amber, to their red when hard. Content, like a track's
@@ -228,7 +233,14 @@ private:
 
 double luminance (Colour);
 double contrast (Colour, Colour);
-Colour clearOf (Colour, Colour behind);   // a shape's colour, its hue kept, as far from what's behind it as it needs to be seen: 4.5:1
+// A note or a hit in its track's colour (0215), `shade` by its velocity: the full colour. Its name's in the
+// ink where the colour's light enough for it, else in light words on a dark patch of the same colour.
+Colour noteBody (Colour track, float shade = 1.0f);
+bool nameNeedsPatch (Colour track);
+Colour namePatch (Colour track);
+// A clip in the arrangement: as strong as its notes and waveform, drawn in the words' colour, can stand on.
+Colour clipBody (Colour track, bool muted);
+Colour clearOf (Colour, Colour behind, double ratio = 4.5);   // a shape's colour, its hue kept, as far from what's behind it as it needs to be seen
 // The slight shade over a clip, a note and a waveform (0212): a picture, clear at one end,
 // stretched to whatever wears it. clipShade darkens to the foot (in a light theme, whitens),
 // away from the words' colour; noteShade whitens to the top, away from the ink's; waveShade

@@ -1671,3 +1671,140 @@ TEST ("clips (0212): the sample editor's waveform is shaded a little from its to
     }
     theme::usePalette (was);
 }
+
+//==============================================================================
+// "Brighter and less like pastel colours", the sixteen the musician chose (23 December, 0215).
+namespace
+{
+int spread (std::uint32_t c)
+{
+    const int r = (int) (c >> 16) & 255, g = (int) (c >> 8) & 255, b = (int) c & 255;
+    return std::max ({ r, g, b }) - std::min ({ r, g, b });
+}
+float hueApart (theme::Colour a, theme::Colour b) { const float d = std::abs (a.getHue() - b.getHue()); return std::min (d, 1.0f - d); }
+// How many of a picture's pixels are as good as this colour.
+int wearing (const kf::draw::Image& im, theme::Colour c, int within = 14)
+{
+    int n = 0;
+    for (int y = 0; y < im.getHeight(); ++y)
+        for (int x = 0; x < im.getWidth(); ++x)
+        {
+            const theme::Colour p (im.pixel (x, y));
+            n += std::abs (p.getRed() - c.getRed()) <= within && std::abs (p.getGreen() - c.getGreen()) <= within && std::abs (p.getBlue() - c.getBlue()) <= within;
+        }
+    return n;
+}
+} // namespace
+
+TEST ("track colours (0215): all but the grey are strong, near the primaries, none near the yellow that says on")
+{
+    const auto& all = theme::trackColours();
+    CHECK_EQ (all.size(), (size_t) 16);
+    for (size_t i = 1; i < all.size(); ++i)
+    {
+        CHECK (spread (all[i].getARGB()) >= 160);
+        CHECK (std::abs (all[i].getRed() - 0xff) + std::abs (all[i].getGreen() - 0xf2) + std::abs (all[i].getBlue()) > 40);
+    }
+}
+
+TEST ("track colours (0215): a note in the piano roll is its track's full colour, not a paler one, and so are hits in Drums, Steps and the Euclidean rings")
+{
+    RollRig r;
+    const auto& all = theme::trackColours();
+    const int was = theme::currentPalette();
+    for (const auto& [name, kind, from] : { std::tuple { "roll", EditorKind::PianoRoll, NoteFrom::Roll }, { "drums", EditorKind::Drums, NoteFrom::Drums }, { "steps", EditorKind::Steps, NoteFrom::Steps }, { "euclid", EditorKind::Euclid, NoteFrom::Euclid } })
+    {
+        r.c.editor = kind;
+        (*r.main)->showLowerZone();
+        r.change ([&, from = from] (Project& p)
+        {
+            p.clip (r.clip)->midi.notes.clear();
+            for (int i = 0; i < 4; ++i) { Note n; n.start = r.c.grid * 4 * i; n.length = from == NoteFrom::Roll ? PPQ : r.c.grid; n.pitch = from == NoteFrom::Roll ? 60 + i : 49; n.velocity = 127; n.from = from; edit::addNote (p, r.clip, n); }
+        });
+        kf::ui::View& v = kind == EditorKind::PianoRoll ? (kf::ui::View&) r.roll() : kind == EditorKind::Drums ? (kf::ui::View&) *testing::findIn<DrumGrid> (r.zone())
+                        : kind == EditorKind::Steps ? (kf::ui::View&) *testing::findIn<StepSequencer> (r.zone()) : (kf::ui::View&) *testing::findIn<EuclidEditor> (r.zone());
+        for (size_t k = 1; k < all.size(); ++k)
+        {
+            r.change ([&] (Project& p) { p.track (r.track)->colour = all[k].getARGB(); });
+            r.go (1200);
+            const auto im = r.pictureOf (v);
+            const int n = wearing (im, kind == EditorKind::Euclid ? theme::clearOf (all[k], theme::ground, 3.0) : all[k]);   // dots, clear of the ground
+            if (n <= 60) std::printf ("    %s, colour %d: %d\n", name, (int) k + 1, n);
+            CHECK (n > 60);
+            if (k == 1 || k == 13 || k == 4) Rig::keep (r.pictureOf (v, 2.0f), String ("strong-") + name + "-" + String ((int) k));
+        }
+    }
+    theme::usePalette (was);
+}
+
+TEST ("track colours (0215): a note's name reads at 7:1 on every colour in every theme, on a patch of its own where the note's too deep for it; the note itself stands out from its outline")
+{
+    const int was = theme::currentPalette();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        for (auto col : theme::trackColours())
+            for (float shade : { 0.55f, 0.75f, 1.0f })
+            {
+                const auto body = theme::noteBody (col, shade);
+                if (theme::nameNeedsPatch (col)) CHECK (theme::contrast (theme::text, theme::namePatch (col)) >= 7.0);
+                else CHECK (theme::contrast (theme::ink, body) >= 7.0);
+                CHECK (theme::contrast (theme::ink, body) >= 3.0);
+                if (col != theme::trackColours().front()) CHECK (hueApart (body, col) < 0.03f);
+            }
+    }
+    theme::usePalette (was);
+}
+
+TEST ("track colours (0215): a clip in the arrangement is a strong colour too, its notes and waveform still 4.5:1 on it")
+{
+    const int was = theme::currentPalette();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        for (auto col : theme::trackColours()) for (bool muted : { false, true }) CHECK (theme::contrast (theme::text, theme::clipBody (col, muted)) >= 4.5);
+    }
+    theme::usePalette (0);
+    SoundRig r (6);
+    auto& a = r.arrange();
+    a.timeline.pixelsPerTick = 100.0 / PPQ;
+    for (size_t k = 1; k < theme::trackColours().size(); ++k)
+    {
+        const auto col = theme::trackColours()[k];
+        r.change ([&] (Project& p) { for (auto& t : p.tracks) t.colour = col.getARGB(); });
+        r.go (400);
+        const auto im = r.pictureOf (a);
+        const auto area = a.clipArea (r.piece);
+        const auto at = im.pixel ((int) a.xOfTick (PPQ * 5 + PPQ / 8), (int) area.getY() + 20);
+        if (spread (at) < 62) std::printf ("    colour %d: %08x\n", (int) k + 1, at);
+        CHECK (spread (at) >= 62);
+    }
+    theme::usePalette (was);
+}
+
+TEST ("track colours (0215): a song saved with the paler sixteen opens in the new ones, any other colour as it was, and isn't Edited for it")
+{
+    RollRig r;
+    const std::uint32_t old[] { 0xffA9AFBA, 0xff6FA8DC, 0xff7FC8B6, 0xff9DCB7A, 0xffE3C26F, 0xffE89A6B, 0xffE07A86, 0xffB892D9, 0xff7387F2, 0xff45C4E0, 0xff55C96B, 0xffA9B545, 0xffF285C6, 0xffF0605A, 0xffA07DF0, 0xffB5835A };
+    r.change ([&] (Project& p)
+    {
+        p.tracks.clear();
+        for (auto colour : old) p.track (edit::addTrack (p, TrackKind::Track, "Track"))->colour = colour;
+        p.track (edit::addTrack (p, TrackKind::Track, "From elsewhere"))->colour = 0xff123456;
+        Clip clip;
+        clip.name = "Own"; clip.length = PPQ * 4; clip.colour = old[13];
+        edit::addClip (p, p.tracks.front().id, clip);
+        p.sections.push_back ({ p.newId(), "Verse", 0, PPQ * 16, old[1] });
+    });
+    const auto saved = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("Pastels.kalibre");
+    saved.getParentDirectory().createDirectory();
+    CHECK (r.c.saveAs (saved));
+    CHECK (r.c.open (saved));
+    const auto& p = r.c.project;
+    for (size_t i = 0; i < 16; ++i) CHECK_EQ (p.tracks[i].colour, theme::trackColours()[i].getARGB());
+    CHECK_EQ (p.tracks[16].colour, 0xff123456u);
+    CHECK_EQ (p.tracks[0].clips().front().colour, theme::trackColours()[13].getARGB());
+    CHECK_EQ (p.sections.front().colour, theme::trackColours()[1].getARGB());
+    r.go (600);
+    CHECK (! r.c.dirty);
+}

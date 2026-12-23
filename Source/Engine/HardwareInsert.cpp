@@ -51,8 +51,7 @@ HardwareInsert::HardwareInsert()
     add (std::make_unique<ParameterChoice> ("send", 1, "Send to Outputs", pairNames(), 2));
     add (std::make_unique<ParameterChoice> ("return", 1, "Return from Inputs", pairNames(), 2));
     add (std::make_unique<ParameterInt> ("latency", 1, "Round Trip (samples)", 0, 48000, 0));
-    add (std::make_unique<ParameterFloat> ("gain", 1, "Return Gain", kf::audio::Range<float> (-24.0f, 24.0f), 0.0f, ParameterAttributes { " dB" },
-                                          [] (float v, int) { const kf::String said (v, 1); return said == "-0.0" ? kf::String ("0.0") : said; }));
+    add (std::make_unique<ParameterFloat> ("gain", 1, "Return Gain", kf::audio::Range<float> (-24.0f, 24.0f), 0.0f, ParameterAttributes { " dB" }));
 }
 
 kf::audio::Processor::Description HardwareInsert::describe() const
@@ -182,6 +181,7 @@ public:
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
         gainAttachment = std::make_unique<uikf::SliderAttachment> (*proc.param (HardwareInsert::InputGain), gain);
+        gain.textFromValueFunction = [] (double v) { const kf::String said (v, 1); return said == "-0.0" ? kf::String ("0.0") : said; };
         addAndMakeVisible (gain);
         setResizable (true, false);
         setResizeLimits (260, 160, 2000, 1200);

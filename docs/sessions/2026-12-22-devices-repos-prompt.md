@@ -5,14 +5,14 @@ and track colours (0212) and the browser's maps (0213) has ended. Paste everythi
 
 ---
 
-Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209), the devices' own repositories (0210, pushed), dead code (0211), a full UAT of Build 946 (docs/uat/2026-12-23/README.md), clips and track colours (0212), the browser's maps (0213), and everything 23 December's UAT found (0214).
+Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209), the devices' own repositories (0210, pushed), dead code (0211), a full UAT of Build 946 (docs/uat/2026-12-23/README.md), clips and track colours (0212), the browser's maps (0213), and everything 23 December's UAT found (0214), stronger track colours (0215).
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/uat-gpl-v3, draft pull request KallumS/Kalibre#66 into main (never push to main). Always cd there first.
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. Read the build that carries 0214 (the newest on the branch), once. Build 947 passed on Linux and Windows; its Mac part never got a machine. Look at "App tests, Kalibre's own way" too, which can fail without failing the build.
+1. Read the build that carries 0214 and 0215 (the newest on the branch), once. Build 947 passed on Linux and Windows; its Mac part never got a machine. Look at "App tests, Kalibre's own way" too, which can fail without failing the build.
 2. My answers to what's under "Waiting for my word".
 3. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
 4. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.

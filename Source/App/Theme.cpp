@@ -329,7 +329,37 @@ Colour underWords (Colour c, float depth, Colour words)
     return reach (fade (c, depth), words, 7.1);
 }
 
-Colour clearOf (Colour c, Colour behind) { return reach (c, behind, 4.5); }
+// By the full colour, not each note's own shade of it, so a track's notes are all named the same way.
+bool nameNeedsPatch (Colour c) { return contrast (c, ink) < 7.0; }
+Colour namePatch (Colour c) { return underWords (c, 0.32f); }
+Colour noteBody (Colour c, float shade)
+{
+    // Its outline and the marks in it are in the ink: shapes, so 3:1.
+    return nameNeedsPatch (c) ? reach (fade (c, shade), ink, 3.2) : underWords (c, shade, ink);
+}
+Colour clipBody (Colour c, bool muted) { return reach (fade (c, muted ? 0.5f : 0.8f), text, 4.6); }
+
+Colour clearOf (Colour c, Colour behind, double ratio) { return reach (c, behind, ratio); }
+
+Colour galaxyColour (int which)
+{
+    static constexpr float along[] { 0.0f, 0.8f, 0.4f, 0.2f, 0.6f }, light[] { 0.62f, 0.76f, 0.54f };
+    const float from = roll.getHue(), to = accent.getHue();
+    float turn = to - from;
+    turn -= std::round (turn);                                            // the short way round
+    if (std::abs (turn) < 0.28f) turn = turn < 0.0f ? -0.28f : 0.28f;     // the ground and the accent much alike: further, to tell them apart
+    const float start = to - turn;
+    const float hue = start + turn * along[which % 5] + 0.05f * turn * (float) ((which / 5) % 3);
+    return clearOf (Colour::fromHSL (hue - std::floor (hue), 0.78f, light[(which / 5) % 3], 1.0f), roll);
+}
+
+std::uint32_t savedTrackColour (std::uint32_t colour)
+{
+    static constexpr std::uint32_t before[] { 0xffA9AFBA, 0xff6FA8DC, 0xff7FC8B6, 0xff9DCB7A, 0xffE3C26F, 0xffE89A6B, 0xffE07A86, 0xffB892D9,
+                                              0xff7387F2, 0xff45C4E0, 0xff55C96B, 0xffA9B545, 0xffF285C6, 0xffF0605A, 0xffA07DF0, 0xffB5835A };
+    for (size_t i = 0; i < std::size (before); ++i) if (before[i] == colour) return trackColours()[i].getARGB();
+    return colour;
+}
 
 // Four across: stretched, a picture one across fades out at its sides.
 static kf::draw::PictureRef shade (Colour c, float top, float foot)

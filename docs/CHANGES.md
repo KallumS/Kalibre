@@ -23,6 +23,10 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **A map of what's in the browser** (0213): **Map** in Plug-ins, Presets, Patches and Sounds opens it all in a
   window to move around in, like a galaxy: plug-ins with their pictures, patches and presets by name, sounds with
   their waveforms, each beside what it belongs with. Drag, pinch, click to hear, double-click to use.
+- **Track colours are stronger**, near the primaries, not pastels (0215): sixteen, chosen by the musician. Clips, notes in
+  the piano roll, the sample editor's waveform and the mixer all have them, and so do hits in Drums, Steps and the Euclidean sequencer,
+  which were the theme's yellow. Songs you've saved open in the new ones.
+- **The browser's maps are in the theme's colours**, and change with it.
 - **A full UAT of Build 946**, with a song made for it: [what was found](uat/2026-12-23/README.md). All of it fixed since:
 - **Choosing a Kontakt track no longer freezes Kalibre for ten seconds**: its window is made once, not three times.
 - **Automation in Touch goes back to the lane** when you let go.

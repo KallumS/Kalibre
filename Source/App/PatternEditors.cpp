@@ -96,6 +96,30 @@ static void setStepValue (patterns::Step& s, noteopt::Kind k, double v)
 }
 
 // A drag of `dy` pixels up, in the option's own units: its whole range over 127 pixels.
+// The chosen clip's track's colour: its hits' (0215), as its notes are in the piano roll.
+static kf::draw::Colour hitsColour (Controller& c)
+{
+    const Track* owner = nullptr;
+    c.project.clip (c.selectedClip, &owner);
+    return owner != nullptr ? kf::draw::Colour (owner->colour) : theme::control;
+}
+
+// Words on a hit: in the ink, or light on a dark patch where its colour's too deep for that.
+static void hitWords (Pen& g, const kf::String& words, kf::draw::IntRect r, kf::draw::Colour colour)
+{
+    g.setFont (theme::font (theme::smallPoints));
+    const bool patch = theme::nameNeedsPatch (colour);
+    if (patch)
+    {
+        const float w = kf::smallest ((float) r.getWidth(), (float) kf::draw::textWidthInt (words, g.getCurrentFont()) + 6.0f);
+        const float h = kf::smallest ((float) r.getHeight(), (float) theme::px (14));
+        g.setColour (theme::namePatch (colour));
+        g.fillRoundedRectangle (r.toFloat().withSizeKeepingCentre (w, h), 2.0f);
+    }
+    g.setColour (patch ? theme::text : theme::ink);
+    g.drawText (words, r, kf::draw::centred, false);
+}
+
 static double perPixel (noteopt::Kind k) { return (noteopt::highest (k) - noteopt::lowest (k)) / 127.0; }
 
 static void emptyMessage (Pen& g, kf::draw::IntRect r, const kf::String& text)
@@ -369,6 +393,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
     const auto area = cellArea();
     const int lanes = (int) grid.lanes.size();
     if (lanes == 0) return;
+    const auto colour = hitsColour (c);
     const float rowH = (float) theme::px (24);
     const float colW = (float) area.getWidth() / (float) grid.steps;
     const int stepsPerBeat = (int) kf::largest<Tick> (1, c.project.tempo.meterAt (clip->start).beatTicks() / grid.stepTicks);
@@ -388,7 +413,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
             auto cell = kf::draw::Rect ((float) area.getX() + (float) s * colW, y, colW, rowH).reduced (1.5f);
             const int v = lane.velocity[(size_t) s];
             const bool beat = s % stepsPerBeat == 0;
-            const auto hitColour = [] (float velocity) { return theme::fade (theme::accent, 0.55f + 0.45f * velocity / 127.0f); };
+            const auto hitColour = [colour] (float velocity) { return theme::noteBody (colour, 0.55f + 0.45f * velocity / 127.0f); };
             const float here = hits.there (l * 64 + s);
             const float litBy = v > 0 ? litStep (c, light, grid.stepTicks, grid.steps, s) : 0.0f;
             g.setColour (here >= 1.0f ? theme::lit (hitColour ((float) v), litBy) : beat ? theme::raised : theme::sunken);
@@ -412,10 +437,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
                 for (int k = 1; k < times; ++k)
                     g.fillRect (cell.getX() + cell.getWidth() * (float) k / (float) times - 0.5f, cell.getY() + 4.0f, 1.0f, cell.getHeight() - 8.0f);
                 if (kind != noteopt::Kind::Velocity && noteopt::notPlain (kind, value) && colW >= (float) theme::px (34))
-                {
-                    g.setFont (theme::font (theme::smallPoints));
-                    g.drawText (noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), kf::draw::centred, false);
-                }
+                    hitWords (g, noteopt::format (kind, value), cell.withTrimmedLeft (5).toNearestInt(), colour);
             }
             if (s == playing)
             {
@@ -628,6 +650,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
     const float w = (float) area.getWidth() / (float) n;
     const auto& scale = c.project.scale;
     const int playing = playingStep (c, seq.stepTicks, n);
+    const auto colour = hitsColour (c), full = theme::noteBody (colour);
     for (int i = 0; i < n; ++i)
     {
         const auto& s = seq.steps[(size_t) i];
@@ -664,13 +687,13 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             // On its way in or out: up from its foot, or back down.
             auto bar = barOf (bars.value (i));
             bar = bar.withTop (bar.getBottom() - bar.getHeight() * here);
-            g.setColour (theme::accent.withAlpha (here));
+            g.setColour (full.withAlpha (here));
             g.fillRoundedRectangle (bar, 4.0f);
         }
         else if (s.on)
         {
             auto bar = barOf ((float) s.pitch);
-            g.setColour (theme::lit (theme::accent, litStep (c, light, seq.stepTicks, n, i)));
+            g.setColour (theme::lit (full, litStep (c, light, seq.stepTicks, n, i)));
             g.fillRoundedRectangle (bar, 4.0f);
             g.drawPicture (theme::noteShade(), bar.reduced (1.5f));
             // The chosen option's value, as a bar inside (velocity unless another is chosen), and in figures.
@@ -681,15 +704,11 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             for (int k = 1; k < s.repeat; ++k)
                 g.fillRect (bar.getX() + bar.getWidth() * (float) k / (float) s.repeat - 0.5f, bar.getY() + 18.0f, 1.0f, kf::largest (0.0f, bar.getHeight() - 22.0f));
             if (kind != noteopt::Kind::Velocity)
-            {
-                g.setFont (theme::font (theme::smallPoints));
-                g.drawText (noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), kf::draw::centred, false);
-            }
-            g.setFont (theme::font (theme::smallPoints));
-            g.drawText (kf::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), kf::draw::centred, false);
+                hitWords (g, noteopt::format (kind, stepValue (s, kind)), bar.withTrimmedBottom (4).toNearestInt().removeFromBottom (16), colour);
+            hitWords (g, kf::String (harmony::noteName (scale, s.pitch)), bar.removeFromTop (16).toNearestInt(), colour);
             if (s.tie)
             {
-                g.setColour (theme::accent);
+                g.setColour (full);
                 g.fillRect (cell.getRight() - 1, cell.getBottom() - 10, 6.0f, 4.0f);
             }
         }
@@ -1030,6 +1049,7 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
     area.removeFromTop (theme::px (8));
     const int rowH = theme::px (90);
     const auto playing = litSteps();
+    const auto colour = theme::clearOf (hitsColour (c), theme::ground, 3.0);
     size_t row = 0;
     for (auto& rp : rows)
     {
@@ -1058,9 +1078,9 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
         {
             const auto p = placeOf (i);
             const float hit = dots.there ((int) (row - 1) * 64 + i), room = kf::smallest (1.0f, count - (float) i);
-            g.setColour (hit >= 1.0f ? theme::accent : hit <= 0.0f ? theme::edge : theme::edge.interpolatedWith (theme::accent, hit));
+            g.setColour (hit >= 1.0f ? colour : hit <= 0.0f ? theme::edge : theme::edge.interpolatedWith (colour, hit));
             const float litBy = hit >= 1.0f ? litStep (c, light, c.grid, rp->steps, i) : 0.0f;
-            if (litBy > 0.0f) g.setColour (theme::lit (theme::accent, litBy));
+            if (litBy > 0.0f) g.setColour (theme::lit (colour, litBy));
             const float d = (4.0f + 3.0f * hit + 2.0f * litBy) * room;
             g.fillEllipse (p.x - d / 2, p.y - d / 2, d, d);
             if (i == now)
@@ -1078,7 +1098,7 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
             for (int i = 0; i < (int) hits.size() && (float) i < count; ++i)
                 if (hits[(size_t) i]) { if (first) { poly.startNewSubPath (placeOf (i)); first = false; } else poly.lineTo (placeOf (i)); }
             poly.closeSubPath();
-            g.setColour (theme::accent.withAlpha (0.4f * shown));
+            g.setColour (colour.withAlpha (0.4f * shown));
             g.strokePath (poly, kf::draw::Stroke (1.0f));
         };
         const float passed = rp->shape->now();

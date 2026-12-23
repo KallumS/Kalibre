@@ -347,7 +347,7 @@ bool Controller::loadTrackPreset (const kf::File& f)
     Id parent = 0;
     if (const auto* t = focus()) parent = t->isFolder() ? t->id : t->parent;
     std::vector<Id> made;
-    if (! apply ("Load Track Preset " + f.getFileNameWithoutExtension(), [&] (Project& p) { made = presets::insert (p, tracks, maps, p.track (after) && ! p.track (after)->isFolder() ? after : 0, parent); }))
+    if (! apply ("Load Track Preset " + f.getFileNameWithoutExtension(), [&] (Project& p) { made = presets::insert (p, tracks, maps, p.track (after) && ! p.track (after)->isFolder() ? after : 0, parent); inTodaysColours (p); }))
         return false;
     if (made.empty()) return false;
     selectedTracks = made;

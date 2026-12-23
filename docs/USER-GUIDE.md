@@ -524,7 +524,8 @@ inside folders. A folded folder shows where its tracks have clips.
 
 Clips are a little see-through (75%), so the bar lines show through them, and
 wear their track's colour. A new track is given one of fifteen at random; to
-change it, right-click the track > **Colour** (sixteen, with the grey).
+change it, right-click the track > **Colour** (sixteen, with the grey). Its notes
+in the lower zone wear it too, hits in Drums, Steps and the Euclidean sequencer among them.
 
 ### Making clips
 
@@ -1889,7 +1890,7 @@ in. From far off each is a star; closer, you can read them.
 | Find one | Type in **Search**: what's found stands out and the rest dims. Return goes to each in turn. |
 | Go to the next one along | The arrow keys. |
 
-The map follows the tab: with **By Developer** on, a galaxy for each maker;
+The map's in the theme's colours (View > Themes), and follows the tab: with **By Developer** on, a galaxy for each maker;
 with **★ Only**, just your favourites (they're the bigger stars). Esc or ⌘W
 shuts it. To drag something onto a track, use the list: nothing can be
 dragged from one window to another.

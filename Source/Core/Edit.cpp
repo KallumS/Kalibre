@@ -77,7 +77,7 @@ Id addCue (Project& p)
     t.id = p.newId();
     t.kind = TrackKind::Cue;
     t.name = "Cue";
-    t.colour = 0xff6FA8DC;
+    t.colour = 0xff1F78FF;
     t.input.audioChannel = -1;
     t.input.midiDevice = "None";
     t.versions.front().id = p.newId();
@@ -106,7 +106,7 @@ Id addTrack (Project& p, TrackKind kind, const std::string& name, Id after, Id p
     t.versions.front().ownDevices = true;
     if (kind == TrackKind::Folder) t.height = 40;
     // A Summing track records the master, not an input (decision 0052).
-    if (kind == TrackKind::Summing) { t.input.audioChannel = -1; t.input.midiDevice = "None"; t.colour = 0xffE3C26F; }
+    if (kind == TrackKind::Summing) { t.input.audioChannel = -1; t.input.midiDevice = "None"; t.colour = 0xffFFBE00; }
     if (kind == TrackKind::Return) t.colour = 0xff8F96A2;
     // An FX track (0172): nothing played into it; the master's sound goes through it.
     if (kind == TrackKind::Fx) { t.input.audioChannel = -1; t.input.midiDevice = "None"; }

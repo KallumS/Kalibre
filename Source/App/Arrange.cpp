@@ -1353,7 +1353,8 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
         // Under the name bar there's nothing, so the grid shows through that as much.
         Pen::ScopedSaveState keep (g);
         g.reduceClipRegion (whole.toNearestInt().withTop (title.toNearestInt().getBottom()));
-        g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (opacity));
+        // Words in it (an FX clip's effects) want 7:1; notes and a waveform are shapes (0215).
+        g.setColour ((t.isFx() ? theme::underWords (col, clip.muted ? 0.35f : 0.55f) : theme::clipBody (col, clip.muted)).withAlpha (opacity));
         g.fillRoundedRectangle (whole, 4.0f);
         // Shaded a little toward its foot (0212), away from the words' own colour, so they read as well.
         g.drawPicture (theme::clipShade(), r.reduced (1.0f, 0.0f).withHeight (r.getHeight() - 1.0f));

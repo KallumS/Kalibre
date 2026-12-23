@@ -480,8 +480,7 @@ void GalaxyMap::timerCallback()
 
 kf::draw::Colour GalaxyMap::colourOf (int home) const
 {
-    const auto& all = theme::trackColours();
-    return all[(size_t) (1 + home % ((int) all.size() - 1))];   // not the grey
+    return theme::galaxyColour (home);   // the theme's own, so a map changes with it
 }
 
 // A soft round light, brightest in its middle.

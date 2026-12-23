@@ -18,7 +18,7 @@ waveform and name, to move around in two dimensions.
   or a folder in the folders chosen. (By Developer: a galaxy for each.) Every thing has the same room, in
   staggered rows from its cluster's middle out, in the list's own order; clusters, then galaxies, are packed
   as circles round the biggest (`Source/Core/Galaxy.h`). The same things land in the same places each time.
-- **From far off each thing's a star**, in its galaxy's colour; nearer, its name comes in, with its picture or
+- **From far off each thing's a star**, in its galaxy's colour (the theme's own, [0215](0215-strong-track-colours.md)); nearer, its name comes in, with its picture or
   its waveform (a letter where a plug-in has no picture). Favourites and what's found are bigger stars; what
   isn't found dims rather than goes, so the map stays the map.
 - **Moving about**: drag or scroll to move; pinch, ⌘-scroll, a wheel or − and + to zoom; Fit for all of it.

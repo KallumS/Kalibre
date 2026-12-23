@@ -12,6 +12,8 @@
 #include "TheLook.h"
 #include "Theme.h"
 
+#include <cmath>
+#include <algorithm>
 #include <cstdlib>
 #include <set>
 
@@ -464,4 +466,60 @@ TEST ("galaxy map (0213): the plug-ins' map has their pictures, read a few at a 
         CHECK_EQ (reds(), 0);
     }
     pictures::setFolder ({});
+}
+
+TEST ("galaxy map (0213): its galaxies are in the theme's own colours, between its ground's hue and its accent's, told apart, and an open map takes a new theme's at once")
+{
+    const auto was = theme::currentPalette();
+    const auto apart = [] (float a, float b) { const float d = std::abs (a - b); return std::min (d, 1.0f - d); };
+    std::set<std::uint32_t> firsts;
+    for (int p = 0; p < (int) theme::palettes().size(); ++p)
+    {
+        theme::usePalette (p);
+        std::set<std::uint32_t> seen;
+        for (int i = 0; i < 12; ++i)
+        {
+            const auto c = theme::galaxyColour (i);
+            seen.insert (c.getARGB());
+            CHECK (theme::contrast (c, theme::roll) >= 4.45);
+            CHECK (c.getSaturation() > 0.3f);
+            // No further from the two hues than they are from each other, or a little way where they're one.
+            const float ground = theme::roll.getHue(), accent = theme::accent.getHue(), between = std::max (0.30f, apart (ground, accent));
+            CHECK (apart (c.getHue(), accent) <= between + 0.03f);
+            CHECK (c.getARGB() != theme::accent.getARGB());   // the accent's the one that's chosen
+        }
+        CHECK (seen.size() >= 11);
+        firsts.insert (theme::galaxyColour (0).getARGB());
+    }
+    CHECK (firsts.size() >= theme::palettes().size() - 1);
+    // An open one, as View > Themes tells the browser.
+    theme::usePalette (0);
+    BrowserRig r;
+    r.b().onNewWindow = [] (SettingsWindow&) {};
+    r.b().showTab (Browser::Tab::Plugins);
+    r.b().findAs<theme::HouseButton> ("map")->onClick();
+    auto* w = r.b().mapOf (Browser::Tab::Plugins);
+    CHECK (w != nullptr);
+    if (w == nullptr) return;
+    kf::messages::runDispatchLoopUntil (300);
+    const auto picture = [&] { auto& m = w->map(); return kf::draw::Image::drawn (m.getWidth(), m.getHeight(), 1.0f, [&] (kf::draw::Canvas& g) { m.paint (g); }); };
+    // Pixels nearer one theme's galaxies than grey: how many are of the hue given.
+    const auto ofHue = [&] (const kf::draw::Image& im, float hue)
+    {
+        int n = 0;
+        for (int y = 0; y < im.getHeight(); ++y) for (int x = 0; x < im.getWidth(); ++x) { const theme::Colour c (im.pixel (x, y)); n += c.getSaturation() > 0.3f && c.getBrightness() > 0.25f && apart (c.getHue(), hue) < 0.04f; }
+        return n;
+    };
+    for (int p : { 1, 5, 6 })
+    {
+        theme::usePalette (p);
+        r.b().themeChanged();
+        kf::messages::runDispatchLoopUntil (100);
+        const auto im = picture();
+        const int n = ofHue (im, theme::galaxyColour (1).getHue());   // not the first's: the ground has that hue
+        std::printf ("    theme %d: %d pixels in its second galaxy's colour\n", p, n);
+        CHECK (n > 500);
+    }
+    r.b().closeMaps();
+    theme::usePalette (was);
 }

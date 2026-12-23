@@ -27,7 +27,7 @@ have a slight gradient too.
   among them. In the tests it isn't set, so their songs are the same each time. A clip has no colour of its own
   unless an import gave it one: it wears its track's, and another track's when it's moved there. A template's and an
   opened song's tracks keep the colours they were saved with.
-- **Sixteen track colours**: the eight there were, in their places, and eight a little stronger in the gaps between
+- **Sixteen track colours** (stronger ones since, [0215](0215-strong-track-colours.md)): the eight there were, in their places, and eight a little stronger in the gaps between
   them, chosen by how far apart they look (Oklab), and away from the accent, which means "on".
 - **A clip is 75% opaque** (85% since 0198), its name bar too: nothing's drawn under that now, so the
   bar lines show through it as well.
