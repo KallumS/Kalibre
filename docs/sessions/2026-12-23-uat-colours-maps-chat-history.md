@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-41 messages from you, 318 replies, 1497 tool calls.
+43 messages from you, 324 replies, 1512 tool calls.
 
 ## You (2026-12-23 00:19)
 
@@ -3553,3 +3553,92 @@ Checking the Windows and Linux parts now. Once they're through, I'll push and th
 - *Bash*: Read the results for the other systems
 - *Bash*: Look at the Windows errors in the MIDI test
 - *Bash*: Check the Windows line is as it was, and back up the chat
+
+## Claude (2026-12-23 19:13)
+
+Those Windows lines are ones my checker can't follow without Windows' own files. They haven't changed since Build 950, which passed there. Pushing now, which starts the new build.
+
+- *Bash*: Commit, push, see the build start, and clear my thread-check build
+- *Bash*: Bring the pull request's description up to date, and see how big the Mac app is
+- *mcp__ccd_turn__wrap_up*: When Build 951 passes, may I download its Mac app from GitHub (about 9 MB)?
+
+## Claude (2026-12-23 19:13)
+
+All the findings from the review are fixed, except in the two archived games, which are read-only. It's all pushed and Build 951 is running on GitHub, but I don't have its result yet. All my tests pass here except the three that only ever fail on this Mac. None of it has been tried by hand.
+
+**What changed in Kalibre**
+- **Saving:** if a recording, autosave, backup, export, freeze or edited clip can't be written, Kalibre now tells you. While tidying I found a new fault here: on a full disk, exports said "Exported" with only part of the song in the file. Now you're told, and no half-written file is left behind.
+- **Heavy plug-ins:** with 16 SINE Players, an edit took 362 ms and now takes 16.
+- **MIDI files:** they now carry controllers, pitch bend, pressure, programs and track names, both in and out.
+- **Sustain pedal:** it works in Kalibre Synth and Kalibre Sampler, and the Synth's vibrato is smooth.
+- **Broken plug-ins:** one that puts out broken sound is silenced and named, so it can't silence the whole song.
+- **Memory and thread checks:** GitHub now runs these on Kalibre's core on every build. Running them on the sound engine here found one fault, in plug-ins that run apart from Kalibre, which is fixed.
+- **Reese Basser 1.5:** Hard Sync is cleaner on high notes, so it sounds slightly different.
+- **Tidying:** the longest functions are split into parts. I left one whole, the part that plans the order sound is worked out in, because a slip there costs the most.
+
+Build 950 failed on the Mac because two tests were caught out by GitHub's slow machine. Both now wait properly.
+
+**Pull requests for you to merge**
+- **Fixes:**
+  - [Reese Basser](https://github.com/KallumS/Reese-Basser/pull/8) (first, as Kalibre already has it)
+  - [Memories](https://github.com/KallumS/Memories/pull/4)
+  - [Kalibre Player](https://github.com/KallumS/Kalibre-Music-Player/pull/7)
+  - [Scan Sorter](https://github.com/KallumS/Scan-Sorter/pull/3)
+  - [KalibreOS](https://github.com/KallumS/KalibreOS/pull/2)
+  - [Dance Zombies](https://github.com/KallumS/Dance-Zombies/pull/2)
+- **Updated engines:** [Miderator](https://github.com/KallumS/Miderator/pull/11) and [Noterator](https://github.com/KallumS/Noterator/pull/14)
+- **Automatic tests:** 24 more repositories each have one called "GitHub runs the tests on every pull request".
+
+Reverberator turned out to be fine. The two archived games are Steal a Rotting Brain and King of the Hill.
+
+GitHub can't build the Mac apps for Miderator and Noterator, because both ask for "macos-14", which it no longer offers. If you'd like those built again, tell me and I'll move them to a newer one.
+
+Five new things to try are in [the session record](docs/sessions/2026-12-14-juce-gone.md), numbers 69 to 73. The audio UAT is next once the build passes, and its test sounds are ready.
+
+## You (2026-12-23 19:14)
+
+Yes, download it
+
+## Claude (2026-12-23 19:14)
+
+- *mcp__ccd_turn__update_plan*: I'll check whether Build 951 has passed, then download its Mac app and start the audio UAT.
+- *Bash*: Read Build 951 once
+
+## Claude (2026-12-23 19:15)
+
+Build 951 is still going, but one of its new checks, the thread one on Linux, has already failed. Reading why.
+
+- *Bash*: Read the failed check's log
+- *Bash*: Find the failed check's log another way
+- *Bash*: Read the failed check's log
+- *Bash*: Build the checks with gcc, commit and push without starting a build
+- *mcp__ccd_turn__wrap_up*: Build 951 is still running, so there's no Mac app to download yet and the audio UAT hasn't started. It will show as failed: its two new c...
+
+## Claude (2026-12-23 19:15)
+
+Thanks, I'll download it once it exists. Build 951 is still running: the Mac part is waiting for a machine, so there's no app yet and the audio UAT hasn't started.
+
+**Build 951 will show as failed even if the Mac app is fine.** One of the new memory and thread checks has already failed, and I expect the other to do the same. It isn't a fault in Kalibre. I had set the checks up with a different compiler from the one that builds Kalibre's Linux app, and it refuses a line the usual one accepts. I've changed that and pushed it without starting another build, so the next build will be the first to try it.
+
+What matters for the UAT is the line called **macOS app**. When it has a green tick, tell me ("the Mac app passed" is enough). I'll download it and go straight into the 41 audio checks, reporting everything I find before fixing anything. If that line fails, or GitHub never gives it a machine, tell me that instead and I'll look into it.
+
+## You (2026-12-23 20:51)
+
+The Mac app passed
+
+## Claude (2026-12-23 20:51)
+
+Downloading it now, then straight into the audio checks.
+
+- *mcp__ccd_turn__update_plan*: I'll download Build 951's Mac app, then run the 41 audio checks in a song of its own and report before fixing anything.
+- *Bash*: Read Build 951's results and see whether Kalibre is open
+- *Bash*: Read the audio plan and list the test sounds
+
+## Claude (2026-12-23 20:51)
+
+GitHub says otherwise: Build 951's Mac app part is marked cancelled, and there's no Mac file to download. I'll look at why before going further.
+
+- *Bash*: Find why the Mac part was cancelled and list recent builds
+- *Bash*: Check the branch and which Kalibre builds are on this Mac
+*(Interrupted, 2026-12-23 20:51: Claude stopped there, before doing any of it.)*
+

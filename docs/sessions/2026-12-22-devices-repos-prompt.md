@@ -12,8 +12,8 @@ Where things are:
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. Read the build that carries 0220 (the newest on the branch), once. Build 950 (to 0219) passed on Linux and Windows and failed on the Mac on two tests a slow machine caught out, both mended. A failed app test stops that system's app being packed.
-2. Once it passes: the UAT of the audio and every export I asked for (docs/uat/AUDIO-AND-EXPORT-PLAN.md). Report what's found before fixing anything.
+1. The UAT of the audio and every export is done (docs/uat/2026-12-23-audio/README.md), on an app built on this Mac: 22 findings, nothing fixed yet. Fix the ones I choose, each from a test that fails first.
+2. Build 951's Mac part never got a machine from GitHub, three times. When a build has made the Mac app, download it (I've said yes, about 9 MB), repeat the nulls, the sample rate conversion and the dither on it, and add to the report which app they came from. Read that build's memory and thread checks too (gcc now, not tried yet).
 3. My answers to what's under "Waiting for my word".
 4. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
 5. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
