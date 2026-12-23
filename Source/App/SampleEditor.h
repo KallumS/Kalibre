@@ -66,13 +66,19 @@ private:
     int peaksWidth = 0;
     std::vector<int> hits;         // samples
     kf::draw::PictureRef spectrogram;
+    std::vector<float> levels;     // the spectrogram's, in dB, as the file is
+    int levelsAcross = 0;
+    double spectrogramGain = 0;    // the gain it was drawn at
     int selStart = -1, selEnd = -1, dragFrom = -1;
 
     kf::draw::IntRect waveArea() const;
     int sampleAt (float x) const;
     float xOf (int sample) const;
     void makePeaks();
+    kf::draw::Colour waveColour() const;   // its track's, as in the arrangement, clear of what's behind it (0212)
     void makeSpectrogram();
+    void paintSpectrogram();       // from its levels, at the clip's gain
+    double gainDb() const;         // the clip's: what's drawn is as loud as it plays (0212)
     // The chosen range, or the part the clip plays.
     std::pair<int, int> range() const;
     void run (const kf::String& label, std::function<void (kf::audio::Buffer<float>&, int, int)>);

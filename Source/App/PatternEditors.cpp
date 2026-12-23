@@ -393,6 +393,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
             const float litBy = v > 0 ? litStep (c, light, grid.stepTicks, grid.steps, s) : 0.0f;
             g.setColour (here >= 1.0f ? theme::lit (hitColour ((float) v), litBy) : beat ? theme::raised : theme::sunken);
             g.fillRoundedRectangle (cell, 3.0f);
+            if (here >= 1.0f) g.drawPicture (theme::noteShade(), cell.reduced (1.0f));
             if (here > 0.0f && here < 1.0f)
             {
                 // On its way in or out: from its middle.
@@ -671,6 +672,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
             auto bar = barOf ((float) s.pitch);
             g.setColour (theme::lit (theme::accent, litStep (c, light, seq.stepTicks, n, i)));
             g.fillRoundedRectangle (bar, 4.0f);
+            g.drawPicture (theme::noteShade(), bar.reduced (1.5f));
             // The chosen option's value, as a bar inside (velocity unless another is chosen), and in figures.
             const float share = (float) (stepValue (s, kind) / noteopt::highest (kind));
             g.setColour (theme::ink);

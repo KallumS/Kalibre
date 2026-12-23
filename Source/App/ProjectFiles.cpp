@@ -354,7 +354,7 @@ bool Controller::importMusicXml (const kf::File& f)
         {
             const Id t = edit::addTrack (p, TrackKind::Track, part.name, after);
             after = t;
-            if (auto* tr = p.track (t)) tr->colour = theme::trackColours()[(int) (made.size() + p.tracks.size()) % theme::trackColours().size()].getARGB();
+            if (auto* tr = p.track (t); tr && edit::newTrackColour() == nullptr) tr->colour = theme::trackColours()[(int) (made.size() + p.tracks.size()) % theme::trackColours().size()].getARGB();
             const Id clip = edit::addMidiClip (p, t, at, std::max<Tick> (score.length, PPQ * 4));
             if (auto* cl = p.clip (clip)) { cl->name = part.name; for (auto n : part.notes) edit::addNote (p, clip, n); }
             made.push_back (t);

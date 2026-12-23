@@ -163,6 +163,7 @@ public:
     // this zoom), and a marker's name: after the number when they'd meet (the UAT).
     kf::draw::IntRect barNumberArea (int bar) const;
     kf::draw::IntRect markerNameArea (const Marker&) const;
+    kf::draw::Rect clipArea (Id clip) const;   // where a clip is drawn, scrolled out of sight or not; empty: in no row (tests)
 
 private:
     Controller& c;
@@ -230,6 +231,7 @@ private:
     theme::Playing playing { *this };
     struct Lit { kf::draw::Rect where; double howMuch = 0; std::uint64_t which = 0; };
     std::map<Id, Lit> litNow;
+    kf::draw::Rect trailNow;   // the part of the waveforms just run over (0212), to be drawn again as it goes
     void followLit();
     float litOf (const Clip&, const Note&, Tick base) const;
 

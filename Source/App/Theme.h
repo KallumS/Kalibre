@@ -152,6 +152,9 @@ inline const std::vector<Colour>& trackColours()
     static const std::vector<Colour> c {
         Colour (0xffA9AFBA), Colour (0xff6FA8DC), Colour (0xff7FC8B6), Colour (0xff9DCB7A),
         Colour (0xffE3C26F), Colour (0xffE89A6B), Colour (0xffE07A86), Colour (0xffB892D9),
+        // Eight more (0212), a little stronger, in the gaps between those.
+        Colour (0xff7387F2), Colour (0xff45C4E0), Colour (0xff55C96B), Colour (0xffA9B545),
+        Colour (0xffF285C6), Colour (0xffF0605A), Colour (0xffA07DF0), Colour (0xffB5835A),
     };
     return c;
 }
@@ -225,6 +228,14 @@ private:
 
 double luminance (Colour);
 double contrast (Colour, Colour);
+Colour clearOf (Colour, Colour behind);   // a shape's colour, its hue kept, as far from what's behind it as it needs to be seen: 4.5:1
+// The slight shade over a clip, a note and a waveform (0212): a picture, clear at one end,
+// stretched to whatever wears it. clipShade darkens to the foot (in a light theme, whitens),
+// away from the words' colour; noteShade whitens to the top, away from the ink's; waveShade
+// goes toward the ground it's on.
+const kf::draw::PictureRef& clipShade();
+const kf::draw::PictureRef& noteShade();
+kf::draw::PictureRef waveShade (Colour ground);
 Colour lit (Colour, float howMuch);   // a note or a sample as the playhead's on it (0207): so much lighter, 0 to 1
 
 float scale();                 // the Text Size, 1.0 = 100%

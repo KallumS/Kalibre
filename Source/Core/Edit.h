@@ -26,6 +26,11 @@ namespace kal::edit
 
 // Adds a track after `after` (0: at the end), inside `parent` (0: top level).
 Id addTrack (Project&, TrackKind, const std::string& name, Id after = 0, Id parent = 0);
+
+// The colour a new track is given, however it's made (0212): the app's is one of the house's
+// at random. None set, as in the tests: the model's own grey. A Summing track and a Return have their own.
+using TrackColour = std::uint32_t (*) (const Project&);
+TrackColour& newTrackColour();
 // At most this many tracks (folders, returns and Summing tracks count; the master and
 // the Cue track don't): whatever would make more is refused as a whole (decision 0088).
 inline constexpr int maxTracks = 5000;   // 0088, raised from 1000 (0175)

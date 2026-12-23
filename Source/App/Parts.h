@@ -82,6 +82,7 @@ Part choice (Choice);
 
 // A line to type in. What's being typed is left alone until it's done: onDone, on Return and
 // when the keys go elsewhere, told the words; then they're what's said again. onType: at each letter.
+// onReturn: Return alone, in place of onDone.
 struct Field
 {
     kf::String text, title, tip, hint;
@@ -89,7 +90,7 @@ struct Field
     kf::String only;         // these alone; empty: any
     int justify = kf::draw::topLeft;
     bool enabled = true;
-    std::function<void (kf::String)> onDone, onType;
+    std::function<void (kf::String)> onDone, onType, onReturn;
 
     using Made = theme::TextBox;
     static std::unique_ptr<Made> make();

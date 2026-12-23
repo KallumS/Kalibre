@@ -9,6 +9,22 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 0145); those keep their names below. The decision records
 (`docs/decisions/`) say why.
 
+## 23 December 2026
+
+- **A waveform lights up where the playhead has just been**, fading behind it (0212).
+- **The sample editor's waveform follows the clip's gain**: Normalise makes it taller there too, and the
+  spectrum brighter.
+- **Every new track has a colour of its own**, picked at random, however the track's made; its clips wear it. No
+  colour comes twice until all are used, and none is the grey.
+- **Sixteen track colours**, not eight.
+- **The sample editor's waveform is in its track's colour**, as the piano roll's notes are.
+- **Clips have a slight gradient and are 10% more see-through** (75%), so the bar lines show through them, their name bars too.
+- **Notes, drum hits and waveforms in the lower zone have a slight gradient too.**
+- **A map of what's in the browser** (0213): **Map** in Plug-ins, Presets, Patches and Sounds opens it all in a
+  window to move around in, like a galaxy: plug-ins with their pictures, patches and presets by name, sounds with
+  their waveforms, each beside what it belongs with. Drag, pinch, click to hear, double-click to use.
+- **A full UAT of Build 946**, with a song made for it: [what was found](uat/2026-12-23/README.md).
+
 ## 22 December 2026
 
 - **A wide plug-in played apart is shown whole in the rack**, shrunk, as when it isn't apart

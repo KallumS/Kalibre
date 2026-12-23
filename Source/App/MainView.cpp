@@ -101,6 +101,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     c.onShowPluginManager = [this] { showPluginManager(); };
     c.onShowArticulationManager = [this] { showArticulationManager(); };
     browser.library().onEditFolders = [this] { showLibraryFolders(); };
+    browser.onNewWindow = [this] (SettingsWindow& w) { centre (w); };
     c.addChangeListener (this);
     setSize (1440, 900);
 }
@@ -118,6 +119,7 @@ MainView::~MainView()
     pluginWindow.reset();
     articulationWindow.reset();
     libraryWindow.reset();
+    browser.closeMaps();
     c.removeChangeListener (this);
     if (auto* s = settings())
     {
@@ -256,6 +258,7 @@ void MainView::settingsChanged()
     for (SettingsWindow* w : { (SettingsWindow*) pluginWindow.get(), (SettingsWindow*) articulationWindow.get(), (SettingsWindow*) libraryWindow.get(),
                                (SettingsWindow*) studioWindow.get(), (SettingsWindow*) keysWindow.get() })
         if (w != nullptr) w->themeChanged();
+    browser.mapsThemeChanged();
     // And the devices in windows of their own (0205).
     for (auto* w : PluginWindow::all()) w->themeChanged();
 }

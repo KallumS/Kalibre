@@ -46,6 +46,7 @@ public:
         const auto unread = crash::since (reports, seenMarker.existsAsFile() ? kf::Time (seenMarker.getLastModificationTime()) : kf::Time());
         crash::install (reports, getApplicationVersion());
         uikf::setUpSystem();   // what Kalibre's own windows ask of the app (the clipboard, the modal gate, the menus)
+        edit::newTrackColour() = Controller::randomTrackColour;   // a new track has a colour (0212)
         plugins = std::make_unique<PluginManager>();
         // Plug-ins uninstalled since they were scanned leave the list as Kalibre opens (0186).
         const auto uninstalled = plugins->forgetUninstalled();

@@ -87,6 +87,12 @@ Id addCue (Project& p)
     return t.id;
 }
 
+TrackColour& newTrackColour()
+{
+    static TrackColour pick = nullptr;
+    return pick;
+}
+
 Id addTrack (Project& p, TrackKind kind, const std::string& name, Id after, Id parent)
 {
     if (kind == TrackKind::Cue) return addCue (p);
@@ -94,6 +100,7 @@ Id addTrack (Project& p, TrackKind kind, const std::string& name, Id after, Id p
     t.id = p.newId();
     t.kind = kind == TrackKind::Master ? TrackKind::Track : kind;
     t.name = name;
+    if (newTrackColour() != nullptr) t.colour = newTrackColour() (p);
     t.versions.front().id = p.newId();
     t.versions.front().name = "Version 1";
     t.versions.front().ownDevices = true;

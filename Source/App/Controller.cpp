@@ -1264,6 +1264,18 @@ void Controller::tapTempo()
 }
 
 //==============================================================================
+std::uint32_t Controller::randomTrackColour (const Project& p)
+{
+    const auto& all = theme::trackColours();   // the first is the grey
+    std::vector<int> has (all.size(), 0);
+    for (auto& t : p.tracks)
+        for (size_t i = 1; i < all.size(); ++i) has[i] += t.colour == all[i].getARGB() ? 1 : 0;
+    const int fewest = *std::min_element (has.begin() + 1, has.end());
+    std::vector<std::uint32_t> from;
+    for (size_t i = 1; i < all.size(); ++i) if (has[i] == fewest) from.push_back (all[i].getARGB());
+    return from[(size_t) kf::Random::system().nextInt ((int) from.size())];
+}
+
 void Controller::newProject()
 {
     engine.stop();
@@ -1821,7 +1833,8 @@ Id Controller::addTrack (TrackKind kind, const kf::String& name)
         made = edit::addTrack (p, kind, label.toStdString(), kind == TrackKind::Return ? 0 : after,
                                kind == TrackKind::Return ? 0 : parent);
         auto& colours = theme::trackColours();
-        if (auto* t = p.track (made); t && ! t->isCue()) t->colour = colours[(int) p.tracks.size() % colours.size()].getARGB();
+        if (auto* t = p.track (made); t && ! t->isCue())
+            t->colour = edit::newTrackColour() != nullptr ? edit::newTrackColour() (p) : colours[(int) p.tracks.size() % colours.size()].getARGB();
     })) return 0;
     if (made) { selectedTracks = { made }; focusOn (made); }
     if (kind == TrackKind::Summing)

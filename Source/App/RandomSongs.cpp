@@ -237,7 +237,8 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     // The house colours, a track each.
     auto& colours = theme::trackColours();
     const size_t had = addTo ? project.tracks.size() : 0;
-    for (size_t i = 0; i < p.tracks.size(); ++i) p.tracks[i].colour = colours[(int) (had + i + 1) % colours.size()].getARGB();
+    if (edit::newTrackColour() == nullptr)   // else each has one already (0212)
+        for (size_t i = 0; i < p.tracks.size(); ++i) p.tracks[i].colour = colours[(int) (had + i + 1) % colours.size()].getARGB();
 
     // Shift-click: its tracks join this song, after the ones there are, one undo step.
     if (addTo)

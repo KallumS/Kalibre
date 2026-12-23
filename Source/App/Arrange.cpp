@@ -840,6 +840,7 @@ void Arrange::followLit()
 {
     playing.at (c.project.tempo, c.playheadExact(), c.engine.isPlaying());
     std::map<Id, Lit> now;
+    kf::draw::Rect trail;
     if (playing.any())
     {
         const auto lanes = laneArea();
@@ -875,7 +876,13 @@ void Arrange::followLit()
                         if (content <= 0) break;
                     }
                 }
-                else add (clip.start, clip.end(), playing.lit (clip.start, clip.end()), 0);
+                else
+                {
+                    add (clip.start, clip.end(), playing.lit (clip.start, clip.end()), 0);
+                    const float from = kf::largest (xOf ((Tick) playing.fades()), (float) lanes.getX()), to = kf::smallest (xOf (at), (float) lanes.getRight());
+                    const kf::draw::Rect run { from - 4.0f, y, to - from + 8.0f, (float) row.h };
+                    if (to >= from) trail = trail.isEmpty() ? run : trail.getUnion (run);
+                }
                 if (lit.howMuch <= 0) continue;
                 lit.where = kf::draw::Rect::leftTopRightBottom (kf::largest (x0 - 4.0f, (float) lanes.getX()), y, kf::smallest (x1 + 4.0f, (float) lanes.getRight()), y + (float) row.h);
                 now[clip.id] = lit;
@@ -893,6 +900,12 @@ void Arrange::followLit()
         drawAgain (l);
     }
     litNow = std::move (now);
+    if (trail != trailNow)
+    {
+        if (! trailNow.isEmpty()) repaint (trailNow);
+        if (! trail.isEmpty()) repaint (trail);
+        trailNow = trail;
+    }
 }
 
 void Arrange::timerCallback()
@@ -1307,6 +1320,16 @@ void Arrange::drawTempoLane (Pen& g, kf::draw::IntRect r)
     g.restoreState();
 }
 
+kf::draw::Rect Arrange::clipArea (Id id) const
+{
+    for (auto& row : rows)
+        if (const auto* t = row.isClips() ? c.project.track (row.track) : nullptr)
+            for (auto& clip : t->clips())
+                if (clip.id == id)
+                    return { xOf (clip.start), (float) (laneArea().getY() + row.y - scrollY) + 2.0f, xOf (clip.end()) - xOf (clip.start), (float) row.h - 4.0f };
+    return {};
+}
+
 // A clip that's come or going: opening from its middle, out of the lane's ground (0207).
 void Arrange::drawComing (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen, float there)
 {
@@ -1320,13 +1343,21 @@ void Arrange::drawComing (Pen& g, const Track& t, const Clip& clip, kf::draw::Re
 void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect r, bool chosen)
 {
     const auto col = clip.colour ? kf::draw::Colour (clip.colour) : trackColour (t);
-    // 85% opaque, the grid showing through (the musician's ask, 13 December).
-    constexpr float opacity = 0.85f;
-    g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (opacity));
-    g.fillRoundedRectangle (r, 4.0f);
-    g.setColour (chosen ? theme::accent : col.withMultipliedBrightness (0.9f));
-    g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, chosen ? 2.0f : 1.0f);
+    // 75% opaque, the grid showing through (the musician's ask, 13 December and 23 December).
+    constexpr float opacity = 0.75f;
+    const auto whole = r;
     auto title = r.removeFromTop (kf::smallest (16.0f, r.getHeight() * 0.4f));
+    {
+        // Under the name bar there's nothing, so the grid shows through that as much.
+        Pen::ScopedSaveState keep (g);
+        g.reduceClipRegion (whole.toNearestInt().withTop (title.toNearestInt().getBottom()));
+        g.setColour (theme::underWords (col, clip.muted ? 0.35f : 0.55f).withAlpha (opacity));
+        g.fillRoundedRectangle (whole, 4.0f);
+        // Shaded a little toward its foot (0212), away from the words' own colour, so they read as well.
+        g.drawPicture (theme::clipShade(), r.reduced (1.0f, 0.0f).withHeight (r.getHeight() - 1.0f));
+    }
+    g.setColour (chosen ? theme::accent : col.withMultipliedBrightness (0.9f));
+    g.drawRoundedRectangle (whole.reduced (0.5f), 4.0f, chosen ? 2.0f : 1.0f);
     // The name bar, a shade deeper: drag it to move the clip (0141).
     {
         Pen::ScopedSaveState keep (g);
@@ -1426,7 +1457,10 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
             const double rate = c.engine.sampleRate();
             const float mid = r.getCentreY(), half = r.getHeight() * 0.5f;
             const double gain = std::pow (10.0, clip.audio.gainDb / 20.0);
-            g.setColour (theme::text.withAlpha (clip.muted ? 0.35f : 0.85f + 0.15f * litSample));
+            const auto waveColour = theme::text.withAlpha (clip.muted ? 0.35f : 0.85f + 0.15f * litSample);
+            const float trailFrom = lighting ? xOf ((Tick) playing.fades()) - 1.0f : 0.0f, trailTo = lighting ? xOf ((Tick) playing.tick()) : 0.0f;
+            const bool darkWave = lighting && theme::contrast (theme::text, kf::draw::Colour (0xffffffff)) > 4.5;   // a light theme's
+            g.setColour (waveColour);
             const auto& tempo = c.project.tempo;
             const double clipStartSec = tempo.secondsAt (clip.start);
             // The first time it's seen, each part rises as the reading passes it.
@@ -1443,7 +1477,18 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
                 const int i = (int) (src * rate / 256.0);
                 if (i < 0 || i >= (int) pk.size()) continue;
                 const float h = kf::smallest (1.0f, (float) (pk[(size_t) i] * gain)) * half * (rising ? risen (x) : 1.0f);
+                // The part the playhead has just run over, lit as a note is (0212).
+                const float just = lighting && x >= trailFrom && x <= trailTo ? playing.lit (tickAt (x), tickAt (x + 1.0f)) : 0.0f;
+                if (just > 0.0f)
+                {
+                    g.setColour (kf::draw::Colour (0xffffffff).withAlpha ((darkWave ? 0.6f : 0.24f) * just));
+                    g.fillRect (x, r.getY(), 1.0f, r.getHeight());
+                    g.setColour (kf::draw::Colour (0xffffffff).withAlpha (0.5f * just));
+                    g.fillRect (x, mid - h - 2.0f, 1.0f, h * 2.0f + 4.0f);
+                    g.setColour (darkWave ? theme::text : theme::lit (theme::text, just));
+                }
                 g.fillRect (x, mid - h, 1.0f, kf::largest (1.0f, h * 2.0f));
+                if (just > 0.0f) g.setColour (waveColour);
             }
         }
         // Warp markers: drag one to move that moment of the audio.

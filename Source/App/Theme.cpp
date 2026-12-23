@@ -329,6 +329,38 @@ Colour underWords (Colour c, float depth, Colour words)
     return reach (fade (c, depth), words, 7.1);
 }
 
+Colour clearOf (Colour c, Colour behind) { return reach (c, behind, 4.5); }
+
+// Four across: stretched, a picture one across fades out at its sides.
+static kf::draw::PictureRef shade (Colour c, float top, float foot)
+{
+    auto p = kf::draw::Picture::make (4, 64);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 4; ++x)
+            p->pixels[(size_t) (y * 4 + x)] = kf::draw::premultiplied ((std::uint8_t) kf::roundToInt (255.0f * (top + (foot - top) * (float) y / 63.0f)), c.getRed(), c.getGreen(), c.getBlue());
+    return p;
+}
+
+const kf::draw::PictureRef& clipShade()
+{
+    static const auto dark = shade (Colour (0xff000000), 0.0f, 0.34f), light = shade (Colour (0xffffffff), 0.0f, 0.45f);
+    return palettes()[(size_t) paletteNow].light ? light : dark;
+}
+
+const kf::draw::PictureRef& noteShade()
+{
+    static const auto made = shade (Colour (0xffffffff), 0.3f, 0.0f);
+    return made;
+}
+
+kf::draw::PictureRef waveShade (Colour ground)
+{
+    static Colour of;
+    static kf::draw::PictureRef made;
+    if (made == nullptr || of != ground) { of = ground; made = shade (ground, 0.0f, 0.2f); }
+    return made;
+}
+
 Colour lit (Colour c, float howMuch)
 {
     return howMuch <= 0.0f ? c : c.interpolatedWith (Colour (0xffffffff).withAlpha (c.getFloatAlpha()), 0.5f * howMuch);

@@ -68,6 +68,7 @@ public:
     void refreshRows();
     // Chooses the row's sound and, with Auto-Play on (or `play`), plays it.
     void hear (int row, bool play = false);
+    void hear (const std::string& path, bool play = false);   // one that may be in a shut folder: the map's (0213)
     void playChosen();                           // the chosen sound, or stop it if it's playing
     void toggleOpen (int row);
     void toggleFavourite (const std::string& path);
@@ -77,6 +78,13 @@ public:
     const library::Item* item (const std::string& path) const;
     drumsound::Verdict drumOf (const library::Item& it) { return drumCache.of (it); }
     std::string chosenPath() const;
+    // For the map (0213): what a right-click offers, what's written under a name, and its waveform
+    // (or notes), no more finely than `r` can show; and told when what's listed has changed.
+    void itemMenu (const std::string& path);
+    kf::String detailsOf (const library::Item&);
+    static void drawItem (Pen&, const library::Item&, kf::draw::Rect r, kf::draw::Colour);
+    std::vector<library::Row> everyRow();       // every sound the buttons let through, in one list, whatever's searched for
+    std::function<void()> onRows;
 
 private:
     Controller& c;
@@ -103,7 +111,6 @@ private:
 
     double songBpm() const;
     void orderMenu();
-    void itemMenu (int row);
     void folderMenu (int row);
     void timerCallback() override;
     kf::String status() const;

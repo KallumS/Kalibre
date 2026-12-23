@@ -84,6 +84,7 @@ void SampleEditor::load()
     if (cl->id == loadedClip && path == loadedFile && loadedSensitivity == c.transientSensitivity)
     {
         if (spectral && spectrogram == nullptr) makeSpectrogram();
+        else if (spectrogram != nullptr && spectrogramGain != gainDb()) paintSpectrogram();
         repaint();
         return;
     }
@@ -141,14 +142,17 @@ void SampleEditor::makePeaks()
     }
 }
 
+static constexpr int spectrogramRows = 256;
+
 void SampleEditor::makeSpectrogram()
 {
     const int n = audio.getNumSamples();
     if (n < 2048) { spectrogram = {}; return; }
     const int size = 2048;
     const int columns = kf::limit (64, 1600, n / 512);
-    const int rows = 256;
-    auto picture = kf::draw::Picture::make (columns, rows);
+    levelsAcross = columns;
+    levels.assign ((size_t) columns * (size_t) spectrogramRows, -200.0f);
+    const int rows = spectrogramRows;
     std::vector<float> mono ((size_t) size);
     // Rows on a log scale of frequency, 30 Hz to the top.
     const double top = rate / 2, bottom = 30.0;
@@ -166,12 +170,37 @@ void SampleEditor::makeSpectrogram()
         {
             const double hz = bottom * std::pow (top / bottom, (double) (rows - 1 - y) / (rows - 1));
             const int bin = kf::limit (0, (int) db.size() - 1, (int) (hz / rate * size));
-            const float level = kf::limit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
-            // From the ground to the controls' grey: brightness is loudness (never the accent).
-            picture->pixels[(size_t) y * (size_t) columns + (size_t) x] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
+            levels[(size_t) y * (size_t) columns + (size_t) x] = db[(size_t) bin];
         }
     }
+    paintSpectrogram();
+}
+
+void SampleEditor::paintSpectrogram()
+{
+    spectrogramGain = gainDb();
+    auto picture = kf::draw::Picture::make (levelsAcross, spectrogramRows);
+    for (size_t i = 0; i < levels.size(); ++i)
+    {
+        const float level = kf::limit (0.0f, 1.0f, (levels[i] + (float) spectrogramGain + 96.0f) / 96.0f);
+        // From the ground to the controls' grey: brightness is loudness (never the accent).
+        picture->pixels[i] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
+    }
     spectrogram = std::move (picture);
+}
+
+kf::draw::Colour SampleEditor::waveColour() const
+{
+    const Track* owner = nullptr;
+    const auto* cl = c.project.clip (loadedClip, &owner);
+    if (cl == nullptr || owner == nullptr) return theme::control;
+    return theme::clearOf (kf::draw::Colour (cl->colour ? cl->colour : owner->colour), theme::lane);
+}
+
+double SampleEditor::gainDb() const
+{
+    const auto* cl = c.project.clip (loadedClip);
+    return cl != nullptr ? cl->audio.gainDb : 0.0;
 }
 
 std::pair<int, int> SampleEditor::range() const
@@ -223,12 +252,18 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     {
         if (peaksWidth != area.getWidth()) makePeaks();
         const float mid = (float) area.getCentreY(), half = (float) area.getHeight() * 0.48f;
-        g.setColour (theme::control);
+        // As tall as the clip's gain makes it, as in the arrangement (0212).
+        const float gain = (float) std::pow (10.0, gainDb() / 20.0);
+        g.setColour (waveColour());
+        float tallest = 0;
         for (int x = 0; x < peaksWidth; ++x)
         {
-            const float lo = peaks[(size_t) x * 2], hi = peaks[(size_t) x * 2 + 1];
+            const float lo = kf::largest (-1.0f, peaks[(size_t) x * 2] * gain), hi = kf::smallest (1.0f, peaks[(size_t) x * 2 + 1] * gain);
             g.drawVerticalLine (area.getX() + x, mid - hi * half, mid - lo * half + 1.0f);
+            tallest = kf::largest (tallest, kf::largest (hi, -lo));
         }
+        // Shaded a little to its foot, as a clip is: the ground's own colour, so only the waveform shows it.
+        if (tallest > 0.01f) g.drawPicture (theme::waveShade (theme::lane), { (float) area.getX(), mid - tallest * half, (float) area.getWidth(), 2.0f * tallest * half + 1.0f });
         g.setColour (theme::rule);
         g.drawHorizontalLine ((int) mid, (float) area.getX(), (float) area.getRight());
     }

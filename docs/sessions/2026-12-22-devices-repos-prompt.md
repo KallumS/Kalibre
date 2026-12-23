@@ -1,19 +1,19 @@
-# Prompt: after the devices' repositories and the dead code (22 December 2026)
+# Prompt: after the UAT, the clip colours and the maps (23 December 2026)
 
-The prompt for the next session, if the one that pushed the devices (0210) and
-pruned the dead code (0211) has ended. Paste everything below the line.
+The prompt for the next session, if the one that did 23 December's UAT, the clip
+and track colours (0212) and the browser's maps (0213) has ended. Paste everything below the line.
 
 ---
 
-Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209), the devices' own repositories (0210, pushed), dead code (0211).
+Carry on with Kalibre. Done: the UAT's fixes, many tracks at a low buffer (0202 to 0204, 0206), devices in the theme (0205), movement (0207), per-note expression (0208), panels that say what they show (0209), the devices' own repositories (0210, pushed), dead code (0211), a full UAT of Build 946 (docs/uat/2026-12-23/README.md), clips and track colours (0212), the browser's maps (0213).
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/uat-gpl-v3, draft pull request KallumS/Kalibre#66 into main (never push to main). Always cd there first.
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. Build 946 passed on the Mac, Windows and Linux. One mend came after it (DeviceRack.cpp, a wide window played apart, 8d9a6f6f): in the next build, look at "App tests, Kalibre's own way" too, which can fail without failing the build.
-2. The devices' dead code (0211) is pushed and Kalibre carries it: nothing left to do there.
+1. Read the build that carries 0212 and 0213 (948, unless it was started again), once. Build 947 passed on Linux and Windows; its Mac part never got a machine. Look at "App tests, Kalibre's own way" too, which can fail without failing the build.
+2. The UAT of 23 December found thirteen things, most important first in its report: fix the ones I choose, each starting with a test that fails.
 3. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
 4. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
 5. Before you stop: "To try on the Mac" up to date, the chat backed up, and the next prompt.

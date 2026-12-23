@@ -14,6 +14,8 @@
     onto a track (LibraryView). Patches (decision 0183): every sampler player's
     patches (SINE, Kontakt, Engine), each a click from a track of its own
     (PatchSources). Audio: the interface, sample rate and buffer size.
+    Map, in all but Audio (0213): what the tab holds as a map to move around,
+    in a window of its own (GalaxyMap).
     The keys and the studio were tabs here too; they're settings windows of
     their own now (Help > Keys..., File > Studio..., SettingsWindows.h).
 */
@@ -24,6 +26,7 @@
 #include "Browse.h"
 #include "Controller.h"
 #include "Declared.h"
+#include "GalaxyMap.h"
 #include "LibraryView.h"
 #include "AudioSetup.h"
 #include "Lively.h"
@@ -32,6 +35,7 @@
 
 
 #include <array>
+#include <optional>
 
 namespace kal
 {
@@ -79,6 +83,14 @@ public:
     theme::HouseButton& favouritesOnlyButton() { return *findAs<theme::HouseButton> ("favourites only"); }
     kf::ui::Menu orderMenu();                                 // the order button's menu
 
+    // What a tab holds, as a map in a window of its own (0213): the Map button's. Each kept once
+    // it's been opened, and brought up to date while it's open.
+    void showMap (Tab);
+    GalaxyMapWindow* mapOf (Tab) const;                         // nullptr until it's been shown
+    void closeMaps();
+    void mapsThemeChanged();
+    std::function<void (SettingsWindow&)> onNewWindow;          // told of one just made: where it goes
+
     AudioSetup* audioSetup() { return audio.get(); }   // the Audio tab's, once it's been shown (tests)
 private:
     Controller& c;
@@ -94,6 +106,7 @@ private:
     kf::ui::Part pageOf (Tab);
     kf::ui::Part searchRow();
     kf::ui::Part orderRow();
+    kf::ui::Part mapButton();
     // How the Plug-ins and Patches tabs are ordered, and their favourites (0185).
     browse::Lists lists;
     kf::File listsFile() const;
@@ -102,6 +115,7 @@ private:
     struct PluginList;
     struct PresetList;
     struct PatchList;
+    struct Maps;
     std::unique_ptr<PatchList> patches;
     theme::ListBox patchBox;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for the patches read in the background
@@ -120,6 +134,11 @@ private:
     theme::Page page { *this, [this] (float dx) { placePage (dx); } };
     int pageTop = 0;                          // under the tabs
     void placePage (float dx);
+
+    std::unique_ptr<Maps> maps;
+    void mapsChanged (std::optional<Tab> only = std::nullopt);   // those open (or that one) asked again, in a moment
+    void forgetMapPictures();                 // read again as they're come to
+    GalaxyMap::Subject subjectOf (Tab);
 
     void refreshPlugins();
     void changeListenerCallback (kf::ChangeBroadcaster*) override;   // the controller, the plug-in list and the pictures

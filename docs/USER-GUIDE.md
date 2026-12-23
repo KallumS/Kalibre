@@ -482,7 +482,7 @@ One menu for everything going in and out, each choice ticked:
 | **Add Track, Folder, Return, Summing Track, Clip Launcher Track, FX Track, Cue Track** | A new track under this one. |
 | **Put in a Folder / Take Out of Its Folder** | |
 | **Rename…** | |
-| **Colour** | The track's colour. |
+| **Colour** | The track's colour: sixteen to choose from. |
 | **Track Delay…** | In milliseconds; negative plays the track early, for sounds that are slow to start (-125 ms for a slow string library). |
 | **Automation** | The track's mode: Off, Read, Touch, Latch, Write or Trim ([Section 12](#12-automation-and-modulation)). |
 | **Articulation Map** | Which articulation map the track's notes use ([Section 15](#16-orchestral-tools)). |
@@ -522,7 +522,9 @@ inside folders. A folded folder shows where its tracks have clips.
 | **F** | Zoom to fit the whole song. |
 | The Hand and Zoom tools | [Section 6](#6-the-toolbox). |
 
-Clips are see-through a little (85%), so the grid shows through them (0198).
+Clips are a little see-through (75%), so the bar lines show through them, and
+wear their track's colour. A new track is given one of fifteen at random; to
+change it, right-click the track > **Colour** (sixteen, with the grey).
 
 ### Making clips
 
@@ -1762,6 +1764,9 @@ Right-click an audio clip > **Edit Samples**, or choose it and press **E**.
 
 ![The sample editor](guide/sample-editor.png)
 
+The waveform is in its track's colour, and as tall as the clip's gain makes it,
+as in the arrangement.
+
 Drag across the waveform to choose a range, then:
 
 | Button | Does |
@@ -1821,8 +1826,9 @@ turn off **Animation effects**): Kalibre follows it.
 
 While the song plays, a note is a little lighter as the playhead passes over it,
 in the piano roll, the drum, step and Euclidean sequencers and the
-arrangement; a sample is lighter for as long as it plays. A muted track's
-aren't, nor those a Solo leaves out.
+arrangement; a sample is lighter for as long as it plays, and its waveform
+lights up where the playhead has just been. A muted track's aren't, nor those
+a Solo leaves out.
 
 | Tab | What's in it |
 | --- | --- |
@@ -1861,6 +1867,32 @@ library is in at the top of a drive (a library in "Music/Spitfire" is
 Spitfire's). Searching finds patches by their developer too.
 
 ![Plug-ins by developer, two of them favourites](guide/browser-plugins-by-developer.png)
+
+### The maps
+
+**Map**, at the end of the search row in Plug-ins, Presets, Patches and
+Sounds, opens what the tab holds as a map in a window of its own: plug-ins
+with their pictures, presets and patches by name, sounds with their
+waveforms. Things that belong together are close together: a maker's
+plug-ins in a cluster, and the instruments' clusters in a galaxy; a
+library's patches, and a player's; a folder's sounds, and the folder that's
+in. From far off each is a star; closer, you can read them.
+
+| To | Do this |
+| --- | --- |
+| Move | Drag, or scroll with two fingers. |
+| Zoom | Pinch, or ⌘-scroll, or turn a mouse's wheel, or **−** and **+**. |
+| See all of it | **Fit**, or 0. |
+| Go somewhere from far off | Click it: the map flies there. Point at a star to read its name. |
+| Choose one | Click it. A sound plays, if Auto-Play is on in the Sounds tab. |
+| Use it | Double-click, or Return, as in the list: a plug-in goes on the chosen track, a patch on a new one, a preset is loaded, a sound goes on the chosen track at the cursor. Right-click for the list's own menu. |
+| Find one | Type in **Search**: what's found stands out and the rest dims. Return goes to each in turn. |
+| Go to the next one along | The arrow keys. |
+
+The map follows the tab: with **By Developer** on, a galaxy for each maker;
+with **★ Only**, just your favourites (they're the bigger stars). Esc or ⌘W
+shuts it. To drag something onto a track, use the list: nothing can be
+dragged from one window to another.
 
 ### Plug-in pictures
 

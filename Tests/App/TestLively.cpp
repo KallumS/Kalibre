@@ -17,6 +17,7 @@
 #include "Motion.h"
 #include "PatternEditors.h"
 #include "PluginManager.h"
+#include "SampleEditor.h"
 #include "TheLook.h"
 #include "Theme.h"
 
@@ -1292,6 +1293,381 @@ TEST ("playing (0207): a lit note's name is still 7:1 on it in every theme, and 
             CHECK (theme::contrast (lit, theme::ink) >= 7.0);
             CHECK (brightness (lit.getARGB()) > brightness (colour.getARGB()));
         }
+    }
+    theme::usePalette (was);
+}
+
+//==============================================================================
+// Asked for by the musician trying Build 946 (0212).
+namespace
+{
+// A steady sound of so many seconds, half as loud as it can be, in a file.
+File steadyFile (const String& name, int seconds)
+{
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("clips");
+    folder.createDirectory();
+    const auto wav = folder.getChildFile (name + ".wav");
+    kf::audio::Buffer<float> b (2, 48000 * seconds);
+    for (int i = 0; i < b.getNumSamples(); ++i) for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, 0.25f * (float) std::sin (i * 0.05));
+    wav.deleteFile();
+    kf::audio::WriterOptions o;
+    o.sampleRate = 48000;
+    o.numChannels = 2;
+    o.bitsPerSample = 24;
+    if (auto w = kf::audio::Writer::wav (wav, o)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
+    return wav;
+}
+// RollRig with a track of one audio clip, from the first beat, two beats a second.
+struct SoundRig : RollRig
+{
+    explicit SoundRig (int seconds)
+    {
+        const auto wav = steadyFile ("Steady " + String (seconds), seconds);
+        change ([&] (Project& p)
+        {
+            sound = edit::addTrack (p, TrackKind::Track, "Loop");
+            Clip a;
+            a.kind = Clip::Kind::Audio;
+            a.name = "Steady";
+            a.start = 0; a.length = PPQ * 2 * seconds;
+            a.audio.file = wav.getFullPathName().toStdString();
+            piece = edit::addClip (p, sound, a);
+        });
+        go (1000);
+        pictureOf (arrange());   // the sample read, and its waveform drawn in
+        go (600);
+    }
+    // Where the clip's row is in the arrangement: a strip of its waveform, under its name, across from x0 to x1.
+    double light (const kf::draw::Image& im, float x0, float x1)
+    {
+        const auto r = arrange().clipArea (piece);
+        double sum = 0;
+        int n = 0;
+        for (int y = (int) r.getCentreY(); y < (int) r.getBottom() - 3; ++y)
+            for (int x = (int) x0; x < (int) x1; ++x, ++n) sum += brightness (im.pixel (x, y));
+        return sum / std::max (1, n);
+    }
+// Playing to so many seconds, from a little before: sound made a block at a time, and thrown away.
+    void at (double seconds) { c.engine.stop(); c.engine.locate (seconds - 0.6); c.engine.play(); on (0.6); }
+    void on (double seconds)
+    {
+        for (int blocks = (int) (seconds * c.engine.sampleRate() / 512.0); blocks > 0; --blocks)
+        {
+            c.engine.audioDeviceIOCallback (nullptr, 0, outs, 2, 512);
+            if (blocks % 4 == 0) main->window.eachFrame();
+        }
+        kf::messages::runDispatchLoopUntil (300);   // the playhead, smoothed between blocks, still again
+        main->window.eachFrame();
+    }
+    std::vector<float> left = std::vector<float> (512), right = std::vector<float> (512);
+    float* outs[2] { left.data(), right.data() };
+    Id sound = 0, piece = 0;
+};
+} // namespace
+
+TEST ("clips (0212): the part of a waveform the playhead has just run over is lit, and goes along with it; stopping leaves the clip as it was")
+{
+    SoundRig r (6);
+    if (kf::ui::systemReducesMotion()) return;
+    auto& a = r.arrange();
+    a.timeline.pixelsPerTick = 100.0 / PPQ;
+    r.told();
+    r.go (400);
+    const auto still = r.pictureOf (a);
+    for (double seconds : { 1.5, 3.0 })
+    {
+        r.at (seconds);
+        const float x = a.xOfTick ((Tick) r.c.playheadExact());
+        const auto lit = r.pictureOf (a);
+        Rig::keep (r.pictureOf (a, 2.0f), "waveform-lit-" + String (seconds, 1));
+        const double behind = r.light (lit, x - 6.0f, x - 2.0f), before = r.light (lit, x - 90.0f, x - 60.0f), ahead = r.light (lit, x + 20.0f, x + 50.0f);
+        std::printf ("    at %.1f s: %.1f just behind the playhead, %.1f long behind, %.1f ahead\n", seconds, behind, before, ahead);
+        CHECK (behind > ahead + 20.0);
+        CHECK (std::abs (before - ahead) < 4.0);
+    }
+    // It's drawn again as it goes, though the clip is lit throughout.
+    r.screen.asked = 0;
+    r.on (0.05);
+    CHECK (r.screen.asked > 0);
+    r.c.engine.stop();
+    r.c.engine.locate (0);
+    kf::messages::runDispatchLoopUntil (60);
+    r.go (600);
+    // As it was, but for the shade or two between the software's drawing and the card's, which it may have gone to.
+    const auto after = r.pictureOf (a);
+    int off = 0;
+    for (int y = 0; y < still.getHeight(); ++y) for (int x = 0; x < still.getWidth(); ++x) off += std::abs (brightness (after.pixel (x, y)) - brightness (still.pixel (x, y))) > 3.0;
+    CHECK (off < 100);
+}
+
+TEST ("clips (0212): a clip is shaded a little from its top to its bottom, and a bar line shows through it, its name bar too, in every theme")
+{
+    SoundRig r (6);
+    auto& a = r.arrange();
+    a.timeline.pixelsPerTick = 100.0 / PPQ;
+    r.told();
+    r.go (400);
+    const int was = theme::currentPalette();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        const auto im = r.pictureOf (a);
+        Rig::keep (r.pictureOf (a, 2.0f), "clips-" + String (i));
+        const auto area = a.clipArea (r.piece);
+        const auto at = [&] (float x, float y) { return brightness (im.pixel ((int) x, (int) y)); };
+        const float between = a.xOfTick (PPQ * 5 + PPQ / 8), bar = a.xOfTick (PPQ * 4) + 0.5f;
+        const double top = at (between, area.getY() + 20.0f), bottom = at (between, area.getBottom() - 4.0f);
+        const auto through = [&] (float y) { double most = 0; for (float x = bar - 1.0f; x <= bar + 1.0f; x += 1.0f) most = std::max (most, std::abs (at (x, y) - at (bar - 6.0f, y))); return most; };
+        std::printf ("    theme %d: %.1f at the top, %.1f at the bottom; the bar line %.1f from what's beside it, in the name bar %.1f\n", i, top, bottom, through (area.getBottom() - 6.0f), through (area.getY() + 4.0f));
+        CHECK (std::abs (top - bottom) > 5.0);
+        CHECK (std::abs (top - bottom) < 45.0);
+        CHECK (through (area.getBottom() - 6.0f) > 2.0);
+        CHECK (through (area.getY() + 4.0f) > 2.0);
+    }
+    theme::usePalette (was);
+}
+
+TEST ("clips (0212): the sample editor's waveform is as tall as the clip's gain makes it, as in the arrangement; its spectrum as bright")
+{
+    SoundRig r (2);
+    r.c.selectClip (r.piece);
+    SampleEditor editor (r.c);
+    editor.setSize (900, 300);
+    editor.load();
+    const auto drawn = [&] { return kf::draw::Image::drawn (900, 300, 1.0f, [&] (kf::draw::Canvas& g) { editor.paint (g); }); };
+    // How many rows of one column are the waveform's.
+    const auto tall = [&] { const auto im = drawn(); int n = 0; for (int y = 50; y < 290; ++y) n += theme::contrast (theme::Colour (im.pixel (450, y)), theme::lane) > 2.0; return n; };
+    const auto gain = [&] (double db) { r.change ([&] (Project& p) { p.clip (r.piece)->audio.gainDb = db; }); editor.load(); };
+    const int plain = tall();
+    const auto picture = drawn();
+    gain (6.0206);
+    const int twice = tall();
+    gain (-6.0206);
+    const int half = tall();
+    gain (40.0);
+    const int most = tall();
+    std::printf ("    %d rows as it is, %d at +6 dB, %d at -6 dB, %d at +40 dB\n", plain, twice, half, most);
+    CHECK (plain > 20);
+    CHECK (std::abs (twice - 2 * plain) <= 4);
+    CHECK (std::abs (half * 2 - plain) <= 4);
+    CHECK (most < 260 && most > twice);      // no further than its box
+    gain (0.0);
+    CHECK_EQ (Rig::differ (drawn(), picture), 0);
+    editor.spectral = true;
+    editor.load();
+    const auto spectrum = drawn();
+    gain (24.0);
+    CHECK (lighter (drawn(), spectrum) > 1000.0);
+    gain (0.0);
+    CHECK_EQ (Rig::differ (drawn(), spectrum), 0);
+}
+
+TEST ("clips (0212): each new track has a colour at random, however it's made, none grey and none used twice until all are; its clips wear it, and a copy keeps its own")
+{
+    RollRig r;
+    CHECK (edit::newTrackColour() == nullptr);   // the tests' own songs stay as they were
+    const struct Back { ~Back() { edit::newTrackColour() = nullptr; } } back;
+    edit::newTrackColour() = Controller::randomTrackColour;
+    const auto grey = theme::trackColours().front().getARGB();
+    const auto offered = theme::trackColours().size() - 1;
+    std::set<std::vector<std::uint32_t>> orders;
+    for (int song = 0; song < 12; ++song)
+    {
+        r.c.newProject();
+        std::vector<std::uint32_t> order { r.c.project.tracks.front().colour };
+        for (size_t i = 1; i < offered; ++i)
+        {
+            Id made = 0;
+            if (i % 2) made = r.c.addTrack (TrackKind::Track);
+            else r.c.apply ("Test", [&] (Project& p) { made = edit::addTrack (p, TrackKind::Track, "Dropped"); });   // as a sample or a plug-in dropped does
+            order.push_back (r.c.project.track (made)->colour);
+        }
+        CHECK_EQ ((int) std::count (order.begin(), order.end(), grey), 0);
+        CHECK_EQ (std::set<std::uint32_t> (order.begin(), order.end()).size(), offered);
+        orders.insert (order);
+    }
+    CHECK (orders.size() > 6);                   // at random: twelve songs aren't all alike
+    // A clip has no colour of its own: it's drawn in its track's.
+    const Id t = r.c.project.tracks.front().id;
+    const Id clip = edit::addMidiClip (r.c.project, t, 0, PPQ * 4);
+    CHECK_EQ (r.c.project.clip (clip)->colour, 0u);
+}
+
+TEST ("clips (0212): a song with tracks of each colour, playing, for a look at it (KALIBRE_TEST_PICTURES)")
+{
+    if (std::getenv ("KALIBRE_TEST_PICTURES") == nullptr) return;
+    SoundRig r (8);
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("KalibreTests").getChildFile ("clips");
+    const auto wav = folder.getChildFile ("Beat.wav");
+    {
+        kf::audio::Buffer<float> b (2, 48000 * 8);
+        kf::Random dice (7);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double t = i / 48000.0, hit = std::fmod (t, 0.5), slow = std::fmod (t, 2.0);
+            const float v = (float) (std::exp (-hit * 14.0) * 0.55 * std::sin (i * 0.02) + std::exp (-slow * 1.6) * 0.3 * (dice.nextFloat() * 2.0 - 1.0));
+            for (int ch = 0; ch < 2; ++ch) b.setSample (ch, i, v);
+        }
+        wav.deleteFile();
+        kf::audio::WriterOptions o;
+        o.sampleRate = 48000; o.numChannels = 2; o.bitsPerSample = 24;
+        if (auto w = kf::audio::Writer::wav (wav, o)) w->write (b.getArrayOfReadPointers(), 2, b.getNumSamples());
+    }
+    r.change ([&] (Project& p)
+    {
+        while (! p.tracks.empty()) p.tracks.pop_back();
+        for (size_t i = 1; i < theme::trackColours().size(); ++i)
+        {
+            const Id t = edit::addTrack (p, TrackKind::Track, i % 2 ? "Drums" : "Keys");
+            p.track (t)->colour = theme::trackColours()[i].getARGB();
+            for (int part = 0; part < 2; ++part)
+                if (i % 2)
+                {
+                    Clip a;
+                    a.kind = Clip::Kind::Audio;
+                    a.name = "Beat"; a.start = PPQ * 8 * part; a.length = PPQ * 8 - (part ? PPQ * 2 : 0);
+                    a.audio.file = wav.getFullPathName().toStdString();
+                    edit::addClip (p, t, a);
+                }
+                else
+                {
+                    const Id c = edit::addMidiClip (p, t, PPQ * 8 * part, PPQ * 8);
+                    p.clip (c)->name = "Chords";
+                    for (int k = 0; k < 16; ++k) { Note n; n.start = PPQ / 2 * k; n.length = PPQ / 2 - 20; n.pitch = 48 + (k * 5) % 24; edit::addNote (p, c, n); }
+                }
+        }
+    });
+    auto& a = r.arrange();
+    a.timeline.pixelsPerTick = 55.0 / PPQ;
+    r.told();
+    r.go (400);
+    r.pictureOf (a);
+    r.go (600);
+    r.at (2.9);
+    const int was = theme::currentPalette();
+    for (int i : { 0, 4, 6 }) { theme::usePalette (i); Rig::keep (r.pictureOf (a, 2.0f), "song-" + String (i)); }
+    theme::usePalette (was);
+}
+
+TEST ("clips (0212): sixteen track colours, no two alike; a clip's notes in the piano roll and its waveform in the sample editor wear its track's, clear of what's behind them in every theme")
+{
+    const auto& all = theme::trackColours();
+    CHECK_EQ (all.size(), (size_t) 16);
+    for (size_t i = 0; i < all.size(); ++i)
+        for (size_t j = 0; j < i; ++j)
+            CHECK (std::abs (all[i].red() - all[j].red()) + std::abs (all[i].green() - all[j].green()) + std::abs (all[i].blue() - all[j].blue()) > 40);
+    SoundRig r (2);
+    SampleEditor editor (r.c);
+    editor.setSize (900, 300);
+    const int was = theme::currentPalette();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        for (size_t k = 1; k < all.size(); ++k)
+        {
+            r.change ([&] (Project& p) { for (auto& t : p.tracks) t.colour = all[k].getARGB(); });
+            r.c.selectClip (r.piece);
+            editor.load();
+            const auto wave = kf::draw::Image::drawn (900, 300, 1.0f, [&] (kf::draw::Canvas& g) { editor.paint (g); });
+            if (k == 1 || k == 11) Rig::keep (wave, "wave-" + String (i) + "-" + String ((int) k));
+            const theme::Colour on (wave.pixel (450, 150 + 22));
+            CHECK (theme::contrast (on, theme::lane) >= 3.0);
+            float apart = std::abs (on.getHue() - all[k].getHue());
+            apart = std::min (apart, 1.0f - apart);
+            CHECK (apart < 0.03f);
+            if (i > 0) continue;
+            r.c.selectClip (r.clip);
+            r.go (300);
+            const auto roll = r.pictureOf (r.roll());
+            int worn = 0;
+            for (int y = 0; y < roll.getHeight(); ++y)
+                for (int x = roll.getWidth() / 4; x < roll.getWidth(); ++x)
+                {
+                    const theme::Colour c (roll.pixel (x, y));
+                    float h = std::abs (c.getHue() - all[k].getHue());
+                    worn += std::min (h, 1.0f - h) < 0.03f && c.getSaturation() > 0.2f && brightness (roll.pixel (x, y)) > 90.0;
+                }
+            CHECK (worn > 200);
+            if (k == 1 || k == 11) Rig::keep (roll, "roll-" + String ((int) k));
+        }
+        r.change ([&] (Project& p) { p.clip (r.piece)->colour = all[6].getARGB(); });   // a clip with a colour of its own, as in the arrangement
+        r.c.selectClip (r.piece);
+        editor.load();
+        const theme::Colour on (kf::draw::Image::drawn (900, 300, 1.0f, [&] (kf::draw::Canvas& g) { editor.paint (g); }).pixel (450, 150 + 22));
+        CHECK (std::min (std::abs (on.getHue() - all[6].getHue()), 1.0f - std::abs (on.getHue() - all[6].getHue())) < 0.03f);
+        r.change ([&] (Project& p) { p.clip (r.piece)->colour = 0; });
+    }
+    theme::usePalette (was);
+}
+
+TEST ("clips (0212): notes, drum hits and steps in the lower zone are shaded a little, lighter at the top, in every theme, and a note's name is 7:1 on them")
+{
+    RollRig r;
+    const int was = theme::currentPalette();
+    for (const auto& [name, kind, from] : { std::tuple { "roll", EditorKind::PianoRoll, NoteFrom::Roll }, { "drums", EditorKind::Drums, NoteFrom::Drums }, { "steps", EditorKind::Steps, NoteFrom::Steps } })
+    {
+        r.c.editor = kind;
+        (*r.main)->showLowerZone();
+        r.told();
+        r.go (1000);
+        kf::ui::View& v = kind == EditorKind::PianoRoll ? (kf::ui::View&) r.roll() : kind == EditorKind::Drums ? (kf::ui::View&) *testing::findIn<DrumGrid> (r.zone()) : (kf::ui::View&) *testing::findIn<StepSequencer> (r.zone());
+        for (int i = 0; i < (int) theme::palettes().size(); ++i)
+        {
+            theme::usePalette (i);
+            r.told();
+            r.go (600);
+            const auto without = r.pictureOf (v);
+            r.change ([&, from = from] (Project& p) { Note n; n.start = r.c.grid * 6; n.length = r.c.grid * 2; n.pitch = from == NoteFrom::Roll ? 61 : 49; n.velocity = 127; n.from = from; edit::addNote (p, r.clip, n); });
+            r.go (1000);
+            const auto with = r.pictureOf (v);
+            Rig::keep (r.pictureOf (v, 2.0f), String ("shaded-") + name + "-" + String (i));
+            // Where it came, and a little in from its right edge: past its name and the bar that says its velocity.
+            int x0 = 1 << 20, y0 = x0, x1 = -1, y1 = -1;
+            for (int y = 0; y < (int) ((float) with.getHeight() * (from == NoteFrom::Roll ? 0.7f : 1.0f)); ++y)   // not the roll's velocities
+                for (int x = 0; x < with.getWidth(); ++x)
+                    if (with.pixel (x, y) != without.pixel (x, y)) { x0 = std::min (x0, x); x1 = std::max (x1, x); y0 = std::min (y0, y); y1 = std::max (y1, y); }
+            CHECK (x1 > x0 + 8 && y1 > y0 + 6);
+            const auto at = [&] (float down) { return with.pixel (x1 - 5, y0 + (int) std::lround ((float) (y1 - y0) * down)); };
+            const double top = brightness (at (0.25f)), foot = brightness (at (0.8f));
+            std::printf ("    %s, theme %d: %.1f near the top, %.1f near the foot\n", name, i, top, foot);
+            CHECK (top > foot + 3.0);
+            CHECK (top < foot + 60.0);
+            for (float down : { 0.25f, 0.5f, 0.8f }) CHECK (theme::contrast (theme::Colour (at (down)), theme::ink) >= 7.0);
+            r.c.undo();
+            r.told();
+        }
+        theme::usePalette (was);
+    }
+}
+
+TEST ("clips (0212): the sample editor's waveform is shaded a little from its top to its foot, and still seen (3:1) at its foot, in every theme and track colour")
+{
+    SoundRig r (2);
+    r.change ([&] (Project& p) { p.clip (r.piece)->audio.gainDb = 9.0; });
+    r.c.selectClip (r.piece);
+    SampleEditor editor (r.c);
+    editor.setSize (900, 300);
+    const int was = theme::currentPalette();
+    for (int i = 0; i < (int) theme::palettes().size(); ++i)
+    {
+        theme::usePalette (i);
+        double least = 100, most = 0;
+        for (auto colour : theme::trackColours())
+        {
+            r.change ([&] (Project& p) { p.clip (r.piece)->colour = colour.getARGB(); });
+            editor.load();
+            const auto im = kf::draw::Image::drawn (900, 300, 1.0f, [&] (kf::draw::Canvas& g) { editor.paint (g); });
+            int y0 = -1, y1 = -1;
+            // The waveform alone in its column, past the line across its middle.
+            for (int y = 60; y < 290; ++y) if (theme::contrast (theme::Colour (im.pixel (450, y)), theme::lane) > 2.0) { if (y0 < 0) y0 = y; y1 = y; }
+            CHECK (y1 > y0 + 60);
+            const theme::Colour top (im.pixel (450, y0 + 6)), foot (im.pixel (450, y1 - 6));
+            most = std::max (most, theme::contrast (top, foot));
+            least = std::min (least, theme::contrast (foot, theme::lane));
+            CHECK (theme::contrast (top, foot) > 1.08);
+        }
+        std::printf ("    theme %d: the foot is at least %.1f:1 on the ground; top to foot up to %.2f:1\n", i, least, most);
+        CHECK (least >= 3.0);
     }
     theme::usePalette (was);
 }

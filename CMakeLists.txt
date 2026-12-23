@@ -140,6 +140,7 @@ add_library(KalibreCore STATIC
     Source/Core/Patches.cpp
     Source/Core/PatchMaps.cpp
     Source/Core/Browse.cpp
+    Source/Core/Galaxy.cpp
     ${EMBEDDED_LUA_CPP}
     Source/Script/LuaHost.cpp)
 target_include_directories(KalibreCore PUBLIC Source/Core Source/Script ThirdParty)
@@ -380,6 +381,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestPatches.cpp
         Tests/TestPatchMaps.cpp
         Tests/TestBrowse.cpp
+        Tests/TestGalaxy.cpp
         Tests/TestNoteSelect.cpp
         Tests/TestStepInput.cpp
         Tests/TestNoteSplit.cpp

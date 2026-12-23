@@ -9,6 +9,9 @@
 #include "Pen.h"
 
 #include <array>
+#include <map>
+#include <optional>
+#include <set>
 
 namespace kal
 {
@@ -37,6 +40,10 @@ struct Browser::PluginList : public theme::ListBoxModel
 
     static std::string keyOf (const kf::plugins::Description& d) { return d.createIdentifierString().toStdString(); }
     bool isFavourite (const kf::plugins::Description& d) const { return s.favourites.count (keyOf (d)) > 0; }
+    browse::Entry entryOf (const kf::plugins::Description& d) const
+    {
+        return { d.name.toStdString(), d.manufacturerName.trim().toStdString(), (int) c.engine.plugins().roleOf (d), keyOf (d), {} };
+    }
 
     void filter (const kf::String& text)
     {
@@ -50,7 +57,7 @@ struct Browser::PluginList : public theme::ListBoxModel
         for (int i = 0; i < (int) types.size(); ++i)
         {
             const auto& d = types[(size_t) i];
-            entries.push_back ({ d.name.toStdString(), d.manufacturerName.trim().toStdString(), (int) c.engine.plugins().roleOf (d), keyOf (d), {} });
+            entries.push_back (entryOf (d));
             typeKeys.push_back (theme::keyFor (entries.back().key));
             if (text.isEmpty() || d.name.containsIgnoreCase (text) || d.manufacturerName.containsIgnoreCase (text)
                 || d.pluginFormatName.containsIgnoreCase (text) || d.category.containsIgnoreCase (text))
@@ -216,6 +223,11 @@ struct Browser::PluginList : public theme::ListBoxModel
             if (lines[(size_t) row].slice < 0 && e.x < 4 + starWidth() + 2) toggleFavourite (d);
             return;
         }
+        showMenu (d);
+    }
+
+    void showMenu (const kf::plugins::Description& d)
+    {
         kf::ui::Menu m;
         m.addItem ("Add to a New Track", [this, d] { c.addPluginOnNewTrack (d); });
         m.addItem ("Add to the Chosen Track", c.project.track (c.focusTrack) != nullptr, false, [this, d] { addToChosen (d); });
@@ -313,6 +325,11 @@ struct Browser::PatchList : public theme::ListBoxModel
     theme::Starring starring;
 
     bool isFavourite (const patches::Patch& p) const { return s.favourites.count (patchmaps::keyOf (p)) > 0; }
+    // A to Z: by library, then where in it, then name, so a library's patches stay together.
+    static browse::Entry entryOf (const patches::Patch& p)
+    {
+        return { p.name, p.developer, (int) p.player, patchmaps::keyOf (p), p.library + "\x01" + p.group + "\x01" + p.name };
+    }
 
     void filter (const kf::String& text)
     {
@@ -325,8 +342,7 @@ struct Browser::PatchList : public theme::ListBoxModel
         for (int i = 0; i < (int) all.size(); ++i)
         {
             const auto& p = all[(size_t) i];
-            // A to Z: by library, then where in it, then name, so a library's patches stay together.
-            entries.push_back ({ p.name, p.developer, (int) p.player, patchmaps::keyOf (p), p.library + "\x01" + p.group + "\x01" + p.name });
+            entries.push_back (entryOf (p));
             if (patches::matches (p, words)) which.push_back (i);
         }
         groups = browse::arrange (entries, which, s);
@@ -456,6 +472,11 @@ struct Browser::PatchList : public theme::ListBoxModel
             else if (e.x < 4 + starWidth() + 2) toggleFavourite (p);
             return;
         }
+        showMenu (p);
+    }
+
+    void showMenu (const patches::Patch& p)
+    {
         kf::ui::Menu m;
         m.addItem ("Add to a New Track", [this, p] { add (p); });
         m.addSeparator();
@@ -666,19 +687,22 @@ struct Browser::PresetList : public theme::ListBoxModel
     std::vector<Entry> entries;
     theme::ListBox* box = nullptr;
 
-    void refresh (const kf::String& filter)
+    void refresh (const kf::String& filter) { entries = with (filter); }
+    std::vector<Entry> with (const kf::String& filter) const
     {
-        entries.clear();
+        std::vector<Entry> out;
         const auto* t = c.project.track (c.focusTrack);
-        if (! t) return;
+        if (! t) return out;
         for (auto& d : t->devices)
             for (auto& f : c.presetsFor (d.plugin))
                 if (filter.isEmpty() || f.getFileNameWithoutExtension().containsIgnoreCase (filter) || kf::String (d.plugin.name).containsIgnoreCase (filter))
-                    entries.push_back ({ d.id, kf::String (d.plugin.name), f });
+                    out.push_back ({ d.id, kf::String (d.plugin.name), f });
+        return out;
     }
+    static std::string keyOf (const Entry& e) { return std::to_string (e.device) + e.file.getFullPathName().toStdString(); }
 
     int getNumRows() override { return (int) entries.size(); }
-    std::uint64_t rowKey (int row) override { const auto& e = entries[(size_t) row]; return theme::keyFor (std::to_string (e.device) + e.file.getFullPathName().toStdString()); }
+    std::uint64_t rowKey (int row) override { return theme::keyFor (keyOf (entries[(size_t) row])); }
     Id shownTrack = 0;   // the track whose devices' presets they are
 
     void paintListBoxItem (int row, Pen& g, int w, int h, bool selected) override
@@ -704,7 +728,11 @@ struct Browser::PresetList : public theme::ListBoxModel
     void listBoxItemClicked (int row, const uikf::Event& e) override
     {
         if (! e.mods.isPopupMenu() || row < 0 || row >= (int) entries.size()) return;
-        const auto en = entries[(size_t) row];
+        showMenu (entries[(size_t) row]);
+    }
+
+    void showMenu (const Entry& en)
+    {
         kf::ui::Menu m;
         m.addItem ("Load", [this, en] { c.loadPreset (en.device, en.file); });
         m.addItem ("Load on a New Track", [this, en] { c.presetOnNewTrack (en.device, en.file); });
@@ -755,12 +783,13 @@ Browser::Browser (Controller& ctrl) : c (ctrl)
     pluginBox.setModel (plugins.get());
     pluginBox.setTitle ("Plug-ins");
     sounds = std::make_unique<LibraryView> (c);
+    sounds->onRows = [this] { mapsChanged (Tab::Files); };
     presets = std::make_unique<PresetList> (c);
     presets->box = &presetBox;
     presetBox.setModel (presets.get());
     presetBox.setTitle ("Presets");
     patches = std::make_unique<PatchList> (c, lists.patches, patchBox);
-    patches->onToggled = [this] { patches->filter (sought); patchBox.rowsChanged(); patchBox.repaint(); };
+    patches->onToggled = [this] { patches->filter (sought); patchBox.rowsChanged(); patchBox.repaint(); mapsChanged(); };
     patches->onChanged = plugins->onChanged;
     patches->readAgain = [this] { readPatches(); };
     patchBox.setModel (patches.get());
@@ -781,6 +810,8 @@ void Browser::visibilityChanged()
 Browser::~Browser()
 {
     *alive = false;
+    sounds->onRows = nullptr;
+    closeMaps();
     c.removeChangeListener (this);
     c.engine.plugins().known().removeChangeListener (this);
     pictures::changes().removeChangeListener (this);
@@ -808,6 +839,7 @@ void Browser::refreshPlugins()
     plugins->filter (sought);
     pluginBox.rowsChanged();
     pluginBox.repaint();
+    mapsChanged();
 }
 
 bool Browser::showKeptPatches()
@@ -824,6 +856,7 @@ bool Browser::showKeptPatches()
     patches->filter (sought);
     patchBox.updateContent();
     patchBox.repaint();
+    mapsChanged();
     return true;
 }
 
@@ -857,6 +890,7 @@ void Browser::readPatches()
             update();
             patchBox.updateContent();
             patchBox.repaint();
+            mapsChanged();
             c.say ("Patches: " + patches->said + (patches->links.maps.empty() ? kf::String()
                        : " " + kf::String ((int) patches->links.maps.size()) + " patches linked to maps."), false, false, false);
         });
@@ -928,8 +962,10 @@ void Browser::changeListenerCallback (kf::ChangeBroadcaster* from)
             if (std::exchange (presets->shownTrack, c.focusTrack) == c.focusTrack) presetBox.rowsChanged(); else presetBox.updateContent();
             presetBox.repaint();
         }
+        mapsChanged (Tab::Presets);   // of the track chosen now
         return;
     }
+    if (from == &pictures::changes()) forgetMapPictures();   // one taken again
     refreshPlugins();
 }
 
@@ -1077,7 +1113,8 @@ kf::ui::Part Browser::searchRow()
                   when (forPlugins, button ({ "Scan", "Look for plug-ins installed since the last scan.", [this] { c.scanPlugins(); } }).named ("scan").ownWidth()),
                   when (forPatches, gap (4)),
                   when (forPatches, button ({ "Look Again", "Read the players' lists again, for patches installed or removed since. Until then, the patches found before are shown.",
-                                              [this] { readPatches(); }, ! patches->reading }).named ("look again").ownWidth()) }).high (theme::px (26));
+                                              [this] { readPatches(); }, ! patches->reading }).named ("look again").ownWidth()),
+                  gap (4), mapButton() }).high (theme::px (26));
 }
 
 // As the Sounds tab's: four in a row (0185), each as wide as its words want, shared out.
@@ -1104,6 +1141,254 @@ kf::ui::Part Browser::orderRow()
                   gap (4),
                   button ({ name + kf::String::fromUTF8 (" \xe2\x96\xbe"), "The order under each heading: A to Z, Z to A, or shuffled.",
                             [this] { uikf::show (orderMenu(), find ("order")); } }).named ("order").shared() }).high (theme::px (24));
+}
+
+//==============================================================================
+// The maps (0213). What's in each is its list's own, asked for again when that changes.
+struct Browser::Maps : private kf::Timer
+{
+    std::map<Tab, std::unique_ptr<GalaxyMapWindow>> windows;
+
+    ~Maps() override { stopTimer(); }
+    // Asked for many times over while sounds are read: once, a moment after.
+    void soon (std::optional<Tab> only)
+    {
+        if (windows.empty()) return;
+        for (auto& [tab, w] : windows) if (! only || tab == *only) due.insert (tab);
+        if (! due.empty() && ! isTimerRunning()) startTimer (150);
+    }
+
+    // The plug-ins' pictures, read as they're come to and let go when the map's shut: each kept
+    // small, and at the size it's looked at from near for the last few dozen.
+    struct Picture { kf::draw::Image small, sharp; std::uint64_t used = 0; };
+    std::map<std::string, Picture> pictures;
+    std::uint64_t clock = 0;
+    static constexpr int smallWide = 96, sharpWide = 400, sharpKept = 48;
+
+    GalaxyMap::Drawn draw (Pen& g, const std::string& key, const kf::plugins::Description& d, kf::draw::Rect room, float opacity, bool now, float pixels)
+    {
+        using Drawn = GalaxyMap::Drawn;
+        if (! kal::pictures::has (d)) return Drawn::nothing;
+        auto& p = pictures[key];
+        p.used = ++clock;
+        const bool sharp = room.w * pixels > (float) smallWide * 1.2f;
+        if (now && (sharp ? p.sharp : p.small).isNull())
+        {
+            const auto whole = kf::draw::Image::readPng (kal::pictures::fileFor (d));
+            if (whole.isNull()) return Drawn::nothing;
+            const auto fitted = [&] (int wide) { return whole.getWidth() <= wide ? whole : whole.rescaled (wide, kf::largest (1, kf::roundToInt ((float) wide * (float) whole.getHeight() / (float) whole.getWidth()))); };
+            if (p.small.isNull()) p.small = fitted (smallWide);
+            if (sharp) { p.sharp = fitted (sharpWide); letOldGo(); }
+        }
+        const auto& shown = p.sharp.isValid() ? p.sharp : p.small;
+        if (shown.isNull()) return Drawn::later;
+        const auto at = kf::draw::Placement (kf::draw::Placement::xMid | kf::draw::Placement::yMid)
+                            .appliedTo (kf::draw::Rect (0.0f, 0.0f, (float) shown.getWidth(), (float) shown.getHeight()), room);
+        g.drawPicture (shown.shared(), at, opacity);
+        g.setColour (theme::rule.withAlpha (opacity));
+        g.drawRect (at, 1.0f);
+        return sharp && p.sharp.isNull() ? Drawn::rough : Drawn::done;
+    }
+
+private:
+    std::set<Tab> due;   // those to ask again, when the timer comes
+    void letOldGo()
+    {
+        int held = 0;
+        Picture* oldest = nullptr;
+        for (auto& [key, p] : pictures)
+        {
+            if (p.sharp.isNull()) continue;
+            ++held;
+            if (oldest == nullptr || p.used < oldest->used) oldest = &p;
+        }
+        if (held > sharpKept) oldest->sharp = {};
+    }
+    void timerCallback() override
+    {
+        stopTimer();
+        const auto now = std::exchange (due, {});
+        for (auto& [tab, w] : windows) if (now.count (tab) > 0 && w->isVisible()) w->map().refresh();
+    }
+};
+
+kf::ui::Part Browser::mapButton()
+{
+    using namespace parts;
+    static const std::map<Tab, const char*> what { { Tab::Plugins, "plug-in, with its picture," }, { Tab::Presets, "preset" }, { Tab::Patches, "patch" }, { Tab::Files, "sound, with its waveform," } };
+    return button ({ "Map", kf::String ("Every ") + what.at (tab) + " on a map to move around, in a window of its own.", [this] { showMap (tab); } }).named ("map").ownWidth();
+}
+
+GalaxyMapWindow* Browser::mapOf (Tab t) const
+{
+    if (maps == nullptr) return nullptr;
+    const auto it = maps->windows.find (t);
+    return it != maps->windows.end() ? it->second.get() : nullptr;
+}
+
+void Browser::closeMaps() { maps.reset(); }
+void Browser::forgetMapPictures() { if (maps != nullptr) maps->pictures.clear(); }
+void Browser::mapsChanged (std::optional<Tab> only) { if (maps != nullptr) maps->soon (only); }
+
+void Browser::mapsThemeChanged()
+{
+    if (maps == nullptr) return;
+    for (auto& [tab, w] : maps->windows) w->themeChanged();
+}
+
+void Browser::showMap (Tab t)
+{
+    if (t == Tab::Audio) return;
+    if (maps == nullptr) maps = std::make_unique<Maps>();
+    if (t == Tab::Patches && ! patches->read && ! showKeptPatches()) readPatches();
+    auto& w = maps->windows[t];
+    if (w == nullptr)
+    {
+        w = std::make_unique<GalaxyMapWindow> (subjectOf (t), sought);
+        if (onNewWindow) onNewWindow (*w);
+    }
+    else
+    {
+        w->map().refresh();
+        w->panel().look (sought);   // what's looked for in the browser now
+    }
+    w->setVisible (true);
+    w->toFront (true);
+    w->map().grabKeyboardFocus();
+}
+
+GalaxyMap::Subject Browser::subjectOf (Tab t)
+{
+    GalaxyMap::Subject s;
+    using Thing = GalaxyMap::Thing;
+    const auto dot = kf::String::fromUTF8 ("  \xc2\xb7  "), into = kf::String::fromUTF8 (" \xe2\x80\xba ");
+    if (t == Tab::Plugins)
+    {
+        s.title = "Map of Plug-ins"; s.one = "plug-in"; s.many = "plug-ins";
+        s.doubleClick = "to add it to the chosen track";
+        s.none = "No plug-ins to show. Click Scan in the Plug-ins tab to look for them.";
+        s.tall = true;
+        s.pictureHigh = 82;
+        // Each as it was when the map was last made: a click finds it by its key.
+        auto known = std::make_shared<std::map<std::string, kf::plugins::Description>>();
+        s.things = [this, known, dot]
+        {
+            std::vector<Thing> out;
+            known->clear();
+            const auto types = c.engine.plugins().known().getTypes();
+            std::vector<browse::Entry> entries;
+            std::vector<int> all;
+            for (auto& d : types) { all.push_back ((int) entries.size()); entries.push_back (plugins->entryOf (d)); }
+            for (auto& g : browse::arrange (entries, all, lists.plugins))
+                for (int i : g.items)
+                {
+                    const auto& d = types[(size_t) i];
+                    const auto& e = entries[(size_t) i];
+                    const kf::String role = PluginList::roleName (e.kind), maker (browse::developerName (e.developer));
+                    known->emplace (e.key, d);
+                    out.push_back ({ e.key, d.name, maker + dot + d.pluginFormatName, g.kind >= 0 ? role : maker, g.kind >= 0 ? maker : role, plugins->isFavourite (d) });
+                }
+            return out;
+        };
+        const auto with = [known] (auto then) { return [known, then] (const std::string& key) { if (const auto it = known->find (key); it != known->end()) { const auto d = it->second; then (d); } }; };
+        s.open = with ([this] (const kf::plugins::Description& d) { plugins->addToChosen (d); });
+        s.menu = with ([this] (const kf::plugins::Description& d) { plugins->showMenu (d); });
+        s.picture = [this, known] (Pen& g, const std::string& key, kf::draw::Rect r, float opacity, bool now)
+        {
+            const auto it = known->find (key);
+            if (it == known->end() || maps == nullptr) return GalaxyMap::Drawn::nothing;
+            auto* w = mapOf (Tab::Plugins);
+            return maps->draw (g, key, it->second, r, opacity, now, w != nullptr ? w->map().pixelScale() : 2.0f);
+        };
+        s.shut = [this] { forgetMapPictures(); };
+        return s;
+    }
+    if (t == Tab::Patches)
+    {
+        s.title = "Map of Patches"; s.one = "patch"; s.many = "patches";
+        s.doubleClick = "to put it on a new track";
+        s.none = "No players' patches to show yet.";
+        auto known = std::make_shared<std::map<std::string, patches::Patch>>();
+        s.things = [this, known, into]
+        {
+            std::vector<Thing> out;
+            known->clear();
+            std::vector<browse::Entry> entries;
+            std::vector<int> all;
+            for (auto& p : patches->all) { all.push_back ((int) entries.size()); entries.push_back (PatchList::entryOf (p)); }
+            for (auto& g : browse::arrange (entries, all, lists.patches))
+                for (int i : g.items)
+                {
+                    const auto& p = patches->all[(size_t) i];
+                    known->emplace (entries[(size_t) i].key, p);
+                    const kf::String library (p.library);
+                    out.push_back ({ entries[(size_t) i].key, kf::String (p.name), p.group.empty() ? library : library + into + kf::String (p.group),
+                                     g.kind >= 0 ? kf::String (patches::playerName (p.player)) : kf::String (g.developer), library, patches->isFavourite (p) });
+                }
+            return out;
+        };
+        const auto with = [known] (auto then) { return [known, then] (const std::string& key) { if (const auto it = known->find (key); it != known->end()) { const auto p = it->second; then (p); } }; };
+        s.open = with ([this] (const patches::Patch& p) { patches->add (p); });
+        s.menu = with ([this] (const patches::Patch& p) { patches->showMenu (p); });
+        return s;
+    }
+    if (t == Tab::Presets)
+    {
+        s.title = "Map of Presets"; s.one = "preset"; s.many = "presets";
+        s.doubleClick = "to load it";
+        s.none = "No presets saved for the chosen track's plug-ins yet. Save one with Presets, over a plug-in in the rack.";
+        s.things = [this]
+        {
+            std::vector<Thing> out;
+            for (auto& e : presets->with ({})) out.push_back ({ PresetList::keyOf (e), e.file.getFileNameWithoutExtension(), e.plugin, e.plugin, e.plugin });
+            return out;
+        };
+        const auto with = [this] (auto then) { return [this, then] (const std::string& key) { for (auto& e : presets->with ({})) if (PresetList::keyOf (e) == key) { then (e); return; } }; };
+        s.open = with ([this] (const PresetList::Entry& e) { c.loadPreset (e.device, e.file); });
+        s.menu = with ([this] (const PresetList::Entry& e) { presets->showMenu (e); });
+        return s;
+    }
+    s.title = "Map of Sounds"; s.one = "sound"; s.many = "sounds";
+    s.doubleClick = "to put it on the chosen track at the cursor";
+    s.none = "No sounds to show yet. Choose their folders in the Sounds tab.";
+    s.tall = true;
+    s.pictureHigh = 44;
+    s.things = [this, into]
+    {
+        std::vector<Thing> out;
+        for (auto& r : sounds->everyRow())
+        {
+            const auto* it = sounds->item (r.path);
+            if (r.type != library::Row::Type::Item || it == nullptr) continue;
+            // A galaxy for each folder in the folders chosen; a cluster for each folder in that.
+            kf::String galaxy, cluster;
+            for (auto& root : sounds->settings().folders)
+            {
+                if (! library::isInside (r.path, root)) continue;
+                const auto in = kf::String (library::parentOf (r.path).substr (kf::smallest (root.size(), library::parentOf (r.path).size()))).replace ("\\", "/").trimCharactersAtStart ("/");
+                galaxy = in.isEmpty() ? kf::String (library::nameOf (root)) : in.upToFirstOccurrenceOf ("/", false, false);
+                cluster = in.containsChar ('/') ? in.fromFirstOccurrenceOf ("/", false, false).replace ("/", into) : galaxy;
+                break;
+            }
+            out.push_back ({ r.path, kf::File (r.path).getFileNameWithoutExtension(), sounds->detailsOf (*it), galaxy, cluster, library::isFavourite (sounds->settings(), r.path) });
+        }
+        return out;
+    };
+    s.choose = [this] (const std::string& path) { sounds->hear (path); };
+    s.open = [this] (const std::string& path) { sounds->putAtCursor (path); };
+    s.menu = [this] (const std::string& path) { sounds->itemMenu (path); };
+    s.playing = [this] (const std::string& path)
+    {
+        return sounds->player().playingPath() == kf::String (path) ? (float) sounds->player().progress() : -1.0f;
+    };
+    s.picture = [this] (Pen& g, const std::string& path, kf::draw::Rect r, float opacity, bool)
+    {
+        const auto* it = sounds->item (path);
+        if (it == nullptr) return GalaxyMap::Drawn::nothing;
+        LibraryView::drawItem (g, *it, r, theme::control.withAlpha (opacity));
+        return GalaxyMap::Drawn::done;
+    };
+    return s;
 }
 
 } // namespace kal

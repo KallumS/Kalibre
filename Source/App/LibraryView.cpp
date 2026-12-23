@@ -12,6 +12,8 @@
 #include "Engine.h"
 #include "Pen.h"
 
+#include <algorithm>
+
 namespace kal
 {
 
@@ -206,7 +208,7 @@ struct LibraryView::Model : public theme::ListBoxModel
         {
             view.listBox.selectRow (row);
             if (r.type == library::Row::Type::Folder) view.folderMenu (row);
-            else view.itemMenu (row);
+            else view.itemMenu (r.path);
             return;
         }
         const int x = indent (r);
@@ -403,6 +405,7 @@ void LibraryView::refreshRows()
     listBox.repaint();
     strip->repaint();
     update();
+    if (onRows) onRows();
 }
 
 double LibraryView::songBpm() const
@@ -421,6 +424,46 @@ void LibraryView::hear (int row, bool play)
     }
     else if (preview->isPlaying() && preview->playingPath() != kf::String (rows[(size_t) row].path)) preview->stop();
     strip->repaint();
+}
+
+void LibraryView::hear (const std::string& path, bool play)
+{
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (rows[i].type == library::Row::Type::Item && rows[i].path == path) { hear ((int) i, play); return; }
+    // Not in the list as it is now (its folder's shut, or something else is looked for).
+    listBox.deselectAllRows();
+    if (const auto* it = item (path); it != nullptr && (s.autoPlay || play)) preview->play (*it, s.sync, songBpm());
+    else preview->stop();
+    strip->repaint();
+}
+
+kf::String LibraryView::detailsOf (const library::Item& it)
+{
+    const auto drum = drumOf (it);
+    return details (it, &drum);
+}
+
+void LibraryView::drawItem (Pen& g, const library::Item& it, kf::draw::Rect r, kf::draw::Colour colour)
+{
+    const auto columns = (size_t) kf::largest (1.0f, r.getWidth() / 1.5f);
+    if (it.kind != library::Kind::Audio || it.peaks.size() <= columns) return drawSound (g, it, r, colour);
+    // The loudest of the columns each one stands for.
+    g.setColour (colour);
+    const float w = r.getWidth() / (float) columns, mid = r.getCentreY();
+    for (size_t i = 0; i < columns; ++i)
+    {
+        const size_t from = i * it.peaks.size() / columns, to = kf::largest (from + 1, (i + 1) * it.peaks.size() / columns);
+        const auto loud = *std::max_element (it.peaks.begin() + (std::ptrdiff_t) from, it.peaks.begin() + (std::ptrdiff_t) to);
+        const float h = kf::largest (0.5f, (float) loud / 255.0f * r.getHeight() * 0.5f);
+        g.fillRect (r.getX() + (float) i * w, mid - h, w, h * 2);
+    }
+}
+
+std::vector<library::Row> LibraryView::everyRow()
+{
+    auto all = s;
+    all.flat = true;
+    return library::rows (scan->index(), all, {}, &drumCache);
 }
 
 void LibraryView::playChosen()
@@ -483,9 +526,8 @@ void LibraryView::orderMenu()
     uikf::show (m, find ("order"));
 }
 
-void LibraryView::itemMenu (int row)
+void LibraryView::itemMenu (const std::string& path)
 {
-    const auto path = rows[(size_t) row].path;
     const auto* it = item (path);
     if (! it) return;
     const bool midi = it->kind == library::Kind::Midi;
@@ -510,7 +552,7 @@ void LibraryView::itemMenu (int row)
             const Tick at = c.cursor;
             askTransients (c, "Split at Transients", { { 0, kf::File (path) } }, [this, path, track, at] (double s) { c.importSplit (kf::File (path), track, at, s); });
         });
-    m.addItem ("Play", [this, row] { hear (row, true); });
+    m.addItem ("Play", [this, path] { hear (path, true); });
     m.addSeparator();
     const bool fav = s.favourites.count (path) > 0;
     m.addItem (fav ? "Remove from Favourites" : "Add to Favourites", [this, path] { toggleFavourite (path); });

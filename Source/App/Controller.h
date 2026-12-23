@@ -285,6 +285,9 @@ public:
     //==========================================================================
     // Files.
     void newProject();
+    // One of the track colours for a new track, at random (0212): never the grey, and none
+    // a second time while there's one that fewer of the song's tracks have.
+    static std::uint32_t randomTrackColour (const Project&);
     bool open (const kf::File&);
     bool save();
     bool saveAs (const kf::File&);

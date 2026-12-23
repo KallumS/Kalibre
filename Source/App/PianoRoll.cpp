@@ -392,7 +392,12 @@ void PianoRoll::draw (Pen& g)
                 if (here <= 0.0f) continue;
                 g.setColour ((hollow ? trackCol : chosen ? theme::accent : noteFill (shown, trackCol)).withAlpha (here));
                 if (hollow) g.drawRoundedRectangle (arrivedIn (r, here), 2.0f, 1.5f);
-                else g.fillRoundedRectangle (arrivedIn (r, here), 2.0f);
+                else
+                {
+                    const auto in = arrivedIn (r, here);
+                    g.fillRoundedRectangle (in, 2.0f);
+                    if (in.getWidth() > 3.0f && in.getHeight() > 4.0f) g.drawPicture (theme::noteShade(), in.reduced (1.0f), here);
+                }
                 continue;
             }
             const float lit = moving || doomed ? 0.0f : litNow (n, 0);
@@ -403,6 +408,7 @@ void PianoRoll::draw (Pen& g)
             }
             g.setColour (hollow ? theme::roll : doomed ? theme::warn.withAlpha (0.5f) : theme::lit (chosen ? theme::accent : noteFill (shown, trackCol), lit));
             g.fillRoundedRectangle (r, 2.0f);
+            if (! hollow && ! doomed && r.getWidth() > 3.0f && r.getHeight() > 4.0f) g.drawPicture (theme::noteShade(), r.reduced (1.0f));
             g.setColour (hollow ? trackCol : theme::ink);
             g.drawRoundedRectangle (r, 2.0f, hollow ? 1.5f : 1.0f);
             if (chosen && r.getWidth() > 4)

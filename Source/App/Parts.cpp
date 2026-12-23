@@ -87,7 +87,7 @@ Part choice (Choice c) { return Part::of (std::move (c)); }
 std::unique_ptr<Field::Made> Field::make() { return std::make_unique<Made>(); }
 void Field::join (Made& v, Link<Field> link)
 {
-    v.onReturnKey = [&v, link] { link.tell (&Field::onDone, v.getText()); };
+    v.onReturnKey = [&v, link] { link.tell (link.now().onReturn ? &Field::onReturn : &Field::onDone, v.getText()); };
     v.onFocusLost = [&v, link] { link.tell (&Field::onDone, v.getText()); };
     v.onTextChange = [&v, link] { if (link.now().onType) link.tell (&Field::onType, v.getText()); };
 }

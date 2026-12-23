@@ -51,7 +51,7 @@ a track's colour go on `theme::underWords` so they read in every theme.
 | `#D2483F` | marks only: recording, clipping, notes about to be removed |
 | `#FF9E96` | warnings written as words (7.6:1) |
 | `#7FD29A` / `#F2C46D` | meters below -6 dB / -6 to 0 dB |
-| Track colours | eight, chosen per track; they're content, so a few lean warm |
+| Track colours | sixteen, one given to each new track at random (never the grey), or chosen; they're content, so a few lean warm (0212) |
 
 ## Rules carried over
 
