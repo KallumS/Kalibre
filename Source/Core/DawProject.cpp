@@ -988,6 +988,21 @@ struct Reader
         double loop = 0;              // its content over and over; 0: once
     };
 
+    // An equaliser with nothing turned up, down or cut, as Cubase writes one on every channel (0229).
+    static bool doesNothing (const xml::Node& d)
+    {
+        if (d.name != "Equalizer") return false;
+        const auto level = [] (const xml::Node& n, const char* what) { const auto* v = n.child (what); return v != nullptr && std::abs (numAttr (*v, "value", 0)) > 1.0e-6; };
+        if (level (d, "InputGain") || level (d, "OutputGain")) return false;
+        for (const auto* b : d.all ("Band"))
+        {
+            if (const auto* on = b->child ("Enabled"); on != nullptr && on->attr ("value") == "false") continue;
+            const auto type = b->attr ("type");
+            if ((type != "bell" && type != "lowShelf" && type != "highShelf") || level (*b, "Gain")) return false;
+        }
+        return true;
+    }
+
     void readChannel (const xml::Node& ch, Track& t)
     {
         auto known = [&] (const xml::Node* n, AutoTarget::Kind kind)
@@ -1020,6 +1035,7 @@ struct Reader
                 else if (d.name == "AuPlugin") ref.format = "AudioUnit";
                 else if (d.name == "ClapPlugin") ref.format = "CLAP";
                 else if (ref.manufacturer == "Kalibre") ref.format = "Kalibre";
+                else if (doesNothing (d)) continue;
                 else { leftOut.insert ("another program's own devices (" + (ref.name.empty() ? d.name : ref.name) + ")"); continue; }
                 if (auto* en = d.child ("Enabled")) dev.bypassed = en->attr ("value") == "false";
                 dev.active = d.attr ("loaded") != "false";
@@ -1093,6 +1109,23 @@ struct Reader
         if (auto c = colourFrom (ch.attr ("color")); c) p.master.colour = c;
         channel[ch.attr ("id")] = p.master.id;
         readChannel (ch, p.master);
+    }
+
+    // An effect channel no track goes with, as Studio Pro and Cubase write one: a return (0229).
+    void readEffect (const xml::Node& ch)
+    {
+        Track t;
+        t.id = p.newId();
+        t.name = ch.attr ("name", "Return");
+        t.kind = TrackKind::Return;
+        if (auto c = colourFrom (ch.attr ("color")); c) t.colour = c;
+        p.tracks.push_back (t);
+        const Id id = t.id;
+        channel[ch.attr ("id")] = id;
+        readChannel (ch, *p.track (id));
+        // Studio Pro's "solo" on one: another's solo never silences it, as with any return here.
+        p.track (id)->solo = false;
+        if (! ch.attr ("destination").empty()) wantsOutput[id] = ch.attr ("destination");
     }
 
     void readTrack (const xml::Node& n, Id parent)
@@ -1172,12 +1205,27 @@ struct Reader
             }
     }
 
+    // Where a clip ends, in `around`'s unit. Studio Pro gives its audio clips no length, only where in
+    // their content they start and stop playing, in the content's own unit (0229).
+    double clipEnd (const xml::Node& n, double t0, const Frame& around, const Window* win) const
+    {
+        if (n.attr ("duration").empty() && ! n.attr ("playStop").empty())
+            if (const double plays = numAttr (n, "playStop", 0) - numAttr (n, "playStart", 0); plays > 0)
+            {
+                const bool contentSeconds = inSeconds (n, "contentTimeUnit", around.seconds);
+                if (contentSeconds == around.seconds) return t0 + plays;
+                if (contentSeconds) return ((double) p.tempo.tickAt (secondsIn (around, t0) + plays) - around.origin) / PPQ;
+                return p.tempo.secondsAt (tickIn (around, t0) + (Tick) std::llround (plays * PPQ)) - around.origin;
+            }
+        return t0 + numAttr (n, "duration", win ? win->to - t0 : 4);
+    }
+
     // One <Clip> on a track, its times counted in `around`; in a clip round it, only what's seen
     // through that (`win`), with its name, fades and loop.
     void readClip (const xml::Node& n, Id trackId, const Frame& around, const Window* win)
     {
         constexpr double near = 1.0e-6;
-        const double t0 = numAttr (n, "time", 0), t1 = t0 + numAttr (n, "duration", win ? win->to - t0 : 4);
+        const double t0 = numAttr (n, "time", 0), t1 = clipEnd (n, t0, around, win);
         const bool startCut = win && t0 <= win->from + near, endCut = win && (win->loop > 0 || t1 >= win->to - near);
         Clip c;
         c.start = startCut ? win->start : tickIn (around, t0);
@@ -1331,7 +1379,7 @@ struct Reader
             else if (x.name == "Clips")
             {
                 auto* t = p.track (trackId);
-                if (! t || ! t->holdsClips()) { leftOut.insert ("clips on folders or the master"); continue; }
+                if (! t || ! t->holdsClips()) { if (x.child ("Clip")) leftOut.insert ("clips on folders or the master"); continue; }
                 for (auto& c : x.children) if (c.name == "Clip") readClip (c, trackId, { inSeconds (x, "timeUnit", seconds), 0 }, nullptr);
             }
             else if (x.name == "Points") readAutomation (x);
@@ -1451,6 +1499,7 @@ Read read (const std::string& text, const std::string& metadata, const std::stri
         {
             if (t.name == "Track") rd.readTrack (t, 0);
             else if (t.name == "Channel" && t.attr ("role") == "master") rd.readMaster (t);
+            else if (t.name == "Channel" && t.attr ("role") == "effect") rd.readEffect (t);
             // A group as Cubase writes one: what plays into it comes in, straight to the master.
             else if (t.name == "Channel") rd.leftOut.insert ("groups with no track of their own (their faders and plug-ins)");
         }

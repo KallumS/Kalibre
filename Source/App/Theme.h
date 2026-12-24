@@ -51,6 +51,14 @@ inline kf::String number (double v, int places)
 {
     return places <= 0 ? kf::String (kf::roundToInt (v)) : kf::String (v, places);
 }
+
+// A sample rate as it's said: "48 kHz", "44.1 kHz", "11.025 kHz".
+inline kf::String kiloHertz (double rate)
+{
+    int places = 0;
+    for (double k = rate / 1000.0; places < 3 && std::abs (k - std::round (k)) > 1.0e-6; ++places) k *= 10.0;
+    return number (rate / 1000.0, places) + " kHz";
+}
 } // namespace kal::ui
 
 namespace kal { class Pen; }

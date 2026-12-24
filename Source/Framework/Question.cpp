@@ -46,10 +46,11 @@ Question& Question::addView (std::shared_ptr<View> panel)
     return *this;
 }
 
-Question& Question::addLines (const std::vector<String>& lines, int rows, int width)
+Question& Question::addLines (const std::vector<String>& lines, int rows, int width, bool wrapped)
 {
     Field f;
     f.kind = Field::Kind::lines;
+    f.wrapped = wrapped;
     f.items = lines;
     f.rows = rows;
     f.width = width;

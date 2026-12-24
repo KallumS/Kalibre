@@ -296,9 +296,18 @@ void QuestionView::build()
             case Kind::lines:
             {
                 auto seen = std::make_unique<LinesSeen>();
-                seen->lines = f.items;
                 seen->style = style;
-                part->owned = scrolled (*seen, f, LinesSeen::rowHeight, (int) f.items.size() * LinesSeen::rowHeight);
+                auto shown = f;
+                if (f.wrapped)
+                {
+                    // As many rows as they take, three at least, scrolled past the most.
+                    const float room = (float) f.width - 8 - Viewport().getScrollBarThickness();
+                    for (const auto& item : f.items)
+                        for (const auto& line : wrapAt ({ { item, style.message, 0 } }, room).lines) seen->lines.push_back (line.text);
+                    shown.rows = std::clamp ((int) seen->lines.size(), std::min (3, f.rows), f.rows);
+                }
+                else seen->lines = f.items;
+                part->owned = scrolled (*seen, shown, LinesSeen::rowHeight, (int) seen->lines.size() * LinesSeen::rowHeight);
                 part->inside = std::move (seen);
                 break;
             }

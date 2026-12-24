@@ -759,8 +759,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     {
         const double at = engine.lastExportRate;
         if (at <= 0 || project.sampleRate <= 0 || std::abs (at - project.sampleRate) < 0.5) return kf::String();
-        return " It's at " + ui::number (at / 1000.0, at == std::floor (at / 1000.0) * 1000.0 ? 0 : 1) + " kHz, the audio device's rate; the song's own is "
-             + ui::number (project.sampleRate / 1000.0, project.sampleRate == std::floor (project.sampleRate / 1000.0) * 1000.0 ? 0 : 1) + " kHz.";
+        return " It's at " + ui::kiloHertz (at) + ", the audio device's rate; the song's own is " + ui::kiloHertz (project.sampleRate) + ".";
     }();
     // Two channels made of a surround mix's every speaker (0228).
     const kf::String foldedSaid = ok && engine.lastExportFolded ? " An MP3 has two channels: the surround mix is folded down to stereo." : "";
@@ -775,7 +774,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     else if (clips)
         say ("Exported " + f.getFileName() + ", but it clips: its loudest moment is "
              + ui::number (kf::audio::gainToDecibels (engine.lastExportPeak), 1)
-             + " dB over full scale. Turn the master down, or export at 32-bit float." + foldedSaid, true);
+             + " dB over full scale. Turn the master down, or export at 32-bit float." + foldedSaid + rateSaid, true);
     else if (ok)
         say (kf::String (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".")
              + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " had nothing to play: no file for it." : " had nothing to play: no files for them.") : kf::String()) + foldedSaid + rateSaid);

@@ -23,6 +23,12 @@
 #include "PreviewPlayer.h"
 #include "Surround.h"
 #include "Modulation.h"
+#include "OrchestraDialogs.h"
+#include "TheLook.h"
+#include "OwnAudioDevice.h"
+#include "QuestionView.h"
+#include "BuiltFor.h"
+#include "Draw.h"
 #include "TrackProcessors.h"
 
 #include <cmath>
@@ -772,3 +778,97 @@ TEST ("audio UAT, part two: a sound stopped in the browser, or changed for anoth
     CHECK (sharpest() < 0.02f);
     pp.stop(); run (2);
 }
+
+//==============================================================================
+// What the comparison with Fender Studio Pro found (docs/uat/2026-12-24-studio-pro; decision 0229).
+TEST ("beside Studio Pro 24 December: exporting a DAWproject says the song's sample rate, as the file can't")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const auto dir = folder ("Rate said");
+    c.project = Project();
+    c.file = dir.getChildFile ("Song.kalibre");
+    c.project.sampleRate = 48000;
+    for (const auto to : { dawproject::Program::cubase, dawproject::Program::others })
+    {
+        CHECK (c.exportDawProject (dir.getChildFile ("Song.dawproject"), to));
+        std::printf ("    %s\n", c.message.toRawUTF8());
+        CHECK (c.message.contains ("48 kHz"));
+    }
+}
+
+TEST ("beside Studio Pro 24 December: a mix that clips and is at another rate than the song's says both")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const auto dir = folder ("Both said");
+    c.project = Project();
+    c.file = dir.getChildFile ("Song.kalibre");
+    Buffer b (2, 24000);
+    for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (ch, i, (float) (1.9 * std::sin (tau * 440 * i / 48000.0)));
+    const auto f = save (b, 48000, dir.getChildFile ("Loud.wav"));
+    auto& t = c.project.tracks.emplace_back();
+    t.id = c.project.newId();
+    t.name = "Loud";
+    Clip clip;
+    clip.id = c.project.newId();
+    clip.kind = Clip::Kind::Audio;
+    clip.length = PPQ;
+    clip.audio.file = f.getFullPathName().toStdString();
+    clip.audio.sourceLength = 0.5;
+    clip.audio.fileSampleRate = 48000;
+    clip.audio.fileChannels = 2;
+    t.clips().push_back (clip);
+    c.refresh();
+    c.project.sampleRate = engine.sampleRate() == 96000 ? 48000 : 96000;
+    CHECK (c.exportAudio (dir.getChildFile ("Mix.wav"), {}, false));
+    std::printf ("    %s\n", c.message.toRawUTF8());
+    CHECK (c.message.contains ("it clips"));
+    CHECK (c.message.contains ("the song's own is"));
+}
+
+TEST ("beside Studio Pro 24 December: the Export Queue's words are all there, however long, on lines as wide as its window")
+{
+    const String note = "wav 24: Exported 1 Nulls 48 - wav 24.wav, but it clips: its loudest moment is 6.0 dB over full scale. Turn the master down, or export at 32-bit float. It's at 44.1 kHz, the audio device's rate; the song's own is 48 kHz.";
+    kal::testing::TheLook look;
+    const auto font = kf::ui::look()->questionStyle().message;
+    std::function<void (kf::ui::View&, kf::draw::Canvas&)> paintAll = [&] (kf::ui::View& v, kf::draw::Canvas& to) { v.paint (to); for (auto* c : v.children()) paintAll (*c, to); };
+    kf::ui::QuestionView w (orchestra::exportNotesWindow ({ note, "short" }), 1440.0f, 900.0f);
+    kf::draw::List list;
+    paintAll (w, list);
+    String said;
+    int lines = 0;
+    for (const auto& x : list.texts)
+    {
+        if (x.text.contains ("The exports are done")) continue;
+        said << x.text << " ";
+        ++lines;
+        CHECK (kf::draw::measurer().layOut (x.text, font).width <= 560.0f);
+    }
+    std::printf ("    %d lines: %s\n", lines, said.toRawUTF8());
+    CHECK (said.contains ("the song's own is"));
+    CHECK (said.contains ("short"));
+    CHECK (lines >= 4);
+}
+
+#if KF_MAC || KF_WINDOWS
+// Only asked, never opened: nothing on the computer is changed.
+TEST ("beside Studio Pro 24 December: a sound card not opened yet says the rate it's at, so a first start leaves the computer's as it is")
+{
+    for (auto& type : owndevices::makeTypes())
+    {
+        type->scanForDevices();
+        for (const auto& name : type->getDeviceNames (false))
+        {
+            auto card = type->createDevice (name, {});
+            CHECK (card != nullptr);
+            if (card == nullptr) continue;
+            const auto rates = card->getAvailableSampleRates();
+            std::printf ("    %s: %.0f\n", name.toRawUTF8(), card->getCurrentSampleRate());
+            CHECK (rates.empty() || card->getCurrentSampleRate() > 0);
+        }
+    }
+}
+#endif

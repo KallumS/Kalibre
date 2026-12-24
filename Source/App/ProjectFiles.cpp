@@ -696,6 +696,8 @@ bool Controller::exportDawProject (const kf::File& f, dawproject::Program progra
     if (! project.chords.empty()) msg << " The chords you typed aren't in it: a DAWproject has no place for them.";
     if (! w.leftOut.empty()) msg << " It can't carry: " << kf::join (std::vector<kf::String> (w.leftOut.begin(), w.leftOut.end()), "; ") << ".";
     if (missing > 0) msg << " " << missing << " audio files were missing and left out.";
+    // It has no place for the rate, and some programs open it at 44.1 kHz whatever the song's is (0229).
+    msg << " It can't say its sample rate: set the other program to " << ui::kiloHertz (project.sampleRate > 0 ? project.sampleRate : engine.sampleRate()) << " before you listen.";
     say (msg, missing > 0);
     return true;
 }

@@ -1300,3 +1300,86 @@ TEST ("dawproject for others (0227): in beats under a changing tempo, Track Dela
         if (b && b->clips().size() == 1) { CHECK_EQ (b->clips()[0].loopLength, Tick (PPQ * 2)); CHECK_EQ (b->clips()[0].offset, Tick (PPQ)); CHECK (std::abs (b->clips()[0].audio.sourceStart - 0.7) < 1.0e-9); }
     }
 }
+
+// What a song from Fender Studio Pro 8 and Cubase 15 lost on its way in (docs/uat/2026-12-24-studio-pro,
+// findings 1 to 3; decision 0229). Their own writing, shortened.
+TEST ("dawproject from others (0229): an effect channel with no track of its own is a return, with its plug-ins, fader and what's sent to it")
+{
+    const auto r = dawproject::read (R"(<Project version="0.1"><Application version="8.2.2" name="Studio Pro"/>
+      <Transport><Tempo id="id0" value="120" unit="bpm"/></Transport><Structure>
+      <Track id="t" contentType="audio" name="Voice"><Channel id="tc" role="regular" audioChannels="2" destination="m"><Volume id="tv" unit="linear" value="0.316228"/>
+        <Sends><Send id="s" type="post" destination="e"><Volume id="sv" unit="linear" value="0.354813"/></Send></Sends></Channel></Track>
+      <Channel id="e" name="Echo" color="#112233FF" role="effect" audioChannels="2" solo="true" destination="m"><Volume id="ev" unit="linear" value="0.707946"/>
+        <Devices><Vst3Plugin id="d" loaded="true" deviceID="5D9100D0008A45C000C52E1200BB99BF" deviceName="kHs Delay" deviceRole="audioFX" deviceVendor="Kilohearts"><Enabled id="de" value="true"/><Parameters/>
+          <State external="false" path="plugins/a.vstpreset"/></Vst3Plugin></Devices></Channel>
+      <Channel id="m" role="master" name="Master" audioChannels="2"/></Structure>
+      <Arrangement><Lanes timeUnit="beats"><Lanes track="t"><Points unit="linear"><Target parameter="ev"/><RealPoint time="0" value="0.5" interpolation="linear"/></Points></Lanes></Lanes></Arrangement></Project>)");
+    CHECK (r.ok);
+    CHECK (r.leftOut.empty());
+    const auto *echo = named (r.project, "Echo"), *voice = named (r.project, "Voice");
+    CHECK (echo && voice);
+    if (! echo || ! voice) return;
+    CHECK_EQ (echo->kind, TrackKind::Return);
+    CHECK (std::abs (echo->volumeDb + 3.0) < 0.001);
+    CHECK_EQ (echo->colour, 0xff112233u);
+    CHECK_EQ (echo->devices.size(), size_t (1));
+    if (! echo->devices.empty()) { CHECK_EQ (echo->devices[0].plugin.name, std::string ("kHs Delay")); CHECK (r.presets.contains (echo->devices[0].id)); }
+    // "Solo" on such a channel means it's never silenced by another's; here it would silence them.
+    CHECK (! echo->solo);
+    CHECK_EQ (echo->automation.size(), size_t (1));
+    CHECK_EQ (voice->sends.size(), size_t (1));
+    if (! voice->sends.empty()) { CHECK_EQ (voice->sends[0].target, echo->id); CHECK (std::abs (voice->sends[0].gainDb + 9.0) < 0.001); }
+}
+
+TEST ("dawproject from others (0229): a clip with no length but where it stops playing is as long as it plays, whatever its times are in")
+{
+    // At 90 bpm three seconds are 4.5 beats.
+    const auto song = [] (const std::string& clip, const char* unit)
+    {
+        return dawproject::read (std::string (R"(<Project version="0.1"><Transport><Tempo value="90" unit="bpm"/></Transport><Structure>
+          <Track id="t" contentType="audio" name="Drums"><Channel id="c" role="regular"/></Track></Structure><Arrangement><Lanes timeUnit=")") + unit
+          + "\"><Lanes track=\"t\"><Clips>" + clip + "</Clips></Lanes></Lanes></Arrangement></Project>");
+    };
+    const std::string inside = R"(<Clips timeUnit="seconds"><Clip contentTimeUnit="seconds" time="0" duration="10"><Audio sampleRate="48000" duration="10" channels="1"><File path="audio/a.wav"/></Audio></Clip></Clips></Clip>)";
+    struct Case { std::string clip; const char* unit; Tick start, length; double from; };
+    const Case cases[] = {
+        { R"(<Clip contentTimeUnit="seconds" time="6" playStop="4" playStart="1">)" + inside, "beats", Tick (PPQ * 6), Tick (PPQ * 9 / 2), 1.0 },
+        { R"(<Clip contentTimeUnit="seconds" time="4" playStop="4" playStart="1">)" + inside, "seconds", Tick (PPQ * 6), Tick (PPQ * 9 / 2), 1.0 },
+        { R"(<Clip contentTimeUnit="beats" time="4" playStop="6" playStart="1.5">)" + inside, "seconds", Tick (PPQ * 6), Tick (PPQ * 9 / 2), 1.0 },
+        { R"(<Clip contentTimeUnit="beats" time="6" playStop="6" playStart="1.5">)" + inside, "beats", Tick (PPQ * 6), Tick (PPQ * 9 / 2), 1.0 },
+    };
+    for (const auto& x : cases)
+    {
+        const auto r = song (x.clip, x.unit);
+        const auto* t = named (r.project, "Drums");
+        CHECK (r.ok && t && t->clips().size() == 1);
+        if (! t || t->clips().size() != 1) continue;
+        const auto& c = t->clips()[0];
+        CHECK (std::abs ((double) (c.start - x.start)) <= 1);
+        CHECK (std::abs ((double) (c.length - x.length)) <= 1);
+        CHECK (std::abs (c.audio.sourceStart - x.from) < 0.001);
+    }
+}
+
+TEST ("dawproject from others (0229): only what's really lost is said: not a master with no clips, nor a channel's equaliser that does nothing")
+{
+    const auto song = [] (const std::string& eq, const std::string& masterClips)
+    {
+        return dawproject::read (R"(<Project version="1.0"><Structure><Track id="t" contentType="audio" name="Drums"><Channel id="c" role="regular"><Devices>)" + eq
+          + R"(</Devices></Channel></Track><Track id="mt" contentType="audio" name="Master"><Channel id="m" role="master"/></Track></Structure><Arrangement><Lanes timeUnit="beats"><Lanes track="mt">)"
+          + masterClips + "</Lanes></Lanes></Arrangement></Project>").leftOut;
+    };
+    const auto eq = [] (const char* gain, const char* bandOn, const char* on, const char* type = "bell")
+    {
+        return std::string (R"(<Equalizer deviceRole="audioFX" deviceName="EQ"><Band type="highShelf" order="1"><Freq value="12000"/><Gain value="0" unit="decibel"/><Enabled value="false"/></Band><Band type=")") + type
+             + R"(" order="2"><Freq value="800"/><Gain value=")" + gain + R"(" unit="decibel"/><Enabled value=")" + bandOn + R"("/></Band><Enabled value=")" + on + R"("/></Equalizer>)";
+    };
+    CHECK (song ("", "<Clips/>").empty());
+    CHECK (song (eq ("0", "false", "true"), "").empty());
+    CHECK (song (eq ("0", "true", "true"), "").empty());
+    // One that's heard, or would be once turned on, is said; so are clips that are there.
+    CHECK (says (song (eq ("6", "true", "true"), ""), "own devices"));
+    CHECK (says (song (eq ("6", "true", "false"), ""), "own devices"));
+    CHECK (says (song (eq ("0", "true", "true", "highPass"), ""), "own devices"));
+    CHECK (says (song ("", R"(<Clips><Clip time="0" duration="4"><Notes/></Clip></Clips>)"), "clips on folders"));
+}

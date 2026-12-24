@@ -238,6 +238,14 @@ kf::ui::Question exportQueueWindow (const Controller& c)
     return w;
 }
 
+kf::ui::Question exportNotesWindow (const std::vector<kf::String>& notes)
+{
+    kf::ui::Question said ("Export Queue", "The exports are done. These have something to know about:");
+    said.addLines (notes, 10, 560, true);
+    said.addButton ("OK", 0, kf::ui::Question::Key::returnKey);
+    return said;
+}
+
 void exportQueue (Controller& c, uikf::FilePanels& chooser)
 {
     uikf::ask (exportQueueWindow (c), [&c, &chooser] (int r, const kf::ui::Question&)
@@ -261,10 +269,7 @@ void exportQueue (Controller& c, uikf::FilePanels& chooser)
                     c.runExportQueue (f);
                     if (c.exportNotes.empty()) return;
                     // All of what there is to say of them: the message line hasn't the room (0221).
-                    kf::ui::Question said ("Export Queue", "The exports are done. These have something to know about:");
-                    said.addLines (c.exportNotes, kf::limit (3, 8, (int) c.exportNotes.size() + 1), 560);
-                    said.addButton ("OK", 0, kf::ui::Question::Key::returnKey);
-                    uikf::ask (said, [] (int, const kf::ui::Question&) {});
+                    uikf::ask (exportNotesWindow (c.exportNotes), [] (int, const kf::ui::Question&) {});
                 });
             });
         }
