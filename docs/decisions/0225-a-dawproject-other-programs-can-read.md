@@ -47,3 +47,11 @@ Kalibre also reads such files: Cubase's folders were taken for the master; now t
 - Not tried: Studio One.
 - Tested: `Tests/TestDawProject.cpp` ("dawproject for others (0225)", which reads the file as strictly as Cubase does), `Tests/App/TestTrackKinds.cpp`. The rules of the format are checked by
   `docs/uat/2026-12-24-cubase/measure/format.py`.
+
+## Amended, 24 December (1.0.0): the versions left out are said
+
+A DAWproject has no place for versions. Only what's playing goes: the song
+version that's lit (0103) and each track's playing version. The message after
+an export now names the rest ("Not carried: song version 1; track versions that
+aren't playing (Drums)"). Exporting them too, as muted tracks or a second file,
+was offered and not asked for.
