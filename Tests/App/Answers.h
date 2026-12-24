@@ -91,12 +91,19 @@ struct Summary
 
 inline std::string fingerprintOf (const void* data, size_t bytes)
 {
+    writeRaw ("bytes", data, bytes);
     Fingerprinter f;
     f.add (data, bytes);
     return f.hex();
 }
 template <typename A> std::string fingerprintOfNumbers (const A& a)
 {
+    if (answersFolder() != nullptr)
+    {
+        std::vector<float> all;
+        for (size_t i = 0; i < a.size(); ++i) all.push_back ((float) a[i]);
+        writeRaw ("floats", all.data(), all.size() * sizeof (float));
+    }
     Fingerprinter f;
     for (size_t i = 0; i < a.size(); ++i) { const float v = (float) a[i]; f.add (&v, sizeof v); }
     return f.hex();
@@ -173,6 +180,13 @@ public:
             std::printf ("  %s numbers not kept to the bit for this kind of build (%s): held close\n", whose, exactName().toRawUTF8());
         std::vector<std::string> ours;
         for (auto& e : entries) ours.push_back (e.isNumbers ? e.summary.line() : e.words);
+        if (answersFolder() != nullptr)
+        {
+            std::vector<std::string> exactly;
+            for (auto i : exactOf) exactly.push_back (entries[i].isNumbers ? entries[i].fingerprint : entries[i].exactBytes);
+            writeAnswers (perSystem (name), joined (ours).toStdString());
+            writeAnswers (exactName(), joined (exactly).toStdString());
+        }
         CHECK_EQ (apartFromKept (ours, false), 0);
         if (! keptExact.empty())
         {

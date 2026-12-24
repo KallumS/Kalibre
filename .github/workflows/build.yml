@@ -19,6 +19,11 @@ on:
     tags: ["v*", "build-*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      record_mac:
+        description: "Only write the Mac tests' own answers, on macOS 15 and 26, and compare them (0226)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,6 +36,7 @@ env:
 jobs:
   linux:
     name: Tests (Linux)
+    if: ${{ !inputs.record_mac }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -83,6 +89,7 @@ jobs:
 
   checks:
     name: Memory and threads (Linux)
+    if: ${{ !inputs.record_mac }}
     # The core's tests with the compiler watching (0220): memory read after it's let go or past its end
     # and sums that mean nothing (address, undefined), then two threads at the same thing at once (thread).
     # The engine's own are run on the Mac, with tools/thread_checks.sh. With gcc, as Kalibre's Linux app is built:
@@ -111,6 +118,7 @@ jobs:
 
   linux-app:
     name: Linux app
+    if: ${{ !inputs.record_mac }}
     # The oldest Ubuntu still supported, so Kalibre runs on Linuxes as old as it (0139).
     runs-on: ubuntu-22.04
     steps:
@@ -206,6 +214,7 @@ jobs:
 
   macos:
     name: macOS app
+    if: ${{ !inputs.record_mac }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -295,6 +304,7 @@ jobs:
 
   windows:
     name: Windows app
+    if: ${{ !inputs.record_mac }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -456,3 +466,56 @@ jobs:
         with:
           name: Kalibre Build ${{ env.KALIBRE_BUILD }}
           files: Kalibre-Windows.zip
+
+  # A macOS's own kept answers (0226), only when asked for by hand (record_mac): the tests that
+  # change with Apple's compiler, decoders, Audio Units and windows write theirs on the macOS
+  # kept before and on the new one, then one is taken from the other. Nothing is kept by itself:
+  # the report is read first, then the new files are brought into Tests/App/References.
+  record-mac:
+    name: Mac answers (${{ matrix.os }})
+    if: ${{ inputs.record_mac }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - run: sw_vers && clang --version
+      - run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+      - run: cmake --build build --target KalibreAppTests
+      - run: python3 -I tools/mac_answers.py write ./build/KalibreAppTests_artefacts/Release/KalibreAppTests ${{ matrix.os }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw-${{ matrix.os }}
+          path: ${{ matrix.os }}
+          retention-days: 7
+
+  compare-mac:
+    name: Mac answers, compared
+    needs: record-mac
+    if: ${{ always() && inputs.record_mac }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-macos-15
+          path: raw/macos-15
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-macos-26
+          path: raw/macos-26
+      - run: python3 -I tools/mac_answers.py compare raw/macos-15 raw/macos-26 report.md
+      - run: |
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          find raw -name raw.bin -delete
+          find raw -name raw.txt -delete
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-answers
+          path: |
+            raw
+            report.md

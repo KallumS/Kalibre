@@ -1271,7 +1271,7 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
 
 namespace
 {
-std::string bitsOfFloats (const float* v, size_t n) { return std::string ((const char*) v, sizeof (float) * n); }
+std::string bitsOfFloats (const float* v, size_t n) { refs::writeRaw ("floats", v, n * sizeof (float)); return std::string ((const char*) v, sizeof (float) * n); }
 template <typename T> std::string bitsOf (T v) { return std::string ((const char*) &v, sizeof (v)); }
 
 // Either side's Lagrange resampler at every speed, the end wrapped or read as silence, added
@@ -3082,4 +3082,17 @@ TEST ("stage 6 (0199, layer 7): an Open or Save panel is never JUCE's: KALIBRE_J
         kf::ui::setLook (lookBefore);
     }
     dir.deleteRecursively();
+}
+
+TEST ("kept answers (0226): an optimised build's are kept for each macOS they changed on, the older kept where they didn't")
+{
+    CHECK_EQ (refs::namedForMacOS ("fft-mac-release.txt", 26), kf::String ("fft-mac-release-26.txt"));
+    CHECK_EQ (refs::namedForMacOS ("engine-mac-release-exact.txt", 26), kf::String ("engine-mac-release-26-exact.txt"));
+    CHECK_EQ (refs::namedForMacOS ("settings-Keys-mac-release.png", 27), kf::String ("settings-Keys-mac-release-27.png"));
+    CHECK_EQ (refs::namedForMacOS ("fft-mac.txt", 26), kf::String ("fft-mac.txt"));              // this Mac's own, not optimised
+    CHECK_EQ (refs::namedForMacOS ("fft-linux-release.txt", 26), kf::String ("fft-linux-release.txt"));
+    CHECK_EQ (refs::namedForMacOS ("fft-mac-release.txt", 0), kf::String ("fft-mac-release.txt"));   // no Mac
+   #if KF_MAC
+    CHECK (refs::macOSMajor() >= 12);
+   #endif
 }

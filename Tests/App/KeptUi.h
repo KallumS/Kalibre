@@ -85,6 +85,7 @@ inline std::string heardLine (const kf::ui::View& v)
 // aren't): how many differ, each shown.
 inline int linesApart (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
 {
+    refs::writeAnswers (refs::perSystem (name), refs::joined (ours).toStdString());
     const auto juces = refs::juceWordsOnThisSystem (name, juceLive);
     int apart = 0;
     for (size_t i = 0; i < std::max (ours.size(), juces.size()); ++i)

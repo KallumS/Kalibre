@@ -383,6 +383,12 @@ template <typename R> std::string readOf (R& r, int64 start, int num)
     std::vector<float*> p;
     for (auto& c : a) p.push_back (c.data());
     const bool ok = r.read (p.data(), channels, start, num);
+    if (refs::answersFolder() != nullptr && start == 0 && num == r.lengthInSamples)   // the whole file, its own channels
+    {
+        std::vector<float> all;
+        for (int c = 0; c + 1 < channels; ++c) all.insert (all.end(), a[(size_t) c].begin(), a[(size_t) c].end());
+        refs::writeRaw ("floats", all.data(), all.size() * sizeof (float), channels - 1);
+    }
     refs::Fingerprinter f;
     for (auto& c : a) f.add (c.data(), sizeof (float) * c.size());
     return (ok ? "read " : "failed ") + f.hex();
@@ -1011,6 +1017,7 @@ TEST ("audio files (0195, layer 5): hundreds of made-up Opus files, 1 to 8 chann
             if (k->numChannels > 2) ++surround;
         }
         const Asked asked { true, k != nullptr ? randomReads (k->lengthInSamples, rng, 25) : Reads {} };
+        refs::rawLabel() = "file " + std::to_string (n);
         ours.push_back (std::to_string (n) + ": " + answersOf (k.get(), bytes, asked));
     }
 
@@ -1028,6 +1035,7 @@ TEST ("audio files (0195, layer 5): hundreds of made-up Opus files, 1 to 8 chann
         const int frames = (int) k->lengthInSamples, chans = (int) k->numChannels;
         Sound b (chans, frames);
         kfRead += timed ([&] { k->read (b.getArrayOfWritePointers(), chans, 0, frames); });
+        refs::rawLabel() = "timed " + std::to_string (n);
         ours.push_back ("timed " + std::to_string (n) + ": " + answersOf (k.get(), bytes, { false }));
         kfMiddle += timed ([&] { k->read (b.getArrayOfWritePointers(), chans, frames / 4, 48000); });
     }
@@ -2019,6 +2027,7 @@ TEST ("audio files (0195, layer 6): any file, of every kind and with the wrong e
         const Asked asked { true, k != nullptr && ! isMp3 ? randomReads (k->lengthInSamples, rng, 20) : Reads {} };
         const auto mp3Reading = isMp3 ? mp3Reads (k->lengthInSamples, rng, 20) : Reads {};
         const auto name = m.file.getFileName().toStdString() + ": ";
+        refs::rawLabel() = m.file.getFileName().toStdString();
         ours.push_back (name + (isMp3 ? mp3Said (k.get()) : answersOf (k.get(), bytes, asked)));
     }
     const int mismatched = apartFromJuce ("audio-files/open-any", ours, juces);
@@ -2303,6 +2312,10 @@ TEST ("audio files (0199, layer 7, piece 8): Kalibre's own Ogg Vorbis and Opus w
                    + (made ? std::to_string (b.size()) + " bytes " + refs::fingerprint (withoutSerials (b)) : std::string ("refused"));
         };
         ours.push_back (line (wrote, bytes));
+        refs::rawLabel() = line (wrote, {}).substr (0, line (wrote, {}).find (':'));
+        if (refs::answersFolder() != nullptr && wrote)   // as heard: read back
+            if (auto back = asOpus ? kf::audio::Reader::opusFromBytes (bytes) : kf::audio::Reader::oggFromBytes (bytes); back != nullptr && back->lengthInSamples > 0)
+                (void) readOf (*back, 0, (int) back->lengthInSamples);
         wrote ? ++written : ++refused;
         if (! wrote && ! bytes.empty()) ++leftOver;   // a writer refused leaves nothing, as JUCE's
     }

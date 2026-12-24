@@ -25,6 +25,10 @@
 #include <string>
 #include <vector>
 
+#if KF_MAC
+ #include <sys/sysctl.h>
+#endif
+
 // While JUCE was still fetched, a test asked it live and checked the kept answers were still
 // its answers (until JUCE went, 0199 layer 7, piece 9); that side went with JUCE's fetch (0199 layer 7, piece 9).
 
@@ -39,7 +43,7 @@ inline const char* systemName();
 // Debug and Release builds, and between CI's Mac (Release, macOS 15) and this Mac (Debug,
 // macOS 27). Kept as "<name>-<system>-release…" beside "<name>-<system>…", and read in a
 // Release build where there's one (not while recording: what's recorded is sorted after).
-inline kf::File file (const kf::String& name)
+inline kf::File fileOfTheBuild (const kf::String& name)
 {
     // A shared answer one system gives apart is kept beside it as "<x>-<system>": Windows'
     // network and shape cases (Build 915), its own copy found first.
@@ -59,6 +63,67 @@ inline kf::File file (const kf::String& name)
     }
    #endif
     return folder().getChildFile (name);
+}
+
+// A macOS's own answers (0226): Apple's compiler, decoders and Audio Units change with it,
+// and with them the last bits, so an optimised build's are kept for each macOS they
+// changed on, "<name>-mac-release-26…" beside "<name>-mac-release…" (macOS 15's).
+inline kf::String namedForMacOS (const kf::String& kept, int major)
+{
+    const kf::String marker ("-mac-release");
+    const int at = kept.lastIndexOf (marker);
+    if (at < 0 || major <= 0) return kept;
+    return kept.substring (0, at + marker.length()) + "-" + kf::String (major) + kept.substring (at + marker.length());
+}
+inline int macOSMajor()
+{
+   #if KF_MAC
+    char text[32] {};
+    size_t size = sizeof (text) - 1;
+    if (sysctlbyname ("kern.osproductversion", text, &size, nullptr, 0) == 0) return std::atoi (text);
+   #endif
+    return 0;
+}
+inline kf::File file (const kf::String& name)
+{
+    const auto f = fileOfTheBuild (name);
+    if (recording()) return f;
+    static const int major = macOSMajor();
+    const auto own = f.getSiblingFile (namedForMacOS (f.getFileName(), major));
+    return own.existsAsFile() ? own : f;
+}
+
+// This run's own answers, as they'd be kept, into the folder KALIBRE_WRITE_ANSWERS names,
+// under the names the tests ask for; and beside them the sound itself behind every
+// fingerprint, one after another (raw.bin, and raw.txt saying what each is), so that two
+// macOS's answers can be taken from each other (tools/mac_answers.py; 0226).
+inline const char* answersFolder()
+{
+    const char* f = std::getenv ("KALIBRE_WRITE_ANSWERS");
+    return f != nullptr && *f != 0 ? f : nullptr;
+}
+inline void writeAnswers (const kf::String& name, const std::string& lines)
+{
+    if (answersFolder() == nullptr) return;
+    const auto to = kf::File (kf::String (answersFolder())).getChildFile (name);
+    CHECK (to.getParentDirectory().createDirectory());
+    CHECK (to.replaceWithText (kf::String (lines), false, false, nullptr));
+}
+// Whose the next sounds are (a file's name, a case's number): one macOS may refuse a file
+// another opens, and the rest must still be set beside their own.
+inline std::string& rawLabel() { static std::string l = "-"; return l; }
+// `kind`: "floats", or "bytes" (a file written). `channels` one after another.
+inline void writeRaw (const char* kind, const void* data, size_t bytes, int channels = 1)
+{
+    if (answersFolder() == nullptr) return;
+    static std::FILE* raw = std::fopen ((std::string (answersFolder()) + "/raw.bin").c_str(), "wb");
+    static std::FILE* index = std::fopen ((std::string (answersFolder()) + "/raw.txt").c_str(), "wb");
+    CHECK (raw != nullptr && index != nullptr);
+    if (raw == nullptr || index == nullptr) return;
+    CHECK (std::fwrite (data, 1, bytes, raw) == bytes);
+    std::fprintf (index, "%s\t%zu\t%d\t%s\n", kind, bytes, channels, rawLabel().c_str());
+    std::fflush (raw);
+    std::fflush (index);
 }
 
 // A file JUCE made (a render): copied in when recording.
@@ -226,6 +291,7 @@ inline void saveDiffering (const kf::String& keptName, const std::vector<std::st
 // one, else JUCE's live lines (empty once JUCE has gone: then every case counts).
 inline int differingOnThisSystem (const kf::String& name, const std::vector<std::string>& ours, const std::vector<std::string>& juceLive)
 {
+    writeAnswers (perSystem (name), fingerprints (ours).toStdString());
     if (recording() || file (perSystem (name)).existsAsFile())
     {
         // Where CI's machines of one system gave two sets (Linux's Opus: Build 916 got one,

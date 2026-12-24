@@ -1342,6 +1342,7 @@ TEST ("own hosting (0199, layer 4): Apple's own Audio Units, real plug-ins on ev
         auto b = byKalibre (d);
         CHECK (b != nullptr);
         if (b == nullptr) continue;
+        refs::rawLabel() = d.name.toStdString();
         auto ours = appleSays (*b);
         const auto mb = b->getStateInformation();
         ours.push_back ("state " + kf::base64::blockToText (mb.data(), mb.size()).toStdString());
