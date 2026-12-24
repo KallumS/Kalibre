@@ -11,6 +11,22 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 
 ## 23 December 2026
 
+- **Predictive MIDI** (0224): put notes in the piano roll, and how they might go on is shown darker after them, in key and in the same rhythm. Tab keeps it,
+  Option-Tab has another idea (Shift+Tab on Windows). Off until you turn it on: **Track > Predictive MIDI**.
+- **Random names for new tracks** (0222): "Velvet Harbour", not "Track 5". Off until you turn it on: **Track > Random Names for New Tracks**.
+- **The chosen track, taller** (0223): twice the standard height while it's chosen. Off until you turn it on: **View > Taller Chosen Track**.
+- **A UAT of the audio and every export**: [what was found](uat/2026-12-23-audio/README.md). All 22 fixed since (0221):
+- **MP3s of loud bass are clean**: they were garbled. MP3s start on time, loop without a gap, and keep under -1 dB when made to a loudness.
+- **Kalibre Sampler is clean at any pitch**: it was dull and gritty away from the sample's own rate.
+- **A note that fell exactly between two blocks of sound was lost** now and then, mostly at tempo changes. None are.
+- **Freeze keeps Polarity right, and long tails whole.** If you'd frozen a track with Ø on, unfreeze and freeze it once.
+- **Bounce in Place keeps the volume, pan, mute and send automation**, and long tails.
+- **Granular, Spectral and Voice hold their pitch**, Voice its loudness too, and a stretched clip split in two has no click at the cut.
+- **Every clip has its waveform**, as long as the clip, whatever the sample rate.
+- **The Mix… and Every Track… ask the bit depth.** AIFF and FLAC are 24-bit at most, and have the song's details in them.
+- **Stems That Add Up**: The Rest holds only the master and shared effects, with plug-ins that never play twice the same too.
+- **Every Track makes no silent files**, and two tracks of one name are two files.
+- **Kalibre says** when an export's rate isn't the song's, which queued exports their peaks kept quieter, that a frozen track's devices are frozen, and that Warp Off keeps a clip's transposing for later.
 - **A waveform lights up where the playhead has just been**, fading behind it (0212).
 - **The sample editor's waveform follows the clip's gain**: Normalise makes it taller there too, and the
   spectrum brighter.

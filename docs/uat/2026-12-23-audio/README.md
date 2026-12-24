@@ -3,7 +3,8 @@
 Asked: "do sine waves null, are the formats, volumes, sample rates and bit rates right, and is the audio side
 100% correct", with resampling, warping and dithering. The checks are
 [the plan's 41](../AUDIO-AND-EXPORT-PLAN.md); the numbers in brackets below are theirs.
-**Nothing has been fixed: the musician chooses what is.**
+**All 22 have been fixed since** ("Fix all 22"), each from a test that failed first: [decision 0221](../../decisions/0221-what-the-audio-uat-found.md).
+What's below is as it was found.
 
 **The app**: Build 951's code, built on the musician's Mac by GitHub's own recipe ("Use the one here"). GitHub gave
 Build 951's Mac part no machine, three times (the last given up on at 21:36). Once it makes one, the most exact

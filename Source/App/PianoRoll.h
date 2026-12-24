@@ -70,6 +70,9 @@ public:
     // Where the notes are drawn, under the ruler and over the lanes.
     kf::draw::IntRect notesShown() const { return noteArea(); }
 
+    // The notes suggested now, in the clip's own ticks (Predictive MIDI, 0224).
+    const std::vector<Note>& suggested() const { return idea; }
+
     // Shows a lane under the notes, as its menu does (the renders).
     void showLane (int kind) { laneKind = kind; repaint(); }
     // Takes every value from the lane shown (a controller, pitch bend, pressure
@@ -121,6 +124,18 @@ private:
     // The articulation lane opening and shutting, and each note's own articulation coming and going.
     kf::ui::Motion articulationLane { *this, 0.0f, [this] { resized(); repaint(); } };
     theme::Comings<Id, std::pair<Note, int>> articulationsCome { *this };
+    // Predictive MIDI (0224): how the notes being put in might go on, drawn darker after them.
+    // Not in the song until Tab keeps it; Option-Tab (or Shift-Tab: Windows keeps Alt+Tab for
+    // itself) has another; Escape lets it go until the next note.
+    std::vector<Note> idea;
+    Id entering = 0;                    // the clip notes are being put into
+    int ideaNumber = 1;                 // which idea, by Good Idea's number
+    std::vector<Note> ideaFor;          // the notes it was made from
+    kf::ui::Motion ideaComes { *this, 1.0f, [this] { repaint (noteArea().toFloat()); } };
+    void predict();
+    void anotherIdea();
+    bool ideaKey (const kf::ui::Key&);
+    void drawIdea (Pen&, kf::draw::Colour track);
     bool hasArticulations() const;
     void followArticulations (bool atOnce);
     float arrived (Id) const;           // how much of a note has come, 0 to 1

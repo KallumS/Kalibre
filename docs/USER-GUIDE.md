@@ -487,7 +487,7 @@ One menu for everything going in and out, each choice ticked:
 | **Automation** | The track's mode: Off, Read, Touch, Latch, Write or Trim ([Section 12](#12-automation-and-modulation)). |
 | **Articulation Map** | Which articulation map the track's notes use ([Section 15](#16-orchestral-tools)). |
 | **Group** | Tracks in a group move together: volume, pan, mute, solo and arm. |
-| **Freeze / Unfreeze** | Freeze renders the track quietly, without reloading anything else, and unloads its plug-ins, keeping their settings. Unfreeze deletes the render and loads them back as they were. A frozen track says **Frozen** under its name. |
+| **Freeze / Unfreeze** | Freeze renders the track quietly, without reloading anything else, and unloads its plug-ins, keeping their settings. What rings on after the last clip is in it whole (30 seconds at most). Unfreeze deletes the render and loads them back as they were. A frozen track says **Frozen** under its name. |
 | **Lock** | Its clips can't be moved or edited. |
 | **Duplicate**, **Delete** | |
 
@@ -622,7 +622,7 @@ For MIDI clips, also:
 | --- | --- |
 | **Explode Chords to Tracks** | A track for each voice of the chords, each with the track's plug-ins. |
 | **Fix Note Timings and Volume…** | [Section 15](#fix-note-timings-and-volume). |
-| **Bounce in Place** | Renders the clip through the track's plug-ins onto a new audio track under it; the clip is muted, not deleted. 32-bit float. |
+| **Bounce in Place** | Renders the clip through the track's plug-ins onto a new audio track under it; the clip is muted, not deleted. The new track has the old one's volume, pan, mute and send automation, and what rings on is kept until it's silent (30 seconds at most). 32-bit float. |
 | **Detect Chords** | Their chords appear in the Chord lane (several clips at once). |
 | **Transpose** | Up or down a semitone, a fifth or an octave. |
 
@@ -869,6 +869,25 @@ Chance, random velocity and random timing are chosen afresh every time a note
 plays, in exports too.
 
 ![Each note's own delay in the lane under the notes](guide/note-delay-lane.png)
+
+### Predictive MIDI
+
+**Track > Predictive MIDI** (off until you turn it on) suggests the rest of what
+you're writing. Put a note or two in a clip, and how they might go on
+appears after them, **darker**, to the clip's end or four bars on.
+
+| Key | Does |
+| --- | --- |
+| **Tab** | Keeps it: the notes go into the clip, chosen, in one undo step. |
+| **⌥ Option-Tab** | Has another idea. On Windows, **Shift+Tab** (Windows keeps Alt+Tab for itself). |
+| **Esc** | Lets it go, until you put in another note. |
+
+It goes on in your rhythm, near the notes you wrote, in the song's key (or the
+key your notes are in, if that's another). Chords go on as chords, and drums
+as a beat. The more you put in, the closer it follows. It isn't heard, saved or exported until you
+keep it, and the mouse works as if it weren't there.
+
+![Three notes, and how they might go on](guide/predictive-midi.png)
 
 ### Note colours, chord tones, ranges and doubling
 
@@ -2298,6 +2317,9 @@ numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
 track as often as you say, numbered on (Horn becomes Horn 1, its copies Horn
 2, Horn 3).
 
+**Track > Random Names for New Tracks** (off until you turn it on) calls each track you
+add by two words, "Velvet Harbour" or "Quiet Comet", instead of "Track 5".
+
 **Fill a folder by family**: name a folder for a family (**Strings**,
 **Woodwinds**, **Brass**, **Percussion**, **Keyboards & Harp**, **Voices** or
 **Choir**; "High Strings" or "WWs" work too), right-click it and choose **Move
@@ -2374,8 +2396,8 @@ autosave or a backup doesn't write it either; only a save does.
 - **Relink Missing Files…**: choose the folder they're in now (folders inside
   it are searched too).
 - **Archive the Project…**: the song and all its files in one `.zip`.
-- **Song Details…**: title, artist and the rest, written into WAV and MP3
-  exports.
+- **Song Details…**: title, artist and the rest, written into WAV, AIFF, FLAC
+  and MP3 exports.
 
 ### Import
 
@@ -2406,9 +2428,9 @@ exports the mix straight away.
 
 | Group | Button | Makes |
 | --- | --- | --- |
-| The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. 16, 24 or 32-bit, with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
+| The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. It asks the bit depth: 16, 24, or 32-bit float (WAV; AIFF and FLAC are 24 at most), with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
 | | **For Streaming (-14 LUFS)…**, **For Apple Music (-16 LUFS)…**, **For Broadcast (-23 LUFS)…** | The mix, made as loud as that. |
-| Tracks and Notes | **Every Track…** | A file per track (stems). |
+| Tracks and Notes | **Every Track…** | A file per track (stems); none for a track with nothing to play. |
 | | **MIDI…** | A MIDI file: every track's notes as they're played, with controllers, pitch bend, pressure and programs, and the tracks' names. Muted notes stay out. |
 | | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
 | For Other Programs | **A DAWproject…** | For Bitwig, Studio One, Cubase and others. |
@@ -2425,7 +2447,9 @@ An export in 16 or 24 bits, or MP3, whose mix goes past full scale is cut
 off there: the message line says so, and by how much. Turn the master down,
 or export at 32-bit float, which keeps it.
 
-Exporting the mix or every track first asks two things, ticked as you left
+The file has the audio device's sample rate. When that isn't the song's, the message line says both.
+
+Exporting the mix or every track first asks the bit depth and two more things, as you left
 them last time:
 
 | Tick | Does |
@@ -2447,8 +2471,8 @@ the queue: the list scrolls.
 
 ![The export queue](guide/export-queue.png)
 
-When they're done, the message line says if any of them warned (a mix that
-clips). The notation is every track with notes, whatever's chosen.
+When they're done, a window says if there's something to know about any of them: a mix that
+clips, or one its peaks kept quieter than the loudness you asked for. The notation is every track with notes, whatever's chosen.
 **Add an Export…** (a name, what, the format, bit depth, range and loudness),
 then **Export Everything…** into a folder, every time it changes. What:
 
@@ -2456,7 +2480,8 @@ then **Export Everything…** into a folder, every time it changes. What:
 - **Stems That Add Up to the Mix**: each track without the master's effects,
   and one more file, **The Rest (Master and Shared Effects)**. Played
   together, they're the mix exactly (32-bit float WAV). A track with nothing
-  in it isn't a file of its own.
+  in it isn't a file of its own. Each track with a plug-in is played once for both, so one that never plays twice the
+  same adds up too.
 - **A Seamless Loop of the Loop Range**: what rings on after the loop's end
   is folded back into its start, so the last sample runs into the first,
   with loop points in the WAV; and the range with its tail beside it, for
@@ -2621,6 +2646,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Rename the Chosen Tracks… | |
 | Duplicate Several Times… | |
 | Tidy by Name | |
+| Random Names for New Tracks | |
+| Predictive MIDI | Tab and ⌥Tab in the piano roll, while it suggests something |
 | New Version | |
 | Add a Plug-in… | |
 | Duplicate | |
@@ -2682,6 +2709,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Tempo Lane | |
 | Note Colours ▸ (By Track, By Velocity, By Pitch) | |
 | Chord Tones on Notes | |
+| Taller Chosen Track | |
 | Shade the Scale in the Piano Roll | |
 | Follow Playback | |
 | Zoom to Fit | F |
@@ -2810,6 +2838,9 @@ These aren't in the Keys list: they belong to where you are.
 | Piano roll | ← / → | Earlier or later by a grid step |
 | Piano roll | ⇧← / ⇧→ | Earlier or later by a bar |
 | Piano roll | Esc | Let go of the notes; again, leave the piano roll |
+| Piano roll, with Predictive MIDI's darker notes shown | Tab | Keep them |
+| | ⌥Tab, or ⇧Tab | Another idea |
+| | Esc | Let them go |
 | Step input on | 1 to 8 | Write the held notes: 1/128, 1/64, 1/32, 1/16, 1/8, 1/4, 1/2, 1/1 |
 | Step input on | 9 / 0 | Dotted / triplet |
 | Step input on | - | A rest |

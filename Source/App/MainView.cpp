@@ -474,6 +474,8 @@ bool MainView::keyPressed (const kf::ui::Key& k)
         if (digit >= 0 && c.stepDigit (digit)) return true;
         // The - key (or the keypad's): a rest.
         if ((ch == '-' || k.code() == '-' || k.code() == kf::ui::Key::numberPadSubtract) && c.stepRest()) return true;
+        // Notes played in from anywhere: the idea after them is Tab's too (0224).
+        if (k.code() == kf::ui::Key::tab && ! lower.pianoRoll().suggested().empty()) return lower.pianoRoll().keyPressed (k);
     }
     // Every key is the user's to change (decision 0045), in Help > Keys...
     return c.keys.handle (k.withoutCharacter());

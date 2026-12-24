@@ -121,6 +121,9 @@ void Controller::storeEditingChoices()
     o["activityLog"] = keepActivityLog;
     o["noteColours"] = (int) noteColours;
     o["chordTones"] = showChordTones;
+    o["randomTrackNames"] = randomTrackNames;
+    o["tallerChosenTrack"] = tallerChosenTrack;
+    o["predictiveMidi"] = predictiveMidi;
     o["cc1AsDynamics"] = cc1AsDynamics;
     o["cleanMusicXml"] = cleanMusicXml;
     o["importTurnedOff"] = importTurnedOff;

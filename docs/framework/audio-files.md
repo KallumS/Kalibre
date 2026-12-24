@@ -466,3 +466,7 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
   float sums in float as before); Kalibre's two changes
   to Vorbis (its rounding, a seek's first-page case) kept, marked, so every
   kept answer stays.
+- 23 December 2026 (0221): `WriterOptions::metadata` goes into a FLAC too (Vorbis comments, by the names an Ogg's have, and `isrc`), and an AIFF's
+  `NAME`, `AUTH` and `ANNO` chunks; `WriterOptions::id3` is an ID3v2 tag put in an AIFF whole. A FLAC given none is the same bytes as before.
+  `Mp3Encoder` works at a quarter of the size inside (a loud low tone filled all 32 bits and came out as noise), each granule's gain saying
+  so; and gives the last frame's last bytes at `flush`. `Settings::asShine` is as it was, to the byte.

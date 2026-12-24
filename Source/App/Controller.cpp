@@ -161,6 +161,9 @@ Controller::Controller (Engine& e) : engine (e)
         if (has ("activityLog")) keepActivityLog = kf::json::toBool (get ("activityLog"));
         if (has ("noteColours")) noteColours = (NoteColours) kf::limit (0, 2, kf::json::toInt (get ("noteColours")));
         if (has ("chordTones")) showChordTones = kf::json::toBool (get ("chordTones"));
+        if (has ("randomTrackNames")) randomTrackNames = kf::json::toBool (get ("randomTrackNames"));
+        if (has ("tallerChosenTrack")) tallerChosenTrack = kf::json::toBool (get ("tallerChosenTrack"));
+        if (has ("predictiveMidi")) predictiveMidi = kf::json::toBool (get ("predictiveMidi"));
         if (has ("cc1AsDynamics")) cc1AsDynamics = kf::json::toBool (get ("cc1AsDynamics"));
         if (has ("cleanMusicXml")) cleanMusicXml = kf::json::toBool (get ("cleanMusicXml"));
         if (has ("importTurnedOff")) importTurnedOff = kf::json::toBool (get ("importTurnedOff"));

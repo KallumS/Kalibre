@@ -121,6 +121,8 @@ add_library(KalibreCore STATIC
     Source/Core/Library.cpp
     Source/Core/Mcp.cpp
     Source/Core/RandomSong.cpp
+    Source/Core/TrackNames.cpp
+    Source/Core/Predict.cpp
     Source/Core/DrumKit.cpp
     Source/Core/DrumPads.cpp
     Source/Core/ClipLauncher.cpp
@@ -394,6 +396,8 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestLibrary.cpp
         Tests/TestMcp.cpp
         Tests/TestRandomSong.cpp
+        Tests/TestTrackNames.cpp
+        Tests/TestPredict.cpp
         Tests/TestDrumKit.cpp
         Tests/TestDrumPads.cpp
         Tests/TestClipLauncher.cpp

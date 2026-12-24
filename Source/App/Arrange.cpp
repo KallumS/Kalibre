@@ -568,6 +568,50 @@ kf::draw::IntRect Arrange::laneArea() const
                            .withTrimmedRight (theme::px (12)).withTrimmedBottom (theme::px (12));
 }
 
+int Arrange::laneHeightOf (const Track& t) const
+{
+    const int own = theme::px (kf::limit (t.isFolder() ? 28 : 36, 240, t.height));
+    const float taller = tallNow (t.id);
+    if (taller <= 0.0f) return own;
+    const int tall = kf::largest (own, theme::px (2 * (t.isFolder() ? 40 : Track().height)));
+    return own + kf::roundToInt ((float) (tall - own) * taller);
+}
+
+float Arrange::tallNow (Id id) const
+{
+    if (id == 0 || (id != tallTrack && tallFrom.empty())) return 0.0f;
+    const auto was = tallFrom.find (id);
+    const float from = was != tallFrom.end() ? was->second : 0.0f, to = id == tallTrack ? 1.0f : 0.0f;
+    return from + (to - from) * tallMove.now();
+}
+
+// The chosen track grows, and the one before goes back (0223). Not while the mouse is held on the
+// arrangement: what's under it would move as it's clicked or dragged.
+void Arrange::followTall()
+{
+    const Id want = c.tallerChosenTrack ? c.focusTrack : 0;
+    if (want == tallTrack) return;
+    const std::function<bool (const kf::ui::View&)> held = [&held] (const kf::ui::View& v)
+    {
+        if (v.isMouseButtonDown()) return true;
+        for (auto* k : v.children()) if (held (*k)) return true;
+        return false;
+    };
+    if (held (*this)) return;   // looked at again on the next frame
+    std::map<Id, float> now;
+    for (auto& [id, from] : tallFrom) if (const float t = tallNow (id); t > 0.0f) now[id] = t;
+    if (tallTrack != 0) now[tallTrack] = tallNow (tallTrack);
+    tallTop.reset();
+    for (auto& r : rows)
+        if (r.isClips() && r.track == want && r.y - scrollY + r.h > 0 && r.y - scrollY < laneArea().getHeight()) tallTop = r.y - scrollY;
+    tallMove.jump (1.0f);
+    tallFrom = std::move (now);
+    tallTrack = want;
+    tallMove.jump (0.0f);
+    if (rowsSeen.empty()) tallMove.jump (1.0f);   // nothing drawn yet to grow from
+    else tallMove.to (1.0f, theme::style::slide);
+}
+
 void Arrange::layoutRows()
 {
     rows.clear();
@@ -608,6 +652,16 @@ void Arrange::layoutRows()
     }
     contentHeight = y;
     openAndClose();
+    if (tallMove.now() >= 1.0f && ! tallMove.isMoving()) tallFrom.clear();
+    // The chosen track grows where it is, or up as far as it needs to be seen whole.
+    if (tallTop)
+    {
+        for (auto& r : rows)
+            if (r.isClips() && r.track == tallTrack)
+                scrollY = kf::limit (0, kf::largest (0, contentHeight + theme::px (80) - laneArea().getHeight()),
+                                     r.y - kf::largest (0, kf::smallest (*tallTop, laneArea().getHeight() - r.h)));
+        if (tallMove.now() >= 1.0f && ! tallMove.isMoving()) tallTop.reset();
+    }
 
     // Headers: one per track row on screen, made or reused; those scrolled out of
     // view are hidden, not updated (5000 tracks, 0175: only what's seen is worked on).
@@ -730,6 +784,7 @@ void Arrange::changeListenerCallback (kf::ChangeBroadcaster*)
         capturedComes.to (1.0f, theme::style::arrive);
     }
     comeAndGo();
+    followTall();
     layoutRows();
     repaint();
 }
@@ -921,6 +976,7 @@ void Arrange::followLit()
 void Arrange::timerCallback()
 {
     followLit();
+    followTall();
     // Follow playback: page along when the playhead leaves the view.
     if (c.engine.isPlaying() && c.followPlayback && drag == Drag::None)
     {

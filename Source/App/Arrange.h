@@ -158,7 +158,7 @@ public:
     void drawSectionLane (Pen&, kf::draw::IntRect);
     void sectionMenu (Id section, Tick at);
     void trackPanelMenu();
-    int laneHeightOf (const Track& t) const { return theme::px (kf::limit (t.isFolder() ? 28 : 36, 240, t.height)); }
+    int laneHeightOf (const Track&) const;   // its own height, or taller when it's the chosen one (0223)
 
     void zoomToFit();
     void reorder (Id track, int y);   // a header was dragged here
@@ -201,6 +201,14 @@ private:
     std::map<RowKey, int> closing;                   // under this row (or {}: at the top), so much still to close
     kf::ui::Motion rowsMove { *this, 1.0f, [this] { layoutRows(); repaint(); } };
     void openAndClose();
+    // View > Taller Chosen Track (0223): the chosen track at twice the standard height, or its own
+    // if that's more; the one before goes back to its own. The song's heights aren't touched.
+    Id tallTrack = 0;
+    std::map<Id, float> tallFrom;                    // how much taller each was when this began, 0 to 1
+    std::optional<int> tallTop;                      // where the one chosen was on the screen: it stays there
+    float tallNow (Id) const;
+    void followTall();
+    kf::ui::Motion tallMove { *this, 1.0f, [this] { layoutRows(); repaint(); } };
     // A captured clip uncovered from its start, and a file's waveform drawn along each clip of it
     // as it's first read (0207).
     int capturesSeen = 0;

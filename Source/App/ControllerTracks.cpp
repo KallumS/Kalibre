@@ -38,6 +38,7 @@
 #include "ProjectFile.h"
 #include "Song.h"
 #include "Theme.h"
+#include "TrackNames.h"
 
 namespace kal
 {
@@ -50,6 +51,7 @@ Id Controller::addTrack (TrackKind kind, const kf::String& name)
     Id parent = 0;
     if (auto* f = focus()) parent = f->isFolder() ? f->id : f->parent;
     auto label = name.isNotEmpty() ? name
+               : kind == TrackKind::Track && randomTrackNames ? kf::String (tracknames::twoWords (project, (unsigned int) kf::Random::system().nextInt()))   // 0222
                : kind == TrackKind::Folder ? kf::String ("Folder")
                : kind == TrackKind::Summing ? kf::String ("Summing")
                : kind == TrackKind::Launcher ? kf::String ("Clip Launcher")

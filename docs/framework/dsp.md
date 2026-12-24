@@ -21,6 +21,10 @@ alone until JUCE went (0199 layer 7, piece 9).
   way, real forward and back, and magnitudes. The Stereo Split shares
   sound between left, middle and right by frequency with it, and the
   Multiband's and Stereo Split's panels draw their spectra with it.
+- **`LiveReader`** (`Resampler.h`, 0221), for a sound whose speed changes as it's read (a sampler's voice): `prepare` once with the
+  sound, then `read (position, speed, out, Quality::fine or light, loopFrom)` for each sample. Sums of sines, 32 crossings a side
+  (90 dB of stopband) or 12 (65 dB); read faster than it was recorded, it uses copies made an octave down each, so what would be too
+  high to hear is gone before it could fold back. A loop's end is read on into its start. `prepare` allocates; `read` doesn't.
 - **`LagrangeInterpolator`**, a resampler: a stream of samples read at
   another speed through a fourth-order Lagrange curve (five samples a
   point). A sound loaded at another rate is brought to the project's with
@@ -149,3 +153,4 @@ stereo samples in 0.9 s. What they add to a tone is under -110 dB at every pair 
   and the Multiband's, Stereo Split's and sampler's pass unchanged; the
   new code compared with the old on 181,456 cases, fused sums or not).
 - 23 December 2026 (0218): `Resampler` and `VarispeedReader`, in place of the Lagrange resampler everywhere a file is read at another rate.
+- 23 December 2026 (0221): `LiveReader`, for Kalibre Sampler, which mixed two neighbouring samples.

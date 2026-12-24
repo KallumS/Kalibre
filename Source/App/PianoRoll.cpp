@@ -8,6 +8,9 @@
 #include "Mpe.h"
 
 #include "Harmony.h"
+#include "Ideas.h"
+#include "Platform.h"
+#include "Predict.h"
 #include "NoteNames.h"
 #include "NoteTools.h"
 
@@ -187,6 +190,7 @@ void PianoRoll::followChanges()
     }
     if (! added.empty())
     {
+        entering = clip->id;
         const auto how = std::exchange (nextAdded, Added::grow);
         arriving.clear();
         inTurn = false;
@@ -226,6 +230,7 @@ void PianoRoll::changeListenerCallback (kf::ChangeBroadcaster*)
     const bool another = shownClip != c.selectedClip;
     if (another) showClip();
     else followChanges();
+    predict();
     followArticulations (another);
     lanes.follow();
     uikf::place (lanes, uikf::area (*this).removeFromBottom (ccHeight()));
@@ -390,6 +395,7 @@ void PianoRoll::drawClip (Pen& g, const Clip& clip, const Track* track)
     }
     else tonesFor = 0;
     for (auto& n : clip.midi.notes) drawNote (g, clip, n, trackCol);
+    drawIdea (g, trackCol);
     drawLeaving (g, trackCol);
     if (clip.loopLength > 0) drawRepeats (g, clip, trackCol);
     drawOnTheWay (g, clip);
@@ -572,6 +578,83 @@ void PianoRoll::drawOnTheWay (Pen& g, const Clip& clip)
         const float here = come.isMoving() ? come.now() : 1.0f;
         g.setColour (theme::accent.withAlpha (here));
         g.fillRoundedRectangle (arrivedIn (kf::draw::Rect (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f), here), 2.0f);
+    }
+}
+
+//==============================================================================
+// Predictive MIDI (0224).
+void PianoRoll::predict()
+{
+    const auto* clip = c.project.clip (c.selectedClip);
+    if (clip == nullptr || entering != clip->id) entering = 0;
+    if (! c.predictiveMidi || entering == 0 || ! clip->isMidi() || c.engine.isRecording())
+    {
+        if (! idea.empty()) repaint();
+        idea.clear();
+        ideaFor.clear();
+        return;
+    }
+    if (ideaFor == clip->midi.notes && ! idea.empty()) return;
+    const auto was = idea;
+    ideaFor = clip->midi.notes;
+    idea = predict::rest (c.project, clip->id, ideaNumber);
+    if (idea == was || idea.empty()) return;
+    ideaComes.jump (0.0f);
+    ideaComes.to (1.0f, { 220 });
+    static bool said = false;
+    if (! std::exchange (said, true))
+        c.say ("The darker notes are how it might go on. Tab keeps them; " + kf::String (platform::with (platform::words().option, "Tab"))
+               + (platform::windows ? " (or Shift+Tab)" : "") + " has another idea; Escape lets them go.");
+}
+
+void PianoRoll::anotherIdea()
+{
+    const auto was = idea;
+    for (int i = 0; i < 12; ++i)
+    {
+        ideaNumber = ideaNumber % ideas::maxSeed + 1;
+        idea = predict::rest (c.project, c.selectedClip, ideaNumber);
+        if (! (idea == was)) break;
+    }
+    ideaComes.jump (0.0f);
+    ideaComes.to (1.0f, { 220 });
+    repaint();
+}
+
+bool PianoRoll::ideaKey (const kf::ui::Key& k)
+{
+    using K = kf::ui::Key;
+    if (idea.empty() || gesture || toolDrag) return false;
+    const auto mods = k.modifiers();
+    if (k.code() == K::escape)
+    {
+        entering = 0;
+        predict();
+        return true;
+    }
+    if (k.code() != K::tab || mods.isCommandDown() || mods.isCtrlDown()) return false;
+    if (mods.isAltDown() || mods.isShiftDown()) { anotherIdea(); return true; }
+    const auto kept = std::exchange (idea, {});
+    nextAdded = Added::there;   // they're where they were drawn
+    c.keepIdea (kept);
+    return true;
+}
+
+// Darker than the notes that are in the clip, with the track's colour round them.
+void PianoRoll::drawIdea (Pen& g, kf::draw::Colour trackCol)
+{
+    if (idea.empty()) return;
+    const float here = ideaComes.now();
+    for (auto& n : idea)
+    {
+        const auto r = kf::draw::Rect (xOf (n.start), yOf (n.pitch) + 1.0f, kf::largest (3.0f, xOf (n.end()) - xOf (n.start) - 1.0f), rowHeight - 2.0f);
+        if (! r.expanded (2.0f).intersects (noteArea().toFloat())) continue;
+        const auto fill = noteFill (n, trackCol);
+        const auto in = arrivedIn (r, here);
+        g.setColour (fill.interpolatedWith (theme::ink, 0.6f).withAlpha (here));
+        g.fillRoundedRectangle (in, 2.0f);
+        g.setColour (fill.withAlpha (0.8f * here));
+        g.drawRoundedRectangle (in.reduced (0.5f), 2.0f, 1.0f);
     }
 }
 
@@ -1270,6 +1353,7 @@ bool PianoRoll::keyPressed (const kf::ui::Key& k)
     using K = kf::ui::Key;
     auto* clip = c.clip();
     if (! clip) return false;
+    if (ideaKey (k)) return true;
     const auto ids = c.selectedNotes;
     const Id cid = c.selectedClip;
     const int code = k.code();

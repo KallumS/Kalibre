@@ -627,8 +627,15 @@ public:
     enum class NoteColours { Track = 0, Velocity = 1, Pitch = 2 };
     NoteColours noteColours = NoteColours::Track;
     bool showChordTones = false;
+    // A track added with no name of its own has one of two random words (0222); the chosen track
+    // is drawn twice the standard height (0223); how the notes being put in might go on is shown
+    // in the piano roll (0224). Off until turned on, and kept.
+    bool randomTrackNames = false, tallerChosenTrack = false, predictiveMidi = false;
     // The CC1 lane drawn as pp to ff and hairpins (decision 0159). Kept between songs.
     bool cc1AsDynamics = false;
+    void setPredictiveMidi (bool);
+    // The idea shown kept: its notes put in the chosen clip, and chosen, in one undo step.
+    void keepIdea (const std::vector<Note>&);
     // Small note tools (0157), each one undo step: on the chosen notes, or every note of the clip.
     void doubleAtOctave (int octaves);
     void removeDuplicateNotes();

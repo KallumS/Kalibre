@@ -12,12 +12,13 @@ Where things are:
 - Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/research/DEVICE-REPOS.md.
 
 What to do, in order:
-1. The UAT of the audio and every export is done (docs/uat/2026-12-23-audio/README.md), on an app built on this Mac: 22 findings, nothing fixed yet. Fix the ones I choose, each from a test that fails first.
+1. The audio UAT's 22 findings are fixed (0221), and three new things are in, each off until turned on: Random Names for New Tracks (0222), Taller Chosen Track (0223), Predictive MIDI (0224). Next I asked for what that UAT left out to be measured: recording (inside Kalibre: no interface is plugged in), surround, modulators, Several at Once, the Clip Launcher and the browser's preview. Add it to docs/uat/2026-12-23-audio/README.md, and tell me what you find before fixing it.
 2. Build 951's Mac part never got a machine from GitHub, three times. When a build has made the Mac app, download it (I've said yes, about 9 MB), repeat the nulls, the sample rate conversion and the dither on it, and add to the report which app they came from. Read that build's memory and thread checks too (gcc now, not tried yet).
-3. My answers to what's under "Waiting for my word".
-4. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
-5. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
-6. Before you stop: "To try on the Mac" up to date, the chat backed up, and the next prompt.
+3. A song made in Kalibre, exported as a DAWproject, opened and exported in another DAW, and the two files taken from each other: do they null, and if not, what's different? Ask me which DAW: only REAPER's here, and it doesn't open a DAWproject by itself.
+4. My answers to what's under "Waiting for my word".
+5. Then what I try and find: "To try on the Mac" in the session record. I haven't tried the devices in REAPER itself yet either.
+6. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
+7. Before you stop: "To try on the Mac" up to date, the chat backed up, and the next prompt.
 
 Waiting for my word:
 - The other repositories' pull requests to merge (the session record's "Left, in order", first entry), Reese Basser's first: Kalibre has its 1.5 from the branch.

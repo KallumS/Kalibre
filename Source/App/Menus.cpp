@@ -326,6 +326,8 @@ kf::ui::Menu MainView::trackMenu()
     m.addItem (item (ui::u8 ("Rename the Chosen Tracks\xe2\x80\xa6"), [this] { orchestra::renameTracks (c); }, {}, ! c.selectedTracks.empty()));
     m.addItem (item (ui::u8 ("Duplicate Several Times\xe2\x80\xa6"), [this] { orchestra::duplicateSeveralTimes (c); }, {}, ! c.selectedTracks.empty()));
     m.addItem (item ("Tidy by Name", [this] { c.tidyByName(); }));
+    m.addItem (item ("Random Names for New Tracks", [this] { c.randomTrackNames = ! c.randomTrackNames; c.storeEditingChoices(); }, {}, true, c.randomTrackNames));   // 0222
+    m.addItem (item ("Predictive MIDI", [this] { c.setPredictiveMidi (! c.predictiveMidi); }, {}, true, c.predictiveMidi));   // 0224
     m.addSeparator();
     const auto* t = c.focus();
     m.addItem (item ("New Version", [this] { c.newVersion (c.focusTrack); }, {}, t && t->holdsClips()));
@@ -550,6 +552,7 @@ kf::ui::Menu MainView::viewMenu()
         m.addSubMenu ("Note Colours", colours);
         m.addItem (item ("Chord Tones on Notes", [this] { c.showChordTones = ! c.showChordTones; c.storeEditingChoices(); c.viewChanged(); }, {}, true, c.showChordTones));
     }
+    m.addItem (item ("Taller Chosen Track", [this] { c.tallerChosenTrack = ! c.tallerChosenTrack; c.storeEditingChoices(); c.viewChanged(); }, {}, true, c.tallerChosenTrack));   // 0223
     m.addItem (item ("Shade the Scale in the Piano Roll", [this] { c.apply ("Scale Shading", [] (Project& pr) { pr.scale.highlight = ! pr.scale.highlight; }); }, {}, true, p.scale.highlight));
     m.addItem (item ("Follow Playback", [this] { c.followPlayback = ! c.followPlayback; c.viewChanged(); }, {}, true, c.followPlayback));
     m.addItem (item ("Zoom to Fit", [this] { arrange.zoomToFit(); }, "F"));

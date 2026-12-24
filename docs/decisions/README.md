@@ -222,3 +222,7 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0218. Sample rate conversion, Repitch, and long files](0218-sample-rate-conversion.md)
 - [0219. Beats, Voice and Texture: three more ways to warp](0219-beats-voice-texture.md)
 - [0220. What a review of the whole code found](0220-what-the-review-found.md)
+- [0221. What the audio UAT found](0221-what-the-audio-uat-found.md)
+- [0222. Random names for new tracks](0222-random-names-for-new-tracks.md)
+- [0223. The chosen track, taller](0223-the-chosen-track-taller.md)
+- [0224. Predictive MIDI](0224-predictive-midi.md)

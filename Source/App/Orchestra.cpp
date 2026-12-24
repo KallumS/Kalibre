@@ -598,6 +598,28 @@ bool Controller::exportLibraryDatabase (const kf::File& f)
 }
 
 //==============================================================================
+// Predictive MIDI (0224): the piano roll shows how the notes might go on.
+void Controller::setPredictiveMidi (bool on)
+{
+    predictiveMidi = on;
+    storeEditingChoices();
+    say (on ? "Predictive MIDI is on: put notes in a clip in the piano roll, and how they might go on is shown darker. Tab keeps it; "
+              + kf::String (platform::with (platform::words().option, "Tab")) + (platform::windows ? " (or Shift+Tab, as Windows keeps Alt+Tab)" : "") + " has another idea."
+            : kf::String ("Predictive MIDI is off."));
+    viewChanged();
+}
+
+void Controller::keepIdea (const std::vector<Note>& notes)
+{
+    const Id clip = selectedClip;
+    if (notes.empty() || project.clip (clip) == nullptr) return;
+    std::set<Id> made;
+    if (! apply ("Keep the Idea", [&] (Project& p) { made.clear(); for (auto& n : notes) made.insert (edit::addNote (p, clip, n)); })) return;
+    selectedNotes = made;
+    say ("Kept the idea: " + kf::String ((int) made.size()) + (made.size() == 1 ? " note." : " notes."), false, true);
+}
+
+//==============================================================================
 // The export queue (0165).
 namespace
 {
