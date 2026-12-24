@@ -84,9 +84,10 @@ struct Writer
 {
     const Project& p;
     const Options& options;
-    // For Kalibre itself: in beats, loops and delays as they are. For others: in seconds, once
-    // the tempo changes (Cubase counts beats as if it never did).
+    // For Kalibre itself: in beats, loops and delays as they are. For Cubase: in seconds, once
+    // the tempo changes, as it counts beats as if it never did. For the rest: in beats (0227).
     bool own = false, seconds = false;
+    double delay = 0;                                         // in seconds: the clip's being written, its track's
     bool differs = false;                                     // the two aren't the same song to Kalibre
     std::vector<Tick> turns;                                  // where a line straight in beats isn't in seconds
     xml::Writer w { prolog };
@@ -117,21 +118,45 @@ struct Writer
     //==========================================================================
     // Times.
     const char* unit() const { return seconds ? "seconds" : "beats"; }
-    // A place in the song, `late` seconds after it (in beats, only asked with one tempo).
+    // In beats, and a second isn't as many of them everywhere.
+    bool uneven() const { return ! seconds && p.tempo.tempos().size() > 1; }
+    // A place in the song, `late` seconds after it.
     double at (Tick t, double late = 0) const
     {
-        return seconds ? p.tempo.secondsAt (t) + late : (double) t / PPQ + late * p.tempo.tempos().front().bpm / 60.0;
+        if (seconds) return p.tempo.secondsAt (t) + late;
+        if (late != 0 && uneven()) return p.tempo.ticksAt (p.tempo.secondsAt (t) + late) / PPQ;
+        return (double) t / PPQ + late * p.tempo.tempos().front().bpm / 60.0;
     }
-    // From one place to another, in the file's unit.
-    double between (Tick a, Tick b) const { return seconds ? p.tempo.secondsAt (b) - p.tempo.secondsAt (a) : (double) (b - a) / PPQ; }
-    double secondsOf (double length) const { return seconds ? length : length * 60.0 / p.tempo.tempos().front().bpm; }
-    double ofSeconds (double s) const { return seconds ? s : s * p.tempo.tempos().front().bpm / 60.0; }
+    // From one place to another, in the file's unit: both as late as the clip is, which is as long
+    // in seconds all through it, not in beats.
+    double between (Tick a, Tick b) const
+    {
+        if (seconds) return p.tempo.secondsAt (b) - p.tempo.secondsAt (a);
+        return delay != 0 && uneven() ? at (b, delay) - at (a, delay) : (double) (b - a) / PPQ;
+    }
+    // When a place in the file's unit is, in seconds.
+    double moment (double place) const
+    {
+        if (seconds) return place;
+        const double t = place * PPQ, whole = std::floor (t);
+        const double from = p.tempo.secondsAt ((Tick) whole);
+        return from + (t - whole) * (p.tempo.secondsAt ((Tick) whole + 1) - from);
+    }
+    // How many seconds a length is, from `since` on, and the other way round, from `near` on.
+    double secondsOf (double length, double since) const
+    {
+        return seconds ? length : uneven() ? moment (since + length) - moment (since) : length * 60.0 / p.tempo.tempos().front().bpm;
+    }
+    double ofSeconds (double s, Tick near) const
+    {
+        return seconds ? s : uneven() ? at (near, delay + s) - at (near, delay) : s * p.tempo.tempos().front().bpm / 60.0;
+    }
 
     void findTurns()
     {
         turns.clear();
         const auto& ts = p.tempo.tempos();
-        for (size_t i = 0; seconds && i < ts.size(); ++i)
+        for (size_t i = 0; ts.size() > 1 && i < ts.size(); ++i)
         {
             turns.push_back (ts[i].tick);
             if (! ts[i].rampToNext || i + 1 >= ts.size()) continue;
@@ -283,6 +308,27 @@ struct Writer
         return it->second;
     }
 
+    // A name no other song's preset has, unless it's the same: Bitwig unpacks every song's into one
+    // folder and never replaces one, so "id14" was the first song's in the next (0227). Made of what's in it.
+    static std::string presetName (const std::string& did, const PluginForOthers& known)
+    {
+        std::string name;
+        for (const std::uint64_t start : { 0xcbf29ce484222325ull, 0x9e3779b97f4a7c15ull })
+        {
+            std::uint64_t h = start;   // FNV-1a, from two beginnings
+            for (auto* part : { &did, &known.id, &known.preset })
+            {
+                for (const char ch : *part) h = (h ^ (std::uint8_t) ch) * 0x100000001b3ull;
+                h = (h ^ 0xff) * 0x100000001b3ull;
+            }
+            char text[20];
+            std::snprintf (text, sizeof text, "%016llx", (unsigned long long) h);
+            name += text;
+        }
+        for (const size_t dash : { 20u, 16u, 12u, 8u }) name.insert (dash, "-");
+        return name;
+    }
+
     void device (const Device& d, const Track& t)
     {
         const auto& r = d.plugin;
@@ -333,7 +379,7 @@ struct Writer
         {
             if (! known.preset.empty())
             {
-                const auto path = "plugins/" + did + "." + known.extension;
+                const auto path = "plugins/" + presetName (did, known) + "." + known.extension;
                 w.empty ("State", { { "path", path }, { "external", "false" } });
                 if (! own) out.files.push_back ({ path, known.preset });
             }
@@ -395,13 +441,13 @@ struct Writer
     struct Piece { Tick start, end, base; bool loops, first, last; double fileFrom = 0, fileTo = 0; };
 
     // One, unless it's looped in a way the file can't say: the tempo changing under a loop
-    // counted in seconds, or audio not warped. Then a clip each time round, as when every loop's
+    // counted in seconds, or late by some seconds; or audio not warped. Then a clip each time round, as when every loop's
     // spelled out.
-    std::vector<Piece> pieces (const Clip& c)
+    std::vector<Piece> pieces (const Clip& c, bool late)
     {
         const Tick base = c.start - c.offset;
         const bool plain = ! c.isMidi() && c.audio.warp == WarpMode::Off;
-        if (c.loopLength <= 0 || own || (! plain && ! options.spelledOut && (! seconds || oneTempo (base, c.end())))) return { { c.start, c.end(), base, c.loopLength > 0, true, true } };
+        if (c.loopLength <= 0 || own || (! plain && ! options.spelledOut && ((! seconds && ! late) || oneTempo (base, c.end())))) return { { c.start, c.end(), base, c.loopLength > 0, true, true } };
         differs = true;
         std::vector<Piece> list;
         for (Tick b = base + (c.start - base) / c.loopLength * c.loopLength; b < c.end(); b += c.loopLength)
@@ -416,7 +462,7 @@ struct Writer
 
     void clip (const Clip& c, const Track& t)
     {
-        for (auto& piece : pieces (c))
+        for (auto& piece : pieces (c, t.delayMs != 0))
             if (wholeFile (c)) for (auto& straight : straights (c, piece)) clip (c, straight, t);
             else clip (c, piece, t);
     }
@@ -427,7 +473,8 @@ struct Writer
         const double late = own ? 0.0 : t.delayMs / 1000.0;
         const double startFine = own || c.isMidi() || ! s.first ? 0.0 : c.audio.startFine, endFine = own || c.isMidi() || ! s.last ? 0.0 : c.audio.endFine;
         if (late != 0 || startFine != 0 || endFine != 0) differs = true;
-        double start = at (s.start, late + startFine), length = between (s.start, s.end) + ofSeconds (endFine - startFine), cut = 0;
+        delay = late;
+        double start = at (s.start, late + startFine), length = between (s.start, s.end) + ofSeconds (endFine, s.end) - ofSeconds (startFine, s.start), cut = 0;
         // One that would begin before the song does begins with it, that much further in.
         if (start < 0) { cut = -start; length -= cut; start = 0; }
         // How long a second of the file takes, and where the file begins in the clip's content.
@@ -439,15 +486,16 @@ struct Writer
             pace = between (s.start, s.end) / (s.fileTo - s.fileFrom);
             fileStarts = between (s.base, s.start) - s.fileFrom * pace;
             // Nothing to hear before it does.
-            if (const double silent = fileStarts - (between (s.base, s.start) + cut + ofSeconds (startFine)); silent > 0) { start += silent; cut += silent; length -= silent; }
+            if (const double silent = fileStarts - (between (s.base, s.start) + cut + ofSeconds (startFine, s.start)); silent > 0) { start += silent; cut += silent; length -= silent; }
         }
         if (length <= 0) return;
 
         xml::Writer::Attributes a { { "time", num (start) }, { "duration", num (length) }, { "name", c.name } };
         if (c.colour) a.push_back ({ "color", colourText (c.colour) });
         if (c.muted) a.push_back ({ "enable", "false" });
-        const double from = between (s.base, s.start) + cut + ofSeconds (startFine);   // into its content
+        const double from = between (s.base, s.start) + cut + ofSeconds (startFine, s.start);   // into its content
         const bool plain = ! c.isMidi() && c.audio.warp == WarpMode::Off;
+        const double zero = at (s.base, late);                                                  // its content's beginning
         const double loop = between (s.base, s.base + c.loopLength);
         auto loops = [&] (double begin, double end) { a.push_back ({ "loopStart", num (begin) }); a.push_back ({ "loopEnd", num (end) }); };
         if (c.isMidi())
@@ -464,22 +512,29 @@ struct Writer
         const double held = fileLength (c);
         const bool whole = wholeFile (c);
         const auto marks = plain ? Marks{} : whole ? Marks { { 0.0, 0.0 }, { held * pace, held } } : warps (c, s);
-        const double begins = plain ? c.audio.sourceStart + secondsOf (from) : whole ? std::max (0.0, from - fileStarts) : from;
-        a.push_back ({ "contentTimeUnit", plain ? "seconds" : unit() });
-        a.push_back ({ "playStart", num (begins) });
-        if (s.loops) { if (plain) loops (c.audio.sourceStart, c.audio.sourceStart + secondsOf (loop)); else loops (0, loop); }
+        const double begins = plain ? c.audio.sourceStart + secondsOf (from, zero) : whole ? std::max (0.0, from - fileStarts) : from;
+        // How far into its file it starts: of the clip round it, Bitwig makes beats at the song's first tempo,
+        // whatever its unit and wherever it is; of the clip inside, not. Said there once the tempo changes (0227).
+        const bool within = ! own && options.program != Program::cubase && uneven() && plain && begins > 0;
+        a.push_back ({ "contentTimeUnit", plain && ! within ? "seconds" : unit() });
+        a.push_back ({ "playStart", num (within ? 0 : begins) });
+        if (s.loops) { if (plain) loops (c.audio.sourceStart, c.audio.sourceStart + secondsOf (loop, zero)); else loops (0, loop); }
+        // Bitwig takes these for seconds whatever their unit, and at the song's first tempo (0227).
         a.push_back ({ "fadeTimeUnit", "seconds" });
         a.push_back ({ "fadeInTime", num (s.first ? c.audio.fadeIn : 0) });
         a.push_back ({ "fadeOutTime", num (s.last ? c.audio.fadeOut : 0) });
         w.open ("Clip", a);
         // Starting further in, it's a clip inside a clip: its whole file, from its beginning.
-        // Cubase, which writes it so itself, plays nothing of it otherwise (0225).
-        const bool inside = begins > 0 || whole;
+        // Cubase, which writes it so itself, plays nothing of it otherwise (0225). Kalibre's own copy
+        // says it plainly: read through another clip, a loop that isn't from its file's beginning was lost.
+        const bool inside = ! own && (begins > 0 || whole);
         if (inside)
         {
-            const double lasts = plain ? std::max (held, begins + secondsOf (length)) : whole ? marks.back().first : std::max (marks.back().first, from + length);
+            const double lasts = plain ? std::max (held, begins + secondsOf (length, start)) : whole ? marks.back().first : std::max (marks.back().first, from + length);
             w.open ("Clips", { { "id", id() } });
-            w.open ("Clip", { { "time", "0" }, { "duration", num (options.fileSeconds && plain ? held : lasts) }, { "contentTimeUnit", plain ? "seconds" : unit() } });
+            xml::Writer::Attributes in { { "time", "0" }, { "duration", num (within ? length : options.fileSeconds && plain ? held : lasts) }, { "contentTimeUnit", plain ? "seconds" : unit() } };
+            if (within) in.push_back ({ "playStart", num (begins) });
+            w.open ("Clip", in);
         }
         // Warped (0084): the content is a Warps timeline, each Warp a moment of the clip's content
         // and the moment of the file it plays then. Not: where in the file is in seconds.
@@ -609,6 +664,7 @@ struct Writer
         auto markers = c.audio.markers;
         std::sort (markers.begin(), markers.end(), [] (const WarpMarker& x, const WarpMarker& y) { return x.tick < y.tick; });
         const Tick end = std::max<Tick> (1, s.loops ? c.loopLength : s.end - s.base);
+        const bool ownSpeed = markers.size() < 2 && audiotools::sourceSecondsAt (c.audio, 0) < 0;
         if (markers.size() < 2)
         {
             // From the file's own tempo (or its own speed): where it is at each end of the content.
@@ -620,7 +676,8 @@ struct Writer
             markers = { { source (0), 0 }, { source (end), end } };
         }
         // Straight in beats, bent in seconds: a warp wherever the tempo turns, to the content's end.
-        if (seconds)
+        // In beats, only what isn't straight in them: audio at its own speed, or late.
+        if (seconds || (uneven() && (ownSpeed || delay != 0)))
         {
             AudioData a = c.audio;
             a.markers = markers;
@@ -654,7 +711,7 @@ struct Writer
             Tick parts = bent ? std::clamp<Tick> (span / (PPQ / 8), 4, 32) : 1;
             if (gain) parts = std::max (parts, (Tick) std::ceil (std::abs (b.value - a.value) * laneDb / dbPerPoint) * (bent ? 2 : 1));
             parts = std::min (parts, span);
-            auto places = turnsBetween (a.tick, b.tick);
+            auto places = seconds ? turnsBetween (a.tick, b.tick) : std::vector<Tick>{};
             for (Tick k = 1; k < parts; ++k) places.push_back (a.tick + span * k / parts);
             std::sort (places.begin(), places.end());
             places.erase (std::unique (places.begin(), places.end()), places.end());
@@ -718,8 +775,9 @@ struct Writer
 std::string Writer::render (const std::string& appVersion, bool forKalibre)
 {
     own = forKalibre;
-    seconds = ! own && p.tempo.tempos().size() > 1;
-    if (seconds) differs = true;
+    const bool forCubase = own || options.program == Program::cubase, turning = p.tempo.tempos().size() > 1;
+    seconds = ! own && forCubase && turning;
+    if (! own && turning) differs = true;
     findTurns();
     w = xml::Writer { prolog };
     next = nextLane = nextOfMaster = 0;
@@ -783,9 +841,11 @@ std::string Writer::render (const std::string& appVersion, bool forKalibre)
     for (auto& t : p.tracks) if (t.kind != TrackKind::Cue) lanesOf (t);
     lanesOf (p.master);
     w.close();
-    // These three say their unit themselves, and always in seconds: with none, or in beats under
-    // a changing tempo, Cubase put them in the wrong places (0225).
-    auto when = [&] (Tick t) { return num (p.tempo.secondsAt (t)); };
+    // These three say their unit themselves. For Cubase always in seconds: with none, or in beats under
+    // a changing tempo, it put them in the wrong places (0225). For the rest in beats: Bitwig takes the
+    // tempo's and time signature's seconds for beats (0227).
+    const char* its = forCubase ? "seconds" : "beats";
+    auto when = [&] (Tick t) { return num (forCubase ? p.tempo.secondsAt (t) : (double) t / PPQ); };
     // The song's sections too, which a DAWproject has no place of its own for: a marker where each
     // starts, unless there's one of that name there already (UAT 23 December).
     std::vector<std::pair<Tick, std::string>> markers;
@@ -795,21 +855,29 @@ std::string Writer::render (const std::string& appVersion, bool forKalibre)
     std::stable_sort (markers.begin(), markers.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
     if (! markers.empty())
     {
-        w.open ("Markers", { { "timeUnit", "seconds" }, { "id", id() } });
+        w.open ("Markers", { { "timeUnit", its }, { "id", id() } });
         for (auto& [tick, text] : markers) w.empty ("Marker", { { "time", when (tick) }, { "name", text } });
         w.close();
     }
     if (p.tempo.tempos().size() > 1)
     {
-        w.open ("TempoAutomation", { { "timeUnit", "seconds" }, { "unit", "bpm" }, { "id", id() } });
+        w.open ("TempoAutomation", { { "timeUnit", its }, { "unit", "bpm" }, { "id", id() } });
         w.empty ("Target", { { "parameter", tempoId } });
+        auto point = [&] (Tick t, double bpm, bool straight) { w.empty ("RealPoint", { { "time", when (t) }, { "value", num (bpm) }, { "interpolation", straight ? "linear" : "hold" } }); };
+        const TempoPoint* before = nullptr;
         for (auto& t : p.tempo.tempos())
-            w.empty ("RealPoint", { { "time", when (t.tick) }, { "value", num (t.bpm) }, { "interpolation", t.rampToNext ? "linear" : "hold" } });
+        {
+            // Bitwig goes straight on to the next, whatever "hold" says, and there's no slide beside one:
+            // a step is two points at one moment, as it writes it itself (0227).
+            if (! forCubase && before && ! before->rampToNext && before->bpm != t.bpm) point (t.tick, before->bpm, true);
+            point (t.tick, t.bpm, ! forCubase || t.rampToNext);
+            before = &t;
+        }
         w.close();
     }
     if (p.tempo.meters().size() > 1)
     {
-        w.open ("TimeSignatureAutomation", { { "timeUnit", "seconds" }, { "id", id() } });
+        w.open ("TimeSignatureAutomation", { { "timeUnit", its }, { "id", id() } });
         w.empty ("Target", { { "parameter", meterId } });
         for (auto& m : p.tempo.meters())
             w.empty ("TimeSignaturePoint", { { "time", when (p.tempo.barStart (m.bar)) }, { "numerator", std::to_string (m.numerator) }, { "denominator", std::to_string (m.denominator) } });
@@ -894,7 +962,13 @@ struct Reader
         double origin = 0;
     };
     Tick tickIn (const Frame& f, double v) const { return f.seconds ? p.tempo.tickAt (f.origin + v) : (Tick) std::llround (f.origin + v * PPQ); }
-    double secondsIn (const Frame& f, double v) const { return f.seconds ? f.origin + v : p.tempo.secondsAt (tickIn (f, v)); }
+    double secondsIn (const Frame& f, double v) const
+    {
+        if (f.seconds) return f.origin + v;
+        const double t = f.origin + v * PPQ, whole = std::floor (t);   // between ticks too: a file can begin there
+        const double from = p.tempo.secondsAt ((Tick) whole);
+        return from + (t - whole) * (p.tempo.secondsAt ((Tick) whole + 1) - from);
+    }
     Frame inUnit (const Frame& f, bool asSeconds) const
     {
         if (f.seconds == asSeconds) return f;
@@ -985,6 +1059,7 @@ struct Reader
         const bool inSecs = inSeconds (points, "timeUnit", false);
         double tick = 0, was = 0, bpm = p.tempo.bpmAt (0);
         bool ramp = false;
+        std::vector<TempoPoint> list;
         for (auto& pt : points.children)
         {
             if (pt.name != "RealPoint") continue;
@@ -995,8 +1070,21 @@ struct Reader
             was = time;
             bpm = next;
             ramp = pt.attr ("interpolation") == "linear";
-            p.tempo.setTempoAt ((Tick) std::llround (tick), bpm, ramp);
+            // Two at one moment are a step: the first is only where the line from before it ends (0227).
+            const Tick here = (Tick) std::llround (tick);
+            if (! list.empty() && list.back().tick == here)
+            {
+                const double ended = list.back().bpm;
+                list.pop_back();
+                if (! list.empty() && list.back().bpm == ended) list.back().rampToNext = false;
+                else if (! list.empty() && list.back().rampToNext && here - 1 > list.back().tick) list.push_back ({ here - 1, ended, false });
+            }
+            list.push_back ({ here, bpm, ramp });
         }
+        // A line that stays level, or has nothing after it, is a tempo held.
+        for (size_t i = 0; i < list.size(); ++i)
+            if (i + 1 >= list.size() || list[i].bpm == list[i + 1].bpm) list[i].rampToNext = false;
+        for (auto& t : list) p.tempo.setTempoAt (t.tick, t.bpm, t.rampToNext);
     }
 
     void readMaster (const xml::Node& ch)

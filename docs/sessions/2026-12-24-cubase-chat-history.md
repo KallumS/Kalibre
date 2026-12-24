@@ -6,7 +6,7 @@ compacted. Your messages and Claude's replies are in full; each tool call is
 listed in one line by what it did, without its output. Private details (an email
 address) and the harness's own notices are left out. Messages you sent while Claude was working are marked so.
 
-10 messages from you, 271 replies, 1032 tool calls.
+11 messages from you, 302 replies, 1157 tool calls.
 
 
 ## You (2026-12-24 01:09)
@@ -2605,3 +2605,313 @@ Two corrections to the report, and my Mac paths out of the scripts since the rep
 Now the other pages: features, 0225, changes, session record, next prompt and CLAUDE.md.
 
 - *Bash*: Update the project's pages and back up the chat
+
+## Claude (2026-12-24 10:20)
+
+Everything's written and the chat's backed up. A build with the comparison test taken out again, the thread tests, then commit and push.
+
+- *Bash*: Build Kalibre and run the thread and DAWproject tests
+- *Bash*: Commit and push, and see whether the recording has a Mac yet
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 10:20)
+
+Kalibre and Bitwig sound the same. I took Bitwig's exports away from Kalibre's for all three songs, at 44.1, 48 and 96 kHz, opened from Kalibre's DAWproject and also built by hand.
+
+| Song | Volume apart | What's left, loudest moment / average |
+|---|---|---|
+| Audio + effects | 0.000 dB | -113 / -149 dB: silence |
+| MIDI + audio + effects | 0.000 dB | about -67 / -86 dB |
+| MIDI + instruments + effects | 0.001 dB at most | -26 to -29 / -38 to -45 dB |
+
+- **What's left:** in the MIDI song it's nearly all the pad's chorus, whose wobble doesn't start from the same place in the two programs. In the mixed song, Bitwig plays some notes one sample late, far too little to hear.
+- **DAWproject or by hand:** the result is the same. The two songs with audio come out of Bitwig identical either way.
+- **WAV, FLAC and MP3:** all are right in Kalibre. Bitwig's own 16-bit FLAC is a hair quieter and noisier than its 16-bit WAV at 44.1 and 48.
+- **Panning:** I kept it central, as you asked. The rules do differ: a track panned hard to one side is 1.3 dB louder in Bitwig.
+
+**Four faults in Kalibre's DAWproject that only Bitwig shows, none mended yet:**
+1. **Plug-in settings:** a second Kalibre song can open with the first song's settings, sometimes without any warning. This is the most serious.
+2. **Tempo changes** land in the wrong place.
+3. **Gradual tempo changes** are ignored.
+4. **Time signature changes** land in the wrong place.
+
+Faults 1 and 4 can be mended without a choice from you. Tempo changes can't: Cubase needs them written one way and Bitwig another, so Export would need a "Cubase" or "other programs" choice. I'd mend all four, then try them in both.
+
+**GitHub builds**
+- **Build 955:** passed on Windows and Linux, but GitHub had no Mac free, so there's no new Mac app. Its thread check didn't build because of a slip of mine. That's mended, but not proved until the next build.
+- **Build 956:** its macOS 15 recording didn't get a Mac either. I asked for it again and it's running now. When it ends I'll ask you before downloading its result, about 1 MB.
+
+Bitwig's settings are back as they were. My test files there are in the Trash or moved to the `Bitwig tests` folder, next to your Cubase ones. The full report is in [docs/uat/2026-12-24-bitwig/README.md](docs/uat/2026-12-24-bitwig/README.md).
+
+## You (2026-12-24 10:53)
+
+Mend all four
+All four, with a Cubase or other programs choice in Export, tried in both
+
+- *mcp__ccd_turn__update_plan*: I'll mend the four faults, each from a test that fails first, add the choice in Export, then try the files in Bitwig and Cubase.
+- *Bash*: Read the DAWproject writer's interface and who uses it
+- *Bash*: Read the part that writes the song
+- *Bash*: Read how presets are named and tempos read back
+- *Bash*: Read the app's side of the export and where it's offered
+- *Bash*: See whether Bitwig keeps songs' audio in a shared folder too
+- *Bash*: Compare the two earlier ways in Bitwig, and read the Export window
+
+## Claude (2026-12-24 10:55)
+
+Bitwig keeps each song's sounds apart, so only the plug-in settings can get mixed up. Now the existing tests' reader, so the new ones read the file as strictly:
+
+- *Bash*: Read the DAWproject tests
+- *Bash*: Find every place that exports a DAWproject, and the tempo map's functions
+- *Bash*: Read how clips are read back, and the tempo map
+- *Bash*: Read the Export window, its test and the decision
+- *Bash*: Read the time helpers, the app's tests, and the pages that mention it
+
+## Claude (2026-12-24 10:56)
+
+Clear enough now. First the option on its own, not used by anything yet, so the new tests build and can fail.
+
+- *Bash*: Add the option and the failing tests, and see them fail
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 10:57)
+
+All four fail, as they should. The next free decision number is 0227, so I'll use that, then make the mend.
+
+- *Bash*: Mend the writer and reader, then run the DAWproject tests
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Mend Kalibre's own copy, re-run, and find what the app side needs
+
+## Claude (2026-12-24 10:58)
+
+Now the app's side, again tests first.
+
+- *Bash*: Write the app's tests and widen the export's signature
+- *Bash*: Build and see the app's tests fail
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Add the second button, build, and run the tests one after another
+
+## Claude (2026-12-24 11:00)
+
+All 526 core tests pass. The app's next: your rule is never two test runs at once, so I run those one after another.
+
+- *Bash*: Run the app's DAWproject, export and import tests
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 11:01)
+
+The tests pass. Next I'll draw the Export window to look at it, and in the meantime read the tool that makes the comparison songs.
+
+- *Bash*: Draw Kalibre's windows to pictures
+- *Bash*: Read the tools that make the comparison songs
+- *Bash*: Look at the test song's contents
+- *Bash*: Make a test song that has all four, and ready the comparison tool
+- *Bash*: Build the comparison tool and write its job list
+- *Bash*: Write the songs for Bitwig and Cubase and check them against the format's rules
+
+## Claude (2026-12-24 11:02)
+
+The files follow the format's rules, and each preset has a name of its own. Now the Export window, then Bitwig.
+
+- *Bash*: See if the Export window's picture is ready
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__request_access,mcp__computer-use__app_screenshot,mcp__computer-use__app_menu,mcp__computer-use__app_click,mcp__computer-use__app_batch,mcp__computer-use__app_list_windows,mcp__computer-use__app_release,mcp__computer-use__release_full_control,mcp__computer-use__open_application,mcp__computer-use__list_granted_applications,mcp__computer-use__app_key,mcp__computer-use__app_type
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__computer-use__list_granted_applications*: 
+- *Bash*: See which of the programs are running
+
+## Claude (2026-12-24 11:02)
+
+Both programs are already allowed, and Bitwig is open. The new song goes in first.
+
+- *Bash*: Open the new song in Bitwig
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 11:02)
+
+The song arrived with its time signature and marker at bar 3 where they belong. Before the export I'll look at how the end goes, and at the export panel.
+
+- *mcp__computer-use__computer_batch*: Opens Bitwig's File menu; Opens Export Audio
+- *mcp__computer-use__computer_batch*: Opens the WAV depth list; Chooses 32-bit; Chooses the Project Master; Goes on to the save sheet
+- *Bash*: Find the Export window's picture
+- *mcp__computer-use__computer_batch*: Selects the file name; Names the exported file; Saves the export
+- *Read*: 38-export-window.png
+
+## Claude (2026-12-24 11:03)
+
+The Export window has its two DAWproject buttons side by side, and it looks right. Now Bitwig's mix against Kalibre's:
+
+- *Bash*: Compare Bitwig's export with Kalibre's, part by part
+- *Bash*: See how Bitwig itself writes audio clips
+- *Bash*: Correct the new test, see it fail, then mend and re-run
+- *Bash*: See which part of the clip reads back differently
+
+## Claude (2026-12-24 11:04)
+
+Everything passes. Fades are written in seconds too, so Bitwig would stretch those the same way. Same mend, with a test first:
+
+- *Bash*: Test the fades failing first, mend them, and re-run
+
+## Claude (2026-12-24 11:04)
+
+The test edit didn't go in, so those passes prove nothing about fades. I'll put it in properly, and turn the fade mend off for a moment to see it fail.
+
+- *Bash*: See the fade test fail without the mend and pass with it, then write the songs again
+- *mcp__computer-use__computer_batch*: Closes my test song in Bitwig; Answers No to saving my test song
+- *Bash*: Open the new song in Bitwig
+- *mcp__computer-use__computer_batch*: Opens Bitwig's File menu; Opens Export Audio; Chooses the Project Master; Goes on to the save sheet; Selects the file name; Names the exported file; Saves the export
+- *Bash*: Compare the new export with Kalibre's
+- *mcp__computer-use__computer_batch*: Closes my test song in Bitwig; Answers No to saving my test song
+- *Bash*: Open the second song in Bitwig
+- *mcp__computer-use__computer_batch*: Opens Bitwig's File menu; Opens Export Audio; Chooses the Project Master; Goes on to the save sheet; Selects the file name; Names the exported file; Saves the export
+
+## Claude (2026-12-24 11:07)
+
+The plug-in song is exported. But the trimmed clip got worse: Bitwig seems to read that place as seconds even when told it's beats. Its own saved copy of the trimmed clip will show what it writes:
+
+- *Bash*: See how Bitwig saves the trimmed clip
+
+## Claude (2026-12-24 11:07)
+
+Bitwig's own file differs from mine in three small ways. Rather than guess which one matters, I'll make one file with every combination, at two tempos, and let Bitwig answer them all in one export.
+
+- *Bash*: Make the every-way file, open it in Bitwig, and compare the plug-in song
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Closes my empty test file
+- *Bash*: Make the every-way file with its sound, and open it
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 11:07)
+
+The sound's in it now. Turning on this song's audio engine and exporting:
+
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine for my test file; Opens Bitwig's File menu; Opens Export Audio; Chooses the Project Master; Goes on to the save sheet; Selects the file name; Names the exported file; Sa
+- *Bash*: Read where in the file each clip began
+- *Bash*: Make the second every-way file and open it
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine for my test file; Opens Bitwig's File menu; Opens Export Audio; Chooses the Project Master; Goes on to the save sheet; Selects the file name; Names the exported file; Sa
+- *Bash*: Read where in the file each clip began
+- *Bash*: Mend it the inner way, test it, and make a file that asks about fades
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine for my test file; Opens Bitwig's File menu; Opens Export Audio; Chooses the Project Master; Goes on to the save sheet; Selects the file name; Names the exported file; Sa
+- *Bash*: Measure the fades Bitwig made
+- *Bash*: Make a file with the fade on the inner clip and open it
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine for my test file; Opens Bitwig's File menu; Opens Export Audio; Chooses the Project Master; Goes on to the save sheet; Selects the file name; Names the exported file; Sa
+- *Bash*: Measure the inner fades
+- *Bash*: Put fades back, test, write the song again and open it in Bitwig
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine for my test song; Opens Bitwig's File menu; Opens Export Audio; Chooses the Project Master; Goes on to the save sheet; Selects the file name; Names the exported file; Sa
+- *Bash*: Compare the mended song with Kalibre's
+- *mcp__computer-use__computer_batch*: Closes my test song; Answers No to saving my test song; Closes my test file
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__computer-use__computer_batch*: Answers No to saving my test file; Closes my next test file; Answers No to saving it; Closes my next test file; Answers No to saving it
+- *Bash*: Read how Cubase's tries were made
+- *mcp__computer-use__computer_batch*: Closes my next test file; Answers No to saving it; Closes my last test song; Answers No to saving it
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Opens Cubase's File menu
+- *mcp__computer-use__computer_batch*: Opens the Import submenu
+- *Bash*: Make the folder for Cubase's project
+- *mcp__computer-use__computer_batch*: Chooses Import DAWproject
+
+## Claude (2026-12-24 11:13)
+
+Cubase is asking which folder its project should go in, so I'm pointing it at the one I made for this song. After that it asks for the DAWproject.
+
+- *mcp__computer-use__computer_batch*: Opens the folder path list
+- *mcp__computer-use__computer_batch*: Goes to the Cubase tests folder
+
+## Claude (2026-12-24 11:13)
+
+That pop-up belongs to a macOS panel I'm not allowed to click, so I won't try to get round it. Earlier today I did this same import inside the panel's own list, so I'll check how.
+
+- *Bash*: Look up how the earlier Cubase imports were done
+
+## Claude (2026-12-24 11:14)
+
+The panel's pop-up menu is off limits, but the panel's own list isn't: those clicks were accepted before and are now. So I'll close the pop-up by clicking on Cubase's window and go through the list.
+
+- *mcp__computer-use__computer_batch*: Clicks away from the open pop-up menu
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Goes to Documents in the folder panel
+- *mcp__computer-use__computer_batch*: Opens the Kalibre Share folder in the panel
+- *mcp__computer-use__computer_batch*: Opens the Cubase tests folder in the panel; Opens the newest song's folder
+- *mcp__computer-use__computer_batch*: Chooses the Cubase folder for the project; Uses that folder
+
+## Claude (2026-12-24 11:14)
+
+Folder taken; now it wants the DAWproject itself.
+
+- *mcp__computer-use__computer_batch*: Goes to Documents in the file panel; Opens the Kalibre Share folder; Opens the Cubase tests folder; Opens the song's folder
+- *mcp__computer-use__computer_batch*: Opens the mended folder; Chooses the DAWproject; Opens the DAWproject
+
+## Claude (2026-12-24 11:15)
+
+Cubase takes it, with the time signatures at bars 1, 3, 11 and 13 as in Kalibre. Next: its pan rule for the comparison, then the export.
+
+- *Bash*: Look up the earlier Cubase export steps
+
+## Claude (2026-12-24 11:15)
+
+I have the earlier steps now: check Project Setup, set the pan rule to 0 dB, then export the whole song.
+
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__open_application,mcp__computer-use__release_full_control,mcp__computer-use__request_access,mcp__computer-use__list_granted_applications
+- *mcp__computer-use__computer_batch*: Opens Project Setup
+
+## Claude (2026-12-24 11:15)
+
+48 kHz, 32-bit and a 0 dB pan rule are already set. Exporting the whole song.
+
+- *mcp__computer-use__computer_batch*: Closes Project Setup unchanged; Selects every clip; Sets the export range to the clips; Opens the File menu; Opens the Export submenu; Chooses Audio Mixdown
+- *mcp__computer-use__computer_batch*: Selects the export's name; Selects all the name; Names the export; Leaves the name field; Exports the mix
+- *Bash*: Compare Cubase's export with Kalibre's
+- *mcp__computer-use__computer_batch*: Closes the export window
+- *Bash*: Check what is known of markers and volume steps in Cubase
+
+## Claude (2026-12-24 11:16)
+
+Markers and the folder are right too. Closing my test song and Cubase, both of which I opened.
+
+- *mcp__computer-use__computer_batch*: Closes the test project; Closes without saving; Opens the Cubase menu
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: See what is changed, the build's state and the pages to update
+
+## Claude (2026-12-24 11:16)
+
+Cubase is done. Build 956's re-run has ended too, and passed. I'll quit Cubase and give the screen back, then take out my measuring test, rebuild, and run the tests.
+
+- *mcp__computer-use__computer_batch*: Quits Cubase
+- *Bash*: Take out the measuring test and rebuild the tests
+- *mcp__computer-use__release_full_control*: 
+- *Bash*: Run the core tests, the DAWproject and export app tests, and the checks
+- *Bash*: Read the pages that need changing
+
+## Claude (2026-12-24 11:17)
+
+All tests pass. `std_includes.py` only wants something I didn't give it. I'll look at that while the guide's picture is made in the background.
+
+- *Bash*: Draw the guide's pictures at double size
+- *Bash*: Run the standard headers check with its folder
+- *Bash*: Read the session pages and the header to update
+
+## Claude (2026-12-24 11:17)
+
+Everything's known for the pages now. The remaining checks run together while I write them.
+
+- *Bash*: Check the code builds for Windows and Linux
+- *Bash*: Write the decision and update the pages
+
+## Claude (2026-12-24 11:18)
+
+I wrote more than I measured in one place: that Bitwig's own files get fades wrong too. I only saw that for clip starts, so I'll take it out. Then the Windows and Linux check on the files I changed.
+
+- *Bash*: Correct the pages and check Windows' and Linux's parts
+- *Bash*: Find the Export window's new picture
+
+## Claude (2026-12-24 11:18)
+
+The picture's still being drawn. Meanwhile I'll read my own code change once more.
+
+- *Bash*: Read the code change through
+
+## Claude (2026-12-24 11:19)
+
+The code reads right. The chat's backup next, checked for anything private, since the repository is public.
+
+- *Bash*: Back up the chat and look for private details

@@ -921,7 +921,7 @@ void MainView::exportChoices()
         { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
                                   { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
         { "Tracks and Notes",   { { "Every Track\xe2\x80\xa6", 5 }, { "MIDI\xe2\x80\xa6", 6 }, { "MusicXML\xe2\x80\xa6", 7 } } },
-        { "For Other Programs", { { "A DAWproject\xe2\x80\xa6", 8 }, { "Final Cut XML\xe2\x80\xa6", 9 } } },
+        { "For Other Programs", { { "A DAWproject\xe2\x80\xa6", 8 }, { "A DAWproject for Cubase\xe2\x80\xa6", 12 }, { "Final Cut XML\xe2\x80\xa6", 9 } } },
         { "In One Go",          { { "Several at Once\xe2\x80\xa6", 10 }, { "The Export Queue\xe2\x80\xa6", 11 } } } };
     Choices::Tick clean { 7, "Clean Up MusicXML's Timing",
                           "Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.",
@@ -939,10 +939,11 @@ void MainView::exportChoices()
             case 5:  exportAudio (true); break;
             case 6:  exportMidi(); break;
             case 7:  exportMusicXml(); break;
-            case 8:  exportDawProject(); break;
+            case 8:  exportDawProject (dawproject::Program::others); break;
             case 9:  exportFinalCut(); break;
             case 10: exportBatch(); break;
             case 11: orchestra::exportQueue (c, chooser); break;   // 0165
+            case 12: exportDawProject (dawproject::Program::cubase); break;
             default: break;
         }
     });
@@ -1031,11 +1032,13 @@ void MainView::exportMusicXml()
     });
 }
 
-void MainView::exportDawProject()
+void MainView::exportDawProject (dawproject::Program program)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile (songName() + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    // Each with a name of its own, so one doesn't replace the other.
+    const bool cubase = program == dawproject::Program::cubase;
+    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (cubase ? "Export the song as a DAWproject for Cubase" : "Export the song as a DAWproject, for Bitwig, Studio One and others but Cubase"), own (c.projectFolder().getChildFile (songName() + (cubase ? " for Cubase.dawproject" : ".dawproject"))), "*.dawproject" }, [this, program] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != kf::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
+        if (fc.getResult() != kf::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"), program);
     });
 }
 

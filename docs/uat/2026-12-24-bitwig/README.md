@@ -11,7 +11,7 @@ Asked: the same tests as [with Cubase](../2026-12-24-cubase/README.md), with Bit
 - **By DAWproject or by hand, the result is the same.** The two songs with audio come out of Bitwig identical to the last bit either way.
 - **WAV, FLAC and MP3 are all right in Kalibre.** Bitwig's 16-bit FLAC is the odd one: it's a hair quieter and noisier than its own 16-bit WAV.
 - **Four faults in Kalibre's DAWproject**, none seen in Cubase: a second song can open with the first one's plug-in settings, and
-  tempo changes, gradual tempo changes and time signature changes land in the wrong place. **None mended yet: the musician chooses.**
+  tempo changes, gradual tempo changes and time signature changes land in the wrong place. **All mended the same day and tried in both programs** ([0227](../../decisions/0227-a-dawproject-for-cubase-and-one-for-others.md)): [below](#mended-and-tried-again).
 
 ## The songs
 
@@ -82,11 +82,26 @@ In beats throughout, as findings 2 and 3 say, and with names of their own, as 1 
 | A stepped volume | -24 dB for a moment at each step (-68 on average): each fades a step its own way |
 | Warped clips | In time to within 5 ms, about 1 dB louder in Bitwig: it stretches its own way, and takes Repitch for a stretch |
 
+## Mended, and tried again
+
+File > Export… has a button for Cubase and one for the other programs now (0227). A new song, "9 Four mends", is song 8 with time signature changes, markers, a loop 80 ms late and notes 35 ms late, all through a tempo step and a slide. Exported by Kalibre itself:
+
+| | Bitwig, "A DAWproject…" | Cubase, "A DAWproject for Cubase…" |
+| --- | --- | --- |
+| 35 hits through the tempo changes | 1 or 2 samples from Kalibre's | on the very sample |
+| Time signatures, markers | at their places | at their places |
+| Plain, trimmed, looped and reversed audio; notes | as in the table above | -140 dB or better at worst |
+| Plug-in settings | each song its own, opened one after the other | right |
+
+Found on the way:
+
+- After a tempo change, Bitwig began a clip that starts part of the way into its file in the wrong place (up to 0.2 s out). Mended: the place is on a clip inside it.
+- **Bitwig takes a fade's length at the song's first tempo**, however it's written: 0.4 s comes in as 0.26 s at 150 bpm in a song that starts at 100. **Not mendable from Kalibre.**
+
 ## Not done
 
 - Studio One, which isn't on this Mac; other makers' plug-ins (SINE Player, Kontakt); Windows.
 - Tracks panned to the side were measured at 48 kHz only, and tempo and time signature changes too.
-- Findings 1 to 4 were tried in files changed by the scripts, not in Kalibre.
 - Kalibre's side is its test program, not its window.
 
 ## The files themselves

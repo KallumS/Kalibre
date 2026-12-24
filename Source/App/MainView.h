@@ -102,7 +102,7 @@ public:
     // File > Export...: one window holding every export (0181).
     void exportChoices();
     void exportMusicXml();
-    void exportDawProject();
+    void exportDawProject (dawproject::Program);   // Cubase has one of its own (0227)
     void exportFinalCut();
     // File > Import...: one window holding every import, as Export's (0189).
     void importChoices();

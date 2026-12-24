@@ -626,6 +626,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
                             "For Broadcast (-23 LUFS)\xe2\x80\xa6", "Every Track\xe2\x80\xa6", "MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6",
                             "A DAWproject\xe2\x80\xa6", "Final Cut XML\xe2\x80\xa6", "Several at Once\xe2\x80\xa6", "The Export Queue\xe2\x80\xa6" })
             CHECK (buttons.contains (kf::String (ui::u8 (want))));
+        CHECK (buttons.contains (kf::String (ui::u8 ("A DAWproject for Cubase\xe2\x80\xa6"))));   // which has one of its own (0227)
         CHECK (buttons.contains ("Cancel"));
         // The MusicXML tick is here now, and still the setting.
         CHECK (clean != nullptr);

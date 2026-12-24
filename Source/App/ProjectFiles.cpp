@@ -583,7 +583,7 @@ bool writeChanged (const kf::File& from, const kf::File& to, const dawproject::W
 }
 } // namespace
 
-bool Controller::exportDawProject (const kf::File& f)
+bool Controller::exportDawProject (const kf::File& f, dawproject::Program program)
 {
     storeDeviceStates();
     auto found = [this] (const std::string& audio)
@@ -595,7 +595,10 @@ bool Controller::exportDawProject (const kf::File& f)
     };
     // What the core can't know: how long a file is, and a plug-in as other programs know it (0225).
     dawproject::Options options;
-    options.spelledOut = true;
+    // Cubase alone needs loops, bent warps and the master spelled out: the rest get them as they are (0227).
+    const bool cubase = program == dawproject::Program::cubase;
+    options.program = program;
+    options.spelledOut = cubase;
     std::map<std::string, double> lengths;
     options.fileSeconds = [&] (const std::string& audio)
     {
@@ -673,7 +676,7 @@ bool Controller::exportDawProject (const kf::File& f)
         }
     }
     if (! part.moveFileTo (f)) { say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true); return false; }
-    kf::String msg = "Exported " + f.getFileName() + ": the tracks, mix, tempo, markers, sections (as markers), clips, audio, plug-ins, automation and warping.";
+    kf::String msg = "Exported " + f.getFileName() + (cubase ? ", for Cubase" : "") + ": the tracks, mix, tempo, markers, sections (as markers), clips, audio, plug-ins, automation and warping.";
     if (! project.chords.empty()) msg << " The chords you typed aren't in it: a DAWproject has no place for them.";
     if (! w.leftOut.empty()) msg << " It can't carry: " << kf::join (std::vector<kf::String> (w.leftOut.begin(), w.leftOut.end()), "; ") << ".";
     if (missing > 0) msg << " " << missing << " audio files were missing and left out.";

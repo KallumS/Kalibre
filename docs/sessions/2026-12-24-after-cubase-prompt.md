@@ -4,7 +4,7 @@ The prompt for the next session. It takes over from `2026-12-24-prompt.md`. Past
 
 ---
 
-Carry on with Kalibre. Done lately: the same songs exported from Kalibre and from Cubase 15 and compared (they sound the same), which found that the DAWproject Kalibre wrote opened empty in Cubase; all nine of its faults are mended and tried in Cubase again (0225); the same songs compared with Bitwig Studio 6 (they sound the same; four faults in the DAWproject that only Bitwig shows, waiting for my word).
+Carry on with Kalibre. Done lately: the same songs exported from Kalibre and from Cubase 15 and compared (they sound the same), which found that the DAWproject Kalibre wrote opened empty in Cubase; all nine of its faults are mended and tried in Cubase again (0225); the same songs compared with Bitwig Studio 6 (they sound the same; four faults in the DAWproject that only Bitwig showed, mended and tried in both programs, with a button for each in Export, 0227).
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/uat-gpl-v3, draft pull request KallumS/Kalibre#66 into main (never push to main). Always cd there first.
@@ -12,12 +12,12 @@ Where things are:
 - The songs and exports: "/Users/kal/Documents/Kalibre Share/Cubase tests" and "Bitwig tests" beside it (not in git). The scripts: docs/uat/2026-12-24-cubase/measure and docs/uat/2026-12-24-bitwig/measure, and build/scripts/24-december on this Mac.
 
 What to do, in order (skip what I haven't answered, and ask):
-1. Build 956, macOS 26's one answer recorded again after the cut-short mend (its macOS 15 part asked for again on 24 December, as GitHub had no machine): read it, ask me to download its "mac-answers" (about 1 MB), put the one file in (the session record says which), and start a build. That build is the first since 946 that can have a Mac app, and shows whether the thread check's mend works.
+1. Build 956, macOS 26's one answer recorded again after the cut-short mend (passed on 24 December, its macOS 15 part at the second asking): ask me to download its "mac-answers" (about 1 MB), put the one file in (the session record says which), and start a build. That build is the first since 946 that can have a Mac app, and shows whether the thread check's mend works.
 2. Once a build has a Mac app: download Kalibre-macOS (I've said yes, about 9 MB) into an empty folder, repeat the audio UAT's most exact checks on it (the nulls, the sample rate conversion, the dither), and say in both reports which app they came from.
-3. (Done, 24 December: the DAWproject's nine findings, 0225.) The Bitwig four: mend what I choose, test first, then try it in Bitwig and Cubase again. Small ones left there, if I ask: the MIDI export's empty tracks for audio tracks and returns; Cubase's group tracks brought in as folders, not only said to be left out.
+3. (Done, 24 December: the DAWproject's nine findings, 0225.) (Done too: the Bitwig four, 0227.) Small ones left there, if I ask: the MIDI export's empty tracks for audio tracks and returns; Cubase's group tracks brought in as folders, not only said to be left out.
 4. The audio UAT part two's findings, 23 to 35: ask me which to fix. The order was: takes landing late (23), frozen and bounced tracks in surround (24), surround MP3s and loudness (25, 26), the Clip Launcher at other tempos and its first hit (28, 29), modulators (30, 31), then the rest.
 5. My answers to what's under "Waiting for my word".
-6. Then what I try and find: "To try on the Mac" in the session record (50 to 82).
+6. Then what I try and find: "To try on the Mac" in the session record (50 to 83).
 7. Each step: build, the core's tests, the app tests it touches, docs, a commit with [skip ci], pushed; CI once a piece is finished.
 8. Before you stop: "To try on the Mac" up to date, the chat backed up (build/scripts/24-december/chat.py), and the next prompt.
 

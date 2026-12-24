@@ -23,6 +23,7 @@
 #include "AutoCc.h"
 #include "Engine.h"
 #include "ControlSettings.h"
+#include "DawProject.h"
 #include "Patterns.h"
 #include "NoteSelect.h"
 #include "StepInput.h"
@@ -335,8 +336,9 @@ public:
     bool exportMusicXml (const kf::File&, bool everyTrack = false);
     bool importMusicXml (const kf::File&);
     // DAWproject (decision 0077): the song as a .dawproject for Bitwig, Studio One,
-    // Cubase and others, its audio inside; and one opened as a new song.
-    bool exportDawProject (const kf::File&);
+    // Cubase and others, its audio inside; and one opened as a new song. Cubase has one of its own,
+    // as it reads less of the format, and its times another way (0227).
+    bool exportDawProject (const kf::File&, dawproject::Program = dawproject::Program::cubase);
     bool importDawProject (const kf::File&);
     // Its tracks added to this song, one undo step (0174); several files' at once, in one step,
     // their plug-ins turned off when asked (0188). What comes in isn't chosen, so with Load

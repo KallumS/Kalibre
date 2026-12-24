@@ -19,8 +19,9 @@
     Written so other programs read it (0225, tried in Cubase 15): a track says
     what it holds; a clip that starts part of the way into its file is a clip
     inside a clip; steps and dB lines are drawn with points of their own; and
-    a song whose tempo changes has every time in seconds, beside a copy in
-    beats for Kalibre (`Written::kalibreXml`).
+    a song whose tempo changes has every time in seconds for Cubase, and its
+    tempo and time signature changes in beats for the others (`Program`, 0227,
+    tried in Bitwig Studio 6), beside a copy for Kalibre (`Written::kalibreXml`).
 
     No JUCE in here.
 */
@@ -65,6 +66,12 @@ struct PluginForOthers
     std::string extension, preset;                              // its settings as a preset file ("vstpreset"), the file's bytes; empty: none
     std::map<int, std::string> parameters;                      // Kalibre's number for a knob -> the plug-in's own
 };
+// Who it's for (0227): no one file serves both, once the tempo or the time signature changes.
+enum class Program
+{
+    cubase,   // every time in seconds then, as it counts beats as if the tempo never changed
+    others    // in beats throughout, as the format's makers write it (Bitwig takes a tempo line's seconds for beats)
+};
 struct Options
 {
     std::function<PluginForOthers (const Device&)> plugin;      // asked for each plug-in that isn't Kalibre's
@@ -72,6 +79,7 @@ struct Options
     // For programs that read a DAWproject less fully than its format goes, as Cubase does (0225): a loop
     // a clip each time round, a warped clip's whole file warped, the master a group every track plays into.
     bool spelledOut = false;
+    Program program = Program::cubase;
 };
 Written write (const Project&, const std::string& appVersion, const Options& = {});
 

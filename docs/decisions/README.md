@@ -228,3 +228,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0224. Predictive MIDI](0224-predictive-midi.md)
 - [0225. A DAWproject other programs can read](0225-a-dawproject-other-programs-can-read.md)
 - [0226. Each macOS its own kept answers](0226-each-macos-its-own-answers.md)
+- [0227. A DAWproject for Cubase, and one for other programs](0227-a-dawproject-for-cubase-and-one-for-others.md)

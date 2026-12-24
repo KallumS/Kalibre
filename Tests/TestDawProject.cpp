@@ -1061,3 +1061,242 @@ TEST ("dawproject for others (0225): a folder written as Cubase writes one, its 
       <Channel role="master" audioChannels="2" id="m" name="Stereo Out"/></Structure><Arrangement><Lanes timeUnit="beats"/></Arrangement></Project>)");
     CHECK ((g.ok && named (g.project, "Drums") && says (g.leftOut, "groups")));
 }
+
+// What Bitwig 6 made of it (docs/uat/2026-12-24-bitwig): it has every time in beats, goes straight from
+// tempo to tempo whatever "hold" says, and keeps every song's presets in one folder, by name.
+namespace
+{
+const dawproject::Options forBitwig { {}, [] (const std::string&) { return 10.0; }, false, dawproject::Program::others };
+
+Project turning()
+{
+    Project p;
+    p.tempo.setTempoAt (0, 120);
+    p.tempo.setTempoAt (PPQ * 8, 90);
+    p.tempo.setTempoAt (PPQ * 16, 100, true);
+    p.tempo.setTempoAt (PPQ * 24, 150);
+    return p;
+}
+double beat (Tick t) { return (double) t / PPQ; }
+// Where a beat is in seconds, by the song's own tempo.
+double secondsAt (const Project& p, double b)
+{
+    const Tick t = (Tick) std::floor (b * PPQ);
+    return p.tempo.secondsAt (t) + (b * PPQ - (double) t) * (p.tempo.secondsAt (t + 1) - p.tempo.secondsAt (t));
+}
+// The moment of its file a clip begins at, as Bitwig plays it (tried there every way). The outer clip's
+// `playStart` it takes for seconds whatever its unit, and makes beats of them at the song's first tempo;
+// the clip inside's is seconds of the file.
+double heardAt (const Project& p, const xml::Node& clip)
+{
+    auto into = [] (const xml::Node& n) { return std::strtod (n.attr ("playStart", "0").c_str(), nullptr); };
+    const double start = Strict::number (clip, "time"), beats = into (clip) * p.tempo.tempos().front().bpm / 60.0;
+    const auto* in = clip.child ("Clips") ? clip.child ("Clips")->child ("Clip") : nullptr;
+    return secondsAt (p, start) - secondsAt (p, start - beats) + (in ? into (*in) : 0.0);
+}
+bool sameTempo (const Project& a, const Project& b)
+{
+    const auto &x = a.tempo.tempos(), &y = b.tempo.tempos();
+    if (x.size() != y.size()) return false;
+    for (size_t i = 0; i < x.size(); ++i) if (x[i].tick != y[i].tick || std::abs (x[i].bpm - y[i].bpm) > 1.0e-9 || x[i].rampToNext != y[i].rampToNext) return false;
+    return true;
+}
+} // namespace
+
+TEST ("dawproject for others (0227): a plug-in's preset has a name of its own, never another song's, or another setting's")
+{
+    // Every song's first plug-in, set as `state` says.
+    auto song = [] (const std::string& state, bool onMaster)
+    {
+        Project p;
+        const Id t = edit::addTrack (p, TrackKind::Track, "Keys");
+        edit::addDevice (p, onMaster ? p.master.id : t, PluginRef { "VST3", "/x/Pro-Q 3.vst3", "Pro-Q 3", "FabFilter" }, DeviceRole::AudioFx);
+        (onMaster ? p.master : *p.track (t)).devices.front().state = state;
+        return p;
+    };
+    for (const auto program : { dawproject::Program::cubase, dawproject::Program::others })
+        for (const bool onMaster : { false, true })
+        {
+            dawproject::Options o;
+            o.program = program;
+            o.plugin = [] (const Device& d) { return dawproject::PluginForOthers { "72C4DB717A4D459AB97E51745D84B39D", "vstpreset", "VST3" + d.state.str(), {} }; };
+            auto nameIn = [&o] (const Project& p)
+            {
+                const auto w = dawproject::write (p, "1", o);
+                CHECK_EQ (w.files.size(), size_t (1));
+                const auto name = w.files.empty() ? std::string() : w.files[0].first;
+                CHECK (name.starts_with ("plugins/") && name.ends_with (".vstpreset"));
+                CHECK (w.projectXml.find ("\"" + name + "\"") != std::string::npos);
+                if (! w.kalibreXml.empty()) CHECK (w.kalibreXml.find ("\"" + name + "\"") != std::string::npos);
+                return name;
+            };
+            const auto a = nameIn (song ("warm", onMaster)), b = nameIn (song ("bright", onMaster));
+            CHECK (a != b);
+            CHECK_EQ (a, nameIn (song ("warm", onMaster)));   // the same settings, the same name
+        }
+    // Two set alike in one song: two files, as a zip can't have two of one name.
+    auto p = song ("warm", false);
+    const Id second = edit::addTrack (p, TrackKind::Track, "Pad");
+    edit::addDevice (p, second, PluginRef { "VST3", "/x/Pro-Q 3.vst3", "Pro-Q 3", "FabFilter" }, DeviceRole::AudioFx);
+    p.track (second)->devices.front().state = "warm";
+    dawproject::Options o;
+    o.plugin = [] (const Device& d) { return dawproject::PluginForOthers { "72C4DB717A4D459AB97E51745D84B39D", "vstpreset", "VST3" + d.state.str(), {} }; };
+    const auto w = dawproject::write (p, "1", o);
+    CHECK_EQ (w.files.size(), size_t (2));
+    if (w.files.size() == 2) CHECK (w.files[0].first != w.files[1].first);
+}
+
+TEST ("dawproject for others (0227): for programs but Cubase, a song whose tempo and time signature change has every time in beats, each note, clip, marker and point at its own")
+{
+    auto p = turning();
+    p.tempo.setMeterAt (3, 3, 4);
+    p.markers.push_back ({ p.newId(), PPQ * 20, "Bridge" });
+    const Id keys = edit::addTrack (p, TrackKind::Track, "Keys");
+    std::vector<Tick> at;
+    for (int i = 0; i < 28; ++i) at.push_back (i * PPQ + (i % 3) * 320);
+    notesAt (p, keys, PPQ * 4, PPQ * 28, at);
+    addLane (p, *p.track (keys), AutoTarget::Kind::Pan, { { PPQ * 4, 0.0 }, { PPQ * 20, 1.0 } });
+    const Id drums = edit::addTrack (p, TrackKind::Track, "Drums");
+    Clip hit = audioAt (PPQ * 18 + 7, PPQ * 4, "hit", 0.7);
+    hit.audio.fadeIn = 0.25;
+    hit.audio.fadeOut = 0.5;
+    edit::addClip (p, drums, hit);
+    const Id loops = edit::addTrack (p, TrackKind::Track, "Loop");
+    p.clip (notesAt (p, loops, PPQ * 4, PPQ * 8, { 0, PPQ }))->loopLength = PPQ * 2;
+    const auto w = dawproject::write (p, "1", forBitwig);
+    const Strict x (w.projectXml);
+
+    // Not one time in seconds, but where in a file and fades, which say so themselves.
+    CHECK (w.projectXml.find (" timeUnit=\"seconds\"") == std::string::npos);
+    const auto* all = x.first ("Arrangement");
+    CHECK (all != nullptr);
+    if (! all) return;
+    for (auto* name : { "Lanes", "Markers", "TempoAutomation", "TimeSignatureAutomation" })
+    {
+        const auto* n = all->child (name);
+        CHECK (n && n->attr ("timeUnit") == "beats");
+    }
+    if (auto* m = x.first ("Marker")) CHECK_EQ (Strict::number (*m, "time"), 20.0);
+    std::vector<double> bars;
+    Strict::each (*x.root, "TimeSignaturePoint", [&] (const xml::Node& n) { bars.push_back (Strict::number (n, "time")); });
+    CHECK (bars == (std::vector<double> { 0.0, beat (p.tempo.barStart (3)) }));
+
+    std::vector<double> got, want;
+    if (auto* l = x.lanes ("Keys"))
+        Strict::each (*l, "Note", [&] (const xml::Node& n) { got.push_back (4.0 + Strict::number (n, "time")); CHECK_EQ (Strict::number (n, "duration"), 0.5); });
+    for (auto a : at) want.push_back (4.0 + beat (a));
+    CHECK_EQ (got.size(), want.size());
+    for (size_t i = 0; i < std::min (got.size(), want.size()); ++i) CHECK (std::abs (got[i] - want[i]) < 1.0e-9);
+    if (auto* l = x.lanes ("Drums"); l && l->child ("Clips"))
+    {
+        const auto& c = l->child ("Clips")->children.front();
+        CHECK (std::abs (Strict::number (c, "time") - beat (PPQ * 18 + 7)) < 1.0e-9);
+        CHECK (std::abs (Strict::number (c, "duration") - 4.0) < 1.0e-9);
+        CHECK (std::abs (heardAt (p, c) - 0.7) < 1.0e-6);
+        // Fades stay in seconds: in beats, Bitwig still takes them for seconds.
+        CHECK (c.attr ("fadeTimeUnit") == "seconds" && Strict::number (c, "fadeInTime") == 0.25 && Strict::number (c, "fadeOutTime") == 0.5);
+    }
+    // A loop is a loop: a clip each time round is Cubase's alone.
+    if (auto* l = x.lanes ("Loop"); l && l->child ("Clips"))
+    {
+        CHECK_EQ (l->child ("Clips")->children.size(), size_t (1));
+        CHECK_EQ (Strict::number (l->child ("Clips")->children.front(), "loopEnd"), 2.0);
+    }
+    if (auto* l = x.lanes ("Keys"); l && l->child ("Points"))
+        for (Tick t = PPQ * 4; t <= PPQ * 20; t += 240) CHECK (std::abs (straight (*l->child ("Points"), beat (t)) - (double) (t - PPQ * 4) / (PPQ * 16)) < 1.0e-9);
+
+    // Read back from what every program gets, and from Kalibre's own copy: the same.
+    CHECK (! w.kalibreXml.empty());
+    for (auto* text : { &w.projectXml, &w.kalibreXml })
+    {
+        const auto r = dawproject::read (*text);
+        CHECK (r.ok && sameTempo (r.project, p) && r.project.tempo.meters() == p.tempo.meters());
+        const auto *k = named (r.project, "Keys"), *d = named (r.project, "Drums"), *l = named (r.project, "Loop");
+        CHECK (k && k->clips().size() == 1 && k->clips()[0].start == PPQ * 4 && k->clips()[0].length == PPQ * 28 && k->clips()[0].midi.notes.size() == at.size());
+        CHECK (d && d->clips().size() == 1);
+        if (d && d->clips().size() == 1) CHECK (std::abs (d->clips()[0].audio.fadeIn - 0.25) < 1.0e-6 && std::abs (d->clips()[0].audio.fadeOut - 0.5) < 1.0e-6);
+        if (d && d->clips().size() == 1) { CHECK_EQ (d->clips()[0].start, Tick (PPQ * 18 + 7)); CHECK_EQ (d->clips()[0].length, Tick (PPQ * 4)); CHECK_EQ (std::round (d->clips()[0].audio.sourceStart * 1.0e6), 0.7e6); }
+        CHECK (l && l->clips().size() == 1 && l->clips()[0].loopLength == PPQ * 2);
+    }
+}
+
+TEST ("dawproject for others (0227): the tempo steps and slides for a program that goes straight from point to point as it does in Kalibre, and such a line is read back so")
+{
+    const auto p = turning();
+    const Strict x (dawproject::write (p, "1", forBitwig).projectXml);
+    const auto* line = x.first ("TempoAutomation");
+    CHECK (line != nullptr);
+    if (! line) return;
+    for (auto& e : line->children) if (e.name == "RealPoint") CHECK_EQ (e.attr ("interpolation"), std::string ("linear"));
+    for (Tick t = 0; t < PPQ * 32; t += 120) CHECK (std::abs (straight (*line, beat (t)) - p.tempo.bpmAt (t)) < 1.0e-9);
+    // Just before each step, still the tempo before it.
+    CHECK_EQ (straight (*line, 8.0, false), 120.0);
+    CHECK_EQ (straight (*line, 16.0, false), 90.0);
+
+    // As Bitwig writes one: steps as two points at a moment, and a slide that ends in a step.
+    const auto r = dawproject::read (R"(<Project version="1.0"><Application name="Bitwig Studio" version="6.1"/><Transport>
+        <Tempo max="666" min="20" unit="bpm" value="120" id="t"/></Transport><Structure/><Arrangement><Lanes timeUnit="beats"/>
+        <TempoAutomation unit="bpm" timeUnit="beats"><Target parameter="t"/>
+        <RealPoint time="0" value="120" interpolation="linear"/><RealPoint time="8" value="120" interpolation="linear"/>
+        <RealPoint time="8" value="90" interpolation="linear"/><RealPoint time="16" value="150" interpolation="linear"/>
+        <RealPoint time="16" value="100" interpolation="linear"/></TempoAutomation></Arrangement></Project>)");
+    CHECK (r.ok);
+    const auto& t = r.project.tempo;
+    CHECK_EQ (t.bpmAt (0), 120.0);
+    CHECK_EQ (t.bpmAt (PPQ * 8 - 1), 120.0);
+    CHECK_EQ (t.bpmAt (PPQ * 8), 90.0);
+    CHECK (std::abs (t.bpmAt (PPQ * 12) - 120.0) < 0.01);
+    CHECK (std::abs (t.bpmAt (PPQ * 16 - 1) - 150.0) < 0.01);
+    CHECK_EQ (t.bpmAt (PPQ * 16), 100.0);
+    CHECK_EQ (t.bpmAt (PPQ * 40), 100.0);
+}
+
+TEST ("dawproject for others (0227): in beats under a changing tempo, Track Delay is as long in time all through a clip, and audio plays the same moments of its file")
+{
+    auto p = turning();
+    const Id keys = edit::addTrack (p, TrackKind::Track, "Keys");
+    std::vector<Tick> at;
+    for (int i = 0; i < 28; ++i) at.push_back (i * PPQ);
+    notesAt (p, keys, PPQ * 4, PPQ * 28, at);
+    const Id drums = edit::addTrack (p, TrackKind::Track, "Drums");
+    // Two beats round and round from the first change on: at 90, not the song's first tempo.
+    Clip loop = audioAt (PPQ * 9, PPQ * 6, "hit", 0.7);
+    loop.offset = PPQ;
+    loop.loopLength = PPQ * 2;
+    edit::addClip (p, drums, loop);
+    for (const double late : { 0.0, 80.0, -80.0 })
+    {
+        for (auto& t : p.tracks) t.delayMs = late;
+        const auto w = dawproject::write (p, "1", forBitwig);
+        const Strict x (w.projectXml);
+        auto seconds = [&] (double b) { return secondsAt (p, b); };
+        const auto *k = x.lanes ("Keys"), *d = x.lanes ("Drums");
+        CHECK (k && k->child ("Clips") && d && d->child ("Clips"));
+        if (! k || ! d || ! k->child ("Clips") || ! d->child ("Clips")) return;
+        const auto& c = k->child ("Clips")->children.front();
+        const double start = Strict::number (c, "time"), from = std::strtod (c.attr ("playStart", "0").c_str(), nullptr);
+        size_t i = 0;
+        Strict::each (c, "Note", [&] (const xml::Node& n)
+        {
+            if (i < at.size()) CHECK (std::abs (seconds (start + Strict::number (n, "time") - from) - (p.tempo.secondsAt (PPQ * 4 + at[i]) + late / 1000.0)) < 1.0e-6);
+            ++i;
+        });
+        CHECK_EQ (i, at.size());
+        // Its beats, however it's cut up: from 9 on, the file's 0.7 s at beat 8, 10, 12 and 14.
+        double covered = 0;
+        for (auto* a : d->child ("Clips")->all ("Clip"))
+        {
+            const double t0 = seconds (Strict::number (*a, "time")) - late / 1000.0, t1 = seconds (Strict::number (*a, "time") + Strict::number (*a, "duration")) - late / 1000.0;
+            const Tick round = p.tempo.tickAt (t0 + 0.001) / (PPQ * 2) * (PPQ * 2);
+            CHECK (std::abs (heardAt (p, *a) - (0.7 + t0 - p.tempo.secondsAt (round))) < 1.0e-6);
+            CHECK (t1 < p.tempo.secondsAt (round + PPQ * 2) + 1.0e-6);
+            covered += t1 - t0;
+        }
+        CHECK (std::abs (covered - (p.tempo.secondsAt (PPQ * 15) - p.tempo.secondsAt (PPQ * 9))) < 1.0e-6);
+        // And Kalibre's own copy has the loop as it was.
+        const auto r = dawproject::read (w.kalibreXml, w.metadataXml, w.kalibreAutomation);
+        const auto* b = named (r.project, "Drums");
+        CHECK (b && b->clips().size() == 1);
+        if (b && b->clips().size() == 1) { CHECK_EQ (b->clips()[0].loopLength, Tick (PPQ * 2)); CHECK_EQ (b->clips()[0].offset, Tick (PPQ)); CHECK (std::abs (b->clips()[0].audio.sourceStart - 0.7) < 1.0e-9); }
+    }
+}

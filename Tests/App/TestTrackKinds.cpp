@@ -2354,6 +2354,48 @@ TEST ("dawproject: a VST3 goes by its class id, its settings as a .vstpreset and
     CHECK (std::abs (c.project.master.volumeDb + 6.0) < 1.0e-6);
 }
 
+TEST ("dawproject: one for Cubase, spelled out and in seconds, and one for other programs, a loop a loop and in beats; each opens in Kalibre as the song it was (0227)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    for (const auto program : { dawproject::Program::cubase, dawproject::Program::others })
+    {
+        const bool cubase = program == dawproject::Program::cubase;
+        c.project = Project();
+        c.project.tempo.setTempoAt (PPQ * 8, 90);
+        c.project.tempo.setTempoAt (PPQ * 16, 100, true);
+        c.project.tempo.setTempoAt (PPQ * 24, 150);
+        const auto tempo = c.project.tempo;
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        const Id clip = edit::addMidiClip (c.project, t, PPQ * 4, PPQ * 8);
+        Note n; n.pitch = 64; n.length = PPQ; edit::addNote (c.project, clip, n);
+        c.project.clip (clip)->loopLength = PPQ * 2;
+        c.project.master.volumeDb = -6.0;
+        c.refresh();
+        const auto f = folder().getChildFile (cubase ? "for-cubase.dawproject" : "for-others.dawproject");
+        f.deleteFile();
+        CHECK (c.exportDawProject (f, program));
+        CHECK_EQ (c.message.contains ("for Cubase"), cubase);
+        std::string text;
+        {
+            kf::ZipFile zip (f);
+            if (auto* e = zip.getEntry ("project.xml")) if (auto in = zip.createStreamForEntry (*e)) in->readIntoString (text);
+        }
+        auto times = [&text] (const std::string& s) { int k = 0; for (size_t at = 0; (at = text.find (s, at)) != std::string::npos; ++at) ++k; return k; };
+        CHECK_EQ (times ("<TempoAutomation timeUnit=\"beats\""), cubase ? 0 : 1);
+        CHECK_EQ (times ("<TempoAutomation timeUnit=\"seconds\""), cubase ? 1 : 0);
+        CHECK_EQ (times ("<Clip "), cubase ? 4 : 1);
+        CHECK_EQ (times ("<Track contentType=\"tracks\""), cubase ? 1 : 0);   // the master, a group for Cubase alone
+        c.project = Project();
+        CHECK (c.importDawProject (f));
+        CHECK (c.project.tempo == tempo);
+        CHECK (std::abs (c.project.master.volumeDb + 6.0) < 1.0e-6);
+        CHECK (c.project.tracks.size() == 1 && c.project.tracks[0].clips().size() == 1);
+        if (c.project.tracks.size() == 1 && c.project.tracks[0].clips().size() == 1) CHECK_EQ (c.project.tracks[0].clips()[0].loopLength, Tick (PPQ * 2));
+    }
+}
+
 TEST ("dawproject: its tracks imported into the open song, added after its own, one undo step; the song's tempo and tracks kept (0174)")
 {
     PluginManager plugins;
