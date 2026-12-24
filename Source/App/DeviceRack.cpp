@@ -5,6 +5,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "DeviceRack.h"
+#include "PluginViewEditor.h"
 #include "Uikf.h"
 #include "AudioFiles.h"
 #include "OwnTypes.h"
@@ -27,6 +28,7 @@
 #include "SwipeWatch.h"
 #include "Window.h"
 #include "PluginWindow.h"
+#include "Parts.h"
 #include "PluginPictures.h"
 
 namespace kal
@@ -37,8 +39,7 @@ namespace kal
 class CameraButton : public theme::HouseButton
 {
 public:
-    CameraButton() : HouseButton ({}, "Take a picture of the plug-in's window, for the browser: it's shown at its own size for a moment, "
-                                      "and the picture goes under its name in the Plug-ins tab.") {}
+    CameraButton() : HouseButton (kf::String()) {}
     void paint (kf::draw::Canvas& canvas) override
     {
         HouseButton::paint (canvas);
@@ -65,7 +66,7 @@ public:
 class EyeButton : public theme::HouseButton
 {
 public:
-    EyeButton() : HouseButton ({}, {}, true) {}
+    EyeButton() : HouseButton (kf::String(), {}, true) {}
     void paint (kf::draw::Canvas& canvas) override
     {
         HouseButton::paint (canvas);
@@ -87,58 +88,40 @@ public:
 };
 
 //==============================================================================
-// Kalibre's own view (0197 layer 2): its buttons its own children; the device's
+// A button with a picture of its own, said as any other (kf::ui::Declared, 0209).
+template <typename Button>
+struct Pictured : parts::Press
+{
+    using Made = Button;
+    static std::unique_ptr<Made> make() { return std::make_unique<Made>(); }
+    static void join (Made& v, kf::ui::Link<Pictured> link)
+    {
+        v.onClick = [link] { link.tell (static_cast<std::function<void()> Pictured::*> (&parts::Press::onClick)); };
+    }
+    static void bring (Made& v, const Pictured& now, const Pictured* before) { parts::Press::bring (v, now, before); }
+    static int width (Made&, const Pictured&, int) { return theme::px (30); }
+};
+
+//==============================================================================
+// Kalibre's own view (0197 layer 2), its buttons said in shows() (0209); the device's
 // window (a view of Kalibre's own since 0199 layer 7, piece 6) in its clip, a view
 // that cuts it, shrunk by a transform; a plug-in's own window in it is cut and
 // shrunk by Kalibre's window (kf::ui::Hosted::cutTo), as JUCE's PluginClip did (0058).
-class RackPanel : public kf::ui::View, public kf::ui::DropTarget, private kf::ui::View::Watcher
+class RackPanel : public kf::ui::Declared, public kf::ui::DropTarget, private kf::ui::View::Watcher
 {
 public:
     RackPanel (Controller& ctrl, Id dev, DeviceRack& r) : c (ctrl), id (dev), rack (r)
     {
-        for (auto* b : { &power, &bypass, &random, &menu, &ab, &presets, &window, &match }) jucePart.add (*b);
-        jucePart.add (camera, false);
-        camera.setTitle ("Take a Picture");
-        camera.onClick = [this] { rack.photograph (id); };
-        jucePart.add (windowOff, false);
-        windowOff.setTitle ("Window Off");
-        windowOff.onClick = [this]
-        {
-            const auto* d = device();
-            if (! d) return;
-            const bool off = ! d->windowOff;
-            if (off && rack.isFloating (id)) rack.dock (id);
-            c.apply (off ? "Plug-in Window Off" : "Plug-in Window On", [this, off] (Project& p) { if (auto* x = p.device (id)) x->windowOff = off; });
-            if (off) c.say (kf::String (d->plugin.name) + "'s window is off: its memory is let go of, and it keeps playing. Click the eye to see it again.");
-        };
-        ab.onClick = [this]
-        {
-            if (kf::ui::modifiersNow().isPopupMenu()) return;
-            c.switchAB (id);
-        };
-        presets.onClick = [this] { presetMenu(); };
-        power.setTitle ("Plug-in On");
-        bypass.setTitle ("Bypass");
-        random.setTitle ("Random Settings");
-        random.onClick = [this] { c.randomSettings (id); };
-        menu.setTitle ("Plug-in Menu");
-        window.setTitle ("Its Own Window");
-        match.setTitle ("Match Loudness");
-        power.onClick = [this] { c.setDeviceActive (id, ! device()->active); };
-        bypass.onClick = [this] { c.apply ("Bypass", [this] (Project& p) { if (auto* d = p.device (id)) d->bypassed = ! d->bypassed; }); };
-        match.onClick = [this] { c.apply ("Match Loudness", [this] (Project& p) { if (auto* d = p.device (id)) d->matchLoudness = ! d->matchLoudness; }); };
-        window.onClick = [this] { if (rack.isFloating (id)) rack.dock (id); else rack.float_ (id); };
-        menu.onClick = [this] { showMenu(); };
         clip.setVisible (false);
         clip.setInterceptsMouseClicks (false, true);
         kf::ui::View::add (clip);
-        update();
+        follow();
     }
 
     ~RackPanel() override { dropEditor(); }
 
     // Put in a window (or taken out): its plug-in's window opens now if it waited.
-    void parentHierarchyChanged() override { if (! editor) update(); }
+    void parentHierarchyChanged() override { if (! editor) follow(); }
 
     // Where it is, as JUCE's rectangles, for the layout code that works in them.
     int getX() const { return (int) bounds().x; }
@@ -194,51 +177,104 @@ public:
         askedScale = 1.0f;
     }
 
-    void update()
+    // The buttons along the top, from the right; the device's name is drawn before them.
+    kf::ui::Part shows() override
+    {
+        using namespace parts;
+        const auto* d = c.project.device (id);
+        if (! d) return {};
+        auto* inst = c.engine.deviceInstance (id);
+        const bool ours = d->plugin.format == "Kalibre";   // not in the browser's list (0138)
+        const bool floating = rack.isFloating (id);
+        const kf::String name (d->plugin.name);
+        const int narrow = theme::px (30);
+
+        Press preset { "Presets", "Save the settings as a preset, or load one.", [this] { presetMenu(); } };
+        Press ab { d->onB ? "Set B" : "Set A", "Compare two settings: click to switch between A and B. Copy one to the other in Presets.",
+                   [this] { if (! kf::ui::modifiersNow().isPopupMenu()) c.switchAB (id); } };
+        ab.title = d->onB ? "Settings B" : "Settings A";
+
+        // Effects only; the Container has its own, for everything in it.
+        const bool matches = d->role == DeviceRole::AudioFx && d->plugin.identifier != "container";
+        Press match { "Match", d->matchLoudness && matchSaid.isNotEmpty() ? matchSaid
+                                 : kf::String ("Match Loudness: matches the output's short-term loudness (LUFS-S) to the input's."),
+                      [this] { c.apply ("Match Loudness", [this] (Project& p) { if (auto* x = p.device (id)) x->matchLoudness = ! x->matchLoudness; }); }, true, d->matchLoudness };
+        match.title = "Match Loudness";
+        match.switches = true;
+
+        // Window Off (0142): plug-ins only, as the camera.
+        Pictured<EyeButton> eye;
+        eye.tip = d->windowOff ? "Its window is off, to save memory and the processor's time: it still plays. Click to show it again."
+                               : "Turn its window off, to save memory and the processor's time: it still plays, with its settings. Click again to see it.";
+        eye.onClick = [this] { switchWindowOff(); };
+        eye.on = d->windowOff;
+        eye.title = "Window Off";
+        eye.switches = true;
+        Pictured<CameraButton> camera;
+        camera.tip = "Takes a picture of the plug-in's window for the browser's Plug-ins tab.";
+        camera.onClick = [this] { rack.photograph (id); };
+        camera.enabled = d->active && inst != nullptr;
+        camera.title = "Take a Picture";
+
+        // Called by its tip, which says which way it goes.
+        Press window { ui::u8 ("\xe2\xa7\x89"), floating ? "Put its window back here, in the rack." : "Move its window out of the rack, into a window of its own.",
+                       [this] { if (rack.isFloating (id)) rack.dock (id); else rack.float_ (id); }, ! d->windowOff, floating };
+        window.switches = true;
+        Press power { ui::u8 ("\xe2\x8f\xbb"), "Switch the plug-in off (unloaded, settings kept) or on.",
+                      [this] { if (const auto* x = device()) c.setDeviceActive (id, ! x->active); }, true, d->active };
+        power.title = "Plug-in On";
+
+        // Pitch tools and utilities have no Random (0104): all their controls are volume or pitch.
+        // A device with no controls at all (the Clip Launcher, 0152) has nothing to set by chance either.
+        const auto why = c.whyNoRandom (id);
+        const bool noControls = inst != nullptr && inst->getParameters().empty();
+        Press random { "Random", noControls ? "No Random here: " + name + " has no controls to randomise."
+                                 : why.isEmpty() ? kf::String ("Randomises the controls, except volume, tuning and pitch. "
+                                                               "Click again for another.")
+                                                 : "No Random here: " + name + " is " + why + ", whose controls are all volume, tuning or pitch.",
+                       [this] { c.randomSettings (id); }, d->active && inst != nullptr && why.isEmpty() && ! noControls };
+        random.title = "Random Settings";
+        Press bypass { "B", "Bypass: let the sound through untouched, still loaded.",
+                       [this] { c.apply ("Bypass", [this] (Project& p) { if (auto* x = p.device (id)) x->bypassed = ! x->bypassed; }); }, true, d->bypassed };
+        bypass.title = "Bypass";
+        Press menu { ui::u8 ("\xe2\x80\xa6"), "Move, remove, automate or modulate.", [this] { showMenu(); } };
+        menu.title = "Plug-in Menu";
+
+        return row ({ space(),
+                      button (std::move (preset)).named ("presets").ownWidth(), gap (3),
+                      button (std::move (ab)).named ("ab").ownWidth(), when (matches, gap (3)),
+                      when (matches, button (std::move (match)).named ("match").ownWidth()), gap (6),
+                      when (! ours, Part::of (std::move (eye)).ownWidth()), when (! ours, gap (3)),
+                      when (! ours, Part::of (std::move (camera)).ownWidth()), when (! ours, gap (3)),
+                      button (std::move (window)).named ("window").wide (narrow), gap (3),
+                      button (std::move (power)).named ("power").wide (narrow), gap (3),
+                      button (std::move (random)).named ("random").ownWidth(), gap (3),
+                      button (std::move (bypass)).named ("bypass").wide (narrow), gap (3),
+                      button (std::move (menu)).named ("menu").wide (theme::px (26)) }).high (theme::px (30) - 2 * theme::px (4));
+    }
+    kf::draw::IntRect room() const override { return getLocalBounds().withHeight (theme::px (30)).reduced (theme::px (6), theme::px (4)); }
+
+    void switchWindowOff()
+    {
+        const auto* d = device();
+        if (! d) return;
+        const bool off = ! d->windowOff;
+        const kf::String name (d->plugin.name);
+        if (off && rack.isFloating (id)) rack.dock (id);
+        c.apply (off ? "Plug-in Window Off" : "Plug-in Window On", [this, off] (Project& p) { if (auto* x = p.device (id)) x->windowOff = off; });
+        if (off) c.say (name + "'s window is unloaded. The plug-in keeps playing. Click the eye to show it.");
+    }
+
+    // The device changed: its buttons, and its window opened or shut.
+    void follow()
     {
         auto* d = device();
         if (! d) return;
-        power.setToggleState (d->active, false);
-        bypass.setToggleState (d->bypassed, false);
-        {
-            // Pitch tools and utilities have no Random (0104): all their controls are volume or pitch.
-            const auto why = c.whyNoRandom (id);
-            // A device with no controls at all (the Clip Launcher, 0152) has nothing to set by chance either.
-            auto* inst = c.engine.deviceInstance (id);
-            const bool noControls = inst != nullptr && inst->getParameters().empty();
-            random.setEnabled (d->active && inst != nullptr && why.isEmpty() && ! noControls);
-            const kf::String tip = noControls ? "No Random here: " + kf::String (d->plugin.name) + " has no controls to set by chance."
-                             : why.isEmpty() ? "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
-                                               "One undo step; click again for another."
-                                             : "No Random here: " + kf::String (d->plugin.name) + " is " + why + ", whose controls are all volume, tuning or pitch.";
-            if (random.getTooltip() != theme::wrapTip (tip)) random.setTip (tip);
-            random.setTitle ("Random Settings");
-        }
-        match.setToggleState (d->matchLoudness, false);
-        // Effects only; the Container has its own, for everything in it.
-        const bool matchShown = match.isVisible();
-        match.setVisible (d->role == DeviceRole::AudioFx && d->plugin.identifier != "container");
-        if (match.isVisible() != matchShown) resized();
-        // Plug-ins only: Kalibre's own devices aren't in the browser's list (0138).
-        const bool cameraShown = camera.isVisible();
-        camera.setVisible (d->plugin.format != "Kalibre");
-        camera.setEnabled (d->active && c.engine.deviceInstance (id) != nullptr);
-        if (camera.isVisible() != cameraShown) resized();
-        // Window Off (0142): plug-ins only, as the camera.
-        const bool eyeShown = windowOff.isVisible();
-        windowOff.setVisible (d->plugin.format != "Kalibre");
-        windowOff.setToggleState (d->windowOff, false);
-        const kf::String eyeTip = d->windowOff ? "Its window is off, to save memory and the processor's time: it still plays. Click to show it again."
-                                           : "Turn its window off, to save memory and the processor's time: it still plays, with its settings. Click again to see it.";
-        if (windowOff.getTooltip() != theme::wrapTip (eyeTip)) windowOff.setTip (eyeTip);
-        if (windowOff.isVisible() != eyeShown) resized();
-        ab.setButtonText (d->onB ? "Set B" : "Set A");
-        ab.setTitle (d->onB ? "Settings B" : "Settings A");
+        const int needed = headerNeeds();
+        update();
+        if (headerNeeds() != needed) resized();
         const bool floating = rack.isFloating (id);
-        window.setToggleState (floating, false);
-        window.setTip (floating ? "Put its window back here, in the rack." : "Move its window out of the rack, into a window of its own.");
         auto* inst = c.engine.deviceInstance (id);
-        window.setEnabled (! d->windowOff);
         // Moved out to its own window, not loaded, or its window off (0142): nothing here.
         if (! d->active || ! inst || floating || (d->windowOff && d->plugin.format != "Kalibre")) { if (editor) { dropEditor(); rack.relayout(); } return; }
         // Not opened until the panel is in the window: on the Mac a plug-in given a
@@ -252,9 +288,10 @@ public:
             dropEditor();
             editorFor = inst;
             editor.reset (editors::open (*inst));
-            natural = editor->getBounds().withZeroOrigin();   // the device's window says
-            fittedBox = {};
+            if (auto* own = dynamic_cast<PluginViewEditor*> (editor.get())) own->pluginView().shownToFit = true;
             clip.add (*editor);   // shrunk and cut by the clip, a plug-in's own window too (0199 layer 7, piece 6)
+            natural = editor->getBounds().withZeroOrigin();   // the device's window says; some (Kontakt 8) only once it's in this one (UAT 22 December)
+            fittedBox = {};
             editor->addWatcher (this);
             rack.relayout();
         }
@@ -265,8 +302,9 @@ public:
         auto* d = device();
         if (! d || ! d->matchLoudness) return;
         const float db = c.engine.matchingDb (id);
-        match.setTip ("Match Loudness: keeping what comes out as loud as what goes in (short-term, LUFS-S): "
-                      + kf::String (db >= 0 ? "+" : "") + kf::String (db, 1) + " dB now.");
+        const auto now = "Match Loudness on (short-term, LUFS-S): "
+                       + kf::String (db >= 0 ? "+" : "") + kf::String (db, 1) + " dB now.";
+        if (now != std::exchange (matchSaid, now)) update();
     }
 
     // The width this panel takes at a height: the plug-in as shown, fitted.
@@ -275,15 +313,14 @@ public:
     // off had none, 0133).
     int headerNeeds()
     {
-        int w = theme::px (12) + presets.idealWidth (theme::smallControl) + 3 + ab.idealWidth (theme::smallControl) + 6
-              + (match.isVisible() ? match.idealWidth (theme::smallControl) + 3 : 0)
-              + (camera.isVisible() ? theme::px (30) + 3 : 0)
-              + (windowOff.isVisible() ? theme::px (30) + 3 : 0)
-              + theme::px (30) * 3 + 3 * 4 + random.idealWidth (theme::smallControl) + theme::px (26);
+        int w = theme::px (12) + widthAsked();
         const auto* d = device();
         if (d) w += theme::px (14) + kf::roundToInt (kf::draw::textWidth (kf::String (d->plugin.name), theme::drawFont (theme::bodyPoints, true))) + 2;
         return w;
     }
+
+    // Where the device's name has to end: short of the first of the buttons.
+    int nameEnds() const { const auto* first = find ("presets"); return (first != nullptr ? (int) first->bounds().x : getWidth()) - theme::px (6); }
 
     int widthFor (int height)
     {
@@ -316,6 +353,23 @@ public:
         int shownHeight() const { return kf::roundToInt ((float) editor.getHeight() * scale); }
     };
 
+    // Asked to be smaller, some keep their width and go only shorter: HALion 7, HALion Sonic and
+    // Groove Agent SE had their tops and bottoms cut off (every plug-in opened, UAT 22 December).
+    static bool cutsShort (kf::draw::IntRect asked, kf::draw::IntRect took)
+    {
+        return (double) took.getWidth() * asked.getHeight() > 1.1 * (double) took.getHeight() * asked.getWidth();
+    }
+    // And some say they take any size and show only a corner of themselves in it. Nothing they
+    // say tells them from one that draws itself smaller, so they're known by name.
+    static bool cropsWhenSmall (const Device* d)
+    {
+        if (d == nullptr) return false;
+        for (const char* n : { "TBTECH Cenozoix Compressor", "TBTECH Trinity Shaper", "DS Thorn", "DS Tantra 2", "HALion 7",
+                               "HALion Sonic", "Groove Agent SE", "VocAlign 6 Standard VST" })
+            if (d->plugin.name == n) return true;
+        return false;
+    }
+
     Fit fitInto (kf::draw::IntRect box)
     {
         if (! editor || natural.isEmpty() || box.isEmpty()) return {};
@@ -338,11 +392,25 @@ public:
             // New Idea and Insert out of reach, 0133).
             if (ours && d->plugin.identifier.rfind ("tool:", 0) == 0)
                 want = { 0, 0, kf::smallest (kf::largest (natural.getWidth(), 860), box.getWidth() - rack.sideWidth()), box.getHeight() };
+            const auto asked = want;
             editors::checkSize (*editor, want);
+            // One that only goes shorter, or cuts off what it shows, is shown whole, smaller.
+            if (! ours && (cutsShort (asked, want) || cropsWhenSmall (d))) want = natural;
             editor->setBounds (want);
             size = editor->getBounds().withZeroOrigin();   // what it took: some keep to sizes of their own
+            // One playing apart says what it allows only as it's asked for a size (its checks are in its helper).
+            if (dynamic_cast<PluginApartEditor*> (editor.get()) != nullptr && size != natural && cutsShort (asked, size))
+            {
+                editor->setBounds (natural);
+                size = editor->getBounds().withZeroOrigin();
+            }
         }
-        else if (editor->getBounds().withZeroOrigin() != natural) editor->setBounds (natural);
+        else if (editor->getBounds().withZeroOrigin() != natural)
+        {
+            editor->setBounds (natural);
+            // One that can't be resized and says another size: that's its size (UAT 22 December).
+            if (! editor->isResizable() && ! editor->getBounds().isEmpty()) size = natural = editor->getBounds().withZeroOrigin();
+        }
        #if KF_WINDOWS
         // Windows can't shrink another program's window as the Mac does (0129): a VST3 that
         // can draw itself smaller is asked to, as Windows hosts do; one that can't is clipped.
@@ -394,7 +462,7 @@ public:
         g.setColour (theme::sunken);
         g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
         auto header = getLocalBounds().removeFromTop (theme::px (30)).reduced (theme::px (8), 0);
-        header.setRight (presets.getX() - theme::px (6));
+        header.setRight (nameEnds());
         g.setColour (d && d->active ? theme::text : theme::textSecondary);
         g.setFont (theme::font (theme::bodyPoints, true));
         if (d)
@@ -415,6 +483,12 @@ public:
                 g.setColour (theme::textSecondary);
                 g.setFont (theme::font());
                 g.drawFittedText ("Off: unloaded, settings kept. Switch it on to load it again.", body, kf::draw::centred, 4);
+            }
+            else if (Track* owner = nullptr; ! c.engine.deviceInstance (id) && c.project.device (id, &owner) != nullptr && owner != nullptr && owner->frozen)
+            {
+                g.setColour (theme::textSecondary);
+                g.setFont (theme::font());
+                g.drawFittedText ("The track's frozen: this is unloaded, its settings kept. Unfreeze the track to change it.", body, kf::draw::centred, 4);
             }
             else if (! c.engine.deviceInstance (id))
             {
@@ -439,24 +513,7 @@ public:
 
     void resized() override
     {
-        auto header = getLocalBounds().removeFromTop (theme::px (30)).reduced (theme::px (6), theme::px (4));
-        menu.setBounds (header.removeFromRight (theme::px (26)));
-        header.removeFromRight (3);
-        bypass.setBounds (header.removeFromRight (theme::px (30)));
-        header.removeFromRight (3);
-        random.setBounds (header.removeFromRight (random.idealWidth (theme::smallControl)));
-        header.removeFromRight (3);
-        power.setBounds (header.removeFromRight (theme::px (30)));
-        header.removeFromRight (3);
-        window.setBounds (header.removeFromRight (theme::px (30)));
-        if (camera.isVisible()) { header.removeFromRight (3); camera.setBounds (header.removeFromRight (theme::px (30))); }
-        if (windowOff.isVisible()) { header.removeFromRight (3); windowOff.setBounds (header.removeFromRight (theme::px (30))); }
-        header.removeFromRight (6);
-        if (match.isVisible()) { match.setBounds (header.removeFromRight (match.idealWidth (theme::smallControl))); header.removeFromRight (3); }
-        ab.setBounds (header.removeFromRight (ab.idealWidth (theme::smallControl)));
-        header.removeFromRight (3);
-        presets.setBounds (header.removeFromRight (presets.idealWidth (theme::smallControl)));
-
+        update();
         body = getLocalBounds().withTrimmedTop (theme::px (30)).reduced (2);
         if (! editor || natural.isEmpty()) { clip.setVisible (false); return; }
         fitInto (boxFor (getHeight()));
@@ -475,7 +532,7 @@ public:
         kf::ui::Menu m;
         m.addItem (ui::u8 ("Save Preset\xe2\x80\xa6"), inst != nullptr, false, [this]
         {
-            kf::ui::Question w ("Save a Preset", "A name for the plug-in's settings as they are now.");
+            kf::ui::Question w ("Save a Preset", "Name the current settings.");
             w.addText ("name", "My Preset");
             w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
             w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -486,7 +543,7 @@ public:
         });
         m.addSeparator();
         const auto files = c.presetsFor (d->plugin);
-        if (files.empty()) m.addSectionHeader ("No Saved Presets Yet");
+        if (files.empty()) m.addSectionHeader ("No Saved Presets");
         else m.addSectionHeader ("Saved Presets");
         for (auto& f : files)
             m.addItem (f.getFileNameWithoutExtension(), inst != nullptr, false, [this, f] { c.loadPreset (id, f); });
@@ -502,7 +559,7 @@ public:
         }
         m.addSeparator();
         m.addItem (d->onB ? "Copy B to A" : "Copy A to B", inst != nullptr, false, [this] { c.copyToOther (id); });
-        uikf::show (m, &presets);
+        uikf::show (m, find ("presets"));
     }
 
     void showMenu()
@@ -552,7 +609,7 @@ public:
                             after = t;
                         }
                     });
-                    c.say ("Each of the instrument's outputs now has a track: mix and process them separately.", false, true);
+                    c.say ("A track added for each of the instrument's outputs.", false, true);
                 });
                 m.addSeparator();
             }
@@ -572,24 +629,13 @@ public:
         // A Clip Launcher track's launcher is the track itself: it stays (0152).
         const bool fixed = owner && edit::isFixed (*owner, *d);
         m.addItem ("Remove", ! fixed, false, [this] { c.apply ("Remove Plug-in", [this] (Project& p) { edit::removeDevice (p, id); }); });
-        uikf::show (m, &menu);
+        uikf::show (m, find ("menu"));
     }
 
     Controller& c;
     Id id;
     int floatingWidth = 0;   // its width when its device went into a window of its own (kept meanwhile)
-    theme::HouseButton power { ui::u8 ("\xe2\x8f\xbb"), "Switch the plug-in off (unloaded, settings kept) or on." };
-    theme::HouseButton bypass { "B", "Bypass: let the sound through untouched, still loaded." };
-    theme::HouseButton random { "Random", "Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
-                                          "One undo step; click again for another." };
-    theme::HouseButton menu { ui::u8 ("\xe2\x80\xa6"), "Move, remove, automate or modulate." };
-    theme::HouseButton ab { "Set A", "Compare two settings: click to switch between A and B. Copy one to the other in Presets." };
-    theme::HouseButton presets { "Presets", "Save the settings as a preset, or load one." };
-    theme::HouseButton window { ui::u8 ("\xe2\xa7\x89"), "Move its window out of the rack, into a window of its own.", true };
-    CameraButton camera;
-    EyeButton windowOff;
-    theme::HouseButton match { "Match", "Match Loudness: keep what comes out as loud as what goes in, by short-term loudness (LUFS-S, K-weighted).", true };
-    uikf::Children jucePart { *this };
+    kf::String matchSaid;    // what Match Loudness is doing now
     DeviceRack& rack;
     kf::ui::View clip;   // the part of the panel the device's window shows in; the window in it, shrunk
     editors::Owned editor;
@@ -653,29 +699,12 @@ private:
 };
 
 //==============================================================================
-class ModulatorPanel : public kf::ui::View   // Kalibre's own view (0197); its knobs and buttons JUCE's until layer 4
+// A panel that says what it shows (kf::ui::Declared, 0209).
+class ModulatorPanel : public kf::ui::Declared
 {
 public:
     ModulatorPanel (Controller& ctrl, Id track, Id mod) : c (ctrl), trackId (track), id (mod)
     {
-        auto knob = [this] (theme::Slider& s, const kf::String& name, double lo, double hi, double step)
-        {
-            s.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
-            s.setTextBoxStyle (theme::Slider::TextBoxBelow, false, theme::px (48), theme::px (14));
-            s.setRange (lo, hi, step);
-            s.setTitle (name);
-            s.setTooltip (name);
-            s.onDragStart = [this] { before = c.project; };
-            s.onValueChange = [this] { push(); };
-            s.onDragEnd = [this] { if (! (before == c.project)) c.history.push (before, "Modulator"); };
-            jucePart.add (s);
-        };
-        knob (a, "Rate or attack", 0.0, 1.0, 0.001);
-        knob (b, "Decay or release", 0.0, 1.0, 0.001);
-        knob (s3, "Sustain or gain", 0.0, 1.0, 0.001);
-        knob (amount, "Amount", -1.0, 1.0, 0.01);
-        for (auto* b : { &kind, &power, &targetsButton, &print, &shape, &remove }) jucePart.add (*b);
-        add (shapeView);
         shapeView.describe (kf::ui::Role::none, "Shape Picture");
         shapeView.draw = [this] (Pen& g, kf::draw::Rect r) { drawShape (g, r); };
         shapeView.drawAt = [this] (double across, double value, bool down, bool straight) { return drawAt (across, value, down, straight); };
@@ -684,25 +713,7 @@ public:
             if (! (before == c.project)) c.history.push (before, "Draw the Shape");
             c.refresh();
         };
-        kind.setTitle ("Kind");
-        kind.onClick = [this] { kindMenu(); };
-        power.setTitle ("Modulator On");
-        power.onClick = [this] { if (auto* m = this->mod()) c.setModulatorOn (trackId, id, ! m->on); };
-        targetsButton.setTitle ("Targets");
-        targetsButton.onClick = [this] { targetsMenu(); };
-        print.setTitle ("Print to Automation");
-        print.onClick = [this] { c.printModulator (trackId, id); };
-        remove.setTitle ("Remove");
-        remove.onClick = [this]
-        {
-            c.apply ("Remove Modulator", [this] (Project& p)
-            {
-                if (auto* t = p.track (trackId))
-                    t->modulators.erase (std::remove_if (t->modulators.begin(), t->modulators.end(), [this] (const Modulator& m) { return m.id == id; }), t->modulators.end());
-            });
-        };
-        shape.onClick = [this] { shapeMenu(); };
-        pull();
+        follow();
     }
 
     Modulator* mod()
@@ -712,84 +723,131 @@ public:
         return nullptr;
     }
 
-    void pull()
+    // The modulator changed.
+    void follow()
     {
         auto* m = mod();
         if (! m) return;
-        switch (m->kind)
-        {
-            case ModKind::Lfo:
-            case ModKind::Wavetable:
-                a.setValue (m->sync ? kf::map (std::log2 (m->syncBeats), -3.0, 4.0, 0.0, 1.0) : kf::map (std::log2 (m->rateHz), -4.0, 5.0, 0.0, 1.0), kf::ui::Slider::Notify::none);
-                b.setValue (m->phase, kf::ui::Slider::Notify::none);
-                s3.setValue (m->bipolar ? 1.0 : 0.0, kf::ui::Slider::Notify::none);
-                break;
-            case ModKind::Adsr:
-            case ModKind::Adr:
-                a.setValue (std::sqrt (m->attack / 2.0), kf::ui::Slider::Notify::none);
-                b.setValue (std::sqrt (m->decay / 4.0), kf::ui::Slider::Notify::none);
-                s3.setValue (m->sustain, kf::ui::Slider::Notify::none);
-                break;
-            case ModKind::EnvelopeFollower:
-                a.setValue (std::sqrt (m->followAttack / 0.5), kf::ui::Slider::Notify::none);
-                b.setValue (std::sqrt (m->followRelease / 2.0), kf::ui::Slider::Notify::none);
-                s3.setValue (m->followGain / 4.0, kf::ui::Slider::Notify::none);
-                break;
-        }
-        if (! m->targets.empty()) amount.setValue (m->targets.front().amount, kf::ui::Slider::Notify::none);
-        kind.setButtonText (kf::String (m->name) + ui::u8 (" \xe2\x96\xbe"));
-        power.setToggleState (m->on, false);
-        targetsButton.setButtonText (targetsText (*m));
-        print.setEnabled (modulation::printable (m->kind));
-        static const char* shapes[] { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
-        shape.setButtonText (m->kind == ModKind::Lfo ? kf::String (shapes[(int) m->shape])
-                           : m->kind == ModKind::Wavetable ? kf::String ("Table") : kf::String ("Source"));
-        shape.setVisible (m->kind == ModKind::Lfo || m->kind == ModKind::Wavetable || m->kind == ModKind::EnvelopeFollower);
-        // Each knob named for what it is on this kind, over it (the UAT: four
-        // numbers, their names only in tooltips, 0133).
-        const bool cycle = m->kind == ModKind::Lfo || m->kind == ModKind::Wavetable;
-        const bool follow = m->kind == ModKind::EnvelopeFollower;
-        const kf::String names[] { cycle ? "Rate" : "Attack", cycle ? "Phase" : follow ? "Release" : "Decay",
-                               cycle ? "Both Ways" : follow ? "Gain" : "Sustain", "Amount" };
-        theme::Slider* knobs[] { &a, &b, &s3, &amount };
-        for (int i = 0; i < 4; ++i) { knobs[i]->setTitle (names[i]); knobs[i]->setTooltip (names[i]); }
         const bool drawn = m->kind == ModKind::Wavetable;
         shapeView.setMouseCursor (drawn ? kf::ui::Cursor::Kind::crosshair : kf::ui::Cursor::Kind::normal);
         shapeView.setTooltip (drawn ? "Drag across the shape to draw it. Shift-drag for a straight line." : kf::String());
-        // The shape is drawn from the modulator: drawn again when it changes.
+        update();
         repaint();
-        shapeView.repaint();
+        shapeView.repaint();   // the shape is drawn from the modulator
     }
 
-    void push()
+    kf::ui::Part shows() override
     {
-        auto* m = mod();
-        if (! m) return;
-        switch (m->kind)
+        using namespace parts;
+        const auto* m = mod();
+        if (! m) return {};
+        const auto px = [] (int n) { return theme::px (n); };
+
+        Press kind { kf::String (m->name) + ui::u8 (" \xe2\x96\xbe"), "Its kind: LFO, envelope, follower or wavetable. Also On, Print and Remove.", [this] { kindMenu(); } };
+        kind.title = "Kind";
+        Press power { ui::u8 ("\xe2\x8f\xbb"), "Switch the modulator off (its targets left where they sit) or on.",
+                      [this] { if (auto* x = mod()) c.setModulatorOn (trackId, id, ! x->on); }, true, m->on };
+        power.title = "Modulator On";
+        Press gone { ui::u8 ("\xc3\x97"), "Remove this modulator.", [this] { removeIt(); } };
+        gone.title = "Remove";
+        Press targets { targetsText (*m), "What it moves: the last touched control, or any control of this track's plug-ins. Click to add or take away.", [this] { targetsMenu(); } };
+        targets.title = "Targets";
+        static const char* shapes[] { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
+        const bool shaped = m->kind == ModKind::Lfo || m->kind == ModKind::Wavetable || m->kind == ModKind::EnvelopeFollower;
+        Press shape { m->kind == ModKind::Lfo ? kf::String (shapes[(int) m->shape]) : m->kind == ModKind::Wavetable ? kf::String ("Table") : kf::String ("Source"),
+                      "Its shape, or what it follows.", [this] { shapeMenu(); } };
+        Press print { "Print", "Write its movement into automation lanes over the chosen clip, and switch it off.",
+                      [this] { c.printModulator (trackId, id); }, modulation::printable (m->kind) };
+        print.title = "Print to Automation";
+
+        // The knobs two by two, each under its name (the musician, 0148), take what they need at the
+        // bottom; the shape has the rest, big enough to draw on (0149).
+        const auto r = room();
+        const int left = r.getHeight() - px (22) * 2 - 2, fixed = px (22) + 2 + px (4);
+        const int rowHigh = kf::largest (px (50), kf::smallest (px (14) + px (100), (left - fixed - px (30)) / 2));
+        const auto two = [&] (Part a, Part b) { return row ({ std::move (a).wide (r.getWidth() / 2), std::move (b).rest() }).high (rowHigh); };
+        const bool cycle = m->kind == ModKind::Lfo || m->kind == ModKind::Wavetable, follows = m->kind == ModKind::EnvelopeFollower;
+        // Each named for what it is on this kind, over it (the UAT, 0133).
+        Part first, second, third;
+        if (cycle)
         {
-            case ModKind::Lfo:
-            case ModKind::Wavetable:
-                if (m->sync) m->syncBeats = std::pow (2.0, std::round (kf::map (a.getValue(), -3.0, 4.0)));
-                else m->rateHz = std::pow (2.0, kf::map (a.getValue(), -4.0, 5.0));
-                m->phase = b.getValue();
-                m->bipolar = s3.getValue() > 0.5;
-                break;
-            case ModKind::Adsr:
-            case ModKind::Adr:
-                m->attack = kf::largest (0.001, a.getValue() * a.getValue() * 2.0);
-                m->decay = kf::largest (0.001, b.getValue() * b.getValue() * 4.0);
-                m->sustain = s3.getValue();
-                break;
-            case ModKind::EnvelopeFollower:
-                m->followAttack = kf::largest (0.001, a.getValue() * a.getValue() * 0.5);
-                m->followRelease = kf::largest (0.001, b.getValue() * b.getValue() * 2.0);
-                m->followGain = s3.getValue() * 4.0;
-                break;
+            first = dial ("Rate", m->sync ? kf::map (std::log2 (m->syncBeats), -3.0, 4.0, 0.0, 1.0) : kf::map (std::log2 (m->rateHz), -4.0, 5.0, 0.0, 1.0),
+                          [] (Modulator& x, double v)
+                          {
+                              if (x.sync) x.syncBeats = std::pow (2.0, std::round (kf::map (v, -3.0, 4.0)));
+                              else x.rateHz = std::pow (2.0, kf::map (v, -4.0, 5.0));
+                          });
+            second = dial ("Phase", m->phase, [] (Modulator& x, double v) { x.phase = v; });
+            third = dial ("Both Ways", m->bipolar ? 1.0 : 0.0, [] (Modulator& x, double v) { x.bipolar = v > 0.5; });
         }
-        for (auto& t : m->targets) t.amount = amount.getValue();
-        c.refresh();
-        repaint();
-        shapeView.repaint();
+        else if (follows)
+        {
+            first = dial ("Attack", std::sqrt (m->followAttack / 0.5), [] (Modulator& x, double v) { x.followAttack = kf::largest (0.001, v * v * 0.5); });
+            second = dial ("Release", std::sqrt (m->followRelease / 2.0), [] (Modulator& x, double v) { x.followRelease = kf::largest (0.001, v * v * 2.0); });
+            third = dial ("Gain", m->followGain / 4.0, [] (Modulator& x, double v) { x.followGain = v * 4.0; });
+        }
+        else
+        {
+            first = dial ("Attack", std::sqrt (m->attack / 2.0), [] (Modulator& x, double v) { x.attack = kf::largest (0.001, v * v * 2.0); });
+            second = dial ("Decay", std::sqrt (m->decay / 4.0), [] (Modulator& x, double v) { x.decay = kf::largest (0.001, v * v * 4.0); });
+            third = dial ("Sustain", m->sustain, [] (Modulator& x, double v) { x.sustain = v; });
+        }
+        auto amount = dial ("Amount", m->targets.empty() ? spareAmount : m->targets.front().amount, [this] (Modulator& x, double v)
+        {
+            spareAmount = v;
+            for (auto& t : x.targets) t.amount = v;
+        }, -1.0, 0.01);
+
+        return column ({ row ({ button (std::move (kind)).named ("kind").inset (0, 1).rest(),
+                                button (std::move (power)).named ("power").inset (1, 1).wide (px (24)),
+                                button (std::move (gone)).named ("remove").inset (1, 1).wide (px (24)) }).high (px (22)),
+                         button (std::move (targets)).named ("targets").inset (0, 1).high (px (22)),
+                         gap (2),
+                         held (shapeView).high (kf::limit (px (30), px (140), left - fixed - 2 * rowHigh)),
+                         gap (2),
+                         row ({ when (shaped, button (std::move (shape)).named ("shape").wide (r.getWidth() / 2 - 2)), when (shaped, gap (4)),
+                                button (std::move (print)).named ("print").rest() }).inset (0, 1).high (px (22)),
+                         gap (px (4)),
+                         two (std::move (first), std::move (second)),
+                         two (std::move (third), std::move (amount)) });
+    }
+
+    kf::draw::IntRect room() const override { return uikf::area (*this).reduced (6, 4); }
+
+    // A knob under its name: `set` puts its place, 0 to 1, in the modulator.
+    parts::Part dial (const kf::String& name, double value, std::function<void (Modulator&, double)> set, double least = 0.0, double step = 0.001)
+    {
+        parts::Words w;
+        w.text = name;
+        w.justify = kf::draw::centred;
+        w.unheard = true;
+        parts::Knob k;
+        k.least = least; k.most = 1.0; k.step = step;
+        k.goesHome = false;
+        k.value = value;
+        k.title = k.tip = name;
+        k.boxWide = theme::px (48);
+        k.boxHigh = theme::px (14);
+        k.onStart = [this] { before = c.project; };
+        k.onMove = [this, set = std::move (set)] (double v, bool)
+        {
+            auto* m = mod();
+            if (! m) return;
+            set (*m, v);
+            c.refresh();
+            shapeView.repaint();
+        };
+        k.onEnd = [this] { if (! (before == c.project)) c.history.push (before, "Modulator"); };
+        return parts::column ({ parts::words (std::move (w)).high (theme::px (14)), parts::knob (std::move (k)).rest() });
+    }
+
+    void removeIt()
+    {
+        c.apply ("Remove Modulator", [this] (Project& p)
+        {
+            if (auto* t = p.track (trackId))
+                t->modulators.erase (std::remove_if (t->modulators.begin(), t->modulators.end(), [this] (const Modulator& m) { return m.id == id; }), t->modulators.end());
+        });
     }
 
     // What it moves, each named with its plug-in: "Synth: Cutoff, Synth: Resonance".
@@ -819,8 +877,8 @@ public:
         menu.addSeparator();
         menu.addItem ("On", true, m->on, [this, on = m->on] { c.setModulatorOn (trackId, id, ! on); });
         menu.addItem ("Print to Automation", modulation::printable (m->kind), false, [this] { c.printModulator (trackId, id); });
-        menu.addItem ("Remove", [this] { remove.triggerClick(); });
-        uikf::show (menu, &kind);
+        menu.addItem ("Remove", [this] { removeIt(); });
+        uikf::show (menu, find ("kind"));
     }
 
     // What it moves: the last touched control, any control of the track's plug-ins, and those to let go of.
@@ -855,7 +913,7 @@ public:
                 any = true;
                 menu.addSubMenu (kf::String (d.plugin.name), params);
             }
-            if (! any) menu.addItem ("No plug-ins on this track yet", false, false, nullptr);
+            if (! any) menu.addItem ("No plug-ins on this track", false, false, nullptr);
         }
         if (! m->targets.empty())
         {
@@ -867,7 +925,7 @@ public:
                               [this, i] { c.removeModulatorTarget (trackId, id, i); });
             }
         }
-        uikf::show (menu, &targetsButton);
+        uikf::show (menu, find ("targets"));
     }
 
     void shapeMenu()
@@ -879,8 +937,8 @@ public:
         {
             const char* shapes[] { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random (Sample and Hold)" };
             for (int i = 0; i < 6; ++i)
-                menu.addItem (shapes[i], true, (int) m->shape == i, [this, i] { c.apply ("LFO Shape", [this, i] (Project&) { if (auto* x = mod()) x->shape = (LfoShape) i; }); pull(); });
-            menu.addItem ("Sync to the Tempo", true, m->sync, [this] { c.apply ("LFO Sync", [this] (Project&) { if (auto* x = mod()) x->sync = ! x->sync; }); pull(); });
+                menu.addItem (shapes[i], true, (int) m->shape == i, [this, i] { c.apply ("LFO Shape", [this, i] (Project&) { if (auto* x = mod()) x->shape = (LfoShape) i; }); follow(); });
+            menu.addItem ("Sync to the Tempo", true, m->sync, [this] { c.apply ("LFO Sync", [this] (Project&) { if (auto* x = mod()) x->sync = ! x->sync; }); follow(); });
         }
         if (m->kind == ModKind::Wavetable)
         {
@@ -898,7 +956,7 @@ public:
                     c.apply ("Wavetable from Sample", [this, table, f] (Project&) { if (auto* x = mod()) { x->table = table; x->tableFile = f.getFullPathName().toStdString(); } });
                 });
             });
-            menu.addItem ("Sync to the Tempo", true, m->sync, [this] { c.apply ("Sync", [this] (Project&) { if (auto* x = mod()) x->sync = ! x->sync; }); pull(); });
+            menu.addItem ("Sync to the Tempo", true, m->sync, [this] { c.apply ("Sync", [this] (Project&) { if (auto* x = mod()) x->sync = ! x->sync; }); follow(); });
             menu.addSeparator();
             menu.addItem ("New Random Shape", [this] { c.randomShape (trackId, id); shapeView.repaint(); });
             menu.addItem ("Smooth the Shape", [this] { c.apply ("Smooth the Shape", [this] (Project&) { if (auto* x = mod()) { x->table = modulation::smoothed (modulation::drawable (x->table)); x->tableFile.clear(); } }); shapeView.repaint(); });
@@ -924,7 +982,7 @@ public:
                 if (t.id != trackId)
                     menu.addItem (kf::String (t.name), true, m->sourceTrack == t.id, [this, tid = t.id] { c.apply ("Follow", [this, tid] (Project&) { if (auto* x = mod()) x->sourceTrack = tid; }); });
         }
-        uikf::show (menu, &shape);
+        uikf::show (menu, find ("shape"));
     }
 
     // A wavetable's shape drawn with the mouse (0149): each drag one undo step.
@@ -962,10 +1020,6 @@ public:
         Pen g (canvas);
         g.setColour (theme::raised);
         g.fillRoundedRectangle (uikf::area (*this).toFloat(), 6.0f);
-        g.setColour (theme::textSecondary);
-        g.setFont (theme::font (theme::smallPoints));
-        for (auto* k : { &a, &b, &s3, &amount })
-            g.drawText (k->getTitle(), k->getX(), k->getY() - theme::px (14), k->getWidth(), theme::px (14), kf::draw::centred, false);
     }
 
     // Its shape, drawn under the kind and the targets (0148); a wavetable's
@@ -1001,57 +1055,14 @@ public:
         g.strokePath (p, kf::draw::Stroke (1.5f));
     }
 
-    void resized() override
-    {
-        auto r = uikf::area (*this).reduced (6, 4);
-        auto top = r.removeFromTop (theme::px (22));
-        remove.setBounds (top.removeFromRight (theme::px (24)).reduced (1));
-        power.setBounds (top.removeFromRight (theme::px (24)).reduced (1));
-        kind.setBounds (top.reduced (0, 1));
-        targetsButton.setBounds (r.removeFromTop (theme::px (22)).reduced (0, 1));
-        r.removeFromTop (2);
-        // The knobs two by two take what they need at the bottom; the shape has
-        // the rest, big enough to draw on (0149).
-        const int fixed = theme::px (22) + 2 + theme::px (4);
-        const int rowH = kf::largest (theme::px (50), kf::smallest (theme::px (14) + theme::px (100), (r.getHeight() - fixed - theme::px (30)) / 2));
-        uikf::place (shapeView, r.removeFromTop (kf::limit (theme::px (30), theme::px (140), r.getHeight() - fixed - 2 * rowH)));
-        r.removeFromTop (2);
-        auto row = r.removeFromTop (theme::px (22)).reduced (0, 1);
-        if (shape.isVisible())
-        {
-            shape.setBounds (row.removeFromLeft (row.getWidth() / 2 - 2));
-            row.removeFromLeft (4);
-        }
-        print.setBounds (row);
-        // The four knobs two by two, each under its name (the musician, 0148):
-        // bigger than four in a row, and using the rack's height.
-        r.removeFromTop (theme::px (4));
-        theme::Slider* knobs[] { &a, &b, &s3, &amount };
-        for (int row = 0; row < 2; ++row)
-        {
-            auto line = r.removeFromTop (rowH);
-            line.removeFromTop (theme::px (14));   // the names
-            const int w = line.getWidth() / 2;
-            knobs[row * 2]->setBounds (line.removeFromLeft (w));
-            knobs[row * 2 + 1]->setBounds (line);
-        }
-    }
-
     Controller& c;
     Id trackId, id;
-    theme::Slider a, b, s3, amount;
-    theme::HouseButton kind { "LFO", "Its kind: LFO, envelope, follower or wavetable. Also On, Print and Remove." };
-    theme::HouseButton power { ui::u8 ("\xe2\x8f\xbb"), "Switch the modulator off (its targets left where they sit) or on." };
-    theme::HouseButton targetsButton { "Choose What It Moves", "What it moves: the last touched control, or any control of this track's plug-ins. Click to add or take away." };
-    theme::HouseButton print { "Print", "Write its movement into automation lanes over the chosen clip, and switch it off." };
     ShapeView shapeView;
     std::vector<float> pressedTable;   // the table as the drag began, for Shift's straight line
     double pressPhase = 0, pressValue = 0, lastPhase = 0, lastValue = 0;
-    theme::HouseButton shape { "Shape", "Its shape, or what it follows." };
-    theme::HouseButton remove { ui::u8 ("\xc3\x97"), "Remove this modulator." };
+    double spareAmount = 0.0;   // the Amount knob's, while there's nothing to move
     uikf::FilePanels chooser;
     Project before;
-    uikf::Children jucePart { *this };
 };
 
 //==============================================================================
@@ -1088,7 +1099,7 @@ DeviceRack::DeviceRack (Controller& ctrl) : c (ctrl)
                              [chosen] (const PluginRef& r, DeviceRole) { chosen (r); }));
     };
     // The Multiband's bands and Stereo Split's parts take audio effects too (0126, 0127): the same menu.
-    SplitProcessor::choosePlugin = [this] (std::function<void (const PluginRef&)> chosen)
+    SplitProcessor::choosePlugin = [] (std::function<void (const PluginRef&)> chosen)
     {
         if (ContainerProcessor::choosePlugin) ContainerProcessor::choosePlugin (std::move (chosen));
     };
@@ -1128,7 +1139,7 @@ void DeviceRack::float_ (Id device)
     w->toFront (true);
     windows[device] = std::move (w);
     windowFor[device] = inst;
-    for (auto* p : panels) if (p->id == device) { p->update(); p->repaint(); }
+    for (auto* p : panels) if (p->id == device) { p->follow(); p->repaint(); }
     layoutStrip();
 }
 
@@ -1136,7 +1147,7 @@ void DeviceRack::dock (Id device)
 {
     if (auto it = windows.find (device); it != windows.end()) { PluginWindow::retire (std::move (it->second)); windows.erase (it); }
     windowFor.erase (device);
-    for (auto* p : panels) if (p->id == device) { p->floatingWidth = 0; p->update(); p->repaint(); }
+    for (auto* p : panels) if (p->id == device) { p->floatingWidth = 0; p->follow(); p->repaint(); }
     layoutStrip();
 }
 
@@ -1163,8 +1174,8 @@ void DeviceRack::photograph (Id device)
         const auto img = apart != nullptr ? apart->picture() : content != nullptr ? pictures::grab (*content) : kf::draw::Image();
         const bool ok = img.isValid() && ! pictures::looksBlank (img) && pictures::keep (img, desc);
         if (! wasOut) safe->dock (device);
-        if (ok) safe->c.say ("Took a picture of " + desc.name + ". It's in the browser's Plug-ins tab, under its name.");
-        else safe->c.say ("Couldn't take a picture of " + desc.name + ": its window showed nothing Kalibre could read.", true);
+        if (ok) safe->c.say ("Picture added for " + desc.name + ".");
+        else safe->c.say ("No picture could be taken of " + desc.name + ": its window was blank.", true);
         if (safe->onPhotographed) safe->onPhotographed (ok);
     });
 }
@@ -1241,7 +1252,7 @@ void DeviceRack::addMenu (Controller& c, Id track, const kf::ui::View* target)
     if (types.empty())
     {
         m.addSeparator();
-        m.addItem (ui::u8 ("No plug-ins found yet. Plug-in Manager\xe2\x80\xa6"), [&c] { c.showPluginManager(); });
+        m.addItem (ui::u8 ("No plug-ins found. Plug-in Manager\xe2\x80\xa6"), [&c] { c.showPluginManager(); });
     }
     uikf::show (m, target);
 }
@@ -1259,7 +1270,11 @@ void DeviceRack::changeListenerCallback (kf::ChangeBroadcaster*)
     }
     closeStaleWindows();
     if (shape != shownShape) rebuild();
-    else for (auto* p : panels) { p->update(); p->repaint(); }
+    else
+    {
+        for (auto* p : panels) { p->follow(); p->repaint(); }
+        for (auto* m : modulators) m->follow();   // Undo, or an agent, moved it
+    }
 }
 
 void DeviceRack::rebuild()
@@ -1269,6 +1284,10 @@ void DeviceRack::rebuild()
     // Panels whose plug-in is still here are kept, with their windows: making a
     // plug-in's window again each time another is added left some blank.
     std::map<Id, std::unique_ptr<RackPanel>> keep;
+    std::map<Id, float> wereAt;
+    for (auto* p : panels) wereAt[p->id] = (float) p->getX();
+    for (auto* m : modulators) wereAt[m->id] = m->bounds().x;
+    if (! panels.isEmpty() || ! modulators.isEmpty()) wereAt[0] = (float) addButton.getX();
     while (! panels.isEmpty())
     {
         std::unique_ptr<RackPanel> p (panels.removeAndReturn (panels.size() - 1));
@@ -1293,7 +1312,7 @@ void DeviceRack::rebuild()
             }
             panels.add (p);
             strip.add (*p);
-            p->update();
+            p->follow();
             shape << (std::int64_t) d.id << (d.active ? "a" : "o") << (c.engine.deviceInstance (d.id) ? "i" : "-") << ",";
         }
         shape << "|";
@@ -1308,6 +1327,20 @@ void DeviceRack::rebuild()
     shownTrack = t ? t->id : 0;
     // Its window may take its size a moment later, so it's kept in view for a little while.
     if (fresh != 0) { reveal = fresh; revealUntil = kf::time::msCounter() + 1500; }
+    // Another device than before on the same track, or one fewer: they slide.
+    std::set<Id> now, before;
+    for (auto* p : panels) now.insert (p->id);
+    for (auto* m : modulators) now.insert (m->id);
+    for (auto& [id, x] : wereAt) if (id != 0) before.insert (id);
+    if (! sameTrack) { slide.jump (1.0f); slidFrom.clear(); arriving.clear(); }
+    else if (now != before)
+    {
+        slidFrom = std::move (wereAt);
+        arriving.clear();
+        for (auto id : now) if (! before.count (id)) arriving.insert (id);
+        slide.jump (0.0f);
+        slide.to (1.0f, theme::style::slide);
+    }
     layoutStrip();
     repaint();
 }
@@ -1315,43 +1348,49 @@ void DeviceRack::rebuild()
 void DeviceRack::layoutStrip()
 {
     const int h = kf::largest (theme::px (120), viewport.getHeight() - viewport.getScrollBarThickness());
-    int x = 0;
-    for (auto* m : modulators)
-    {
-        m->setBounds (x, 0, theme::px (220), h);
-        x += theme::px (220) + theme::px (8);
-    }
+    int x = modulators.size() * (theme::px (220) + theme::px (8));
+    // Where each belongs; the strip's width and what's scrolled into view go by that.
+    std::map<Id, kf::draw::IntRect> places;
     for (auto* p : panels)
     {
-        const int w = p->widthFor (h);
-        p->setBounds (x, 0, w, h);
-        x += w + theme::px (8);
+        places[p->id] = { x, 0, p->widthFor (h), h };
+        x = places[p->id].getRight() + theme::px (8);
     }
+    const int scrolled = viewport.getViewPositionX();
+    strip.setSize (kf::largest (x + sideWidth(), viewport.getWidth()), h);
+    if (const auto it = places.find (reveal); it != places.end()) revealNew (it->second);
+    // Where each is on its way there, from where it was seen, though the rack has scrolled since.
+    const float t = slide.now();
+    if (const int by = viewport.getViewPositionX() - scrolled; by != 0 && t < 1.0f)
+        for (auto& [id, from] : slidFrom) from += (float) by / (1.0f - t);
+    const auto sliding = [&] (Id id, int to)
+    {
+        const auto from = slidFrom.find (id);
+        return t < 1.0f && from != slidFrom.end() ? kf::roundToInt (from->second + ((float) to - from->second) * t) : to;
+    };
+    for (int i = 0; i < modulators.size(); ++i)
+        modulators[i]->setBounds (sliding (modulators[i]->id, i * (theme::px (220) + theme::px (8))), 0, theme::px (220), h);
+    for (auto* p : panels)
+    {
+        const auto to = places[p->id];
+        p->setBounds (sliding (p->id, to.getX()), 0, to.getWidth(), h);
+    }
+    x = sliding (0, x);
     addButton.setBounds (x, theme::px (4), addButton.idealWidth(), theme::px (28));
     random.setBounds (x, addButton.getBottom() + theme::px (6), kf::largest (addButton.idealWidth(), random.idealWidth()), theme::px (28));
     random.setVisible (c.focusTrack != c.project.master.id);   // not offered on the master (0102)
-    x += sideWidth();
-    strip.setSize (kf::largest (x, viewport.getWidth()), h);
-    revealNew();
     placeEditors();
 }
 
 // A device just added is shown whole (the UAT, 3 December: Waveshape Drawer and
 // EQ Drawer arrived off the right of the rack); one wider than the rack, from its left.
-void DeviceRack::revealNew()
+void DeviceRack::revealNew (kf::draw::IntRect r)
 {
-    if (reveal == 0) return;
     if (kf::time::msCounter() > revealUntil) { reveal = 0; return; }
-    for (auto* p : panels)
-        if (p->id == reveal)
-        {
-            const int viewW = viewport.getViewWidth(), left = viewport.getViewPositionX();
-            const auto r = p->getBounds();
-            if (r.getX() >= left && r.getRight() <= left + viewW) return;
-            const int to = r.getWidth() > viewW ? r.getX() : r.getRight() - viewW;
-            viewport.setViewPosition (kf::limit (0, kf::largest (0, strip.getWidth() - viewW), to), 0);
-            return;
-        }
+    const int viewW = viewport.getViewWidth(), left = viewport.getViewPositionX();
+    if (r.getX() >= left && r.getRight() <= left + viewW) return;
+    const int to = r.getWidth() > viewW ? r.getX() : r.getRight() - viewW;
+    viewport.setViewPosition (kf::limit (0, kf::largest (0, strip.getWidth() - viewW), to), 0);
 }
 
 kf::draw::IntRect DeviceRack::panelArea (Id device) const
@@ -1359,6 +1398,9 @@ kf::draw::IntRect DeviceRack::panelArea (Id device) const
     for (auto* p : panels)
         if (p->id == device)
             return p->getBounds().translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY());
+    for (auto* m : modulators)
+        if (m->id == device)
+            return m->bounds().getSmallestIntegerContainer().translated (viewport.getX() - viewport.getViewPositionX(), viewport.getY());
     return {};
 }
 
@@ -1378,7 +1420,7 @@ bool DeviceRack::nameFits (Id device) const
         if (p->id == device)
             if (const auto* d = c.project.device (device))
                 return kf::draw::textWidth (kf::String (d->plugin.name), theme::drawFont (theme::bodyPoints, true))
-                       <= (float) (p->presets.getX() - theme::px (14));
+                       <= (float) (p->nameEnds() - theme::px (8));
     return false;
 }
 
@@ -1453,9 +1495,16 @@ void DeviceRack::dropped (const kf::ui::DragItem& d)
 
 void DeviceRack::paintOver (kf::draw::Canvas& canvas)
 {
+    Pen g (canvas);
+    // Kalibre's part of a device just added fades in (its plug-in's own window can't be).
+    if (slide.isMoving())
+        for (auto id : arriving)
+        {
+            g.setColour (theme::ground.withAlpha (1.0f - slide.now()));
+            g.fillRect (panelArea (id).getIntersection (viewport.getBounds()));
+        }
     // While a plug-in is dragged over: the rack outlined, where it will go.
     if (! dropping) return;
-    Pen g (canvas);
     g.setColour (theme::control);
     g.drawRoundedRectangle (uikf::area (*this).toFloat().reduced (2.0f), 5.0f, 2.0f);
 }

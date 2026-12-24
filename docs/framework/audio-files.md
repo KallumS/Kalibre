@@ -2,7 +2,7 @@
 
 **In one sentence:** Kalibre reads and writes its WAV and AIFF files itself, decodes FLAC, Ogg Vorbis and Opus with its own copy of their decoders, MP3 with its own reader where JUCE has one of its own, and MP3, M4A and CAF with the Mac's and Windows' own, getting what JUCE gets, sample for sample and tag for tag (MP3 to within the last bits of a float).
 
-**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads and writes goes through it (layer 6), JUCE's way back gone since (layer 7), and JUCE itself since piece 9; MP3 export is Kalibre's own encoder (`Mp3Encoder`, 0200), shine's written again, its bytes exactly; shine is no longer downloaded (its answers kept on each system, `Tests/App/References/audio-files/mp3-by-shine-*.txt`).
+**Status:** Kalibre's own, no JUCE; proved against JUCE's readers and writers (0195, layers 2 to 5); every sound Kalibre reads and writes goes through it (layer 6), JUCE's way back gone since (layer 7), and JUCE itself since piece 9; MP3 export is Kalibre's own encoder (`Mp3Encoder`, 0200), shine's written again, its bytes exactly when a test asks (`Settings::asShine`), and otherwise at the song's own loudness (shine's is 9/8, 1.02 dB, louder: UAT 22 December); MPEG 1's rates (32, 44.1 and 48 kHz: every export's) go to `Mp3Hearing` (0229) unless a test asks for shine's; shine is no longer downloaded (its answers kept on each system, `Tests/App/References/audio-files/mp3-by-shine-*.txt`).
 **Code:** `Source/Framework/AudioFormats.*`, `AudioSource.h`, `AudioCodecs.cpp`, `codecs/`, `AudioSystem.cpp` · **Tests:** `Tests/Framework/TestAudioFormats.cpp` (on its own), `Tests/App/TestOwnAudioFiles.cpp` (against JUCE's) · **Decision:** 0195
 
 ## What it does
@@ -138,6 +138,18 @@ kf::audio::ThreadedWriter recording (kal::audiofile::floatWav (file, 48000, 2), 
 recording.write (channels, numSamples);   // from the audio thread: no wait, lock or allocation
 ```
 
+**Is all of it there?** (0220) A write can seem to work and the disk refuse it
+a moment later, so ask at the end: `Writer::finish()` finishes the file (its
+header, its encoder's last block) and is false if any of it wouldn't go;
+nothing more can be written after. `kal::audiofile::writeWhole` writes a
+buffer and finishes. Destroying a writer finishes it too, but nobody hears.
+For a take, `ThreadedWriter::record` makes up what the ring had no room for as
+silence of the same length, so what follows stays in time; `lost()` says how
+much, `failed()` that the file takes no more, and `finish()` whether all of it
+is there. Tests: "review (0220): sound the disk has no room for…", "…a take
+there's no room for…", "…a disk that takes no more…" (`TestReview.cpp`; a full
+disk is made by capping how big a file may grow).
+
 `Reader::openAny` tries each kind whose extensions the file has, in JUCE's
 order (WAV, AIFF, FLAC, Ogg Vorbis, Opus, then the Mac's Core Audio and
 MP3, or MP3 and Windows Media), the next when one refuses, so an MP3 named
@@ -230,6 +242,21 @@ if (auto r = kf::audio::Reader::openSystem (file))   // nullptr on Linux, or whe
 start and past the end counts as 0, as with JUCE's ordinary reader, which
 is the one Kalibre uses for the Sounds tab today (JUCE's mapped reader
 leaves out what's past the end, so it can give a different answer).
+
+### How an MP3 is written
+
+`Mp3Hearing` (0229) makes a frame (1152 samples) of two granules at a time, one frame behind what it's given:
+
+1. **The sound's lines.** The filter bank splits it into 32 bands, the MDCT each band into 18 lines. Where something starts sharply (a third of a granule 8 times louder, high up, than what's before it) the granule is three
+   short blocks of 6 lines, with a start block before and a stop after.
+2. **What's hidden** (`hearLong`, `hearShort`). A spectrum over 1024 samples, in parts a third of a critical band wide. How well each line goes on from the last two says how much of a tone it is; what's hidden is 18 dB under a
+   tone and 12 under a noise, spread to its neighbours, never under the quietest that's heard, nor more than twice what it was a granule ago.
+3. **What's aimed for** (`Lines::ready`): the geometric mean of that and the same everywhere. The shape alone measured worse.
+4. **Rounding** (`round`): for each scale factor band, the coarsest step whose noise is within its aim times the frame's `ease` (in dB, one for all its granules and channels). Then the granule's gain, scale factors and the Huffman tables, the
+   cheapest of every way to cut it in three.
+5. **Fitting**: the ease the last frames had, or the nearest that takes at least 85 % of a frame's room and at most that and 60 % of what's been saved (all of it for a sharp start). Left and right, or middle and sides, whichever's less.
+
+The choices were made by measuring: `docs/uat/2026-12-24-studio-pro/measure/mp3/`. To change one, build `enc.cpp` there and score it beside LAME first.
 
 ## Threads
 
@@ -454,3 +481,13 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
   float sums in float as before); Kalibre's two changes
   to Vorbis (its rounding, a seek's first-page case) kept, marked, so every
   kept answer stays.
+- 23 December 2026 (0221): `WriterOptions::metadata` goes into a FLAC too (Vorbis comments, by the names an Ogg's have, and `isrc`), and an AIFF's
+  `NAME`, `AUTH` and `ANNO` chunks; `WriterOptions::id3` is an ID3v2 tag put in an AIFF whole. A FLAC given none is the same bytes as before.
+  `Mp3Encoder` works at a quarter of the size inside (a loud low tone filled all 32 bits and came out as noise), each granule's gain saying
+  so; and gives the last frame's last bytes at `flush`. `Settings::asShine` is as it was, to the byte.
+- 24 December 2026 (0226): where Apple's decoder ends before the file says
+  it does, the rest of the stretch is silence. It was left as the memory
+  held it, so an uncompressed file cut short was imported with its last
+  block over and over. macOS 26 and 27 also end some whole MP3s, named as
+  another kind, a few samples early.
+- 24 December 2026 (0229): MP3s written by `Mp3Hearing`, Kalibre's own encoder with a model of hearing, short blocks, middle and sides, and a bit reservoir ("How an MP3 is written"); `Mp3Encoder::encode` takes floats too.

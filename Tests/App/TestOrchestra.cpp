@@ -3,6 +3,9 @@
 // Carry On in the Same Combination, track presets. Played through the live path with a
 // stand-in sound card, and rendered.
 #include "Check.h"
+#include "Browser.h"
+#include "KeptUi.h"
+#include "TheLook.h"
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "AudioFormats.h"
 #include "Base64.h"
@@ -919,6 +922,66 @@ TEST ("track presets: saved from the song and loaded into another, beside the ch
     CHECK_EQ (loaded.delayMs, -80.0);
     CHECK (! loaded.devices.empty() && engine.deviceInstance (loaded.devices.front().id) != nullptr);
     CHECK_EQ (c.history.undoLabel(), std::string ("Load Track Preset My Strings"));
+}
+
+TEST ("track presets (0217): in the browser's Presets tab whatever track is chosen, found by name, loaded by a double-click into a new song, and on its map; a track's right-click saves one")
+{
+    testing::TheLook look;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    songIn (c, "Presets2");
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Strings");
+    edit::addDevice (c.project, t, synth(), DeviceRole::Instrument);
+    const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
+    edit::addNote (c.project, clip, { 0, 0, PPQ, 60, 100 });
+    c.refresh();
+    {
+        // The right-click: over the track's own menu.
+        testing::Held<Arrange> arrange (c);
+        arrange.setSize (1200, 500);
+        arrange->resized();
+        kf::messages::runDispatchLoopUntil (20);
+        auto* h = testing::findIn<TrackHeader> (*arrange, [t] (TrackHeader& th) { return th.id == t; });
+        CHECK (h != nullptr);
+        bool there = false;
+        if (h != nullptr) { const auto m = h->menu(); for (auto& i : m.items()) there = there || (i.text.startsWith ("Save as a Track Preset") && i.enabled); }
+        CHECK (there);
+    }
+    testing::Held<Browser> browser (c);
+    browser.setSize (320, 600);
+    browser->showTab (Browser::Tab::Presets);
+    auto& list = browser->presetList();
+    const auto rows = [&] { return list.getListBoxModel()->getNumRows(); };
+    CHECK_EQ (rows(), 0);
+    CHECK (c.saveTrackPreset ({ t }, c.trackPresetsFolder().getChildFile ("Soft Strings.kalibretrack")));
+    kf::messages::runDispatchLoopUntil (60);
+    CHECK_EQ (rows(), 1);   // as soon as it's saved
+    // A new song, nothing in it: there, and a double-click adds the track, set up, without its clips.
+    c.newProject();
+    kf::messages::runDispatchLoopUntil (60);
+    CHECK_EQ (rows(), 1);
+    if (rows() != 1) return;
+    CHECK (list.getListBoxModel()->getNameForRow (0).contains ("Soft Strings"));
+    browser->look ("zzqx");
+    CHECK_EQ (rows(), 0);
+    browser->look ("soft");
+    CHECK_EQ (rows(), 1);
+    browser->look ({});
+    testing::keptUi::show ("track-presets-browser", browser.snapshot (2.0f));
+    const auto before = c.project.tracks.size();
+    list.getListBoxModel()->listBoxItemDoubleClicked (0, {});
+    CHECK_EQ (c.project.tracks.size(), before + 1);
+    const auto& loaded = c.project.tracks.back();
+    CHECK_EQ (loaded.name, std::string ("Strings"));
+    CHECK_EQ (loaded.devices.size(), (size_t) 1);
+    CHECK (loaded.version().clips.empty());
+    browser->showMap (Browser::Tab::Presets);
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK (browser->mapOf (Browser::Tab::Presets) != nullptr);
+    if (auto* map = browser->mapOf (Browser::Tab::Presets)) CHECK_EQ (map->map().size(), 1);
+    browser->closeMaps();
 }
 
 

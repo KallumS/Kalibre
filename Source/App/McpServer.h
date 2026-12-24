@@ -52,7 +52,6 @@ public:
     double answerWithinSeconds = 300.0;
 
 private:
-    Controller& c;
     std::unique_ptr<mcp::Server> server;
     kf::StreamingSocket listener;
     int port = 0;

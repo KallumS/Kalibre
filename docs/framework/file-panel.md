@@ -136,3 +136,4 @@ None: it's shown rarely, and reads one folder at a time.
   in one place, the system's places added by two small helpers, the rows
   chosen gathered at once; its notes in its own words. Its tests pass
   unchanged.
+- 23 December 2026 (0214): the Mac's own Open panel isn't given the kinds of file; the caller's own rule is asked of each.

@@ -23,6 +23,7 @@
 #include "CoreAudio.h"
 #include "CoreMidi.h"
 
+#include <chrono>
 #include <CoreAudio/CoreAudio.h>
 #include <os/object.h>
 #include <algorithm>
@@ -161,18 +162,22 @@ TEST ("devices (0193, layer 6): Kalibre's own CoreAudio plays the Mac's chosen o
     CHECK (error.isEmpty());
     if (error.isNotEmpty()) { std::printf ("  %s: %s\n", name.toRawUTF8(), error.toRawUTF8()); return; }
     Counter counter;
+    const auto began = std::chrono::steady_clock::now();
     m->start (&counter);
     const double seconds = 1.0;
     kf::Thread::sleep ((int) (seconds * 1000));
     m->stop();
+    // A slow machine sleeps longer than asked, and starts and stops slowly, playing all the while
+    // (CI's Mac, Build 934: 247 blocks, 1.3 times a second's): no more than the time really gone by has room for.
+    const double gone = std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count();
     const int blocks = counter.blocks.load();
     const double expected = seconds * m->getCurrentSampleRate() / m->getCurrentBufferSizeSamples();
-    std::printf ("  %s at %.0f Hz, %d samples: %d blocks in %.1f s (about %.0f expected), %d of another size, latency %d out\n", name.toRawUTF8(),
-                 m->getCurrentSampleRate(), m->getCurrentBufferSizeSamples(), blocks, seconds, expected, counter.wrongSize.load(), m->getOutputLatencyInSamples());
+    std::printf ("  %s at %.0f Hz, %d samples: %d blocks in %.1f s (about %.0f expected), %d of another size, latency %d out; %.2f s gone by\n", name.toRawUTF8(),
+                 m->getCurrentSampleRate(), m->getCurrentBufferSizeSamples(), blocks, seconds, expected, counter.wrongSize.load(), m->getOutputLatencyInSamples(), gone);
     CHECK_EQ (counter.started.load(), 1);
     CHECK_EQ (counter.stopped.load(), 1);
     CHECK_EQ (m->getCurrentBufferSizeSamples(), size);
-    CHECK (blocks > expected * 0.7 && blocks < expected * 1.3);
+    CHECK (blocks > expected * 0.7 && blocks < expected * std::max (1.0, gone) * 1.3);
     CHECK_EQ (counter.wrongSize.load(), 0);
     CHECK_EQ (counter.outs.load(), std::min (2, (int) m->getOutputChannelNames().size()));
     // The graph's workers join it (0078).

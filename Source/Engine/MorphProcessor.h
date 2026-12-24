@@ -14,6 +14,9 @@
 
 #pragma once
 
+#include <array>
+#include <atomic>
+
 #include "AudioBuffer.h"
 #include "MidiBuffer.h"
 #include "Locks.h"
@@ -34,6 +37,8 @@ namespace kal
 class PluginManager;
 
 std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef&, PluginManager&);
+// How many blocks each of the tests' "test-count:0" to "test-count:7" devices has played.
+std::array<std::atomic<int>, 8>& blocksCounted();
 PluginRef morphRef();
 
 // X and Y: plain 0-1 parameters a host can automate.

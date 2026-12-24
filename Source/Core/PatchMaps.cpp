@@ -1,4 +1,5 @@
 #include "PatchMaps.h"
+#include "JsonText.h"
 #include "ByLength.h"
 
 #include <nlohmann/json.hpp>
@@ -172,7 +173,7 @@ std::string save (const Links& l)
     j["kalibrePatchMaps"] = 1;
     j["folders"] = l.folders;
     j["maps"] = l.maps;
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 Links load (const std::string& text)
@@ -230,7 +231,7 @@ std::string saveKept (const Kept& k)
     }
     auto& ms = j["maps"] = nlohmann::ordered_json::array();
     for (auto& m : k.maps) ms.push_back (nlohmann::ordered_json::array ({ m.path, m.name, m.folders }));
-    return j.dump();
+    return jsonText (j);
 }
 
 std::optional<Kept> loadKept (const std::string& s)

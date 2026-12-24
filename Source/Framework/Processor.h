@@ -135,6 +135,15 @@ public:
     virtual void processBlock (Buffer<float>& audio, midi::Buffer& midi) = 0;
 
     virtual double getTailLengthSeconds() const { return 0; }
+    virtual bool tailNeverEnds() const { return false; }
+    // Left out of blocks while it has nothing to play (decision 0202): whether whoever plays it
+    // may, on its word about its tail; whether its last block said it has nothing more (a CLAP's
+    // sleep); and how often something's been asked of it (a knob, settings, a preset, its own
+    // word), counted, so it's played again. Any thread.
+    virtual bool mayRest() const { return false; }
+    virtual bool saysItSleeps() const { return false; }
+    void wake() noexcept { woken.fetch_add (1, std::memory_order_release); }
+    std::uint32_t timesWoken() const noexcept { return woken.load (std::memory_order_acquire); }
     virtual bool acceptsMidi() const { return false; }
     virtual bool producesMidi() const { return false; }
     virtual bool isMidiEffect() const { return false; }   // MIDI in and out, no sound
@@ -146,6 +155,11 @@ public:
     // Rendering faster than real time (a bounce): set by whoever plays it, before prepareToPlay.
     virtual void setNonRealtime (bool offline) noexcept { nonRealtime = offline; }
     bool isNonRealtime() const noexcept { return nonRealtime.load(); }
+
+    // Its track gives every note a channel of its own (MPE, 0042): a plug-in that can be told of
+    // each note by itself is (0208; kf::midi::PerNote). Any thread; heard from the next block.
+    virtual void setPerNote (bool on) noexcept { perNote.store (on, std::memory_order_relaxed); }
+    bool isPerNote() const noexcept { return perNote.load (std::memory_order_relaxed); }
 
     // The transport, during a block; null when nothing says (set by whoever plays it).
     const PlayHead* getPlayHead() const noexcept { return playHead.load(); }
@@ -199,7 +213,8 @@ protected:
 
 private:
     std::atomic<int> latency { 0 };
-    std::atomic<bool> nonRealtime { false };
+    std::atomic<std::uint32_t> woken { 0 };
+    std::atomic<bool> nonRealtime { false }, perNote { false };
     std::atomic<const PlayHead*> playHead { nullptr };
     std::vector<std::unique_ptr<Parameter>> parameters;
     std::vector<Parameter*> pointers;

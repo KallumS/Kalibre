@@ -1,5 +1,5 @@
 /*
-    kf::ui::TextBox - Kalibre's own box to type a line into (stage 5b, layer 5,
+    kf::ui::TextBox - Kalibre's own box to type a line, or a page, into (stage 5b, layer 5,
     decision 0197): the search boxes, the Articulation Manager's delay, the
     Studio's ports, a slider's value typed in, a track's name.
 
@@ -20,7 +20,11 @@
     Chinese or Korean input, dictation, the emoji picker) comes in through
     TextInput; a screen reader reads and moves it through the same.
 
-    One line: Kalibre has no box of several lines. The message thread only.
+    One line, or a page of them (setMultiLine, decision 0216: the Notepad's): words
+    wrapped to its width, Return a new line, up and down by rows, scrolled by the
+    wheel and to keep the caret seen (scrollPosition and onScroll, for a scroll
+    bar beside it). Only the paragraph typed into is laid out again.
+    The message thread only.
 */
 #pragma once
 #include "Controls.h"
@@ -85,6 +89,19 @@ public:
     draw::Colour highlightedTextColour() const;
     draw::Colour caretColour() const;
 
+    // A page of lines, from the top left, wrapped to its width; Return starts a new line
+    // (onReturnKey isn't told). Line breaks are "\n" in getText, whatever came in.
+    void setMultiLine (bool);
+    bool isMultiLine() const { return page; }
+    // How tall its words are with their indents, how far down they're scrolled, and told
+    // when either changes (or its height).
+    int contentHeight() const { return pageHeight; }
+    int visibleHeight() const { return viewportHeight(); }
+    int scrollPosition() const { return viewY; }
+    void setScrollPosition (int);
+    std::function<void()> onScroll;
+    int rowCount() const { return page ? (int) rows.size() : 1; }   // as wrapped now
+
     std::function<void()> onTextChange, onReturnKey, onEscapeKey, onFocusLost;
 
     // The caret, and what's chosen (highlighted).
@@ -102,19 +119,19 @@ public:
     int getTextIndexAt (draw::Point) const;
     bool caretShown() const { return blink.shown; }   // blinking: drawn now
 
-    // What the keys do (keyFunction); one line, so up and down go to its ends.
+    // What the keys do (keyFunction); in one line, up and down go to its ends.
     bool moveCaretLeft (bool wholeWords, bool selecting);
     bool moveCaretRight (bool wholeWords, bool selecting);
-    bool moveCaretUp (bool selecting) { return moveCaretToStartOfLine (selecting); }
-    bool moveCaretDown (bool selecting) { return moveCaretToEndOfLine (selecting); }
-    bool pageUp (bool selecting) { return moveCaretToStartOfLine (selecting); }
-    bool pageDown (bool selecting) { return moveCaretToEndOfLine (selecting); }
+    bool moveCaretUp (bool selecting) { return page ? moveByRows (-1, selecting) : moveCaretToStartOfLine (selecting); }
+    bool moveCaretDown (bool selecting) { return page ? moveByRows (1, selecting) : moveCaretToEndOfLine (selecting); }
+    bool pageUp (bool selecting) { return page ? moveByRows (-rowsSeen(), selecting) : moveCaretToStartOfLine (selecting); }
+    bool pageDown (bool selecting) { return page ? moveByRows (rowsSeen(), selecting) : moveCaretToEndOfLine (selecting); }
     bool scrollUp() { return true; }
     bool scrollDown() { return true; }
     bool moveCaretToTop (bool selecting) { return moveCaretWithTransaction (0, selecting); }
-    bool moveCaretToStartOfLine (bool selecting) { return moveCaretWithTransaction (0, selecting); }
+    bool moveCaretToStartOfLine (bool selecting) { return moveCaretWithTransaction (page ? rows[rowOf (caretPos)].start : 0, selecting); }
     bool moveCaretToEnd (bool selecting) { return moveCaretWithTransaction (count, selecting); }
-    bool moveCaretToEndOfLine (bool selecting) { return moveCaretWithTransaction (count, selecting); }
+    bool moveCaretToEndOfLine (bool selecting) { return moveCaretWithTransaction (page ? lastPlaceIn (rows[rowOf (caretPos)]) : count, selecting); }
     bool deleteBackwards (bool wholeWords);
     bool deleteForwards (bool wholeWords);
     bool copyToClipboard();
@@ -134,6 +151,7 @@ public:
     void mouseDrag (const Mouse&) override;
     void mouseUp (const Mouse&) override;
     void mouseDoubleClick (const Mouse&) override;
+    void mouseWheel (const Mouse&, const Wheel&) override;
     bool keyPressed (const Key&) override;
     void focusGained() override;
     void focusLost() override;
@@ -202,6 +220,29 @@ private:
         TextBox& box;
         bool shown = false;
     } blink { *this };
+
+    // A page's rows: each paragraph (up to a line break) as it wraps, kept while its words,
+    // the width and the font are the same; and every row in order, where it is in the words
+    // and down the page.
+    struct Wrapped { int start = 0, end = 0; String text; draw::LineLayout line; };   // from its paragraph's start
+    struct Paragraph { std::u32string text; std::vector<Wrapped> wrapped; };
+    struct Row { int start = 0, end = 0; bool endsParagraph = true; float top = 0, height = 0; const Wrapped* as = nullptr; };
+    bool page = false;
+    std::vector<std::unique_ptr<Paragraph>> paragraphs;
+    std::vector<Row> rows;
+    int wrappedTo = -1, pageHeight = 0, toldScroll = -1, toldHeight = -1, toldView = -1;
+    draw::Font wrappedIn;
+    float goalX = -1;   // where up and down aim for, while they follow one another
+    void layOutPage();
+    void wrap (Paragraph&, float width, const draw::Font&) const;
+    size_t rowOf (int index) const;
+    int lastPlaceIn (const Row& r) const { return r.endsParagraph ? r.end : std::max (r.start, r.end - 1); }
+    float xIn (const Row&, int index) const;
+    int nearestIn (const Row&, float x) const;
+    bool moveByRows (int, bool selecting);
+    int rowsSeen() const;
+    void tellScroll();
+    void paintPage (draw::Canvas&);
 
     std::shared_ptr<bool> alive;
 

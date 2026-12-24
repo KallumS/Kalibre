@@ -161,6 +161,26 @@ TEST ("threads: a thread that won't stop is stopped by force once the time is up
     CHECK (! t.isThreadRunning());
 }
 
+#if defined (__linux__)
+TEST ("threads: one stopped by force has let go of what it had before stopThread returns (Build 952)")
+{
+    struct Holder final : public Thread
+    {
+        Holder() : Thread ("kf holder") {}
+        std::atomic<bool> letGo { false };
+        void run() override
+        {
+            struct Held { std::atomic<bool>& done; ~Held() { Thread::sleep (30); done = true; } } held { letGo };
+            for (;;) Thread::sleep (10);
+        }
+    } t;
+    CHECK (t.startThread());
+    Thread::sleep (20);
+    CHECK (! t.stopThread (50));
+    CHECK (t.letGo.load());
+}
+#endif
+
 TEST ("messages: posted from many threads, run on the message thread, each thread's in its order")
 {
     messages::becomeMessageThread();

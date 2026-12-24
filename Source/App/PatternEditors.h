@@ -11,6 +11,7 @@
 
 #include "Messages.h"
 #include "Controller.h"
+#include "Lively.h"
 #include "NoteOptions.h"
 #include "Patterns.h"
 #include "Theme.h"
@@ -82,6 +83,11 @@ protected:
     kf::draw::IntRect cellArea() const;
     int nameWidth() const { return theme::px (96); }
     int lit = -1;   // the step being played, or -1
+    // Hits coming and going (0207): by row and step; and what they're the hits of, as another is there at once.
+    theme::Cells hits { *this };
+    theme::Playing light { *this };   // the hits under the playhead, lighter
+    std::vector<std::int64_t> hitsOf_;
+    void settle();
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     uikf::Children jucePart { *this };
@@ -124,6 +130,10 @@ private:
     void write (const kf::String&);
     int stepAt (int x) const;
     int lit = -1;
+    theme::Cells bars { *this };   // steps coming and going (0207), each with its note
+    theme::Playing light { *this };
+    std::vector<std::int64_t> barsOf;
+    void settle();
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;
     uikf::Children jucePart { *this };
@@ -140,6 +150,7 @@ public:
     // The top line, its gaps and the margins (60), then a row each: the last row whole (0133).
     int preferredHeight() const { return theme::px (60) + (int) rows.size() * theme::px (90); }
     std::function<void()> onTaller;   // preferredHeight changed: the viewport it's in sizes it again
+    std::function<void()> onAdded;    // a drum was added, at the foot: to be scrolled to
     void paint (kf::draw::Canvas&) override;
     void resized() override;
 
@@ -152,6 +163,10 @@ private:
         int steps = 16, pulses = 4, rotation = 0, velocity = 100;
         std::unique_ptr<theme::Slider> stepsKnob, pulsesKnob, rotationKnob;
         std::unique_ptr<theme::HouseButton> drum;
+        // How many steps are round the circle, on the way to `steps`; and the shape of its hits
+        // passing from the last to this (0207).
+        std::unique_ptr<kf::ui::Motion> count, shape;
+        std::vector<bool> hits, hitsBefore;
     };
     std::vector<std::unique_ptr<Row>> rows;
     theme::HouseButton addRow { "Add Drum", "Add another Euclidean rhythm on another drum." };
@@ -164,6 +179,11 @@ private:
     void build();
     void apply (Row&);
     std::vector<int> lit;   // each row's step being played
+    theme::Cells dots { *this };              // every row's hits, coming and going
+    theme::Playing light { *this };
+    kf::ui::Motion rowComes { *this, 1.0f };  // the last row, just added
+    void settle();
+    void paintOver (kf::draw::Canvas&) override;
     std::vector<int> litSteps() const;
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;

@@ -1049,6 +1049,9 @@ float largestDifference (const kf::audio::Buffer<float>& a, const kf::audio::Buf
 // JUCE's graph's render of the busy song, kept before it went (0199 layer 7, piece 5c,
 // part 4); recorded on the Mac, so the same to the last bit there, and to the last bits
 // of the sums (5 parts in a million) where the maths library differs.
+// Recorded again from Kalibre on 24 December (0221, the musician's yes): a note is played on its
+// very sample now, where one in this song came a sample early. With the old rounding put back,
+// Kalibre's was still JUCE's to the last bit, so that's all that's different.
 float leeway() { return KF_MAC ? 0.0f : 1.0e-5f; }
 } // namespace
 
@@ -1270,6 +1273,79 @@ TEST ("own graph (0193, layer 2): a change made while playing isn't heard: the d
     if (off >= 1.0e-5f) std::printf ("  off from twice the ramp, 300 late, by %g\n", (double) off);
 }
 
+namespace
+{
+// Sound in bursts with silence between, each source at moments of its own; every value a
+// 65536th, so what they add up to is exact.
+struct Bursts final : kf::audio::Processor
+{
+    explicit Bursts (int i) : which (i) {}
+    int which;
+    std::int64_t at = 0;
+    static float value (int which, int ch, std::int64_t s)
+    {
+        if (s < 0 || (s / 700 + which * 3) % 5 != 0) return 0.0f;
+        return (float) ((s * 7919 + which * 131 + ch * 17) % 4001 - 2000) / 65536.0f;
+    }
+    kf::String getName() const override { return "Bursts"; }
+    Layout layout() const override { Layout l; l.inputs = 0; return l; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer&) override
+    {
+        for (int i = 0; i < b.getNumSamples(); ++i, ++at)
+            for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, i, value (which, ch, at));
+    }
+};
+} // namespace
+
+TEST ("own graph (0203): silent parts are left out of every sum and delay line, and the sound is the sum it should be, sample for sample, through delays, block sizes and changes")
+{
+    using IO = GraphEnd;
+    ParallelGraph g;
+    g.setParallel (true);
+    g.setPlayConfigDetails (0, 2, 48000, 256);
+    g.prepareToPlay (48000, 256);
+    auto out = g.addNode (std::make_unique<IO> (IO::audioOutputNode));
+    // Half through an effect late by its own amount, the rest straight: delay compensation holds each back to the latest.
+    for (int i = 0; i < 12; ++i)
+    {
+        auto from = g.addNode (std::make_unique<Bursts> (i));
+        if (i % 2 == 0)
+        {
+            auto late = g.addNode (std::make_unique<Late> (100 + i * 90));
+            for (int ch = 0; ch < 2; ++ch) g.addConnection ({ { from->nodeID, ch }, { late->nodeID, ch } });
+            from = late;
+        }
+        for (int ch = 0; ch < 2; ++ch) g.addConnection ({ { from->nodeID, ch }, { out->nodeID, ch } });
+    }
+    g.rebuild();
+    const std::int64_t latest = 100 + 10 * 90;
+    kf::midi::Buffer midi;
+    int wrong = 0, leftOut = 0;
+    bool heard = false;
+    std::int64_t at = 0;
+    for (int b = 0; b < 600; ++b)
+    {
+        if (b % 97 == 96) { g.addNode (std::make_unique<Late> (0)); g.rebuild(); }   // the plan made again, its lines carried on
+        const int n = b % 3 == 0 ? 1 + b * 37 % 256 : 64;
+        kf::audio::Buffer<float> block (2, n);
+        block.clear();
+        g.playOwn (block, midi);
+        leftOut += g.quietInLastBlock();
+        for (int i = 0; i < n; ++i, ++at)
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                double sum = 0;
+                for (int k = 0; k < 12; ++k) sum += (double) Bursts::value (k, ch, at - latest);
+                wrong += block.getSample (ch, i) != (float) sum;
+                heard = heard || sum != 0;
+            }
+    }
+    CHECK (heard);
+    CHECK_EQ (wrong, 0);
+    std::printf ("  %d silent inputs left out in 600 blocks of 24\n", leftOut);
+    CHECK (leftOut > 600 * 24 / 2);
+}
+
 TEST ("own graph (0193, layer 2): Kalibre keeps the parts and connections by JUCE's graph's rules: ids, what may connect, what feeds what, taking out")
 {
     using IO = GraphEnd;
@@ -1338,6 +1414,29 @@ TEST ("own graph (0193, layer 2): Kalibre keeps the parts and connections by JUC
             std::printf ("  differs: JUCE's \"%s\", Kalibre's own \"%s\"\n", i < (int) juce.size() ? juce[(size_t) i].toRawUTF8() : "",
                          i < (int) log.size() ? log[(size_t) i].c_str() : "");
     CHECK (kal::testing::references::kept ("graph/parts-and-connections.txt") == joined (log, "\n") + "\n");
+}
+
+TEST ("own graph (0203): a track's parts are played one after another by the thread that began it: only where paths split does a part go through the queue")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    engine.setParallel (false);   // counted the same every time: no helper waking late hands anything over
+    // Twenty tracks of three devices each: source, devices and fader, one after another.
+    Project p;
+    for (int i = 0; i < 20; ++i)
+    {
+        const Id t = edit::addTrack (p, TrackKind::Track, "Track " + std::to_string (i));
+        for (int k = 0; k < 3; ++k) edit::addDevice (p, t, kalibre ("test-busy:0"), DeviceRole::AudioFx);
+    }
+    Engine::RenderOptions o;
+    o.start = 0; o.end = 0.2; o.tail = 0; o.dither = false; o.bitDepth = 32;
+    kf::String error;
+    CHECK (engine.render (p, tempFolder(), tempFolder().getChildFile ("chains.wav"), o, {}, error));
+    const int all = engine.audioGraph().playedInLastBlock.load(), queued = engine.audioGraph().handedOut.load();
+    std::printf ("  %d parts, %d of them through the queue\n", all, queued);
+    CHECK (all >= 100);
+    // One for each track, and what has nothing before it.
+    CHECK (queued <= 20 + 12);
 }
 
 TEST ("multi-core: Use Every Core switched on and straight off again, many times, stops its workers every time")

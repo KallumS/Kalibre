@@ -27,7 +27,9 @@ system's own calls wherever JUCE used those:
   hidden file beside it (".name_temp1a2b3c4d"), then swaps it in, as
   JUCE's does. A crash halfway never leaves half a song: the old one is
   still there. Unlike JUCE's, a write that fails partway (a full disk) is
-  thrown away and the old file kept; JUCE's swapped in what it had.
+  thrown away and the old file kept; JUCE's swapped in what it had. It's put
+  onto the disk itself before the swap (0220), so a power cut just after
+  leaves one of the two whole.
 - **Text is written as JUCE writes it:** UTF-8, with each line break
   "\r\n" unless asked for "\n" or none, or UTF-16 with its mark when
   asked. **It's read as JUCE reads it:** a UTF-16 or UTF-8 mark is

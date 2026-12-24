@@ -49,13 +49,15 @@ Controller::Controller (Engine& e) : engine (e)
     PluginApart::onGone = [this] (PluginApart& p) { pluginStopped (engine.deviceOf (&p), p.getName(), p.whyGone()); };
     insertToolBlock = [this] (DeviceInstance& from, const ToolBlock& b) { return placeToolBlock (from, b); };
     setJsfxExportHandler ([this] (DeviceInstance& from, const kf::audio::Buffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
-    engine.cache.onReady = [this] { syncEngine(); sendChangeMessage(); };
+    setJsfxHandHandler ([this] (DeviceInstance& d, bool down) { jsfxHeld (d, down); });
+    engine.cache.onReady = [this] { syncEngine(); if (findingScale) findScale(); sendChangeMessage(); };
+    listening.onDone = [this] { heardMore(); };
     // Kalibre Drums (0105): each edit in its window one undo step; its Random Samples from the Sounds tab.
     DrumMachine::edit = [this] (DrumMachine& dm, const kf::String& label, std::function<void()> change)
     {
         const Id id = deviceOf (&dm);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -67,7 +69,7 @@ Controller::Controller (Engine& e) : engine (e)
     {
         const Id id = deviceOf (&dp);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -79,7 +81,7 @@ Controller::Controller (Engine& e) : engine (e)
     {
         const Id id = deviceOf (&s);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -94,7 +96,7 @@ Controller::Controller (Engine& e) : engine (e)
     {
         const Id id = deviceOf (&cl);
         if (id == 0) { change(); return; }
-        storeDeviceStates();
+        storeChangedStates();
         const Project before = project;
         change();
         changedDevice = id;
@@ -160,6 +162,9 @@ Controller::Controller (Engine& e) : engine (e)
         if (has ("activityLog")) keepActivityLog = kf::json::toBool (get ("activityLog"));
         if (has ("noteColours")) noteColours = (NoteColours) kf::limit (0, 2, kf::json::toInt (get ("noteColours")));
         if (has ("chordTones")) showChordTones = kf::json::toBool (get ("chordTones"));
+        if (has ("randomTrackNames")) randomTrackNames = kf::json::toBool (get ("randomTrackNames"));
+        if (has ("tallerChosenTrack")) tallerChosenTrack = kf::json::toBool (get ("tallerChosenTrack"));
+        if (has ("predictiveMidi")) predictiveMidi = kf::json::toBool (get ("predictiveMidi"));
         if (has ("cc1AsDynamics")) cc1AsDynamics = kf::json::toBool (get ("cc1AsDynamics"));
         if (has ("cleanMusicXml")) cleanMusicXml = kf::json::toBool (get ("cleanMusicXml"));
         if (has ("importTurnedOff")) importTurnedOff = kf::json::toBool (get ("importTurnedOff"));
@@ -194,7 +199,7 @@ bool Controller::loadChosenClipsInto (Id device)
     for (auto id : selectedClips) if (auto* cl = project.clip (id); cl && cl->isMidi()) clips.push_back (id);
     if (clips.empty() && ! (clip() && clip()->isMidi()))
     {
-        say ("Choose a MIDI clip first (click it in the arrangement), then load it.", true);
+        say ("Choose a MIDI clip in the arrangement first.", true);
         return false;
     }
     return reaperScripts->loadChosenClips (device);
@@ -205,8 +210,10 @@ Controller::~Controller()
     stopTimer();
     PluginApart::onGone = nullptr;
     setJsfxExportHandler ({});
+    setJsfxHandHandler ({});
     reaperScripts.reset();
     engine.cache.onReady = nullptr;
+    listening.onDone = nullptr;
     DrumMachine::edit = nullptr;
     DrumMachine::sounds = nullptr;
     DrumMachine::say = nullptr;
@@ -291,7 +298,7 @@ void Controller::chooseToolEverywhere (tools::Tool tool)
 
 bool Controller::apply (const kf::String& label, std::function<void (Project&)> change)
 {
-    storeDeviceStates();
+    storeChangedStates();
     Project before = project;
     change (project);
     activity = true;   // an edit is music-making (0091)
@@ -307,6 +314,7 @@ bool Controller::apply (const kf::String& label, std::function<void (Project&)> 
     song::propagateGroups (song::mixOf (before), project);
     fxtracks::carryAutomation (before, project);   // each FX clip's automation goes with it (0173)
     if (project == before) return true;
+    keepWhatGoes (before);
     history.push (before, label.toStdString());
     ++changeCount;
     ++activityCount;
@@ -335,6 +343,7 @@ std::map<Id, int> Controller::deviceStates() const
     std::map<Id, int> out;
     for (auto& t : project.tracks) for (auto& d : t.devices) out[d.id] = d.stateVersion;
     for (auto& d : project.master.devices) out[d.id] = d.stateVersion;
+    for (auto& t : project.cue) for (auto& d : t.devices) out[d.id] = d.stateVersion;
     return out;
 }
 
@@ -358,6 +367,7 @@ void Controller::reloadChangedStates (const std::map<Id, int>& was)
     };
     for (auto& t : project.tracks) reload (t);
     reload (project.master);
+    for (auto& t : project.cue) reload (t);
 }
 
 void Controller::carryPlayingStates (const Project& was)
@@ -396,7 +406,7 @@ void Controller::refresh()
 
 bool Controller::undo()
 {
-    storeDeviceStates();
+    storeChangedStates();
     const auto label = history.undoLabel();
     const auto states = deviceStates();
     const Project was = project;
@@ -413,7 +423,7 @@ bool Controller::undo()
 
 bool Controller::redo()
 {
-    storeDeviceStates();
+    storeChangedStates();
     const auto label = history.redoLabel();
     const auto states = deviceStates();
     const Project was = project;
@@ -461,7 +471,7 @@ void Controller::pluginStopped (Id device, const kf::String& pluginName, const k
     if (std::find (stoppedPlugins.begin(), stoppedPlugins.end(), device) == stoppedPlugins.end()) stoppedPlugins.push_back (device);
     const kf::String name = pluginName.isNotEmpty() ? pluginName : d->plugin.name.empty() ? kf::String ("A plug-in") : kf::String (d->plugin.name);
     kf::String m = name + (track != nullptr ? " on " + kf::String (track->name) : kf::String()) + " stopped: " + why
-             + ". Kalibre went on; it's silent until it's loaded again, with its settings as last kept.";
+             + ". It stays silent until reloaded. Its last kept settings are restored.";
     if (stoppedPlugins.size() > 1) m << " (" << (int) stoppedPlugins.size() << " plug-ins have stopped.)";
     sayWithAction (m, stoppedPlugins.size() > 1 ? "Load Them Again" : "Load Again", [this] { loadPluginsAgain(); });
 }
@@ -501,8 +511,8 @@ void Controller::loadPluginsAgain()
             if (index >= 0 && index < (int) params.size()) params[(size_t) index]->setValue (value);
         ++loaded;
     }
-    if (failed.isNotEmpty()) say (failed + " couldn't be loaded again: the plug-in itself may need looking at (Help > Show Crash Reports).", true);
-    else say (loaded == 1 ? "Loaded again, with its settings as last kept." : "Loaded " + kf::String (loaded) + " plug-ins again, with their settings as last kept.");
+    if (failed.isNotEmpty()) say (failed + " couldn't be reloaded. See Help > Show Crash Reports.", true);
+    else say (loaded == 1 ? "Loaded again with its last kept settings." : "Loaded " + kf::String (loaded) + " plug-ins again with their last kept settings.");
 }
 
 void Controller::setStepInput (bool on)
@@ -512,14 +522,14 @@ void Controller::setStepInput (bool on)
     engine.stepInputOn = on;
     engine.onStepKey = [this] (int pitch, int velocity, bool down) { stepKey (pitch, velocity, down); };
     if (on) sayStepInput();
-    else say ("Step input is off.");
+    else say ("Step input off.");
     sendChangeMessage();
 }
 
 void Controller::sayStepInput()
 {
-    say ("Step input: hold keys on a MIDI keyboard, press 1 to 8 for the length (1 = 1/128, 4 = 1/16, 6 = 1/4, 8 = 1/1; 9 then a number: dotted; "
-         "0 then a number: triplet), let go to write them; - for a rest that long. Now " + kf::String (stepper.lengthName()) + ".");
+    say ("Step input on. Hold notes on a MIDI keyboard and press 1 to 8 for the length (1 = 1/128, 4 = 1/16, 6 = 1/4, 8 = 1/1). "
+         "9 then a number: dotted. 0 then a number: triplet. - for a rest. Length: " + kf::String (stepper.lengthName()) + ".");
 }
 
 bool Controller::stepDigit (int d)
@@ -547,7 +557,7 @@ bool Controller::stepRest()
         });
     }
     locate (to);
-    say ("Rest. Step input: now " + kf::String (stepper.lengthName()) + "; - for another rest.");
+    say ("Rest. Step input: now " + kf::String (stepper.lengthName()) + ". Press - for another rest.");
     return true;
 }
 
@@ -591,7 +601,7 @@ void Controller::stepKey (int pitch, int velocity, bool on)
             cl->length = std::max (cl->length, p.tempo.barStart (p.tempo.barAt (songEnd - 1) + 1) - cl->start);
         }
     });
-    if (made.empty()) { say ("Choose a track for step input to write into.", true); return; }
+    if (made.empty()) { say ("Choose a track for step input.", true); return; }
     if (selectedClip != cid) { selectedClip = cid; selectedClips = { cid }; }
     selectedNotes = made;
     locate (at + len);
@@ -605,7 +615,7 @@ void Controller::selectNotes (noteselect::What what, std::optional<NoteFrom> onl
     static const char* names[] { "roots", "thirds", "fifths", "sevenths", "ninths", "elevenths", "thirteenths",
                                  "notes on the beat", "notes off the beat", "notes along the bottom", "notes along the top" };
     const int n = (int) selectedNotes.size();
-    if (n == 0) say (kf::String ("There are no ") + names[(int) what] + " in this clip.");
+    if (n == 0) say (kf::String ("No ") + names[(int) what] + " in this clip.");
     else say ("Chose the " + kf::String (names[(int) what]) + ": " + kf::String (n) + (n == 1 ? " note." : " notes."));
     sendChangeMessage();
 }
@@ -623,12 +633,12 @@ void Controller::explodeChords (const std::set<Id>& clips)
             if (first.empty()) first = made;
         }
     });
-    if (tracks == 0) { say ("There are no chords to explode: a clip needs notes played together."); return; }
+    if (tracks == 0) { say ("No chords to explode."); return; }
     selectedClip = 0;
     selectedClips.clear();
     selectedNotes.clear();
     if (! first.empty()) focusOn (first.front());
-    say ("Exploded the chords into " + kf::String (tracks) + " tracks, a voice each, top to bottom, with the track's plug-ins.", false, true);
+    say ("Exploded the chords into " + kf::String (tracks) + " tracks, one voice each.", false, true);
 }
 
 kf::String Controller::choiceKey() const
@@ -765,7 +775,7 @@ kf::String Controller::infoLine() const
 void Controller::scanPlugins (std::vector<std::pair<kf::String, kf::String>> files)
 {
     auto& pm = engine.plugins();
-    if (pm.scanning()) { say ("Plug-ins are being scanned already."); return; }
+    if (pm.scanning()) { say ("A scan is already running."); return; }
     say ("Scanning plug-ins" + ui::u8 ("\xe2\x80\xa6"));
     auto progress = [this] (float p, const kf::String& what)
     {
@@ -794,7 +804,7 @@ void Controller::focusOn (Id track)
     if (autoFrozen.count (track))
     {
         autoFrozen.erase (track);
-        if (const auto* t = project.track (track); t && t->frozen) freeze (track, false);
+        if (const auto* t = project.track (track); t && t->frozen) unfreezeItself (track);
     }
     if (std::find (selectedTracks.begin(), selectedTracks.end(), track) == selectedTracks.end())
         selectedTracks = { track };
@@ -833,372 +843,6 @@ void Controller::selectTracks (std::vector<Id> ids)
 //==============================================================================
 void Controller::togglePlay() { if (engine.isPlaying()) stop(); else play(); }
 
-void Controller::play()
-{
-    if (engine.isPlaying()) return;
-    logActivity (activity::Kind::Play, "Played from bar " + kf::String (project.tempo.barAt (cursor) + 1));
-    engine.locate (project.tempo.secondsAt (cursor));
-    engine.play();
-    if (onTransportChanged) onTransportChanged();
-    sendChangeMessage();
-}
-
-void Controller::stop()
-{
-    finishWriting();   // Latch and Write hold until playing stops
-    const bool wasPlaying = engine.isPlaying();
-    if (wasPlaying) logActivity (activity::Kind::Stop, "Stopped at bar " + kf::String (project.tempo.barAt (playhead()) + 1));
-    engine.stop();
-    if (wasRecording) finishRecording();
-    // Stopping twice goes back to the start.
-    if (! wasPlaying) cursor = 0;
-    engine.locate (project.tempo.secondsAt (cursor));
-    if (onTransportChanged) onTransportChanged();
-    sendChangeMessage();
-}
-
-void Controller::arm (Id id, ArmFor how)
-{
-    const auto* t = project.track (id);
-    if (! t || ! t->holdsClips()) return;
-    if (t->isLauncher()) { say ("A Clip Launcher track plays the clips in its launcher: there's nothing to record into it."); return; }
-    if (t->isFx()) { say ("An FX track's clips switch its effects on over the master: there's nothing to record into it."); return; }
-    if (how != ArmFor::Audio && t->kind == TrackKind::Summing)
-    {
-        say ("A Summing track records the master's sound, so it's armed for audio.");
-        how = ArmFor::Audio;
-    }
-    const bool same = t->armed && t->armFor == how;
-    const char* names[] { "Arm for Audio", "Arm for MIDI", "Arm for Audio and MIDI", "Arm for MIDI Input" };
-    apply (names[(int) how], [=] (Project& p)
-    {
-        if (auto* x = p.track (id)) { x->armed = ! same; x->armFor = how; }
-    });
-}
-
-namespace
-{
-// The notes a track's own clips play, taken out of what its instrument was
-// played while recording: a note-on of the same pitch within 15 ms of when
-// one of theirs was sent (its track's and its own delay, its random timing
-// allowed for), and its note-off (decision 0133).
-std::vector<capture::Event> withoutClipNotes (const Track& t, const TempoMap& tempo, const std::vector<capture::Event>& caught)
-{
-    struct Theirs { int pitch; double seconds, slack; };
-    std::vector<Theirs> theirs;
-    for (const auto& c : t.clips())
-    {
-        if (! c.isMidi() || c.muted) continue;
-        const Tick content = c.loopLength > 0 ? c.loopLength : std::numeric_limits<Tick>::max() / 4;
-        for (Tick base = c.start - c.offset; base < c.end(); base += content)
-        {
-            for (const auto& n : c.midi.notes)
-            {
-                if (c.loopLength > 0 && n.start >= c.loopLength) continue;
-                const Tick at = base + n.start;
-                if (at >= c.start && at < c.end())
-                    theirs.push_back ({ n.pitch, tempo.secondsAt (at) + (t.delayMs + n.delayMs) / 1000.0,
-                                        0.015 + std::abs (n.timingMs) / 1000.0 });
-            }
-            if (c.loopLength <= 0) break;
-        }
-    }
-    std::vector<capture::Event> out;
-    std::array<int, 128> dropping {};
-    for (const auto& e : caught)
-    {
-        const int kind = e.bytes[0] & 0xF0, pitch = e.bytes[1] & 0x7F;
-        const bool on = kind == 0x90 && e.bytes[2] > 0, off = kind == 0x80 || (kind == 0x90 && e.bytes[2] == 0);
-        if (on && std::any_of (theirs.begin(), theirs.end(), [&] (const Theirs& x)
-                               { return x.pitch == pitch && std::abs (x.seconds - e.wallSeconds) <= x.slack; }))
-        {
-            ++dropping[(size_t) pitch];
-            continue;
-        }
-        if (off && dropping[(size_t) pitch] > 0)
-        {
-            --dropping[(size_t) pitch];
-            continue;
-        }
-        out.push_back (e);
-    }
-    return out;
-}
-} // namespace
-
-void Controller::record()
-{
-    if (wasRecording) { stop(); return; }
-    std::vector<Id> armed;
-    for (auto& t : project.tracks) if (t.armed) armed.push_back (t.id);
-    if (armed.empty() && focus() && focus()->holdsClips())
-    {
-        // Recording with nothing armed records onto the track being played: for
-        // MIDI if it has an instrument or MIDI effect or no sound coming in.
-        const auto* f = focus();
-        const bool plays = std::any_of (f->devices.begin(), f->devices.end(), [] (const Device& d) { return d.role != DeviceRole::AudioFx; });
-        const bool midi = f->kind != TrackKind::Summing && (plays || f->input.audioChannel < 0);
-        apply ("Arm Track", [id = focusTrack, midi] (Project& p) { if (auto* t = p.track (id)) { t->armed = true; t->armFor = midi ? ArmFor::Midi : ArmFor::Audio; } });
-        armed.push_back (focusTrack);
-    }
-    if (armed.empty()) { say ("Choose a track to record onto first.", true); return; }
-
-    Tick from = cursor;
-    if (project.punch.on) from = project.punch.start;
-    recordFromSeconds = project.tempo.secondsAt (from);
-    {
-        std::vector<kf::String> names;
-        for (auto id : armed) if (const auto* t = project.track (id)) names.push_back (t->name);
-        logActivity (activity::Kind::Record, "Recording on " + kf::join (names, ", ") + " from bar " + kf::String (project.tempo.barAt (from) + 1));
-    }
-    const auto folder = recordingsFolder();
-    for (auto id : armed)
-    {
-        // Nothing left over from before.
-        if (auto* s = engine.source (id))
-        {
-            s->tappedFifo.reset();
-            s->playedFifo.reset();
-        }
-        if (auto* s = engine.recordSource (id))
-        {
-            const auto* t = project.track (id);
-            // A Summing track records the master (decision 0052); others armed for audio their input.
-            if (t && (t->kind == TrackKind::Summing || (t->input.audioChannel >= 0 && t->armedAudio())))
-                s->startRecording (folder.getNonexistentChildFile (kf::String (t->name).replaceCharacters ("/\\:", "---") + " "
-                                                                   + kf::Time::now().formatted ("%Y-%m-%d %H%M%S"), ".wav"),
-                                   engine.sampleRate());
-        }
-    }
-    wasRecording = true;
-    engine.setRecording (true);
-    if (project.punch.on)
-        cursor = std::max<Tick> (0, project.punch.start - project.tempo.barStart (project.metronome.preRollBars) );
-    play();
-}
-
-void Controller::finishRecording()
-{
-    wasRecording = false;
-    engine.setRecording (false);
-    // What each armed track recorded: one clip, or a take per pass of the loop (decision 0029).
-    struct Recorded { Id track; std::vector<Clip> passes; };
-    std::vector<Recorded> made;
-    const bool looping = project.loop.on && ! project.punch.on && project.loop.end > project.loop.start;
-    for (auto& t : project.tracks)
-    {
-        if (! t.armed) continue;
-        auto* s = engine.source (t.id);
-        if (! s) continue;
-        // Audio: a Summing track's is the master's (decision 0052).
-        if (auto* rs = engine.recordSource (t.id); rs && rs->isRecording())
-        {
-            auto* s = rs;
-            const auto f = s->stopRecording();
-            const double startSeconds = s->recordStartSeconds();
-            const bool began = s->recordBegan();
-            double seconds = 0, sr = 0;
-            int channels = 0;
-            if (began && AudioCache::describe (f, seconds, sr, channels) && seconds > 0.05)
-            {
-                Clip c;
-                c.kind = Clip::Kind::Audio;
-                c.name = t.name;
-                c.start = project.tempo.tickAt (startSeconds);
-                c.length = std::max<Tick> (1, project.tempo.tickAt (startSeconds + seconds) - c.start);
-                c.audio.file = f.getFullPathName().toStdString();
-                c.audio.sourceLength = seconds;
-                c.audio.fileSampleRate = sr;
-                c.audio.fileChannels = channels;
-                // A Summing track's first moments belong before where recording began
-                // (the master arrives after the graph's delay): they're left out (decision 0052).
-                if (const double lead = s->recordLatencySeconds.load(); lead > 0 && lead < seconds)
-                {
-                    c.audio.sourceStart = lead;
-                    c.start = project.tempo.tickAt (startSeconds + lead);
-                    c.length = std::max<Tick> (1, project.tempo.tickAt (startSeconds + seconds) - c.start);
-                }
-                // What came before the song's start (a take from zero, less the
-                // input's delay) is left out (decision 0133).
-                if (startSeconds + c.audio.sourceStart < 0)
-                {
-                    c.audio.sourceStart = -startSeconds;
-                    c.start = 0;
-                    c.length = std::max<Tick> (1, project.tempo.tickAt (startSeconds + seconds));
-                }
-                if (project.punch.on)
-                {
-                    // Only what fell inside the punch range is kept.
-                    const Tick a = std::max (c.start, project.punch.start), b = std::min (c.end(), project.punch.end);
-                    if (b <= a) continue;
-                    c.audio.sourceStart = project.tempo.secondsAt (a) - startSeconds;
-                    c.start = a;
-                    c.length = b - a;
-                    c.offset = 0;
-                }
-                made.push_back ({ t.id, looping ? comp::audioPasses (c, seconds, project.tempo, project.loop.start, project.loop.end)
-                                                : std::vector<Clip> { c } });
-            }
-            else f.deleteFile();
-        }
-        if (t.kind == TrackKind::Summing) continue;   // it records sound only
-        // Armed for MIDI (decision 0064): what the instrument was played, caught on it
-        // (or, if it sent notes of its own, what it sent); with no instrument or MIDI
-        // effect, what was played in.
-        std::vector<capture::Event> events, tappedIn, tappedOut;
-        {
-            int s1, n1, s2, n2;
-            s->tappedFifo.prepareToRead (s->tappedFifo.getNumReady(), s1, n1, s2, n2);
-            for (int i = 0; i < n1 + n2; ++i)
-            {
-                const auto& p = s->tapped[(size_t) (i < n1 ? s1 + i : s2 + i - n1)];
-                capture::Event e;
-                e.wallSeconds = p.seconds;
-                e.songTicks = project.tempo.ticksAt (p.seconds);
-                std::memcpy (e.bytes, p.bytes, 3);
-                (p.fromOutput ? tappedOut : tappedIn).push_back (e);
-            }
-            s->tappedFifo.finishedRead (n1 + n2);
-        }
-        // What was played in, before any plug-in.
-        std::vector<capture::Event> playedIn;
-        {
-            int s1, n1, s2, n2;
-            s->playedFifo.prepareToRead (s->playedFifo.getNumReady(), s1, n1, s2, n2);
-            for (int i = 0; i < n1 + n2; ++i)
-            {
-                const auto& p = s->played[(size_t) (i < n1 ? s1 + i : s2 + i - n1)];
-                capture::Event e;
-                e.songTicks = p.ticks;
-                e.wallSeconds = project.tempo.secondsAt ((Tick) p.ticks);
-                std::memcpy (e.bytes, p.bytes, 3);
-                playedIn.push_back (e);
-            }
-            s->playedFifo.finishedRead (n1 + n2);
-        }
-        const bool sentNotes = std::any_of (tappedOut.begin(), tappedOut.end(), [] (const capture::Event& e) { return (e.bytes[0] & 0xF0) == 0x90; });
-        // What the instrument was played holds the track's own clips too: they're
-        // not a performance, and are taken out (the UAT: every note came back
-        // doubled, decision 0133). An arpeggiator's own notes stay (0064).
-        if (t.armedPlugins()) events = sentNotes ? tappedOut : withoutClipNotes (t, project.tempo, tappedIn);
-        // Armed for MIDI input (decision 0065): what was played in, before any plug-in.
-        if (events.empty() && (t.armedPlugins() || t.armedMidiIn())) events = playedIn;
-        if (! (t.armedPlugins() || t.armedMidiIn()) || events.empty()) continue;
-        Recorded midi { t.id, {} };
-        for (auto& pass : looping ? comp::midiPasses (events) : std::vector<std::vector<capture::Event>> { events })
-        {
-            const auto r = capture::lastPerformance (pass, project.tempo, cursor, 1.0e9);
-            if (r.notes.empty()) continue;
-            Clip c;
-            c.kind = Clip::Kind::Midi;
-            c.name = t.name;
-            c.start = looping ? project.loop.start : r.start;
-            c.length = looping ? project.loop.end - project.loop.start : r.length;
-            c.midi.notes = r.notes;
-            c.midi.events = r.events;
-            if (t.mpe) mpe::gatherExpression (c.midi);   // each note's own bends and pressure (decision 0042)
-            if (looping)
-            {
-                // Each pass is placed on the loop.
-                for (auto& n : c.midi.notes) n.start += r.start - project.loop.start;
-                for (auto& e : c.midi.events) e.tick += r.start - project.loop.start;
-            }
-            if (project.punch.on)
-            {
-                auto& n = c.midi.notes;
-                n.erase (std::remove_if (n.begin(), n.end(), [&] (const Note& x)
-                {
-                    const Tick at = c.start + x.start;
-                    return at < project.punch.start || at >= project.punch.end;
-                }), n.end());
-            }
-            if (! c.midi.notes.empty()) midi.passes.push_back (c);
-        }
-        if (! midi.passes.empty()) made.push_back (midi);
-    }
-    // Half Time Record (0166): the tempo as it was, now the take is in beats.
-    endHalfTime();
-    // Quick Sample Record (0166): each MIDI take played through its track, kept as audio.
-    if (quickSampleTake)
-    {
-        quickSampleTake = false;
-        for (auto& rec : made)
-        {
-            if (rec.passes.empty() || ! rec.passes.front().isMidi()) continue;
-            std::vector<Clip> audio;
-            const auto* t = project.track (rec.track);
-            for (auto& pass : rec.passes)
-            {
-                const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t ? t->name : "Sample") + " sample", ".wav");
-                const double a = project.tempo.secondsAt (pass.start), b = project.tempo.secondsAt (pass.end());
-                kf::String error;   // filled by the engine
-                const Id tid = rec.track;
-                if (! renderTrackAudio (tid, {}, a, b, 2.0, out, error, false, [tid, pass] (Project& cp)
-                    {
-                        if (auto* x = cp.track (tid)) { x->clips().clear(); x->clips().push_back (pass); }
-                    }))
-                {
-                    say ("The sample couldn't be made. " + error, true);
-                    continue;
-                }
-                double seconds = 0, sr = 0;
-                int channels = 0;
-                if (! AudioCache::describe (out, seconds, sr, channels)) continue;
-                Clip c;
-                c.kind = Clip::Kind::Audio;
-                c.name = pass.name;
-                c.start = pass.start;
-                c.length = std::max<Tick> (1, project.tempo.tickAt (a + seconds) - c.start);
-                c.audio.file = out.getFullPathName().toStdString();
-                c.audio.sourceLength = seconds;
-                c.audio.fileSampleRate = sr;
-                c.audio.fileChannels = channels;
-                audio.push_back (c);
-            }
-            if (! audio.empty()) rec.passes = audio;
-        }
-    }
-    if (made.empty()) return;
-    int takes = 0;
-    apply ("Record", [&made, &takes] (Project& p)
-    {
-        for (auto& rec : made)
-        {
-            auto* t = p.track (rec.track);
-            if (! t) continue;
-            auto& v = t->version();
-            const bool audio = ! rec.passes.front().isMidi();
-            const Tick a = rec.passes.front().start, b = rec.passes.back().end();
-            // Recording audio over audio, or going round a loop, makes takes to comp from.
-            bool overlaps = false;
-            for (auto& c : v.clips)
-                if (c.fromTake == 0 && ! c.isMidi() && audio && c.end() > a && c.start < std::max (b, rec.passes.front().end())) overlaps = true;
-            const bool asTakes = rec.passes.size() > 1 || ! v.takes.empty() || overlaps;
-            if (! asTakes)
-            {
-                edit::addClip (p, rec.track, rec.passes.front());
-                continue;
-            }
-            if (v.takes.empty() && overlaps)
-            {
-                // What was there becomes the first take.
-                std::vector<Clip> before;
-                for (auto& c : v.clips) if (c.fromTake == 0 && ! c.isMidi() && c.end() > a && c.start < b) before.push_back (c);
-                v.clips.erase (std::remove_if (v.clips.begin(), v.clips.end(), [&] (const Clip& c)
-                {
-                    return c.fromTake == 0 && ! c.isMidi() && c.end() > a && c.start < b;
-                }), v.clips.end());
-                comp::addTake (p, rec.track, before);
-                ++takes;
-            }
-            for (auto& pass : rec.passes) { comp::addTake (p, rec.track, { pass }); ++takes; }
-            v.takesShown = true;
-        }
-    });
-    if (takes > 0) say ("Recorded " + kf::String (takes) + " takes. The newest plays; drag across another take's lane to use it there instead.", false, true);
-    else say ("Recorded " + kf::String ((int) made.size()) + (made.size() == 1 ? " take." : " takes."), false, true);
-}
-
 void Controller::locate (Tick t)
 {
     cursor = std::max<Tick> (0, t);
@@ -1236,6 +880,15 @@ Tick Controller::playhead() const
     return engine.isPlaying() ? project.tempo.tickAt (const_cast<Engine&> (engine).heardPosition()) : cursor;
 }
 
+bool Controller::isHeard (Id track) const
+{
+    std::uint64_t now = 1469598103934665603ull;
+    for (auto& t : project.tracks)
+        now = (now ^ (((std::uint64_t) t.id << 32) ^ ((std::uint64_t) t.parent << 3) ^ (t.mute ? 1u : 0u) ^ (t.solo ? 2u : 0u) ^ (t.enabled ? 4u : 0u))) * 1099511628211ull;
+    if (now != silentFor) { silent = playback::silentTracks (project); silentFor = now; }
+    return silent.count (track) == 0;
+}
+
 double Controller::playheadExact() const
 {
     return engine.isPlaying() ? project.tempo.ticksAt (engine.smoothPosition()) : (double) cursor;
@@ -1252,958 +905,6 @@ void Controller::tapTempo()
     const double bpm = std::round (60.0 / beat * 10.0) / 10.0;
     apply ("Tap Tempo", [bpm] (Project& p) { p.tempo.setTempoAt (0, bpm); });
     say ("Tempo set to " + kf::String (bpm, 1) + " BPM.");
-}
-
-//==============================================================================
-void Controller::newProject()
-{
-    engine.stop();
-    engine.newSong();
-    project = Project();
-    beginWorkClock();
-    history.clear();
-    file = kf::File();
-    dirty = false;
-    activityLog.clear();
-    logActivity (activity::Kind::New, "A new song, in Kalibre " + kf::String (KALIBRE_VERSION));
-    const Id t = edit::addTrack (project, TrackKind::Track, "Track 1");
-    focusTrack = t;
-    selectedTracks = { t };
-    selectedClip = 0;
-    selectedNotes.clear();
-    cursor = 0;
-    syncEngine();
-    sendChangeMessage();
-}
-
-kf::File Controller::projectFolder() const
-{
-    return file.existsAsFile() ? file.getParentDirectory()
-                               : kf::folders::music();
-}
-
-kf::File Controller::editingFile() const
-{
-    return scriptsFolder().getParentDirectory().getChildFile ("Editing.json");
-}
-
-void Controller::setTransientSensitivity (double s)
-{
-    transientSensitivity = kf::limit (0.0, 1.0, s);
-    storeEditingChoices();
-}
-
-void Controller::storeEditingChoices()
-{
-    kf::json::Value o = kf::json::Value::object();   // written as JUCE's JSON wrote it
-    o["transientSensitivity"] = transientSensitivity;
-    o["activityLog"] = keepActivityLog;
-    o["noteColours"] = (int) noteColours;
-    o["chordTones"] = showChordTones;
-    o["cc1AsDynamics"] = cc1AsDynamics;
-    o["cleanMusicXml"] = cleanMusicXml;
-    o["importTurnedOff"] = importTurnedOff;
-    o["adaptiveLoading"] = adaptiveLoading;
-    o["adaptiveFreezing"] = adaptiveFreezing;
-    editingFile().replaceWithText (kf::json::toString (o));
-}
-
-kf::File Controller::studioFile() const
-{
-    return scriptsFolder().getParentDirectory().getChildFile ("Studio.json");
-}
-
-void Controller::setStudio (const ControlSettings& s)
-{
-    studio = s;
-    studioFile().replaceWithText (kf::String (saveSettings (s)));
-    engine.syncDevices.configure (studio);
-    if (onStudioChanged) onStudioChanged();
-    sendChangeMessage();
-}
-
-kf::File Controller::autosaveFile() const
-{
-    auto folder = scriptsFolder().getParentDirectory().getChildFile ("Autosave");
-    folder.createDirectory();
-    return folder.getChildFile ((file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled")) + ".kalibre");
-}
-
-void Controller::autosave()
-{
-    if (! dirty || project.tracks.empty()) return;
-    storeDeviceStates();
-    autosaveFile().replaceWithText (kf::String (file::save (stampedForSaving())));
-}
-
-kf::File Controller::backupsFolder() const
-{
-    if (file.existsAsFile()) return file.getParentDirectory().getChildFile ("Backups");
-    const auto root = backupsRoot != kf::File() ? backupsRoot : scriptsFolder().getParentDirectory().getChildFile ("Backups");
-    return root.getChildFile ("Untitled");
-}
-
-std::vector<kf::File> Controller::backups() const
-{
-    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
-    auto found = backupsFolder().findChildFiles (kf::File::findFiles, false, stem + " 2???-??-?? *.kalibre");
-    // Newest first: their names are when they were made, to the millisecond.
-    std::sort (found.begin(), found.end(), [] (const kf::File& a, const kf::File& b) { return a.getFileName() > b.getFileName(); });
-    return found;
-}
-
-bool Controller::backup()
-{
-    if (project.tracks.empty()) return false;
-    storeDeviceStates();
-    const kf::String text (file::save (stampedForSaving()));
-    if (text == lastBackupText) return false;
-    auto folder = backupsFolder();
-    folder.createDirectory();
-    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
-    // Named by when it was made, so they sort by name; never two the same.
-    auto when = kf::Time::now();
-    auto nameAt = [&] (kf::Time t) { return folder.getChildFile (stem + " " + t.formatted ("%Y-%m-%d %H.%M.%S.") + kf::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
-    while (nameAt (when).exists()) when += 1;   // a millisecond
-    const auto f = nameAt (when);
-    if (! f.replaceWithText (text)) return false;
-    lastBackupText = text;
-    auto all = backups();
-    for (size_t i = backupsKept; i < all.size(); ++i) all[i].deleteFile();
-    return true;
-}
-
-bool Controller::openBackup (const kf::File& f)
-{
-    const auto keep = file;
-    if (! open (f)) return false;
-    // It's this song as it was: saved where the song is, not over the backup.
-    file = keep;
-    dirty = true;
-    syncEngine();
-    say ("Opened the backup from " + kf::Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it.");
-    return true;
-}
-
-kf::File Controller::recordingsFolder() const
-{
-    auto f = projectFolder().getChildFile ("Audio");
-    f.createDirectory();
-    return f;
-}
-
-// VST3 effects were filed as MIDI effects, before the instrument, where they
-// heard nothing (decision 0058): put them with the audio effects.
-void refileEffects (Project& p, const PluginManager& plugins)
-{
-    auto refile = [&plugins] (std::vector<Device>& devices)
-    {
-        bool moved = false;
-        for (auto& d : devices)
-            if (d.role == DeviceRole::MidiFx && d.plugin.format == "VST3")
-                if (kf::plugins::Description desc; PluginManager::descriptionFor (d.plugin, desc) && plugins.roleOf (desc) == DeviceRole::AudioFx)
-                {
-                    d.role = DeviceRole::AudioFx;
-                    moved = true;
-                }
-        return moved;
-    };
-    auto track = [&] (Track& t)
-    {
-        if (refile (t.devices)) edit::normaliseChain (t);
-        for (auto& v : t.versions)
-            if (refile (v.devices))
-                std::stable_sort (v.devices.begin(), v.devices.end(), [] (const Device& a, const Device& b) { return (int) a.role < (int) b.role; });
-    };
-    for (auto& t : p.tracks) track (t);
-    track (p.master);
-    for (auto& t : p.cue) track (t);
-}
-
-bool Controller::open (const kf::File& f)
-{
-    std::string error;
-    auto loaded = file::load (f.loadFileAsString().toStdString(), &error);
-    if (! loaded) { say (kf::String (error), true); return false; }
-    if (edit::overTrackLimit (*loaded)) { refuseTooManyTracks(); return false; }   // 0088
-    engine.stop();
-    engine.newSong();
-    project = std::move (*loaded);
-    beginWorkClock();   // the song's own time so far (0091)
-    refileEffects (project, engine.plugins());
-    history.clear();
-    file = f;
-    dirty = false;
-    activityLog.clear();
-    logActivity (activity::Kind::Open, "Opened " + f.getFileNameWithoutExtension() + " in Kalibre " + kf::String (KALIBRE_VERSION));
-    focusTrack = project.tracks.empty() ? 0 : project.tracks.front().id;
-    selectedTracks.clear();
-    if (focusTrack) selectedTracks.push_back (focusTrack);
-    selectedClip = 0;
-    selectedNotes.clear();
-    cursor = 0;
-    syncEngine();
-    say ("Opened " + f.getFileNameWithoutExtension() + ".", false, false, false);
-    // Files that have moved since (decision 0041).
-    if (const auto missing = missingFiles(); ! missing.empty())
-        say ("Opened " + f.getFileNameWithoutExtension() + ". " + kf::String ((int) missing.size()) + (missing.size() == 1 ? " audio file is" : " audio files are")
-             + " missing: File > Relink Missing Files finds them in a folder.", true);
-    return true;
-}
-
-void Controller::storeDeviceStates()
-{
-    auto store = [this] (Track& t)
-    {
-        for (auto& d : t.devices)
-            if (d.active)
-            {
-                auto s = engine.stateOf (d.id);
-                if (! s.empty()) d.state = s;
-                auto a = engine.araStateOf (d.id);
-                if (! a.empty()) d.araState = a;
-            }
-        // The other versions' plug-ins, waiting with their own settings (decision 0050).
-        for (size_t v = 0; v < t.versions.size(); ++v)
-            if ((int) v != t.activeVersion)
-                for (auto& d : t.versions[v].devices)
-                    if (d.active)
-                    {
-                        auto s = engine.stateOf (d.id, t.versions[v].id);
-                        if (! s.empty()) d.state = s;
-                    }
-    };
-    for (auto& t : project.tracks) store (t);
-    store (project.master);
-    for (auto& t : project.cue) store (t);
-}
-
-bool Controller::save()
-{
-    if (! file.getFullPathName().endsWith (".kalibre")) return false;
-    storeDeviceStates();
-    project.name = file.getFileNameWithoutExtension().toStdString();
-    if (! file.replaceWithText (kf::String (file::save (stampedForSaving()))))
-    {
-        say ("The project couldn't be saved. Check the folder can be written to.", true);
-        return false;
-    }
-    dirty = false;
-    // The activity log, beside it: what's been done since the last save (0135).
-    if (keepActivityLog)
-    {
-        const int secs = (int) project.workSeconds;
-        logActivity (activity::Kind::Save, "Saved " + file.getFileNameWithoutExtension() + " (music made in it for "
-                     + kf::String (secs / 3600) + ":" + kf::String ((secs / 60) % 60).paddedLeft ('0', 2) + ":" + kf::String (secs % 60).paddedLeft ('0', 2) + " in all)");
-        const auto log = activityLogFile();
-        if (! log.existsAsFile())
-            log.replaceWithText (kf::String (activity::heading (file.getFileNameWithoutExtension().toStdString(), KALIBRE_VERSION,
-                                                            ("UTC" + [] { const auto o = kf::Time::now().getUTCOffsetString (true); return o == "Z" ? kf::String ("+00:00") : o; }()).toStdString())));
-        if (! log.appendText (kf::String (activityLog.take())))
-            say ("Saved " + file.getFileNameWithoutExtension() + ", but its activity log couldn't be written beside it.", true, false, false);
-    }
-    else activityLog.clear();
-    say ("Saved " + file.getFileNameWithoutExtension() + ".", false, false, false);
-    return true;
-}
-
-bool Controller::saveAs (const kf::File& f)
-{
-    // The log so far goes with the song to its new name.
-    const auto before = activityLogFile();
-    file = f.withFileExtension (".kalibre");
-    const auto after = activityLogFile();
-    if (keepActivityLog && before.existsAsFile() && before != after && ! after.existsAsFile()) before.copyFileTo (after);
-    return save();
-}
-
-kf::File Controller::activityLogFile() const
-{
-    if (! file.getFullPathName().endsWith (".kalibre")) return {};
-    return file.getSiblingFile (file.getFileNameWithoutExtension() + " Activity Log.txt");
-}
-
-void Controller::logActivity (activity::Kind kind, const kf::String& what)
-{
-    if (! keepActivityLog || what.isEmpty()) return;
-    activityLog.add (kf::Time::now().formatted ("%Y-%m-%d %H:%M:%S").toStdString(), kind, what.toStdString());
-}
-
-void Controller::setKeepActivityLog (bool on)
-{
-    if (on == keepActivityLog) return;
-    keepActivityLog = on;
-    if (on) logActivity (activity::Kind::Log, "Switched on again: nothing was kept while it was off.");
-    else activityLog.clear();
-    storeEditingChoices();
-}
-
-// A device's sound printed into the song (Transient Shuffler's Print, 0094):
-// a 32-bit float WAV in the song's Audio folder, as a clip at the cursor on a
-// new track under the device's own, one undo step.
-bool Controller::printFromDevice (DeviceInstance& from, const kf::audio::Buffer<float>& audio, double rate)
-{
-    Id track = 0;
-    kf::String deviceName;
-    for (auto& t : project.tracks)
-        for (auto& d : t.devices)
-            if (engine.deviceInstance (d.id) == &from) { track = t.id; deviceName = kf::String (d.plugin.name); }
-    const auto* owner = project.track (track);
-    if (! owner || audio.getNumSamples() == 0 || rate <= 0) { say ("The printed sound couldn't be put in the song: its device wasn't found.", true); return false; }
-    const kf::String name = kf::String (owner->name) + " " + deviceName;
-    const auto file = recordingsFolder().getNonexistentChildFile (kf::File::createLegalFileName (name), ".wav");
-    file.getParentDirectory().createDirectory();
-    {
-        auto writer = audiofile::floatWav (file, rate, audio.getNumChannels());
-        if (! writer || ! audiofile::write (*writer, audio, 0, audio.getNumSamples()))
-        {
-            say ("The printed sound couldn't be written to the song's Audio folder.", true);
-            return false;
-        }
-    }
-    Id made = 0;
-    const bool ok = importFile (file, 0, cursor, [&] (Project& p)
-    {
-        made = edit::addTrack (p, TrackKind::Track, name.toStdString(), track);
-        return made;
-    }, "Print " + deviceName);
-    if (! ok) return false;
-    focusOn (made);
-    selectedTracks = { made };
-    say ("Printed " + deviceName + "'s sound onto a new track, " + name.quoted() + ", at the cursor.");
-    sendChangeMessage();
-    return true;
-}
-
-double Controller::tempoOfAudioFile (const kf::File& f)
-{
-    auto r = audiofile::open (f);
-    return audioFileTempo (f.getFileName(), r ? r->metadata : kf::audio::Metadata());
-}
-
-bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std::function<Id (Project&)> makeTrack, const kf::String& label,
-                             bool splitAtTransients, double sensitivity)
-{
-    if (sensitivity < 0) sensitivity = transientSensitivity;
-    auto f = original;
-    const auto ext = f.getFileExtension().toLowerCase();
-    if (ext == ".mid" || ext == ".midi")
-    {
-        kf::FileInputStream in (f);
-        kf::midi::MidiFile mf;
-        if (! in.openedOk() || ! mf.readFrom (in)) { say ("That MIDI file couldn't be read.", true); return false; }
-        const int fileTpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960;
-        apply (label.isNotEmpty() ? label : kf::String ("Import MIDI"), [&] (Project& p)
-        {
-            Id target = makeTrack ? makeTrack (p) : trackId;
-            for (int i = 0; i < mf.getNumTracks(); ++i)
-            {
-                auto seq = *mf.getTrack (i);
-                seq.updateMatchedPairs();
-                Clip c;
-                c.kind = Clip::Kind::Midi;
-                c.name = f.getFileNameWithoutExtension().toStdString();
-                c.start = at;
-                for (int e = 0; e < seq.getNumEvents(); ++e)
-                {
-                    const auto& m = seq.getEventPointer (e)->message;
-                    const Tick t = (Tick) std::llround (m.getTimeStamp() * PPQ / fileTpq);
-                    if (m.isNoteOn())
-                    {
-                        const auto offIndex = seq.getIndexOfMatchingKeyUp (e);
-                        const Tick end = offIndex >= 0 ? (Tick) std::llround (seq.getEventPointer (offIndex)->message.getTimeStamp() * PPQ / fileTpq) : t + PPQ;
-                        c.midi.notes.push_back ({ 0, t, std::max<Tick> (1, end - t), m.getNoteNumber(), m.getVelocity(), m.getChannel() - 1 });
-                    }
-                    else if (m.isController())
-                        c.midi.events.push_back ({ t, EventType::Controller, m.getChannel() - 1, m.getControllerNumber(), m.getControllerValue() });
-                    else if (m.isPitchWheel())
-                        c.midi.events.push_back ({ t, EventType::PitchBend, m.getChannel() - 1, 0, m.getPitchWheelValue() });
-                    else if (m.isTempoMetaEvent() && i == 0 && at == 0)
-                        p.tempo.setTempoAt (t, 60.0 / m.getTempoSecondsPerQuarterNote());
-                    else if (m.isTimeSignatureMetaEvent() && i == 0 && at == 0)
-                    {
-                        int num = 4, den = 4;
-                        m.getTimeSignatureInfo (num, den);
-                        p.tempo.setMeterAt (p.tempo.barAt (t), num, den);
-                    }
-                }
-                if (c.midi.notes.empty()) continue;
-                Tick end = 0;
-                for (auto& n : c.midi.notes) end = std::max (end, n.end());
-                // Whole bars counted from where it goes, not to the next bar line,
-                // so a file put on beat 3 keeps its length and its copies land on
-                // the beat (the UAT).
-                const int bar = p.tempo.barAt (at);
-                const Tick barTicks = std::max<Tick> (1, p.tempo.barStart (bar + 1) - p.tempo.barStart (bar));
-                c.length = (end + barTicks - 1) / barTicks * barTicks;
-                edit::sortNotes (c.midi);
-                if (! p.track (target) || ! p.track (target)->holdsClips())
-                    target = edit::addTrack (p, TrackKind::Track, f.getFileNameWithoutExtension().toStdString());
-                edit::addClip (p, target, c);
-                target = 0;   // each further MIDI track on a track of its own
-            }
-        });
-        return true;
-    }
-    double seconds = 0, sr = 0;
-    int channels = 0;
-    if (! AudioCache::describe (f, seconds, sr, channels)) { say ("Kalibre can't read that file.", true); return false; }
-    const double fileTempo = tempoOfAudioFile (original);
-    // Split at Transients as it comes in (0095): the hits, in seconds into the file.
-    std::vector<double> hits;
-    size_t pieces = 0;
-    if (splitAtTransients)
-    {
-        kf::audio::Buffer<float> buf;
-        double rate = 0;
-        if (readAudio (original, buf, rate))
-            for (int s : audiotools::transients (buf.getArrayOfReadPointers(), buf.getNumChannels(), buf.getNumSamples(), rate, sensitivity))
-                hits.push_back (s / rate);
-    }
-    // Kept as a 32-bit float WAV, copied into the song's Audio folder if it isn't one (decision 0079).
-    if (! audiofile::isFloatWav (f))
-    {
-        const auto copy = recordingsFolder().getNonexistentChildFile (f.getFileNameWithoutExtension(), ".wav");
-        if (! audiofile::convertToFloatWav (f, copy)) { say ("Kalibre couldn't copy " + f.getFileName() + " into the song's Audio folder.", true); return false; }
-        f = copy;
-    }
-    apply (label.isNotEmpty() ? label : kf::String ("Import Audio"), [&] (Project& p)
-    {
-        Id target = makeTrack ? makeTrack (p) : trackId;
-        if (! p.track (target) || ! p.track (target)->holdsClips())
-            target = edit::addTrack (p, TrackKind::Track, original.getFileNameWithoutExtension().toStdString());
-        Clip c;
-        c.kind = Clip::Kind::Audio;
-        c.name = original.getFileNameWithoutExtension().toStdString();
-        c.start = at;
-        c.length = std::max<Tick> (1, p.tempo.tickAt (p.tempo.secondsAt (at) + seconds) - at);
-        c.audio.file = f.getFullPathName().toStdString();
-        c.audio.sourceLength = seconds;
-        c.audio.fileSampleRate = sr;
-        c.audio.fileChannels = channels;
-        // A loop named with its tempo ("Drums 96bpm"), or carrying it (an ACID chunk), is warped to the project.
-        const double bpm = fileTempo;
-        {
-            if (bpm >= 40 && bpm <= 300)
-            {
-                c.audio.sourceBpm = bpm;
-                c.audio.warp = WarpMode::Spectral;
-                c.length = (Tick) std::llround (seconds * bpm / 60.0 * PPQ);
-            }
-        }
-        const Id made = edit::addClip (p, target, c);
-        if (! hits.empty()) pieces = edit::splitAtSource (p, made, hits).size();
-    });
-    if (splitAtTransients) say (pieces < 2 ? kf::String ("No hits were found in it: it's one clip.")
-                                           : "Split into " + clipsForHits ((int) pieces, (int) hits.size()) + ".", false, true);
-    return true;
-}
-
-bool Controller::exportMidi (const kf::File& f)
-{
-    kf::midi::MidiFile mf;
-    mf.setTicksPerQuarterNote ((int) PPQ);
-    kf::midi::Sequence conductor;
-    for (auto& tp : project.tempo.tempos())
-        conductor.addEvent (kf::midi::Message::tempoMetaEvent ((int) std::llround (60000000.0 / tp.bpm)), (double) tp.tick);
-    for (auto& m : project.tempo.meters())
-        conductor.addEvent (kf::midi::Message::timeSignatureMetaEvent (m.numerator, m.denominator), (double) project.tempo.barStart (m.bar));
-    mf.addTrack (conductor);
-    for (auto& t : project.tracks)
-    {
-        kf::midi::Sequence seq;
-        seq.addEvent (kf::midi::Message::textMetaEvent (3, t.name));
-        for (auto& c : t.clips())
-        {
-            if (! c.isMidi() || c.muted) continue;
-            const Tick content = c.loopLength > 0 ? c.loopLength : std::numeric_limits<Tick>::max() / 4;
-            for (Tick base = c.start - c.offset; base < c.end(); base += content)
-            {
-                for (auto& n : c.midi.notes)
-                {
-                    const Tick a = base + n.start;
-                    if (a < c.start || a >= c.end()) continue;
-                    const Tick b = std::min (a + n.length, c.end());
-                    seq.addEvent (kf::midi::Message::noteOn (n.channel + 1, n.pitch, (std::uint8_t) n.velocity), (double) a);
-                    seq.addEvent (kf::midi::Message::noteOff (n.channel + 1, n.pitch), (double) b);
-                }
-                if (c.loopLength <= 0) break;
-            }
-        }
-        seq.updateMatchedPairs();
-        mf.addTrack (seq);
-    }
-    f.deleteFile();
-    kf::FileOutputStream out (f);
-    if (! out.openedOk() || ! mf.writeTo (out)) { say ("The MIDI file couldn't be written.", true); return false; }
-    say ("Exported " + f.getFileName() + ".");
-    return true;
-}
-
-bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& given, bool stems)
-{
-    auto options = given;
-    options.metadata = project.metadata;   // the song's details go into the file (decision 0041)
-    if (options.metadata.title.empty() && file.existsAsFile()) options.metadata.title = file.getFileNameWithoutExtension().toStdString();
-    storeDeviceStates();
-    kf::String error;   // filled by the engine
-    bool ok = true;
-    // How far it's got, said as it goes (the UAT): over every file, for stems.
-    int files = 1, file = 0;
-    if (stems)
-        files = kf::largest (1, (int) std::count_if (project.tracks.begin(), project.tracks.end(), [this] (const Track& t)
-        {
-            return ! (t.isFolder() && ! project.childrenOf (t.id).empty());
-        }));
-    auto progress = [this, &file, files] (float p)
-    {
-        if (onExportProgress) onExportProgress (((float) file + kf::limit (0.0f, 1.0f, p)) / (float) files);
-        return true;
-    };
-    if (! stems)
-        ok = engine.render (project, projectFolder(), f, options, progress, error);
-    else
-    {
-        // A file per track, each soloed in turn.
-        for (auto& t : project.tracks)
-        {
-            if (t.isFolder() && ! project.childrenOf (t.id).empty()) continue;
-            Project copy = project;
-            for (auto& x : copy.tracks) x.solo = x.id == t.id;
-            const auto out = f.getParentDirectory().getChildFile (f.getFileNameWithoutExtension() + " - "
-                                                                  + kf::String (t.name).replaceCharacters ("/\\:", "---"))
-                                .withFileExtension (f.getFileExtension());
-            ok = engine.render (copy, projectFolder(), out, options, progress, error) && ok;
-            ++file;
-        }
-    }
-    syncEngine();
-    if (ok && options.loudnessTarget < 0 && ! stems)
-        say ("Exported " + f.getFileName() + " at " + kf::String (engine.lastExportLoudness, 1) + " LUFS"
-             + (engine.lastExportLoudness > options.loudnessTarget + 0.2 || engine.lastExportLoudness < options.loudnessTarget - 0.2
-                    ? " (held back so its peaks stay under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : "."));
-    else if (ok && ! stems && engine.lastExportWhole && engine.lastExportPeak > 1.0f)
-        // Whole numbers stop at full scale: what went past it was cut off (the UAT, decision 0133).
-        say ("Exported " + f.getFileName() + ", but it clips: its loudest moment is "
-             + ui::number (kf::audio::gainToDecibels (engine.lastExportPeak), 1)
-             + " dB over full scale. Turn the master down, or export at 32-bit float.", true);
-    else if (ok) say (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".");
-    else say ("The export didn't finish. " + error, true);
-    return ok;
-}
-
-//==============================================================================
-Id Controller::addTrack (TrackKind kind, const kf::String& name)
-{
-    Id made = 0;
-    const Id after = focusTrack;
-    Id parent = 0;
-    if (auto* f = focus()) parent = f->isFolder() ? f->id : f->parent;
-    auto label = name.isNotEmpty() ? name
-               : kind == TrackKind::Folder ? kf::String ("Folder")
-               : kind == TrackKind::Summing ? kf::String ("Summing")
-               : kind == TrackKind::Launcher ? kf::String ("Clip Launcher")
-               : kind == TrackKind::Fx ? kf::String ("FX")
-               : kind == TrackKind::Cue ? kf::String ("Cue")
-               : kind == TrackKind::Return ? kf::String ("Return " + kf::String::charToString ((char32_t) ('A' + (int) std::count_if (project.tracks.begin(), project.tracks.end(), [] (const Track& t) { return t.kind == TrackKind::Return; }))))
-                                           : kf::String ("Track " + kf::String ((int) project.tracks.size() + 1));
-    if (! apply ("Add Track", [&] (Project& p)
-    {
-        made = edit::addTrack (p, kind, label.toStdString(), kind == TrackKind::Return ? 0 : after,
-                               kind == TrackKind::Return ? 0 : parent);
-        auto& colours = theme::trackColours();
-        if (auto* t = p.track (made); t && ! t->isCue()) t->colour = colours[(int) p.tracks.size() % colours.size()].getARGB();
-    })) return 0;
-    if (made) { selectedTracks = { made }; focusOn (made); }
-    if (kind == TrackKind::Summing)
-        say ("A Summing track records what the master plays. Arm it and record: the mix goes onto it from where recording starts.");
-    if (kind == TrackKind::Fx && made)
-    {
-        // Its effects in the device rack, to add to (0172).
-        zoneTab = ZoneTab::Devices;
-        say ("An FX track: add audio effects to it, then double-click its lane for a clip. While a clip lasts, the whole mix plays through its effects; drag the clip's top corners to fade them in and out.");
-        viewChanged();
-    }
-    if (kind == TrackKind::Launcher && made)
-    {
-        // Its launcher is in the device rack: shown, to drag clips into (0152).
-        zoneTab = ZoneTab::Devices;
-        say ("A Clip Launcher track: drag samples, or clips from the arrangement, into its grid below. Effects go after it, as on any track.");
-        viewChanged();
-    }
-    if (kind == TrackKind::Cue)
-    {
-        // It's in the mixer, after the master (decision 0051).
-        zoneTab = ZoneTab::Mixer;
-        say ("The Cue track is after the master in the mixer. Its plug-ins, pan and mono are heard but never exported.");
-        viewChanged();
-    }
-    return made;
-}
-
-void Controller::deleteSelectedTracks()
-{
-    if (selectedTracks.empty()) return;
-    auto ids = selectedTracks;
-    apply (ids.size() == 1 ? "Delete Track" : "Delete Tracks", [ids] (Project& p) { for (auto id : ids) edit::removeTrack (p, id); });
-    say (ids.size() == 1 ? "Deleted the track." : "Deleted " + kf::String ((int) ids.size()) + " tracks.", false, true);
-}
-
-void Controller::duplicateSelectedTracks()
-{
-    auto ids = selectedTracks;
-    apply ("Duplicate Track", [ids] (Project& p) { for (auto id : ids) edit::duplicateTrack (p, id); });
-}
-
-void Controller::folderFromSelection()
-{
-    auto ids = selectedTracks;
-    if (ids.empty() && focusTrack) ids = { focusTrack };
-    Id made = 0;
-    apply ("Put in Folder", [&] (Project& p) { made = edit::wrapInFolder (p, ids, "Folder"); });
-    if (made == 0) say ("Tracks go into a folder together only when they're at the same level.", true);
-    else focusOn (made);
-}
-
-bool Controller::renderTrackAudio (Id id, const std::set<Id>& onlyClips, double start, double end, double tail,
-                                   const kf::File& out, kf::String& error, bool instrumentsOnly, std::function<void (Project&)> adjust)
-{
-    storeDeviceStates();
-    // The whole song, so no other plug-in is unloaded; only this track goes out, at unity.
-    Project copy = project;
-    for (auto& t : copy.tracks) t.solo = false;
-    auto* t = copy.track (id);
-    if (! t) { error = "There's no such track."; return false; }
-    t->frozen = false;
-    t->mute = false;
-    t->volumeDb = 0;
-    t->pan = 0;
-    t->sends.clear();
-    t->automation.erase (std::remove_if (t->automation.begin(), t->automation.end(), [] (const AutomationLane& a)
-    {
-        return a.target.kind == AutoTarget::Kind::Volume || a.target.kind == AutoTarget::Kind::Pan || a.target.kind == AutoTarget::Kind::Mute;
-    }), t->automation.end());
-    if (! onlyClips.empty())
-        t->clips().erase (std::remove_if (t->clips().begin(), t->clips().end(), [&] (const Clip& c) { return onlyClips.count (c.id) == 0; }), t->clips().end());
-    copy.metronome.on = false;
-    // Only what the instruments play: effects (a reverb) bypassed, their delay kept.
-    if (instrumentsOnly)
-        for (auto& d : t->devices) if (d.role == DeviceRole::AudioFx) d.bypassed = true;
-    if (adjust) adjust (copy);
-    const bool ok = engine.renderTrack (copy, id, projectFolder(), out, start, end, tail, error);
-    syncEngine();
-    return ok;
-}
-
-void Controller::freeze (Id id, bool on)
-{
-    auto* t = project.track (id);
-    if (! t || ! t->holdsClips()) return;
-    if (t->isFx()) { if (on) say ("An FX track plays the master's sound through its effects as it goes: it can't be frozen.", true); return; }
-    if (! on)
-    {
-        const std::string renderPath = t->frozenFile;
-        const kf::File render { kf::String (renderPath) };
-        apply ("Unfreeze", [id] (Project& p) { if (auto* x = p.track (id)) { x->frozen = false; x->frozenFile.clear(); } });
-        // The render goes (Undo renders it again); the plug-ins come back with their states.
-        // Not if the other song version plays it too (0103).
-        if (render.existsAsFile() && ! edit::otherVersionUses (project, renderPath)) render.deleteFile();
-        say ("Unfrozen: the render is deleted and its plug-ins are loaded again, as they were.", false, true);
-        return;
-    }
-    if (t->frozen) return;
-    Tick end = 0;
-    for (auto& c : t->clips()) end = std::max (end, c.end());
-    const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " frozen", ".wav");
-    kf::String error;   // filled by the engine
-    if (! renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
-    {
-        say ("The track couldn't be frozen. " + error, true);
-        return;
-    }
-    const auto path = out.getFullPathName().toStdString();
-    apply ("Freeze", [id, path] (Project& p) { if (auto* x = p.track (id)) { x->frozen = true; x->frozenFile = path; } });
-    say ("Frozen: it plays as audio and its plug-ins are unloaded, their states kept. Unfreeze to change it.", false, true);
-}
-
-void Controller::refreezeMissing()
-{
-    for (auto& t : project.tracks)
-    {
-        if (! t.frozen || (! t.frozenFile.empty() && kf::File (kf::String (t.frozenFile)).existsAsFile())) continue;
-        Tick end = 0;
-        for (auto& c : t.clips()) end = std::max (end, c.end());
-        const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t.name) + " frozen", ".wav");
-        kf::String error;   // filled by the engine
-        const Id id = t.id;
-        if (renderTrackAudio (id, {}, 0, project.tempo.secondsAt (end), 4.0, out, error))
-        {
-            if (auto* x = project.track (id)) x->frozenFile = out.getFullPathName().toStdString();
-            syncEngine();
-        }
-        else say ("The track couldn't be frozen again. " + error, true);
-    }
-}
-
-void Controller::consolidate (const std::set<Id>& chosen)
-{
-    const Track* owner = nullptr;
-    int midi = 0, audio = 0;
-    Tick from = std::numeric_limits<Tick>::max(), to = 0;
-    std::string name;
-    for (auto cid : chosen)
-    {
-        const Track* o = nullptr;
-        const auto* c = project.clip (cid, &o);
-        if (! c) continue;
-        if (owner && o != owner) { say ("Choose clips on one track to consolidate.", true); return; }
-        owner = o;
-        (c->isMidi() ? midi : audio)++;
-        if (c->start < from) { from = c->start; name = c->name; }
-        to = std::max (to, c->end());
-    }
-    if (! owner) return;
-    if (midi > 0 && audio > 0) { say ("Choose only MIDI clips or only audio clips to consolidate.", true); return; }
-    if (midi > 0)
-    {
-        apply ("Consolidate", [&] (Project& p) { edit::consolidateClips (p, chosen); });
-        return;
-    }
-    if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to consolidate its clips.", true); return; }
-    const Id tid = owner->id;
-    if (name.empty()) name = owner->name;
-    const auto out = recordingsFolder().getNonexistentChildFile (kf::String (name) + " consolidated", ".wav");
-    double peak = 1;
-    kf::String error;   // filled by the engine
-    if (! engine.renderClips (project, tid, chosen, from, to, projectFolder(), out, peak, error))
-    {
-        say ("The clips couldn't be consolidated. " + error, true);
-        return;
-    }
-    const double seconds = project.tempo.secondsAt (to) - project.tempo.secondsAt (from);
-    const double rate = engine.sampleRate();
-    Id made = 0;
-    apply ("Consolidate", [&] (Project& p)
-    {
-        edit::removeClips (p, chosen);
-        Clip c;
-        c.kind = Clip::Kind::Audio;
-        c.name = name;
-        c.start = from;
-        c.length = std::max<Tick> (1, to - from);
-        c.audio.file = out.getFullPathName().toStdString();
-        c.audio.sourceLength = seconds;
-        c.audio.fileSampleRate = rate;
-        c.audio.fileChannels = 2;
-        c.audio.gainDb = 20.0 * std::log10 (peak);   // as loud as before
-        made = edit::addClip (p, tid, c);
-    });
-    selectedClip = made;
-    selectedClips = { made };
-    say ("Consolidated into one clip: a new file, normalised, the clip turned down by "
-         + kf::String (-20.0 * std::log10 (peak), 1) + " dB to play as before.", false, true);
-}
-
-void Controller::join (const std::set<Id>& chosen)
-{
-    // Each track's chosen clips, in the arrangement's order.
-    std::map<Id, std::set<Id>> byTrack;
-    std::vector<kf::String> problems;
-    int locked = 0;
-    for (auto cid : chosen)
-    {
-        const Track* owner = nullptr;
-        const auto* cl = project.clip (cid, &owner);
-        if (! cl || ! owner) continue;
-        if (cl->locked || owner->locked) { ++locked; continue; }
-        byTrack[owner->id].insert (cid);
-    }
-    struct Render { Id track; std::set<Id> clips; kf::File out; double peak = 1; Tick from = 0, to = 0; double seconds = 0; std::string name; };
-    std::vector<std::set<Id>> merge;   // MIDI, or one recording's pieces
-    std::vector<Render> renders;       // audio that needs a new file
-    for (auto& [tid, ids] : byTrack)
-    {
-        if (ids.size() < 2) continue;
-        const auto* track = project.track (tid);
-        int midi = 0, audio = 0;
-        Render r;
-        r.track = tid;
-        r.clips = ids;
-        r.from = std::numeric_limits<Tick>::max();
-        for (auto cid : ids)
-        {
-            const auto* cl = project.clip (cid);
-            (cl->isMidi() ? midi : audio)++;
-            if (cl->start < r.from) { r.from = cl->start; r.name = cl->name; }
-            r.to = std::max (r.to, cl->end());
-        }
-        if (midi > 0 && audio > 0) { problems.push_back ("on " + kf::String (track->name) + ", a MIDI clip and an audio clip can't become one"); continue; }
-        Project trial = project;
-        if (midi > 0 || tools::glueAll (trial, ids) != 0) { merge.push_back (ids); continue; }
-        if (track->frozen) { problems.push_back (kf::String (track->name) + " is frozen: unfreeze it to join its audio clips"); continue; }
-        if (r.name.empty()) r.name = track->name;
-        r.out = recordingsFolder().getNonexistentChildFile (kf::String (r.name) + " joined", ".wav");
-        kf::String error;   // filled by the engine
-        if (! engine.renderClips (project, tid, ids, r.from, r.to, projectFolder(), r.out, r.peak, error))
-        {
-            problems.push_back ("on " + kf::String (track->name) + ", the audio couldn't be written (" + error + ")");
-            continue;
-        }
-        r.seconds = project.tempo.secondsAt (r.to) - project.tempo.secondsAt (r.from);
-        renders.push_back (r);
-    }
-    if (merge.empty() && renders.empty())
-    {
-        say (! problems.empty() ? "Nothing was joined: " + kf::join (problems, "; ") + "."
-             : locked > 0 ? kf::String ("Locked clips can't be joined: unlock them first.")
-                          : kf::String ("Choose two or more clips on a track to join them: drag a box over them, or Shift-click each."), true);
-        return;
-    }
-    std::set<Id> made;
-    const double rate = engine.sampleRate();
-    apply ("Join", [&] (Project& p)
-    {
-        for (auto& ids : merge)
-        {
-            const auto* first = p.clip (*ids.begin());
-            const Id id = first && first->isMidi() ? edit::consolidateClips (p, ids) : tools::glueAll (p, ids);
-            if (id != 0) made.insert (id);
-        }
-        for (auto& r : renders)
-        {
-            edit::removeClips (p, r.clips);
-            Clip cl;
-            cl.kind = Clip::Kind::Audio;
-            cl.name = r.name;
-            cl.start = r.from;
-            cl.length = std::max<Tick> (1, r.to - r.from);
-            cl.audio.file = r.out.getFullPathName().toStdString();
-            cl.audio.sourceLength = r.seconds;
-            cl.audio.fileSampleRate = rate;
-            cl.audio.fileChannels = 2;
-            cl.audio.gainDb = 20.0 * std::log10 (r.peak);   // as loud as before
-            made.insert (edit::addClip (p, r.track, cl));
-        }
-    });
-    selectedClips = made;
-    if (! made.empty()) selectedClip = *made.begin();
-    kf::String said = made.size() == 1 ? kf::String ("Joined into one clip") : "Joined into " + kf::String ((int) made.size()) + " clips, one on each track";
-    said << (renders.empty() ? "." : ": the audio as a new file, sounding as before.");
-    if (! problems.empty()) said << " Not joined: " << kf::join (problems, "; ") << ".";
-    say (said, ! problems.empty(), true);
-}
-
-// A clip from the arrangement into a Clip Launcher's slot (0152): rendered to
-// audio first, a MIDI clip through its track's plug-ins as it's heard, an
-// audio clip as it plays (fades, warp), without them. Exactly as long as the clip.
-void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, int column, int row)
-{
-    const Track* owner = nullptr;
-    const auto* clip = project.clip (clipId, &owner);
-    if (! clip || ! owner) return;
-    if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to put its clips in the Clip Launcher: its plug-ins are unloaded.", true); return; }
-    const kf::String name (clip->name.empty() ? owner->name : clip->name);
-    const auto out = recordingsFolder().getNonexistentChildFile (name + " (Clip Launcher)", ".wav");
-    kf::String error;   // filled by the engine
-    double gainDb = 0.0;
-    bool ok = false;
-    if (clip->isMidi())
-        ok = renderTrackAudio (owner->id, { clipId }, project.tempo.secondsAt (clip->start), project.tempo.secondsAt (clip->end()), 0.0, out, error);
-    else
-    {
-        double peak = 1.0;
-        ok = engine.renderClips (project, owner->id, { clipId }, clip->start, clip->end(), projectFolder(), out, peak, error);
-        if (ok && peak > 0.0) gainDb = kf::limit (-36.0, 12.0, 20.0 * std::log10 (peak));
-    }
-    if (! ok) { say (name + " couldn't be put in the Clip Launcher. " + error, true); return; }
-    launcher::Slot slot;
-    slot.name = name.toStdString();
-    slot.file = out.getFullPathName().toStdString();
-    slot.beats = kf::largest (0.25, (double) clip->length / (double) PPQ);
-    slot.gainDb = gainDb;
-    slot.on = launcher.grid().at (column, row).on;
-    auto g = launcher.grid();
-    g.at (column, row) = slot;
-    launcher.perform ("Put " + name + " in the Clip Launcher", [&launcher, g] { launcher.setGrid (g); });
-    say (name + (clip->isMidi() ? " rendered to audio and put" : " put") + " in the Clip Launcher. Click it to play it with the song.", false, true);
-}
-
-void Controller::bounceInPlace (const std::set<Id>& chosen)
-{
-    // By track: each track's clips rendered together, from the first one's start.
-    std::map<Id, std::set<Id>> byTrack;
-    for (auto cid : chosen)
-    {
-        const Track* owner = nullptr;
-        if (project.clip (cid, &owner) && owner) byTrack[owner->id].insert (cid);
-    }
-    if (byTrack.empty()) return;
-    struct Made { Id track; Tick start; double seconds; std::string file, name; double rate; };
-    std::vector<Made> made;
-    for (auto& [tid, clips] : byTrack)
-    {
-        const auto* t = project.track (tid);
-        if (! t) continue;
-        if (t->frozen) { say ("Unfreeze " + kf::String (t->name) + " to bounce its clips: its plug-ins are unloaded.", true); return; }
-        Tick from = std::numeric_limits<Tick>::max(), to = 0;
-        for (auto cid : clips) if (auto* c = project.clip (cid)) { from = std::min (from, c->start); to = std::max (to, c->end()); }
-        const double start = project.tempo.secondsAt (from), end = project.tempo.secondsAt (to);
-        const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " bounce", ".wav");
-        kf::String error;   // filled by the engine
-        if (! renderTrackAudio (tid, clips, start, end, 4.0, out, error)) { say ("The clips couldn't be bounced. " + error, true); return; }
-        // Its tail kept to where it goes quiet, never shorter than the clips.
-        double seconds = end - start, rate = engine.sampleRate();
-        {
-            if (auto r = audiofile::open (out); r)
-            {
-                rate = r->sampleRate;
-                kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
-                audiofile::read (*r, b, 0, b.getNumSamples(), 0, true, true);
-                int last = 0;
-                for (int i = b.getNumSamples(); --i >= 0;)
-                {
-                    bool loud = false;
-                    for (int ch = 0; ch < b.getNumChannels(); ++ch) loud |= std::abs (b.getSample (ch, i)) > 1.0e-4f;
-                    if (loud) { last = i + 1; break; }
-                }
-                seconds = kf::largest (seconds, (double) last / rate);
-            }
-        }
-        made.push_back ({ tid, from, seconds, out.getFullPathName().toStdString(), t->name + " Bounce", rate });
-    }
-    std::set<Id> newClips;
-    apply ("Bounce in Place", [&] (Project& p)
-    {
-        for (auto& m : made)
-        {
-            const auto* src = p.track (m.track);
-            if (! src) continue;
-            const Track source = *src;
-            const Id nt = edit::addTrack (p, TrackKind::Track, m.name, m.track, source.parent);
-            if (auto* t = p.track (nt))
-            {
-                t->volumeDb = source.volumeDb;
-                t->pan = source.pan;
-                t->output = source.output;
-                t->sends = source.sends;
-                t->colour = source.colour;
-            }
-            Clip c;
-            c.kind = Clip::Kind::Audio;
-            c.name = m.name;
-            c.start = m.start;
-            c.length = std::max<Tick> (1, p.tempo.tickAt (p.tempo.secondsAt (m.start) + m.seconds) - m.start);
-            c.audio.file = m.file;
-            c.audio.sourceLength = m.seconds;
-            c.audio.fileSampleRate = m.rate;
-            c.audio.fileChannels = 2;
-            newClips.insert (edit::addClip (p, nt, c));
-            for (auto cid : byTrack[m.track]) if (auto* x = p.clip (cid)) x->muted = true;
-        }
-    });
-    selectedClips = newClips;
-    if (! newClips.empty()) selectedClip = *newClips.begin();
-    say ("Bounced to audio on a new track under each, through its plug-ins; the clips are muted, not gone.", false, true);
 }
 
 void Controller::chooseTrack (Id id, kf::ui::Modifiers mods, const std::vector<Id>& order)
@@ -2313,15 +1014,15 @@ void Controller::newVersion (Id track)
     const auto* t = project.track (track);
     if (t && (int) t->versions.size() >= maxVersions)
     {
-        say ("A track has four versions at most. Delete one to make another.", true);
+        say ("A track has four versions at most. Delete one to add another.", true);
         return;
     }
     // The copy starts with the plug-ins' settings as they are now.
     storeDeviceStates();
     int index = -1;
     apply ("New Version", [&] (Project& p) { index = edit::newVersion (p, track); });
-    if (index >= 0) say ("Version " + kf::String (index + 1) + " made, with its own copy of the plug-ins. The others are kept: "
-                         "choose one with the 1 to 4 buttons in the mixer, or the track's version number.");
+    if (index >= 0) say ("Version " + kf::String (index + 1) + " added, with its own copy of the plug-ins. "
+                         "Switch versions with buttons 1 to 4 in the mixer or the track's version number.");
 }
 
 void Controller::chooseVersion (const std::vector<Id>& ids, int index)
@@ -2409,9 +1110,9 @@ Id Controller::dropDrumPattern (const kf::audio::Processor* from, Id track, Tick
     changedDevice = own ? dev : 0;
     pluginChanged (before, "Drag the Beat to the Timeline");
     selectClip (made);
-    say (own && kit.playsPattern ? "The beat is a clip on the timeline, which the drum grid opens. Kalibre Drums' own pattern is switched off, "
-                                   "so it isn't heard twice: Play Pattern turns it back on."
-                                 : "The beat is a clip on the timeline, which the drum grid opens.", false, true);
+    say (own && kit.playsPattern ? "Beat added to the timeline. Kalibre Drums' own pattern is off to avoid doubling. "
+                                   "Play Pattern turns it back on."
+                                 : "Beat added to the timeline.", false, true);
     return made;
 }
 
@@ -2419,7 +1120,7 @@ void Controller::newSongVersion()
 {
     if (project.songVersions() >= edit::maxSongVersions) { chooseSongVersion (1 - project.songVersion); return; }
     apply ("New Song Version", [] (Project& p) { edit::newSongVersion (p); });
-    say ("Song version 2 made, a copy of version 1, and chosen. Change it freely: click 1 in the top bar to go back. "
+    say ("Song version 2 added, a copy of version 1. Click 1 in the top bar to return to version 1. "
          "The version not playing has its plug-ins unloaded and its settings kept.", false, true);
 }
 
@@ -2434,8 +1135,8 @@ void Controller::chooseSongVersion (int index)
     selectedClip = 0;
     selectedClips.clear();
     selectedNotes.clear();
-    if (apply ("Song Version " + kf::String (index + 1), [index] (Project& p) { edit::selectSongVersion (p, index); }))
-        say ("Song version " + kf::String (index + 1) + ". Version " + kf::String (2 - index) + "'s plug-ins are unloaded, their settings kept.", false, true);
+    if (apply ("Song Version " + kf::String (index + 1), [index] (Project& p) { edit::selectSongVersion (p, index); inTodaysColours (p); }))
+        say ("Song version " + kf::String (index + 1) + ". Version " + kf::String (2 - index) + "'s plug-ins are unloaded with their settings kept.", false, true);
     if (wasPlaying) { engine.locate (at); engine.play(); }
 }
 
@@ -2445,7 +1146,7 @@ void Controller::deleteSongVersion (int index)
     const bool playingOne = index == project.songVersion;
     if (playingOne && engine.isRecording()) { say ("Stop recording before deleting this song version.", true); return; }
     apply ("Delete Song Version " + kf::String (index + 1), [index] (Project& p) { edit::deleteSongVersion (p, index); });
-    say ("Song version " + kf::String (index + 1) + " deleted" + (playingOne ? kf::String (": the other plays, as version 1.") : kf::String (".")), false, true);
+    say ("Song version " + kf::String (index + 1) + " deleted" + (playingOne ? kf::String (". The other is now version 1.") : kf::String (".")), false, true);
 }
 
 Id Controller::newMidiClip (Id track, Tick start, Tick length)
@@ -2563,7 +1264,7 @@ void Controller::autoCc()
     const auto found = autoCcFor();
     if (found.family == autocc::Family::None)
     {
-        say ("Auto needs a track named for its instrument, such as Violins, Horns or Flute (or an instrument named so).");
+        say ("Auto needs a track or instrument named after an instrument, such as Violins, Horns or Flute.");
         return;
     }
     const Id cid = selectedClip;
@@ -2574,7 +1275,7 @@ void Controller::autoCc()
 
 void Controller::quantiseSelection()
 {
-    if (! selectedClip) { say ("Open a MIDI clip to quantise its notes."); return; }
+    if (! selectedClip) { say ("Open a MIDI clip to quantise."); return; }
     const Id c = selectedClip;
     auto notes = selectedNotes;
     const Tick g = grid;
@@ -2598,17 +1299,17 @@ void Controller::addPlugin (Id track, const kf::plugins::Description& d, std::op
     const auto role = as ? *as : engine.plugins().roleOf (d);
     if (const auto* t = project.track (track); t && t->isCue() && role != DeviceRole::AudioFx)
     {
-        say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
+        say ("The Cue track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
     {
-        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
+        say ("A Clip Launcher track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
     {
-        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
+        say ("An FX track takes audio effects only.", true);
         return;
     }
     Id made = 0;
@@ -2719,17 +1420,17 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
 {
     if (const auto* t = project.track (track); t && t->isCue() && role != DeviceRole::AudioFx)
     {
-        say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
+        say ("The Cue track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
     {
-        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
+        say ("A Clip Launcher track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
     {
-        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
+        say ("An FX track takes audio effects only.", true);
         return;
     }
     apply ("Add " + kf::String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });
@@ -2775,7 +1476,7 @@ void Controller::makeSplitterTracks (Id device)
             ++made;
         }
     });
-    if (made > 0) say ("Made " + kf::String (made) + (made == 1 ? " track" : " tracks") + " for the Note Splitter's outputs. Give each an instrument.", false, true);
+    if (made > 0) say ("Made " + kf::String (made) + (made == 1 ? " track" : " tracks") + " for the Note Splitter's outputs. Add an instrument to each.", false, true);
 }
 
 void Controller::setDeviceActive (Id device, bool active)
@@ -2786,7 +1487,7 @@ void Controller::setDeviceActive (Id device, bool active)
     const int latency = inst ? inst->getLatencySamples() : 0;
     const double rate = engine.sampleRate();
     apply (active ? "Activate Plug-in" : "Deactivate Plug-in", [=] (Project& p) { edit::setDeviceActive (p, device, active, state, latency, rate); });
-    if (! active) say ("Deactivated: unloaded from memory and the processor. Its settings are kept for when it's switched back on.");
+    if (! active) say ("Plug-in unloaded. Its settings are kept.");
 }
 
 void Controller::setChosenPluginsActive (bool active)
@@ -2805,7 +1506,7 @@ void Controller::setChosenPluginsActive (bool active)
             }
     if (changes.empty())
     {
-        say (active ? "The chosen tracks' plug-ins are all on." : "The chosen tracks' plug-ins are all off.");
+        say (active ? "Plug-ins on the chosen tracks turned on." : "Plug-ins on the chosen tracks turned off.");
         return;
     }
     const double rate = engine.sampleRate();
@@ -2832,9 +1533,10 @@ bool Controller::chosenHavePlugins (bool active) const
 void Controller::captureMidi()
 {
     auto* t = focus();
-    if (! t || ! t->holdsClips()) { say ("Choose a track to put the captured MIDI on.", true); return; }
-    const auto r = capture::lastPerformance (engine.shared.midiCapture.snapshot(), project.tempo, cursor);
-    if (r.notes.empty()) { say ("There's nothing played to capture yet."); return; }
+    if (! t || ! t->holdsClips()) { say ("Choose a track for the captured MIDI.", true); return; }
+    // Each was kept with where the song was as it came, and is put where the song was heard (0228).
+    const auto r = capture::lastPerformance (capture::whereHeard (engine.shared.midiCapture.snapshot(), project.tempo, engine.heardLateSeconds()), project.tempo, cursor);
+    if (r.notes.empty()) { say ("Nothing to capture."); return; }
     Clip c;
     c.kind = Clip::Kind::Midi;
     c.name = t->name + " Capture";
@@ -2846,6 +1548,7 @@ void Controller::captureMidi()
     Id made = 0;
     const Id tid = t->id;
     apply ("Capture MIDI", [&] (Project& p) { made = edit::addClip (p, tid, c); });
+    captured = { made, captured.count + 1 };
     selectClip (made);
     say ("Captured " + kf::String ((int) r.notes.size()) + " notes" + (r.wasPlaying ? " where they were played." : " at the cursor."), false, true);
 }
@@ -2858,7 +1561,7 @@ void Controller::captureAudio (double seconds)
     const auto audio = s->recentInput (seconds);
     if (audio.getNumSamples() == 0 || audio.getMagnitude (0, audio.getNumSamples()) < 1.0e-4f)
     {
-        say ("Nothing has come in on this track's input. Arm it or turn its monitoring on, and Kalibre keeps the last minute.");
+        say ("No input to capture. Arm the track or turn on its monitoring to keep the last minute.");
         return;
     }
     // Trim silence at the front.
@@ -2867,373 +1570,16 @@ void Controller::captureAudio (double seconds)
     const auto f = recordingsFolder().getNonexistentChildFile (kf::String (t->name) + " Capture", ".wav");
     auto w = audiofile::floatWav (f, engine.sampleRate(), 2);   // decision 0079
     if (! w) { say ("The captured audio couldn't be saved.", true); return; }
-    audiofile::write (*w, audio, first, audio.getNumSamples() - first);
+    if (! audiofile::writeWhole (*w, audio, first, audio.getNumSamples() - first))
+    {
+        w.reset();
+        f.deleteFile();   // the sound is still kept: Capture can be asked again
+        say ("The captured audio couldn't be saved. Check the available disk space and try again.", true);
+        return;
+    }
     w.reset();
     importFile (f, t->id, cursor);
     say ("Captured the last " + kf::String ((audio.getNumSamples() - first) / engine.sampleRate(), 1) + " seconds at the cursor.", false, true);
-}
-
-//==============================================================================
-void Controller::touched (const Engine::Touch& t)
-{
-    if (settingByChance) return;   // the device's Random (0104)
-    Track* owner = nullptr;
-    if (! project.device (t.device, &owner)) return;
-    const bool changed = lastTouched.device != t.device || lastTouched.param != t.param;
-    lastTouched = { owner->id, t.device, t.param, AutoTarget::Kind::DeviceParam, t.name };
-
-    // Writing automation while playing, for Touch, Latch, Write and Trim.
-    AutoTarget target;
-    target.kind = AutoTarget::Kind::DeviceParam;
-    target.device = t.device;
-    target.param = t.param;
-    target.paramName = t.name.toStdString();
-    writeAutomation (owner->id, target, t.value, t.gesture);
-    if (changed) sendChangeMessage();
-}
-
-void Controller::writeAutomation (Id trackId, const AutoTarget& target, double value, int gesture)
-{
-    auto* owner = project.track (trackId);
-    if (! owner || ! engine.isPlaying() || owner->autoMode == AutoMode::Read || owner->autoMode == AutoMode::Off) return;
-    if (gesture == 1 || ! writing.on || writing.track != trackId)
-    {
-        if (writing.on) finishWriting();
-        writing.on = true;
-        writing.before = project;
-        writing.track = trackId;
-        writing.lastTick = playhead();
-    }
-    auto& lane = edit::laneFor (*owner, target, value);
-    if (lane.id == 0) lane.id = project.newId();
-    const Tick now = playhead();
-    if (owner->autoMode == AutoMode::Trim)
-    {
-        // Trim (decision 0038): the lane keeps its shape, moved by how far the hand moved
-        // the control from what the lane said when the touch began.
-        const AutomationLane* original = nullptr;
-        if (auto* bt = writing.before.track (trackId))
-            for (auto& l : bt->automation) if (l.target == target) original = &l;
-        if (original && ! original->points.empty())
-        {
-            if (gesture == 1 || writing.trimFrom < 0) { writing.trimFrom = edit::valueAt (*original, now, value); writing.trimStart = now; }
-            const double delta = value - writing.trimFrom;
-            edit::writeTrim (lane, *original, writing.trimStart, now, delta);
-        }
-        else edit::writeValue (lane, writing.lastTick, now, value);
-    }
-    else edit::writeValue (lane, writing.lastTick, now, value);
-    writing.lastTick = now;
-    if (gesture == 2 && (owner->autoMode == AutoMode::Touch || owner->autoMode == AutoMode::Trim)) finishWriting();
-}
-
-void Controller::finishWriting()
-{
-    if (! writing.on) return;
-    writing.on = false;
-    writing.trimFrom = -1;
-    history.push (writing.before, "Write Automation");
-    dirty = true;
-    refresh();
-}
-
-void Controller::touchedMix (Id track, AutoTarget::Kind kind, const kf::String& name)
-{
-    const auto* t = project.track (track);
-    lastTouched = { track, 0, -1, kind, (t ? kf::String (t->name) + " " : kf::String()) + name };
-    sendChangeMessage();
-}
-
-void Controller::learnLastTouched()
-{
-    if (! lastTouched.valid()) { say ("Move a control first, on a plug-in or in the mixer; then choose MIDI Learn and move a knob."); return; }
-    engine.learning = true;
-    say ("Move a knob, fader or button on your MIDI controller to map it to " + lastTouched.name + ui::u8 ("\xe2\x80\xa6"));
-}
-
-void Controller::forgetMapping (size_t index)
-{
-    if (index >= project.midiMappings.size()) return;
-    apply ("Forget Mapping", [index] (Project& p) { p.midiMappings.erase (p.midiMappings.begin() + (long) index); });
-}
-
-void Controller::mapped (const MidiMapping& m, double v)
-{
-    auto* t = project.track (m.track);
-    if (! t) return;
-    switch (m.target.kind)
-    {
-        case AutoTarget::Kind::Volume:
-            t->volumeDb = midimap::volumeFromNormal (v);
-            if (auto* f = engine.fader (m.track)) f->volumeDb = (float) t->volumeDb;
-            dirty = true;
-            sendChangeMessage();
-            break;
-        case AutoTarget::Kind::Pan:
-            t->pan = midimap::panFromNormal (v);
-            if (auto* f = engine.fader (m.track)) f->pan = (float) t->pan;
-            dirty = true;
-            sendChangeMessage();
-            break;
-        case AutoTarget::Kind::Mute:
-            if ((v >= 0.5) != t->mute)
-            {
-                const Id id = m.track;
-                const bool on = v >= 0.5;
-                apply (on ? "Mute" : "Unmute", [id, on] (Project& p) { if (auto* x = p.track (id)) x->mute = on; });
-            }
-            break;
-        case AutoTarget::Kind::DeviceParam:
-            // As if a hand moved it: it writes automation in Touch, Latch and Write.
-            if (auto* p = engine.parameterOf (m.target.device, m.target.param)) p->setValueNotifyingHost ((float) v);
-            break;
-        case AutoTarget::Kind::SendLevel:
-        case AutoTarget::Kind::MorphX:
-        case AutoTarget::Kind::MorphY:
-            break;
-    }
-}
-
-void Controller::automateLastTouched()
-{
-    if (! lastTouched.valid()) { say ("Move a control first, on a plug-in or in the mixer: its automation lane appears here."); return; }
-    if (! lastTouched.isPlugin())
-    {
-        auto lt = lastTouched;
-        apply ("Automate " + lt.name, [lt] (Project& p)
-        {
-            auto* t = p.track (lt.track);
-            if (! t) return;
-            AutoTarget target;
-            target.kind = lt.kind;
-            const double now = lt.kind == AutoTarget::Kind::Pan ? (t->pan + 1.0) / 2.0 : (t->volumeDb + 60.0) / 66.0;
-            auto& lane = edit::laneFor (*t, target, now);
-            if (lane.id == 0) lane.id = p.newId();
-            lane.shown = true;
-        });
-        say ("Automation lane for " + lt.name + " added under its track.");
-        return;
-    }
-    auto* touchedParam = engine.parameterOf (lastTouched.device, lastTouched.param);
-    const float v = touchedParam != nullptr ? touchedParam->getValue() : 0.5f;
-    auto lt = lastTouched;
-    apply ("Automate " + lt.name, [lt, v] (Project& p)
-    {
-        auto* t = p.track (lt.track);
-        if (! t) return;
-        AutoTarget target;
-        target.kind = AutoTarget::Kind::DeviceParam;
-        target.device = lt.device;
-        target.param = lt.param;
-        target.paramName = lt.name.toStdString();
-        auto& lane = edit::laneFor (*t, target, v);
-        if (lane.id == 0) lane.id = p.newId();
-        lane.shown = true;
-    });
-    say ("Automation lane for " + lt.name + " added under its track.");
-}
-
-void Controller::modulateLastTouched (ModKind kind)
-{
-    if (! lastTouched.valid() || ! lastTouched.isPlugin()) { say ("Move a control on a plug-in first, then choose what modulates it."); return; }
-    auto lt = lastTouched;
-    apply ("Modulate " + lt.name, [lt, kind] (Project& p)
-    {
-        auto* t = p.track (lt.track);
-        if (! t) return;
-        Modulator m;
-        m.id = p.newId();
-        m.kind = kind;
-        static const char* names[] { "LFO", "ADSR", "ADR", "Follower", "Wavetable" };
-        m.name = names[(int) kind];
-        if (kind == ModKind::Wavetable)
-            for (int i = 0; i < 64; ++i) m.table.push_back ((float) std::sin (i / 64.0 * kf::twoPi<double>));
-        m.targets.push_back ({ lt.device, lt.param, 0.25, lt.name.toStdString() });
-        t->modulators.push_back (m);
-    });
-    say ("Modulating " + lt.name + ". Its amount and shape are under Modulators in the device rack.");
-}
-
-//==============================================================================
-// Modulators as devices (0148)
-
-namespace
-{
-const char* shortModName (ModKind k)
-{
-    static const char* names[] { "LFO", "ADSR", "ADR", "Follower", "Wavetable" };
-    return names[std::clamp ((int) k, 0, 4)];
-}
-
-Modulator* findModulator (Project& p, Id track, Id mod)
-{
-    if (auto* t = p.track (track))
-        for (auto& m : t->modulators) if (m.id == mod) return &m;
-    return nullptr;
-}
-
-void giveTable (Modulator& m)
-{
-    if (m.kind == ModKind::Wavetable && m.table.empty())
-        for (int i = 0; i < 64; ++i) m.table.push_back ((float) std::sin (i / 64.0 * kf::twoPi<double>));
-}
-} // namespace
-
-kf::String Controller::modulatorKindName (ModKind k)
-{
-    static const char* names[] { "LFO", "ADSR Envelope", "ADR Envelope", "Envelope Follower", "Drawn Wavetable" };
-    return names[std::clamp ((int) k, 0, 4)];
-}
-
-Id Controller::addModulator (Id track, ModKind kind)
-{
-    if (! project.track (track)) return 0;
-    Id made = 0;
-    apply ("Add " + modulatorKindName (kind), [&] (Project& p)
-    {
-        auto* t = p.track (track);
-        if (! t) return;
-        Modulator m;
-        m.id = made = p.newId();
-        m.kind = kind;
-        m.name = shortModName (kind);
-        giveTable (m);
-        t->modulators.push_back (m);
-    });
-    if (made != 0)
-        say (modulatorKindName (kind) + " added, on the left of the device rack. Click Choose What It Moves to give it a control.");
-    return made;
-}
-
-namespace
-{
-std::uint32_t newRoll() { return (std::uint32_t) kf::Random::system().nextInt (0x7fffffff) + 1u; }
-} // namespace
-
-Id Controller::addRandomModulator (Id track)
-{
-    if (! project.track (track)) return 0;
-    Id made = 0;
-    const auto shape = modulation::randomShape (newRoll());
-    apply ("Add a Random Shape", [&] (Project& p)
-    {
-        auto* t = p.track (track);
-        if (! t) return;
-        Modulator m;
-        m.id = made = p.newId();
-        m.kind = ModKind::Wavetable;
-        m.name = "Random";
-        m.table = shape;
-        t->modulators.push_back (m);
-    });
-    if (made != 0)
-        say ("A random shape added, on the left of the device rack: draw on it, or choose Random Shape in its menu for another. "
-             "Click Choose What It Moves to give it a control.");
-    return made;
-}
-
-void Controller::randomShape (Id track, Id mod)
-{
-    const auto shape = modulation::randomShape (newRoll());
-    apply ("Random Shape", [=] (Project& p)
-    {
-        auto* m = findModulator (p, track, mod);
-        if (! m) return;
-        if (m->name == shortModName (m->kind)) m->name = "Random";
-        m->kind = ModKind::Wavetable;
-        m->table = shape;
-        m->tableFile.clear();
-    });
-}
-
-void Controller::setModulatorKind (Id track, Id mod, ModKind kind)
-{
-    apply ("Modulator Kind", [=] (Project& p)
-    {
-        auto* m = findModulator (p, track, mod);
-        if (! m || m->kind == kind) return;
-        if (m->name == shortModName (m->kind)) m->name = shortModName (kind);
-        m->kind = kind;
-        giveTable (*m);
-    });
-}
-
-void Controller::setModulatorOn (Id track, Id mod, bool on)
-{
-    apply (on ? "Modulator On" : "Modulator Off", [=] (Project& p)
-    {
-        if (auto* m = findModulator (p, track, mod)) m->on = on;
-    });
-}
-
-void Controller::addModulatorTarget (Id track, Id mod, Id device, int param, const kf::String& name)
-{
-    apply ("Modulate " + name, [=] (Project& p)
-    {
-        auto* m = findModulator (p, track, mod);
-        if (! m) return;
-        for (auto& t : m->targets) if (t.device == device && t.param == param) return;
-        // A new target moves as far as the others (one Amount knob moves them all).
-        const double amount = m->targets.empty() ? 0.25 : m->targets.front().amount;
-        m->targets.push_back ({ device, param, amount, name.toStdString() });
-    });
-}
-
-void Controller::removeModulatorTarget (Id track, Id mod, size_t index)
-{
-    apply ("Stop Modulating", [=] (Project& p)
-    {
-        if (auto* m = findModulator (p, track, mod); m && index < m->targets.size())
-            m->targets.erase (m->targets.begin() + (std::ptrdiff_t) index);
-    });
-}
-
-void Controller::printModulator (Id track, Id mod)
-{
-    const auto* m = findModulator (project, track, mod);
-    if (! m) return;
-    const kf::String name (m->name);
-    if (! modulation::printable (m->kind))
-    {
-        say ("An Envelope Follower moves with the sound as it plays, so it can't be printed. An LFO, envelope or wavetable can.", true);
-        return;
-    }
-    if (m->targets.empty())
-    {
-        say ("Give " + name + " something to move first: click Choose What It Moves.", true);
-        return;
-    }
-    // Over the chosen clips: this track's, else any track's.
-    Tick from = 0, to = 0;
-    for (bool anyTrack : { false, true })
-    {
-        bool found = false;
-        for (const auto& t : project.tracks)
-        {
-            if (! anyTrack && t.id != track) continue;
-            for (const auto& c : t.clips())
-                if (selectedClips.count (c.id))
-                {
-                    from = found ? std::min (from, c.start) : c.start;
-                    to = found ? std::max (to, c.end()) : c.end();
-                    found = true;
-                }
-        }
-        if (found) break;
-    }
-    if (to <= from)
-    {
-        say ("Choose a clip in the arrangement first: " + name + " is printed over its length.", true);
-        return;
-    }
-    std::vector<double> bases;
-    for (const auto& t : m->targets) bases.push_back (engine.modulationBase (track, t.device, t.param));
-    int lanes = 0;
-    apply ("Print " + name + " to Automation", [&] (Project& p) { lanes = modulation::print (p, track, mod, from, to, bases); });
-    if (lanes > 0)
-        say ("Printed " + name + " into " + kf::String (lanes) + (lanes == 1 ? " automation lane" : " automation lanes")
-             + " over the chosen clip, and switched it off so it isn't heard twice. Its power button turns it on again.",
-             false, true);
 }
 
 //==============================================================================
@@ -3346,6 +1692,8 @@ void Controller::timerCallback()
 {
     tickWorkClock (kf::time::msCounterHiRes() / 1000.0);
     if (reaperScripts) reaperScripts->sync();   // MIDI Production Center's loader while there's one (0093)
+    watchRecording();
+    watchBroken();
     // Every three minutes, while not recording.
     const auto now = kf::time::msCounter();
     if (now - lastAutosave > 180000 && ! wasRecording)

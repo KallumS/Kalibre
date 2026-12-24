@@ -19,6 +19,8 @@
 #include "MadeDevice.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "PluginWindow.h"
+#include "AudioFiles.h"
+#include "Vst3Host.h"
 
 #include <array>
 #include <set>
@@ -2211,6 +2213,189 @@ TEST ("dawproject: a song exported with its audio and Kalibre's own devices, and
     CHECK (c.dirty);
 }
 
+// So other programs read it (0225): what the core can't do alone.
+TEST ("dawproject: a VST3 goes by its class id, its settings as a .vstpreset and its knobs by its own numbers, a reversed or quieter clip as audio made so, what can't go is said, and the presets alone bring the settings back (0225)")
+{
+    PluginRef ref;
+   #ifdef KALIBRE_TEST_VST3
+    const auto found = kal::vst3::describe (String (KALIBRE_TEST_VST3));
+    CHECK (! found.empty());
+    if (found.empty()) return;
+    ref = PluginManager::refFor (found.front());
+   #else
+    return;
+   #endif
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    const auto source = clickFile (0.5);
+    auto plain = audioClip (source, 0, PPQ), back = audioClip (source, PPQ, PPQ), quiet = audioClip (source, PPQ * 2, PPQ);
+    back.audio.reversed = true;
+    quiet.audio.gainDb = -6.0;
+    for (auto& x : { plain, back, quiet }) edit::addClip (c.project, t, x);
+    c.project.track (t)->phaseInvert = true;
+    const Id device = edit::addDevice (c.project, t, ref, DeviceRole::AudioFx);
+    c.refresh();
+    auto* made = engine.deviceInstance (device);
+    CHECK (made != nullptr);
+    if (made == nullptr) return;
+    // Its last knob moved, by hand and by automation: Kalibre's number for it isn't the plug-in's.
+    const auto& knobs = made->getParameters();
+    const int knob = (int) knobs.size() - 1;
+    CHECK (knob >= 0);
+    if (knob < 0) return;
+    const auto own = knobs[(size_t) knob]->getParameterID();
+    AutomationLane l;
+    l.id = c.project.newId();
+    l.target.kind = AutoTarget::Kind::DeviceParam;
+    l.target.device = device;
+    l.target.param = knob;
+    l.points = { { 0, 0.25 }, { PPQ * 4, 0.75 } };
+    c.project.track (t)->automation.push_back (l);
+    c.storeDeviceStates();
+    const auto before = c.project.track (t)->devices.front().state.str();
+    CHECK (! before.empty());
+
+    const auto f = folder().getChildFile ("others.dawproject"), bare = folder().getChildFile ("others-only.dawproject");
+    f.deleteFile();
+    bare.deleteFile();
+    folder().getChildFile ("others Audio").deleteRecursively();
+    folder().getChildFile ("others-only Audio").deleteRecursively();
+    CHECK (c.exportDawProject (f));
+    CHECK (c.message.contains ("Polarity"));
+    CHECK (! c.message.contains ("aren't carried yet"));
+
+    kf::ZipFile zip (f);
+    auto bytesOf = [&zip] (const String& name)
+    {
+        std::string b;
+        if (auto* e = zip.getEntry (name)) if (auto in = zip.createStreamForEntry (*e)) in->readIntoString (b);
+        return b;
+    };
+    const auto xml = bytesOf ("project.xml");
+    // The id its own moduleinfo.json gives its audio class.
+    const auto info = File (String (KALIBRE_TEST_VST3)).getChildFile ("Contents/Resources/moduleinfo.json").loadFileAsString().toStdString();
+    const auto at = info.find ("\"CID\": \"");
+    CHECK (at != std::string::npos);
+    const auto cid = at == std::string::npos ? std::string ("?") : info.substr (at + 8, 32);
+    CHECK (xml.find ("deviceID=\"" + cid + "\"") != std::string::npos);
+    CHECK (own.isNotEmpty() && xml.find ("parameterID=\"" + own.toStdString() + "\"") != std::string::npos);
+    String preset, reversed, softer, whole;
+    for (int i = 0; i < zip.getNumEntries(); ++i)
+    {
+        const auto& n = zip.getEntry (i)->filename;
+        if (n.endsWith (".vstpreset")) preset = n;
+        if (n.startsWith ("audio/")) (n.contains ("reversed") ? reversed : n.contains ("dB") ? softer : whole) = n;
+    }
+    // The standard's preset file: its name, the class, and its parts where its list says.
+    const auto p = bytesOf (preset);
+    CHECK (p.size() > 56 && p.compare (0, 4, "VST3") == 0 && p.compare (8, 32, cid) == 0);
+    if (p.size() > 56)
+    {
+        auto number = [&p] (size_t where, int size) { std::uint64_t v = 0; for (int i = size; --i >= 0;) v = v << 8 | (std::uint8_t) p[where + (size_t) i]; return (size_t) v; };
+        const auto list = number (40, 8);
+        CHECK (list + 8 <= p.size() && p.compare (list, 4, "List") == 0);
+        if (list + 28 <= p.size()) { CHECK (p.compare (list + 8, 4, "Comp") == 0); CHECK_EQ (number (list + 12, 8), size_t (48)); CHECK (number (list + 20, 8) > 0); }
+    }
+    // The audio itself, backwards, and 6 dB down.
+    auto samples = [&] (const String& name)
+    {
+        std::vector<float> s;
+        const auto out = folder().getChildFile ("others-one.wav");
+        out.deleteFile();
+        { kf::FileOutputStream o (out); const auto b = bytesOf (name); o.write (b.data(), b.size()); }
+        if (auto r = audiofile::open (out))
+        {
+            kf::audio::Buffer<float> b ((int) r->numChannels, (int) r->lengthInSamples);
+            audiofile::read (*r, b, 0, b.getNumSamples(), 0, true, true);
+            s.assign (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+        }
+        return s;
+    };
+    const auto a = samples (whole);
+    auto b = samples (reversed), q = samples (softer);
+    CHECK (a.size() > 1000 && a.size() == b.size() && a.size() == q.size());
+    if (a.size() != b.size() || a.size() != q.size()) return;
+    std::reverse (b.begin(), b.end());
+    CHECK (a == b);
+    double worst = 0;
+    for (size_t i = 0; i < a.size(); ++i) worst = std::max (worst, std::abs (a[i] * std::pow (10.0, -0.3) - (double) q[i]));
+    CHECK (worst < 1.0e-6);
+
+    // As another program would give it back: no side files of Kalibre's.
+    {
+        kf::ZipFile::Builder builder;
+        for (int i = 0; i < zip.getNumEntries(); ++i)
+            if (const auto& n = zip.getEntry (i)->filename; ! n.startsWith ("kalibre/")) builder.addEntry (bytesOf (n), 0, n, kf::Time::now());
+        kf::FileOutputStream out (bare);
+        CHECK (builder.writeToStream (out, nullptr));
+    }
+    c.project = Project();
+    CHECK (c.importDawProject (bare));
+    CHECK_EQ (c.project.tracks.size(), size_t (1));
+    if (c.project.tracks.size() == 1 && c.project.tracks[0].devices.size() == 1) CHECK_EQ (c.project.tracks[0].devices[0].state.str(), before);
+    else CHECK (false);
+
+    // Spelled out for programs that read less, a master with a level a group; Kalibre reads its own copy, the master as it was.
+    c.project.master.volumeDb = -6.0;
+    CHECK (c.exportDawProject (f));
+    {
+        kf::ZipFile again (f);
+        std::string text;
+        for (int i = 0; i < again.getNumEntries(); ++i)
+            if (again.getEntry (i)->filename == "project.xml") if (auto in = again.createStreamForEntry (*again.getEntry (i))) in->readIntoString (text);
+        CHECK (text.find ("<Track contentType=\"tracks\"") != std::string::npos);
+    }
+    c.project = Project();
+    CHECK (c.importDawProject (f));
+    CHECK_EQ (c.project.tracks.size(), size_t (1));
+    CHECK (std::abs (c.project.master.volumeDb + 6.0) < 1.0e-6);
+}
+
+TEST ("dawproject: one for Cubase, spelled out and in seconds, and one for other programs, a loop a loop and in beats; each opens in Kalibre as the song it was (0227)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    for (const auto program : { dawproject::Program::cubase, dawproject::Program::others })
+    {
+        const bool cubase = program == dawproject::Program::cubase;
+        c.project = Project();
+        c.project.tempo.setTempoAt (PPQ * 8, 90);
+        c.project.tempo.setTempoAt (PPQ * 16, 100, true);
+        c.project.tempo.setTempoAt (PPQ * 24, 150);
+        const auto tempo = c.project.tempo;
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        const Id clip = edit::addMidiClip (c.project, t, PPQ * 4, PPQ * 8);
+        Note n; n.pitch = 64; n.length = PPQ; edit::addNote (c.project, clip, n);
+        c.project.clip (clip)->loopLength = PPQ * 2;
+        c.project.master.volumeDb = -6.0;
+        c.refresh();
+        const auto f = folder().getChildFile (cubase ? "for-cubase.dawproject" : "for-others.dawproject");
+        f.deleteFile();
+        CHECK (c.exportDawProject (f, program));
+        CHECK_EQ (c.message.contains ("for Cubase"), cubase);
+        std::string text;
+        {
+            kf::ZipFile zip (f);
+            if (auto* e = zip.getEntry ("project.xml")) if (auto in = zip.createStreamForEntry (*e)) in->readIntoString (text);
+        }
+        auto times = [&text] (const std::string& s) { int k = 0; for (size_t at = 0; (at = text.find (s, at)) != std::string::npos; ++at) ++k; return k; };
+        CHECK_EQ (times ("<TempoAutomation timeUnit=\"beats\""), cubase ? 0 : 1);
+        CHECK_EQ (times ("<TempoAutomation timeUnit=\"seconds\""), cubase ? 1 : 0);
+        CHECK_EQ (times ("<Clip "), cubase ? 4 : 1);
+        CHECK_EQ (times ("<Track contentType=\"tracks\""), cubase ? 1 : 0);   // the master, a group for Cubase alone
+        c.project = Project();
+        CHECK (c.importDawProject (f));
+        CHECK (c.project.tempo == tempo);
+        CHECK (std::abs (c.project.master.volumeDb + 6.0) < 1.0e-6);
+        CHECK (c.project.tracks.size() == 1 && c.project.tracks[0].clips().size() == 1);
+        if (c.project.tracks.size() == 1 && c.project.tracks[0].clips().size() == 1) CHECK_EQ (c.project.tracks[0].clips()[0].loopLength, Tick (PPQ * 2));
+    }
+}
+
 TEST ("dawproject: its tracks imported into the open song, added after its own, one undo step; the song's tempo and tracks kept (0174)")
 {
     PluginManager plugins;
@@ -2314,6 +2499,28 @@ TEST ("dawproject: two songs' Strings imported into one song fill its own String
     CHECK_EQ (folders, 1);
     CHECK_EQ (inside, 3);   // Celli, and a Violins from each
     CHECK_EQ (c.project.tracks.back().name, std::string ("Violins"));
+}
+
+TEST ("DAWproject export: the message says which song version and which tracks' versions were left out (1.0.0)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id drums = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    edit::addMidiClip (c.project, drums, 0, PPQ * 4);
+    c.refresh();
+    const auto f = folder().getChildFile ("two-ways.dawproject");
+    f.deleteFile();
+    CHECK (c.exportDawProject (f));
+    CHECK (! c.message.contains ("version"));
+    c.newVersion (drums);
+    c.chooseSongVersion (1);
+    CHECK_EQ (c.project.songVersions(), 2);
+    CHECK (c.exportDawProject (f));
+    std::printf ("    %s\n", c.message.toRawUTF8());
+    CHECK (c.message.contains ("song version 1"));
+    CHECK (c.message.contains ("track versions that aren't playing (Drums)"));
 }
 
 TEST ("dawproject: several files' tracks imported at once, one undo step, turned off when asked, nothing chosen; Activate Plug-ins on the chosen tracks (0188)")
@@ -2775,8 +2982,8 @@ TEST ("the timer: the song's music-making time beside the chord, counting while 
     for (auto* ch : bar->children())
     {
         const auto tip = kf::String (ch->getTooltip());
-        if (tip.startsWith ("How long you've been making music")) timer = ch;
-        if (tip.startsWith ("The chord you're playing")) chord = ch;
+        if (tip.startsWith ("Time spent making music")) timer = ch;
+        if (tip.startsWith ("The chord played")) chord = ch;
     }
     CHECK (timer && chord);
     if (timer && chord)

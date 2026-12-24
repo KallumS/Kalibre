@@ -34,10 +34,12 @@ void exportQueue (Controller&, uikf::FilePanels&);
 // Take the Last One Out once the list had widened it). Delete its custom
 // components with it.
 kf::ui::Question exportQueueWindow (const Controller&);
+// What there is to say of its exports once they're done, all of it (0221, 0229).
+kf::ui::Question exportNotesWindow (const std::vector<kf::String>& notes);
 void rememberLibrary (Controller&);
 void importLibrary (Controller&, uikf::FilePanels&);
 void shareLibrary (Controller&, uikf::FilePanels&);
-void saveTrackPreset (Controller&);
+void saveTrackPreset (Controller&, Id clicked = 0);   // clicked: the track right-clicked
 // Give To (0178): the chosen notes to the tracks ticked, copied or moved.
 void giveNotes (Controller&);
 // The Track Presets menu: save, each preset to load, the folder.

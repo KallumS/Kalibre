@@ -25,6 +25,27 @@ meet, a quicker one is delayed to match a slower one (a plug-in with latency):
 plug-in delay compensation (0086). When rendering, parts that can't be heard
 aren't played at all.
 
+Since 0203 (`ParallelGraph`): a channel that's only silence isn't added into
+any sum or run through a delay line (`Item::quiet`, `Line::zeros`;
+`quietInLastBlock()` counts them), and a part that makes the next one ready is
+followed by it on the same thread (`Plan::runChain`), so a track stays on one
+core. `handedOut` and `playedInLastBlock` say how many went through the queue.
+
+Since 0204 a track nobody's touching is one item in the plan (`Item::ahead`,
+`AheadTrack`): its source and plug-ins are played by threads of their own
+(`ParallelGraph::Ahead`) up to 43 ms ahead of the block, which takes their
+sound from a ring. `GraphParts.h` is what the plan and `AheadTrack` share:
+a part, its delay lines, and gathering, playing and listening to one.
+`SongClock.h` is the song's time, the block's or a track's own
+(`Clock::here`). Which tracks go is asked of the engine (`aheadSource`,
+`mayPlayAhead`), and asked again ten times a second as part of the plan's
+signature, so opening a plug-in's window makes a new plan. A track that stops
+going ahead is `Plan::Leaving` until its ring's played out.
+**Anything that needs the graph held still must use `suspendProcessing`**: it
+stops these threads too; the callback lock alone doesn't.
+`aheadTracks()`, `aheadBlocks()`, `aheadWaits()` and `aheadBusySeconds()` say
+what they're doing.
+
 `kf::graph::shapeOf` works that out from numbers alone: the nodes, their
 connections, each one's latency, and which are heard. `ParallelGraph` (0078)
 asks it after every rebuild and makes its plan from the answer. Before
@@ -53,7 +74,10 @@ The same everywhere: plain C++.
 
 ## Switches and settings
 
-None: Kalibre's own is the only graph. `KALIBRE_JUCE_GRAPH` and
+`KALIBRE_AHEAD=off` in the environment plays every track in the block, as
+before 0204; `AheadTrack::allowed` is off in tests unless they turn it on.
+
+Otherwise none: Kalibre's own is the only graph. `KALIBRE_JUCE_GRAPH` and
 `KALIBRE_OWN_GRAPH` are gone (0199 layer 7, piece 5c), and with part 4 JUCE's
 graph is gone from under it too. What JUCE's graph played and said was kept
 first, as files in `Tests/App/References/graph/` (recorded with
@@ -155,6 +179,11 @@ layer 2 is measured against them; layer 3 made `change.*` grow with the
 change, not the song.
 
 ## History
+
+- 22 December 2026 (0204): tracks nobody's touching played ahead of the block; then its
+  threads kept out of the block's way (an empty track begun only between blocks, no lock on
+  their list, a track they're at put back once: `Part::putBack`).
+- 22 December 2026 (0203): silence left out of sums and delay lines, a track played through on one thread.
 
 - 17 December 2026: no longer JUCE's graph (0199 layer 7, piece 5c, part 4):
   the nodes hold Kalibre's own devices (`DeviceInstance`), the mixer's parts

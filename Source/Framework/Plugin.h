@@ -96,6 +96,20 @@ public:
     virtual void resize (int w, int h) = 0;
     // The plug-in resized itself: whoever shows it follows.
     std::function<void (int w, int h)> onResized;
+    // Shown shrunk to fit where it is (the rack's), so neither how small that is nor how much
+    // screen is below it is a reason to change size. Some ask to all the same, of themselves, and
+    // their holder refuses (every plug-in opened, UAT 22 December): HALion 7 to be just as tall as the
+    // screen has room for, most of it cut off; Melodya to be the size it's shown at, then shrunk
+    // again from there, down to nothing.
+    bool shownToFit = false;
+    bool onlyForBeingShrunk (int w, int h) const
+    {
+        if (! shownToFit || (w == width() && h == height())) return false;
+        const float s = child.shrunkTo();
+        const auto near = [] (float a, float b) { return a > b - 2.0f && a < b + 2.0f; };
+        if (s < 0.99f && near ((float) w, (float) width() * s) && near ((float) h, (float) height() * s)) return true;
+        return h < height() && child.hadRoomBelow (h);   // growing to that height cuts nothing off (Build 937)
+    }
     // Zoomed by Kalibre (the rack's, a bounce's view): false if it can't be, and its holder scales it.
     virtual bool setScale (float) { return false; }
     // What's shown around it where it doesn't fill its place (ARGB): JUCE's hosting's colour for its kind.

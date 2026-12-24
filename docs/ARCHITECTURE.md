@@ -10,7 +10,8 @@
 | `Core/Edit.*` | Every change as a function, and the undo history (0008). |
 | `Core/Roll.*` | The piano roll's mouse rules as a state machine (0009). |
 | `Core/Patterns.*` | Drum grid, step sequencer and Euclidean rhythms, read from and written to notes, each only its own (`Note::from`, 0014, 0059). |
-| `Core/Harmony.*`, `ScaleModel.h` | Scales, chord names (ScaleView's, unchanged), the chord lane, key finding (0015). |
+| `Core/Harmony.*`, `ScaleModel.h` | Scales, chord names (ScaleView's, unchanged), the chord lane, key finding (0015, 0232). |
+| `Core/ChordFinder.*`, `NoteHearing.*`, `NoteMoving.*` | Where the chords are and which key, from how much of each note is in each beat; the notes in a recording; single notes moved inside one (0232, 0233). The app's `Listening` runs the slow two on a thread of its own. `ChordFinder` is copied into Noterator and Miderator, and in Lua into Midi Suggester and Midi Variator: change it here, score it, then copy it. |
 | `Core/NoteNames.h` | What a note is called on screen, from one place: middle C (60) is C3, as the musician's keyboard names it (0146). |
 | `Core/Playback.*` | A track's clips compiled into MIDI messages and audio regions in seconds, with track and articulation delays (0011, 0013). |
 | `Core/Modulation.*` | LFO, envelopes, follower and wavetable state (0012); a modulator played through a span off the audio thread and printed into lanes (0148); lines drawn into a wavetable (0149); shapes by chance (0150). |
@@ -25,7 +26,7 @@
 | `Core/Song.*` | Time edits, sections, ripple, linked clips, track groups (0037; the clip launcher taken out, 0098). |
 | `Core/Surround.*` | Speaker gains for quad, 5.1 and 7.1 (0040). |
 | `Core/ProjectTools.*` | A project's files, relinking, templates, ID3 tags, Final Cut XML (0041). |
-| `Core/Mpe.*` | Note expression and MPE playback (0042). |
+| `Core/Mpe.*` | Note expression and MPE playback (0042); told note by note to a CLAP or VST3 that takes it so (0208, `kf::midi::PerNote`). |
 | `Core/RtpMidi.*` | Network MIDI's packets as Apple's session speaks them (RTP-MIDI, AppleMIDI's IN, OK, BY, CK): Kalibre's own session off the Mac, `Engine/NetworkMidiRtp.cpp`, announced on Windows by `NetworkMidiDnsWin.cpp` (0129). |
 | `Core/SharedText.h` | Text that copies share: a plug-in's saved state, kept once however many undo steps hold the song (0142). |
 | `Core/Platform.h` | The words each system uses: Option-click or Alt+click, the Finder, File Explorer or the file manager, this Mac, PC or computer, the Kalibre menu or File > Settings (0129, 0139); `ui::words()` in Theme.h; `wordsInstead`, the renderer's Mac words. |
@@ -77,7 +78,8 @@
 | `Engine/AraHost.*` | ARA documents for plug-ins like Melodyne (0028). |
 | `Engine/AraModel.*` | Kalibre's own ARA document model, `kal::ara` (0199 layer 7, piece 5c, step 8; written again, 0201 step 10). |
 | `Engine/SyncDevices.*` | Clock and timecode out, clock in, Ableton Link (0034). |
-| `Engine/Warp.*` | Audio in memory, and warping (0022); what no clip asked for at the last sync is let go of (0103). |
+| `App/WarpMenu.*` | A clip's Warp menu, and Texture's question (0219). |
+| `Engine/Warp.*` | Audio in memory, and warping (0022, 0219); what no clip asked for at the last sync is let go of (0103). |
 | `Engine/ParallelGraph.*` | The graph played on every performance core: a plan made after each rebuild, nodes taken by the audio thread and workers as their inputs finish (0078). |
 | `Engine/AudioFiles.*` | 32-bit float WAV, the one format Kalibre keeps audio in (0079). |
 | `Engine/Swap.h` | Handing new data to the audio thread without locks; `peek` is what the audio thread took last, `latest` the newest posted (message thread, 0148). |
@@ -90,6 +92,7 @@
 | `Engine/NoteSplitter.*` | The Note Splitter device, and its outputs' nodes into other tracks' Sources (0083). |
 | `Engine/PanLaw.h` | Constant power, sine curves, exactly 0 dB in the middle (0081). |
 | `Engine/DeviceInstance.*` | Kalibre's own device type: a processor with its sets of channels (JUCE's rules), latency, bypass, programs, state, listeners (0199 layer 7); `Engine/OwnProcessor.h` shows one to JUCE's graph until the graph holds them. |
+| `Engine/Notepad.*` | Notepad: words kept with a track, its settings; the sound untouched (0216). |
 | `Engine/ScaleViewDevice.cpp` | ScaleView as Kalibre's own processor, passing the notes on (0093, 0199 layer 4). |
 | `Engine/LuaTool/` | The family's ReaScripts as devices (0068): `ImGuiLua` (ReaImGui on Dear ImGui), `ToolSession` (a script's Lua, `reaper` and `host`), `LuaTool` (the processor, the window); `GfxTool` (gfx, for Orchestration Helper). |
 | `Engine/Mp3Writer.*` | MP3 export (0041) through Kalibre's own encoder, `Framework/Mp3Encoder.*`, shine's written again (0200). |
@@ -121,7 +124,7 @@
 | `Tests/` | Core tests (no JUCE); `Tests/App/` engine and window tests. |
 | `tools/RenderWindow.cpp` | Draws the window into PNGs on CI (0023). |
 | `tools/export-chat.py` | Writes a session's transcript as the chat backup in `docs/sessions/`; a new part's title and description are its next two arguments, and a date after them keeps only what was said from that day on (a session over several days, backed up in parts). |
-| `Engines/` | The family's engines, JSFX (with their imports and data) and ReaScripts (`tools/`, `scripts/`), copied unchanged from their repositories (`engines.json`, `VENDORED.md`), embedded in the app. `tools/update_engines.py` brings them up to date (docs/UPDATING-ENGINES.md). |
+| `Engines/` | The family's engines, JSFX (with their imports and data) and ReaScripts (`tools/`, `scripts/`), copied from their repositories (`engines.json`, `VENDORED.md`), a few lines of them changed (its "edits", 0205), embedded in the app. `tools/update_engines.py` brings them up to date (docs/UPDATING-ENGINES.md). |
 | `Scripts/` | Example scripts. |
 | `Resources/` | The app icon: `Icon.svg`, and `Icon.png` drawn from it (0048); `linux/`, what Linux's download holds beside the program: `install.sh`, the `.desktop` entry, the icon and the `.kalibre` file type (0139). |
 | `ThirdParty/` | Lua 5.4 (MIT), nlohmann/json (MIT), shine's licence (the LGPL its MP3 encoder follows, 0200), Instant Virtual Instrument's and ScaleView's source (GPL-3.0, 0067, 0093). JUCE, the CLAP SDK, Signalsmith Stretch, the ARA SDK, Ableton Link, ysfx (Apache-2.0, 0066) and Dear ImGui (MIT, 0068) are fetched by CMake. |
@@ -146,6 +149,15 @@ rewired only when its shape changed; each Source gets new playback lists
 through `Swap`. The audio callback moves the transport, works out where the
 loop wraps inside the block, and runs the graph: its nodes on every
 performance core, each as soon as what feeds it is done (0078).
+The steps, each a function, are in `EngineSync.cpp` (0220).
+
+Before an edit, undo or redo is made, the controller stores the settings of
+the plug-ins that may have changed since they were last asked, not every
+one's (`Controller::storeChangedStates`, `Engine::settingsMayDiffer`, 0220);
+a save asks every one (`storeDeviceStates`). `Controller.cpp` is the edits and
+choices; recording, files, whole tracks and automation are in
+`ControllerRecording.cpp`, `ControllerFiles.cpp`, `ControllerTracks.cpp` and
+`ControllerAutomation.cpp`.
 
 ## Rules that are easy to break
 
@@ -161,9 +173,18 @@ performance core, each as soon as what feeds it is done (0078).
   last block pushed it (0148).
 - A modulator lets go of what it moved when it's removed, switched off or
   printed: `Engine::sync` sets each control back to its base (0148).
-- Kalibre's number is its build (0151): `KALIBRE_BUILD` (CI's run number, or
-  a `build-N` tag's) sets the project's version (N.0.0) and `KALIBRE_VERSION`
-  ("Build N"). Nothing in the source names a version.
+- Kalibre's version (0234) is set in `CMakeLists.txt` (`KALIBRE_VERSION_NUMBER`)
+  and nothing in the source names one: `KALIBRE_VERSION` ("1.0.0"), and
+  `KALIBRE_VERSION_AND_BUILD` ("1.0.0 (Build 960)") where a copy must be told
+  from every other. `KALIBRE_BUILD` is CI's run number, and the Mac's
+  CFBundleVersion.
+- A plug-in's settings can change without a word from it, so an edit that
+  takes one away, copies or unloads it asks it first
+  (`Controller::keepWhatGoes`, 0220).
+- Nothing that isn't a number goes on past the device that made it: each
+  plug-in's block is looked at in `TimedPlugin` and silenced (0220).
+- A file isn't written until its writer says so: `Writer::finish`,
+  `audiofile::writeWhole` (0220).
 - Where signals meet, they are added at 64 bits and rounded to float once
   (0081): the plan's mix points, a track's clips, the Container. Anything new
   that mixes does the same; a neutrality test (`TestNeutral.cpp`) says so.
@@ -187,8 +208,9 @@ performance core, each as soon as what feeds it is done (0078).
   Source's ticks (`ticksFor`, with its delay), never once a block. Lanes
   are read on from where they were (`edit::valueAtTicks` with a hint the
   Data keeps, stage 2 layer 4); a plug-in's values only where its pieces
-  start. A modulator glides its plug-in parameters through the block in the
-  same pieces (`TrackSource::glide`), not one jump a block.
+  start. A modulator is worked out in the same pieces, after the block's
+  notes (`TrackSource::modulate`, 0228): one in time with the song from its
+  place there (`modulation::valueAt`), never from when it was last run.
 - At most 5000 tracks (`edit::maxTracks`, 0175), checked in `Controller::apply` (0088): a change that
   adds tracks some other way (a script, opening a file) checks too.
 - A gesture is one `Controller::apply` (one undo step). A tool's drag that shows its change as it goes ends in `Controller::applyLive` (0092).
@@ -234,9 +256,10 @@ performance core, each as soon as what feeds it is done (0078).
 - Audio Kalibre writes for itself goes through `audiofile::floatWav` (0079); audio brought in that isn't 32-bit float WAV is copied as one.
 - Rendering one track (`Engine::renderTrack`, freeze and bounce, 0080) wires only it out; an offline plan leaves out what can't reach the output.
 - The graph's nodes play on several threads at once (0078): a processor may not share state with another node unless it's marked `runsAlone`; anything per thread is `thread_local`. Rebuild the graph with `graph.rebuild()` on the message thread, so a plan is made.
+- Tracks nobody's touching are played up to 43 ms ahead, by other threads (0204): a processor reads the time from `shared.now()`, never `shared.clock`; to hold every plug-in still, `graph.suspendProcessing`, not the callback lock.
 - A JSFX's `get_host_placement` is its track's place in the song (from 0, -1 the master), set by `Engine::sync` after every change (0153); on the audio thread it's read from the JSFX running there (`thread_local`), never through a lock. JSFX that share `gmem` by name (Legato Creator's halves) meet only on one track, in its chain's order; across tracks each uses its own slot.
 - Lua is compiled as C++ (0068): include its headers plainly, never inside `extern "C"`, or nothing links.
-- The family's scripts in `Engines/` are copied unchanged: what Kalibre needs differently goes in its own stand-ins (`Engines/tools/sb_place.lua`, `mc_place.lua`, `gi_place.lua`) or the host, and a fix to a script goes to its repo first.
+- The family's scripts in `Engines/` are copies: what Kalibre needs differently goes in its own stand-ins (`Engines/tools/sb_place.lua`, `mc_place.lua`, `gi_place.lua`) or the host, and a fix to a script goes to its repo first. The few lines Kalibre changes in its copies are written in `engines.json`'s "edits", or the next update loses them (0205).
 - EEL2's names ignore case: `P_ST` and `p_st` are one variable (0093). `tools/update_engines.py` looks for two spellings in a JSFX.
 - A new JSFX isn't run through `@serialize` until a song gives it a state, as in REAPER; ysfx's `file_avail` there is mended to count what's left (cmake/App.cmake).
 - A thread that plays the graph, or a plug-in, sets `ScopedNoDenormals` (0142): JUCE's player doesn't, and very small numbers slow processing many times over.

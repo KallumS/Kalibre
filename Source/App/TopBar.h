@@ -16,9 +16,13 @@
 
 #pragma once
 
+#include <tuple>
+#include <utility>
+
 #include "Messages.h"
 #include "BattlePass.h"
 #include "Controller.h"
+#include "Motion.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -68,6 +72,7 @@ private:
     Controller& c;
     void changeListenerCallback (kf::ChangeBroadcaster*) override { update(); }
     void timerCallback() override { update(); }
+    kf::ui::Motion ring { *this };   // round Record while it records, closing in on it
     uikf::Children jucePart { *this };
 };
 
@@ -91,7 +96,6 @@ public:
     static const std::vector<kf::String>& hideable();
     static bool inTransport (const kf::String& name);   // Loop, Punch, Click, Count-in: in the TransportBar (0095)
     void showMenu();
-    kf::String shownLine() const { return line; }    // what the message line says (tests)
     // The timer clicked seven times in a row: the secret (DAW Battle Pass, 0111).
     std::function<void()> onSecret;
     kf::ui::View& timerReadout() { return timer; }   // tests
@@ -129,6 +133,8 @@ private:
         std::function<void()> onRightClick;
         bool big = false, over = false;   // over: the pointer is (its edge drawn)
         void paint (kf::draw::Canvas&) override;
+        void repaintIfChanged() { if (drawn != std::pair (label, value)) { drawn = { label, value }; repaint(); } }
+        std::pair<kf::String, kf::String> drawn;
         void mouseEnter (const kf::ui::Mouse&) override { over = true; repaint(); }
         void mouseExit (const kf::ui::Mouse&) override { over = false; repaint(); }
         void mouseDown (const kf::ui::Mouse& m) override
@@ -148,14 +154,15 @@ private:
     // What the message offers to do (Load Again, 0192), when it offers something.
     theme::HouseButton actMessage { "Load Again", "Start the stopped plug-in again, with its settings as last kept." };
     kf::String line;          // what the message line shows now
+    kf::ui::Motion lineComes { *this, 1.0f };   // a message coming in (0207)
     bool lineIsMessage = false;
+    std::tuple<kf::String, bool, bool, bool, bool> lineDrawn, lineNow() const;   // the message line's looks, drawn and now
 
     // The CPU reading: the highest of the last few seconds, changed only that often.
     double cpuPeak = 0, cpuShown = 0;
     std::uint32_t cpuSince = 0;
 
     double dragStartBpm = 120;
-    kf::String lastChord;
 
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
     void timerCallback() override;

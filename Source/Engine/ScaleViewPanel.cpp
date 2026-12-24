@@ -3,6 +3,7 @@
 #include "ScaleViewPanel.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Menu.h"
+#include "Theme.h"
 #include "Uikf.h"
 
 #include <algorithm>
@@ -17,14 +18,17 @@ namespace
 {
 constexpr float iconAspect = 2.0f;   // its shape, kept, centred in whatever it's given
 
-constexpr Colour background { 0xff23272e };
-constexpr Colour unlit { 0xff3a404a };
-constexpr Colour edge { 0xff6d7581 };        // an unlit circle's rim, 3.2:1 on the background
-constexpr Colour label { 0xffbfc5ce };
-constexpr Colour nameUnlit { 0xffdde1e7 };   // 8.0:1 on an unlit circle
-constexpr Colour nameLit { 0xff14171c };     // on a lit one
-constexpr Colour held { 0xfffff200 };        // the ring round a played note, always
-constexpr Colour chord { 0xfff2f4f7 };       // brighter than a scale's name
+// Kalibre's own colours, read as they're drawn, so it follows the theme chosen (0205). In
+// Kalibre's first theme they're the original's.
+const Colour& background = theme::ground;
+const Colour& unlit = theme::rule;
+const Colour& edge = theme::scrollGrab;       // an unlit circle's rim
+const Colour& label = theme::textOnRaised;
+const Colour& nameUnlit = theme::text;        // on an unlit circle
+const Colour& nameLit = theme::ink;           // on a lit one
+const Colour& chord = theme::playhead;        // stronger than a scale's name
+// The ring round a played note: the accent, but where that's too close to a light ground to see.
+Colour held() { return theme::contrast (theme::accent, theme::ground) >= 3.0 ? theme::accent : theme::text; }
 
 Colour highlightColour (int index)
 {
@@ -132,8 +136,8 @@ void ScaleViewPanel::drawCircle (kf::draw::Canvas& g, float x, float y, float ra
 
     if (heldClasses[(size_t) pitchClass])
     {
-        // Outside the circle, so it stands against the ground: always the same yellow.
-        g.setColour (held);
+        // Outside the circle, so it stands against the ground: always the same colour.
+        g.setColour (held());
         g.drawEllipse ({ x - radius - 2.0f, y - radius - 2.0f, (radius + 2.0f) * 2.0f, (radius + 2.0f) * 2.0f }, 1.5f);
     }
 
@@ -167,6 +171,7 @@ void ScaleViewPanel::paint (kf::draw::Canvas& g)
         g.setColour (showingChord ? chord : label);
         g.drawText (said (showingChord ? chordLabel : key.label), { l.originX, l.labelY, l.boxWidth, l.labelHeight }, kf::draw::centred, false);
     }
+    passing.paint (g);
 }
 
 void ScaleViewPanel::resized()
@@ -206,7 +211,7 @@ bool ScaleViewPanel::keyPressed (const kf::ui::Key& key)
 void ScaleViewPanel::showScaleMenu()
 {
     kf::ui::Menu menu;
-    menu.addItem (kf::ui::Menu::Item ("Clear Scale").setID (clearScaleId).setTicked (device.getScaleIndex() < 0).setAction ([this] { device.clearScale(); }));
+    menu.addItem (kf::ui::Menu::Item ("Clear Scale").setID (clearScaleId).setTicked (device.getScaleIndex() < 0).setAction ([this] { passing.take(); device.clearScale(); look(); passing.go(); }));
     menu.addSeparator();
     for (size_t s = 0; s < scaleview::scales.size(); ++s)
     {
@@ -216,7 +221,7 @@ void ScaleViewPanel::showScaleMenu()
             const bool ticked = (int) r == device.getRootIndex() && (int) s == device.getScaleIndex();
             roots.addItem (kf::ui::Menu::Item (kf::String (scaleview::roots[r].name) + " " + scaleview::scales[s].name)
                                .setID (scaleBase + (int) s * 100 + (int) r).setTicked (ticked)
-                               .setAction ([this, r, s] { device.setScale ((int) r, (int) s); }));
+                               .setAction ([this, r, s] { passing.take(); device.setScale ((int) r, (int) s); look(); passing.go(); }));
         }
         menu.addSubMenu (scaleview::scales[s].name, roots);
     }
@@ -226,17 +231,17 @@ void ScaleViewPanel::showScaleMenu()
 void ScaleViewPanel::showOptionsMenu()
 {
     kf::ui::Menu menu;
-    menu.addItem (kf::ui::Menu::Item ("Choose a Random Scale").setID (randomScaleId).setAction ([this] { device.setRandomScale(); }));
+    menu.addItem (kf::ui::Menu::Item ("Choose a Random Scale").setID (randomScaleId).setAction ([this] { passing.take(); device.setRandomScale(); look(); passing.go(); }));
     menu.addSeparator();
     menu.addItem (kf::ui::Menu::Item ("Show Note Names").setID (showNoteNamesId).setTicked (device.getShowNoteNames())
-                      .setAction ([this] { device.setShowNoteNames (! device.getShowNoteNames()); }));
+                      .setAction ([this] { passing.take(); device.setShowNoteNames (! device.getShowNoteNames()); look(); passing.go(); }));
     menu.addItem (kf::ui::Menu::Item ("Simplify Note Names").setID (simpleNamesId).setTicked (device.getSimpleNames())
-                      .setAction ([this] { device.setSimpleNames (! device.getSimpleNames()); }));
+                      .setAction ([this] { passing.take(); device.setSimpleNames (! device.getSimpleNames()); look(); passing.go(); }));
     kf::ui::Menu colours;
     for (size_t i = 0; i < scaleview::highlights.size(); ++i)
         colours.addItem (kf::ui::Menu::Item (scaleview::highlights[i].name).setID (highlightBase + (int) i)
                              .setTicked ((int) i == device.getHighlightIndex())
-                             .setAction ([this, i] { device.setHighlightIndex ((int) i); }));
+                             .setAction ([this, i] { passing.take(); device.setHighlightIndex ((int) i); look(); passing.go(); }));
     menu.addSubMenu ("Highlight Colour", colours);
     uikf::show (menu, this);   // beside it, as the original's (the Mac's own menu by default)
 }

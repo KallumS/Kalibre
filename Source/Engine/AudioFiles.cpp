@@ -63,7 +63,7 @@ kf::String wildcardForAll()
 }
 
 std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File& f, double rate, int channels, int bits,
-                                           const kf::audio::Metadata& tags, bool asFloat)
+                                           const kf::audio::Metadata& tags, bool asFloat, const std::vector<std::uint8_t>& id3)
 {
     f.deleteFile();
     kf::audio::WriterOptions o;
@@ -72,6 +72,7 @@ std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::F
     o.bitsPerSample = bits;
     if (asFloat) o.sampleFormat = kf::audio::WriterOptions::SampleFormat::floatingPoint;
     o.metadata = tags;
+    o.id3 = id3;
     if (format == "aiff") return kf::audio::Writer::aiff (f, o);
     if (format == "flac") return kf::audio::Writer::flac (f, o);
     return kf::audio::Writer::wav (f, o);
@@ -91,6 +92,12 @@ bool write (kf::audio::Writer& w, const kf::audio::Buffer<float>& source, int st
     std::vector<const float*> chans ((size_t) channels);
     for (int i = 0; i < channels; ++i) chans[(size_t) i] = source.getReadPointer (i, startSample);
     return w.write (chans.data(), channels, numSamples);
+}
+
+bool writeWhole (kf::audio::Writer& w, const kf::audio::Buffer<float>& source, int startSample, int numSamples)
+{
+    const bool wrote = write (w, source, startSample, numSamples);
+    return w.finish() && wrote;
 }
 
 bool isFloatWav (const kf::File& f)

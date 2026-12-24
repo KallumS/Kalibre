@@ -66,3 +66,19 @@ TEST ("capture: the ring keeps only the newest")
     CHECK_EQ (s.size(), size_t (4));
     CHECK_EQ (int (s.front().bytes[1]), 62);
 }
+
+TEST ("capture: what's played along is put where the song was heard, never before recording began; an arpeggiator's notes aren't the player's (0228)")
+{
+    TempoMap t;   // 120: 1920 ticks a second
+    const std::vector<Event> played { ev (0, 1000, 0x90, 60, 100), ev (0, 1960, 0x80, 60, 0), ev (0, 2920, 0x90, 62, 100), ev (0, -1, 0x90, 64, 100) };
+    const auto moved = whereHeard (played, t, 0.05, 960);   // 96 ticks
+    CHECK_EQ (moved.size(), size_t (4));
+    CHECK (std::abs (moved[0].songTicks - 960) < 0.01);     // on the first beat, a little early for it: kept in
+    CHECK (std::abs (moved[1].songTicks - 1864) < 0.01);
+    CHECK (std::abs (moved[2].songTicks - 2824) < 0.01);
+    CHECK (moved[3].songTicks < 0);                         // the song wasn't playing
+    CHECK (whereHeard ({ ev (0, 10, 0x90, 60, 100) }, t, 0.05).front().songTicks == 0);
+    const std::vector<Event> chord { ev (0, 1000, 0x90, 60, 100), ev (0, 1000, 0x90, 67, 100) }, arp { ev (0, 1000, 0x90, 60, 100), ev (0, 1200, 0x90, 60, 100) };
+    CHECK (playersOwn (chord, played));
+    CHECK (! playersOwn (arp, played));
+}

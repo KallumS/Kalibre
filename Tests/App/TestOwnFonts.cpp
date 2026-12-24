@@ -215,3 +215,24 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 8): the toolbox's pointers are draw
     }
     CHECK (pictures >= 8);
 }
+
+// Words with bytes that aren't UTF-8 (a plug-in's own name, an old file's) are drawn and
+// measured as best they can be, never a crash (found beside About Kalibre's, UAT 21 December).
+TEST ("drawing (UAT 21 December): words that aren't whole UTF-8 are measured and drawn, not a crash")
+{
+    auto& mine = kf::draw::systemMeasurer();
+    for (const std::string& t : { std::string ("\xe2"), std::string ("Caf\xe9"), std::string ("\x80\xa6 end"), std::string ("cut \xe2\x80") })
+    {
+        const auto l = mine.layOut (kf::String (t), kf::draw::Font { 14.0f });
+        CHECK ((l.width >= 0.0f && l.width < 1000.0f));
+        CHECK (! l.carets.empty());
+        const auto picture = kf::draw::Image::drawn (120, 40, 1.0f, [&] (kf::draw::Canvas& c)
+        {
+            c.setColour (kf::draw::Colour (0xffffffff));
+            c.setFont (kf::draw::Font { 14.0f });
+            c.drawText (kf::String (t), { 0, 0, 100, 20 }, kf::draw::Justify::left, true);
+            c.drawFittedText (kf::String (t), { 0, 20, 30, 20 }, kf::draw::Justify::left, 2, 0.7f);
+        });
+        CHECK (picture.isValid());
+    }
+}

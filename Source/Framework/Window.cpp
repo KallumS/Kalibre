@@ -143,7 +143,7 @@ struct Window::Carrier : Peer
     }
     void framesWanted() override
     {
-        if (view.eachFrame()) window.framed.insert (&view); else window.framed.erase (&view);
+        if (view.wantsFrames()) window.framed.insert (&view); else window.framed.erase (&view);
         window.framesChanged();
     }
     void cursorChanged() override { window.updateCursor(); }
@@ -394,7 +394,7 @@ void Window::attach (View& v)
     auto carrier = std::make_unique<Carrier> (*this, v);
     v.setPeer (carrier.get());
     carriers[&v] = std::move (carrier);
-    if (v.eachFrame()) framed.insert (&v);
+    if (v.wantsFrames()) framed.insert (&v);
     if (auto* h = dynamic_cast<Hosted*> (&v)) hosted[h] = {};
     for (auto* k : v.children()) attach (*k);
     framesChanged();
@@ -444,6 +444,7 @@ void Window::setSystem (WindowSystem* s)
     if (system != nullptr && tip.showing.isNotEmpty()) system->hideTip();
     tip.showing = {};
     system = s;
+    framesAsked = false;
     setTipDelay (tip.delay);
     placeHosted();
 }
@@ -1145,12 +1146,16 @@ void Window::eachFrame()
 {
     const std::vector<View*> now (framed.begin(), framed.end());
     for (auto* v : now)
-        if (framed.count (v) != 0 && v->eachFrame() && showing (*v)) v->eachFrame()();
+        if (framed.count (v) != 0 && v->wantsFrames() && showing (*v)) v->frameNow();
 }
 
 void Window::framesChanged()
 {
-    if (system != nullptr) system->framesWanted (! framed.empty());
+    // Told only when it changes: a timer started again and again never comes round.
+    const bool wanted = ! framed.empty();
+    if (system == nullptr || wanted == framesAsked) return;
+    framesAsked = wanted;
+    system->framesWanted (wanted);
 }
 
 // ---- the box typed into ----

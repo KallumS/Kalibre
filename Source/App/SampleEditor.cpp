@@ -19,8 +19,8 @@ SampleEditor::SampleEditor (Controller& ctrl) : c (ctrl)
         b->setClickingTogglesState (true);
     }
     waveButton.setToggleState (true, false);
-    waveButton.onClick = [this] { spectral = false; repaint(); };
-    spectrumButton.onClick = [this] { spectral = true; if (spectrogram == nullptr) makeSpectrogram(); repaint(); };
+    waveButton.onClick = [this] { spectral = false; views.settle (&waveButton); repaint(); };
+    spectrumButton.onClick = [this] { spectral = true; if (spectrogram == nullptr) makeSpectrogram(); views.settle (&spectrumButton); repaint(); };
     for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
         jucePart.add (*b);
@@ -84,6 +84,7 @@ void SampleEditor::load()
     if (cl->id == loadedClip && path == loadedFile && loadedSensitivity == c.transientSensitivity)
     {
         if (spectral && spectrogram == nullptr) makeSpectrogram();
+        else if (spectrogram != nullptr && (spectrogramGain != gainDb() || spectrogramBack != backwards())) paintSpectrogram();
         repaint();
         return;
     }
@@ -110,13 +111,28 @@ int SampleEditor::sampleAt (float x) const
 {
     const auto a = waveArea();
     const int n = audio.getNumSamples();
-    return kf::limit (0, n, (int) ((x - (float) a.getX()) / (float) kf::largest (1, a.getWidth()) * (float) n));
+    const int at = kf::limit (0, n, (int) ((x - (float) a.getX()) / (float) kf::largest (1, a.getWidth()) * (float) n));
+    return backwards() ? n - at : at;
 }
 
 float SampleEditor::xOf (int sample) const
 {
     const auto a = waveArea();
-    return (float) a.getX() + (float) sample / (float) kf::largest (1, audio.getNumSamples()) * (float) a.getWidth();
+    const int n = audio.getNumSamples();
+    return (float) a.getX() + (float) (backwards() ? n - sample : sample) / (float) kf::largest (1, n) * (float) a.getWidth();
+}
+
+bool SampleEditor::backwards() const
+{
+    const auto* cl = c.project.clip (loadedClip);
+    return cl != nullptr && cl->audio.reversed;
+}
+
+kf::draw::Rect SampleEditor::across (int from, int to) const
+{
+    const auto area = waveArea();
+    const float a = xOf (from), b = xOf (to);
+    return { kf::smallest (a, b), (float) area.getY(), std::abs (b - a), (float) area.getHeight() };
 }
 
 void SampleEditor::makePeaks()
@@ -141,14 +157,17 @@ void SampleEditor::makePeaks()
     }
 }
 
+static constexpr int spectrogramRows = 256;
+
 void SampleEditor::makeSpectrogram()
 {
     const int n = audio.getNumSamples();
     if (n < 2048) { spectrogram = {}; return; }
     const int size = 2048;
     const int columns = kf::limit (64, 1600, n / 512);
-    const int rows = 256;
-    auto picture = kf::draw::Picture::make (columns, rows);
+    levelsAcross = columns;
+    levels.assign ((size_t) columns * (size_t) spectrogramRows, -200.0f);
+    const int rows = spectrogramRows;
     std::vector<float> mono ((size_t) size);
     // Rows on a log scale of frequency, 30 Hz to the top.
     const double top = rate / 2, bottom = 30.0;
@@ -166,12 +185,39 @@ void SampleEditor::makeSpectrogram()
         {
             const double hz = bottom * std::pow (top / bottom, (double) (rows - 1 - y) / (rows - 1));
             const int bin = kf::limit (0, (int) db.size() - 1, (int) (hz / rate * size));
-            const float level = kf::limit (0.0f, 1.0f, (db[(size_t) bin] + 96.0f) / 96.0f);
-            // From the ground to the controls' grey: brightness is loudness (never the accent).
-            picture->pixels[(size_t) y * (size_t) columns + (size_t) x] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
+            levels[(size_t) y * (size_t) columns + (size_t) x] = db[(size_t) bin];
         }
     }
+    paintSpectrogram();
+}
+
+void SampleEditor::paintSpectrogram()
+{
+    spectrogramGain = gainDb();
+    spectrogramBack = backwards();
+    auto picture = kf::draw::Picture::make (levelsAcross, spectrogramRows);
+    for (size_t i = 0; i < levels.size(); ++i)
+    {
+        const float level = kf::limit (0.0f, 1.0f, (levels[i] + (float) spectrogramGain + 96.0f) / 96.0f);
+        // From the ground to the controls' grey: brightness is loudness (never the accent).
+        const auto across = i % (size_t) levelsAcross, to = spectrogramBack ? i - across + (size_t) levelsAcross - 1 - across : i;
+        picture->pixels[to] = theme::roll.interpolatedWith (theme::playhead, level * level).withAlpha ((std::uint8_t) 255).getARGB();
+    }
     spectrogram = std::move (picture);
+}
+
+kf::draw::Colour SampleEditor::waveColour() const
+{
+    const Track* owner = nullptr;
+    const auto* cl = c.project.clip (loadedClip, &owner);
+    if (cl == nullptr || owner == nullptr) return theme::control;
+    return theme::clearOf (theme::trackColour (cl->colour ? cl->colour : owner->colour), theme::lane);
+}
+
+double SampleEditor::gainDb() const
+{
+    const auto* cl = c.project.clip (loadedClip);
+    return cl != nullptr ? cl->audio.gainDb : 0.0;
 }
 
 std::pair<int, int> SampleEditor::range() const
@@ -192,10 +238,13 @@ void SampleEditor::run (const kf::String& label, std::function<void (kf::audio::
     c.editAudio (c.selectedClip, label, a, b, std::move (op));
 }
 
+void SampleEditor::paintOver (kf::draw::Canvas& canvas) { Pen g (canvas); views.paintPill (g); }
+
 void SampleEditor::paint (kf::draw::Canvas& canvas)
 {
     Pen g (canvas);
     g.fillAll (theme::sunken);
+    views.paintGround (g, true);
     const auto area = waveArea();
     g.setColour (theme::roll);
     g.fillRect (area);
@@ -212,7 +261,7 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
         const int a = (int) (cl->audio.sourceStart * rate);
         const int b = cl->audio.sourceLength > 0 ? (int) ((cl->audio.sourceStart + cl->audio.sourceLength) * rate) : audio.getNumSamples();
         g.setColour (theme::lane);
-        g.fillRect (kf::draw::Rect (xOf (a), (float) area.getY(), xOf (b) - xOf (a), (float) area.getHeight()));
+        g.fillRect (across (a, b));
     }
     if (spectral && spectrogram != nullptr)
         g.drawPicture (spectrogram, area.toFloat());
@@ -220,12 +269,20 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     {
         if (peaksWidth != area.getWidth()) makePeaks();
         const float mid = (float) area.getCentreY(), half = (float) area.getHeight() * 0.48f;
-        g.setColour (theme::control);
+        // As tall as the clip's gain makes it, as in the arrangement (0212).
+        const float gain = (float) std::pow (10.0, gainDb() / 20.0);
+        g.setColour (waveColour());
+        float tallest = 0;
+        const bool back = backwards();   // a Reversed clip's, as it's heard (UAT 23 December)
         for (int x = 0; x < peaksWidth; ++x)
         {
-            const float lo = peaks[(size_t) x * 2], hi = peaks[(size_t) x * 2 + 1];
+            const auto at = (size_t) (back ? peaksWidth - 1 - x : x) * 2;
+            const float lo = kf::largest (-1.0f, peaks[at] * gain), hi = kf::smallest (1.0f, peaks[at + 1] * gain);
             g.drawVerticalLine (area.getX() + x, mid - hi * half, mid - lo * half + 1.0f);
+            tallest = kf::largest (tallest, kf::largest (hi, -lo));
         }
+        // Shaded a little to its foot, as a clip is: the ground's own colour, so only the waveform shows it.
+        if (tallest > 0.01f) g.drawPicture (theme::waveShade (theme::lane), { (float) area.getX(), mid - tallest * half, (float) area.getWidth(), 2.0f * tallest * half + 1.0f });
         g.setColour (theme::rule);
         g.drawHorizontalLine ((int) mid, (float) area.getX(), (float) area.getRight());
     }
@@ -235,7 +292,8 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
     // The chosen range, in the accent's outline.
     if (selStart >= 0 && selEnd > selStart)
     {
-        const kf::draw::Rect r (xOf (selStart), (float) area.getY(), kf::largest (1.0f, xOf (selEnd) - xOf (selStart)), (float) area.getHeight());
+        auto r = across (selStart, selEnd);
+        r.setWidth (kf::largest (1.0f, r.getWidth()));
         g.setColour (theme::accent.withAlpha (0.18f));
         g.fillRect (r);
         g.setColour (theme::accent);
@@ -253,13 +311,17 @@ void SampleEditor::paint (kf::draw::Canvas& canvas)
 void SampleEditor::resized()
 {
     auto bar = uikf::area (*this).removeFromTop (theme::px (36)).reduced (theme::px (8), theme::px (4));
-    for (auto* b : { &waveButton, &spectrumButton, &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
+    views.start();
+    views.row ({ &waveButton, &spectrumButton }, bar.removeFromLeft (theme::Tabs::width ({ &waveButton, &spectrumButton })));
+    views.settle (spectral ? &spectrumButton : &waveButton);
+    bar.removeFromLeft (theme::px (12));
+    for (auto* b : { &normalise, &gainButton, &silenceButton, &reverseButton, &fadeInButton,
                      &fadeOutButton, &invertButton, &dcButton, &stripButton, &quantiseButton, &zeroButton })
     {
         const int w = b->idealWidth (theme::smallControl);
         b->setVisible (bar.getWidth() >= w);
         b->setBounds (bar.removeFromLeft (w));
-        bar.removeFromLeft (theme::px (b == &spectrumButton || b == &normalise || b == &dcButton || b == &quantiseButton ? 12 : 4));
+        bar.removeFromLeft (theme::px (b == &normalise || b == &dcButton || b == &quantiseButton ? 12 : 4));
     }
     peaksWidth = 0;
 }

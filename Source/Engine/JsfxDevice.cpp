@@ -44,7 +44,7 @@ const std::vector<JsfxSpec>& jsfxDevices()
         { "transient-shuffler", "Transient Shuffler", "Transient Shuffler.jsfx", DeviceRole::AudioFx, 2, 410, 352, 0xff23272e,
           "One sample with the attack of another: drop two samples on it." },
         { "reese-basser", "Reese Basser", "Reese Basser.jsfx", DeviceRole::Instrument, 10, 480, 342, 0xff1c1f24,
-          "Reese basses, eight ways of making one, tempo-locked beating." },
+          "Reese basses, eight ways of making one, tempo-locked beating.", false, true },
         { "reverberator", "Reverberator", "Reverberator.jsfx", DeviceRole::AudioFx, 30, 560, 360, 0xff23272e,
           "A reverb through odd materials instead of a room." },
         { "instrument-creator", "Instrument Creator", "Instrument Creator.jsfx", DeviceRole::Instrument, 10, 800, 480, 0xff1b1c20,
@@ -56,11 +56,11 @@ const std::vector<JsfxSpec>& jsfxDevices()
           "Sixteen pads of MIDI: a phrase chopped onto pads, with filters, delay and stutter for notes. Load Item takes the chosen MIDI clip." },
         // Asked for on 29 November (decision 0147): CC curves played while keys are held, so no third hand rides the mod wheel.
         { "autocc", "AutoCC", "AutoCC.jsfx", DeviceRole::MidiFx, 0, 400, 360, 0xff23272e,
-          "Plays CC curves while you hold keys: CC1, CC11 and more rise, sustain and fall with each note, as an orchestral player's would." },
+          "Plays CC curves while keys are held: CC1, CC11 and more rise, sustain and fall with each note, as an orchestral player's would." },
         // Asked for on 2 December (decision 0153): legato from a library's own sound, in two halves either
         // side of the instrument, which find each other by track; and a sound drawn like a picture.
         { "legato-creator-midi", "Legato Creator MIDI", "legato-creator/Legato Creator MIDI.jsfx", DeviceRole::MidiFx, 0, 420, 64, 0xff23272e,
-          "Before the instrument: hands your notes to Legato Creator, after it, on this track." },
+          "Before the instrument: hands notes to Legato Creator, after it, on this track." },
         { "legato-creator", "Legato Creator", "legato-creator/Legato Creator.jsfx", DeviceRole::AudioFx, 1, 640, 300, 0xff23272e,
           "After the instrument: legato for a library without it, from the library's own sound. Put Legato Creator MIDI before the instrument." },
         { "audio-drawer", "Audio Drawer", "audio-drawer/Audio Drawer.jsfx", DeviceRole::Instrument, 5, 1040, 680, 0xff23272e,
@@ -69,9 +69,9 @@ const std::vector<JsfxSpec>& jsfxDevices()
         { "filter-drawer", "Filter Drawer", "filter-drawer/Filter Drawer.jsfx", DeviceRole::AudioFx, 1, 1040, 640, 0xff23272e,
           "Draw a filter: how loud each frequency comes through, pencilled, painted and smudged with Photoshop's tools.", true },
         { "eq-drawer", "EQ Drawer", "eq-drawer/EQ Drawer.jsfx", DeviceRole::AudioFx, 1, 1100, 680, 0xff23272e,
-          "Draw an EQ curve and it finds the bands that make it, bells, shelves and cuts, to move by hand or automate.", true },
+          "Draw an EQ curve and it finds the bands that make it, bells, shelves and cuts, to move by hand or automate.", true, true },
         { "waveshape-drawer", "Waveshape Drawer", "waveshape-drawer/Waveshape Drawer.jsfx", DeviceRole::AudioFx, 0.1, 1040, 640, 0xff23272e,
-          "Draw a distortion: what each level coming in comes out as, saturation, clipping or folding, as a curve.", true },
+          "Draw a distortion: what each level coming in comes out as, saturation, clipping or folding, as a curve.", true, true },
         // Asked for on 4 December (decision 0156): a drum machine whose sixteen sounds are equations.
         { "audio-gen", "Audio Gen", "audio-gen/Audio Gen.jsfx", DeviceRole::Instrument, 10, 1100, 720, 0xff23272e,
           "A drum machine of sixteen sounds, each an equation: Generate a loop, edit any number, or drop a drum loop on it to hear it as equations." },
@@ -104,6 +104,9 @@ PluginRef jsfxRef (const JsfxSpec& s)
 namespace
 {
 class JsfxProcessor;
+
+JsfxHand& jsfxHand() { static JsfxHand handler; return handler; }
+bool tellingSliders = false;   // message thread
 
 //==============================================================================
 // One host parameter per slider the JSFX declares, hidden ones included, so
@@ -210,11 +213,14 @@ public:
             ysfx_set_sample_rate (fx, 48000);
             ysfx_set_block_size (fx, 512);
             ysfx_init (fx);
+            // The scripts' own theme and fades, for REAPER, are no parameters here (0210): the theme is Kalibre's.
+            const auto looksOnly = [] (const char* name) { const auto n = kf::String::fromUTF8 (name).trimCharactersAtStart ("-").trim(); return n == "Theme" || n == "Fades"; };
             // Not run through @serialize until a song gives it a state, as in REAPER: a
             // new one starts as @init leaves it (MIDI Production Center's demo on its pads, 0093).
             for (int i = 0; i < ysfx_max_sliders; ++i)
             {
                 if (! ysfx_slider_exists (fx, (uint32_t) i)) continue;
+                if (looksOnly (ysfx_slider_get_name (fx, (uint32_t) i))) continue;
                 auto param = std::make_unique<SliderParameter> (*this, fx, i);
                 params[(size_t) i] = param.get();
                 addParameter (std::move (param));
@@ -246,6 +252,7 @@ public:
     {
         const uint8_t g = ysfx_fetch_slider_group_index ((uint32_t) slider);
         hostChanged[g].fetch_or (ysfx_slider_mask ((uint32_t) slider, g));
+        wake();   // to hear of it, if it's resting (0202)
     }
 
     //==========================================================================
@@ -317,6 +324,7 @@ public:
     }
 
     double getTailLengthSeconds() const override { return spec.tailSeconds; }
+    bool mayRest() const override { return spec.rests; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return spec.role == DeviceRole::MidiFx; }
@@ -451,9 +459,11 @@ private:
                 if (v != p->sliderValue())
                 {
                     p->syncing = true;
+                    tellingSliders = true;
                     p->beginChangeGesture();
                     p->setValueNotifyingHost ((float) p->fromYsfx (v));
                     p->endChangeGesture();
+                    tellingSliders = false;
                     p->setSliderValue (v);
                     p->syncing = false;
                 }
@@ -576,6 +586,7 @@ public:
     }
 
     void paint (kf::draw::Canvas& canvas) override { Pen g (canvas); g.fillAll (theme::sunken); }
+    void themeChanged() override { for (auto* row : rows) row->name.setTextColour (theme::textSecondary); }
     void resized() override
     {
         auto r = uikf::area (*this).reduced (theme::px (8), 0);
@@ -673,6 +684,7 @@ public:
             view = std::make_unique<JsfxView>();   // Kalibre's own (0199 layer 7, piece 6, step 9)
             addAndMakeVisible (*view);
             view->setEffect (p.effect());
+            view->onHand = [this] (bool down) { if (jsfxHand() && proc.holder != nullptr) jsfxHand() (*proc.holder, down); };
             ysfx_get_gfx_dim (p.effect(), dim);
         }
         else
@@ -791,6 +803,9 @@ int jsfxPlacement (DeviceInstance& p)
     auto* j = kfOf<JsfxProcessor> (&p);
     return j != nullptr ? j->placeTrack.load() : -100;
 }
+
+void setJsfxHandHandler (JsfxHand handler) { jsfxHand() = std::move (handler); }
+bool jsfxTellingSliders() { return tellingSliders; }
 
 void setJsfxExportHandler (JsfxExport handler)
 {

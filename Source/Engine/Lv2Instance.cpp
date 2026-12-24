@@ -580,7 +580,6 @@ public:
     {
     }
 
-    int32_t getMaxBlockSize() const noexcept { return maxBlockSize; }
     void setNonRealtime (bool newValue) { realtime = ! newValue; }   // kept here, read nowhere
     const LV2_Feature* const* getFeatureArray() const noexcept { return features.pointers.data(); }
 
@@ -1140,8 +1139,6 @@ public:
     SavedState() = default;
     explicit SavedState (LilvState* s) : state (s) {}
 
-    const LilvState* get() const noexcept { return state.get(); }
-
     void restore (OfferedInstance& instance, PortValues& portMap) const
     {
         if (state != nullptr) StateHandle { instance, portMap }.restore (state.get());
@@ -1236,7 +1233,6 @@ public:
     {
         for (auto& v : values) v = 0.0f;
     }
-    std::size_t size() const noexcept { return values.size(); }
     void set (std::size_t index, float value, Update update)
     {
         values[index].store (value, std::memory_order_relaxed);
@@ -2234,7 +2230,6 @@ public:
     }
 
     LV2UI_Handle getHandle() const noexcept { return handle; }
-    LV2UI_Widget getWidget() const noexcept { return widget; }
 
     // A message from the plug-in, if its window was made.
     void pushMessage (MessageHeader header, uint32_t size, const void* buffer)

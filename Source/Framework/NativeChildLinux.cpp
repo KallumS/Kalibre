@@ -105,6 +105,9 @@ void NativeChild::cutTo (draw::Rect shown, float)
     }
 }
 
+bool NativeChild::hadRoomBelow (int) const { return false; }
+float NativeChild::shrunkTo() const { return 1; }
+void NativeChild::resized() {}   // as its window next places it
 void NativeChild::hostIn (void* parentHandle, draw::Rect r, bool showing)
 {
     auto* d = display();
@@ -162,6 +165,9 @@ bool NativeChild::inWindow() const { return false; }
 void NativeChild::setPixelsPerPoint (float) {}
 float NativeChild::pixelsPerPoint() const { return 1; }
 void NativeChild::hostIn (void*, draw::Rect, bool) {}
+bool NativeChild::hadRoomBelow (int) const { return false; }
+float NativeChild::shrunkTo() const { return 1; }
+void NativeChild::resized() {}
 void NativeChild::cutTo (draw::Rect, float) {}
 #endif
 

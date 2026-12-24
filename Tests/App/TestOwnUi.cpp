@@ -2391,6 +2391,49 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own has its field re
     CHECK (uikf::askedOnScreen() == nullptr);
 }
 
+// The UAT of 21 December, beside pictures from JUCE's days: the button Return presses had
+// the white ring round it, and in Kalibre's own question no button had. JUCE gave the keys
+// to the first button; Return's own has them here (the first when none is Return's), so the
+// ring never says one thing and Return does another.
+TEST ("ui (UAT 21 December): a question with nothing to type in has its Return button ready, ringed as it was; the first button when none is Return's; Escape still cancels")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    testing::MainHeld w (c);
+    w.setSize (1440, 900);
+    using Key = kf::ui::Question::Key;
+    struct Case { kf::ui::Question q; kf::String ringed; int onReturn; };
+    std::vector<Case> cases;
+    cases.push_back ({ kf::ui::Question ("Save the changes to this project?", "If you don't, they're lost."), "Save", 1 });
+    cases.back().q.addButton ("Save", 1, Key::returnKey).addButton ("Don't Save", 2).addButton ("Cancel", 0, Key::escapeKey);
+    cases.push_back ({ kf::ui::Question ("Kalibre", "About it."), "OK", 1 });
+    cases.back().q.addButton ("Licences", 2).addButton ("OK", 1, Key::returnKey);
+    cases.push_back ({ kf::ui::Question ("Export Queue", "The exports you make each time."), "Add an Export", 1 });
+    cases.back().q.addButton ("Add an Export", 1).addButton ("Take the Last One Out", 2).addButton ("Close", 0, Key::escapeKey);
+    for (auto& one : cases)
+        for (const bool escape : { false, true })
+        {
+            int result = -1;
+            uikf::ask (one.q, [&] (int r, const kf::ui::Question&) { result = r; });
+            kf::messages::runDispatchLoopUntil (50);
+            auto* asked = uikf::askedOnScreen();
+            auto* window = kf::ui::Window::modal();
+            CHECK (asked != nullptr);
+            CHECK (window != nullptr);
+            if (asked == nullptr || window == nullptr) continue;
+            kf::String has;
+            for (int i = 0; i < asked->buttonCount(); ++i)
+                if (asked->button (i)->hasKeyboardFocus()) has += asked->button (i)->getButtonText();
+            CHECK_EQ (has, one.ringed);
+            window->key (kf::ui::Key (escape ? kf::ui::Key::escape : kf::ui::Key::enter));
+            for (int i = 0; i < 100 && result < 0; ++i) kf::messages::runDispatchLoopUntil (20);
+            CHECK_EQ (result, escape ? 0 : one.onReturn);
+            for (int i = 0; i < 100 && uikf::askedOnScreen() != nullptr; ++i) kf::messages::runDispatchLoopUntil (20);
+        }
+}
+
 namespace
 {
 // A rectangle in whole pixels, the smallest that holds it (JUCE's getSmallestIntegerContainer).

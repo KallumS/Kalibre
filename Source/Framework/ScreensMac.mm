@@ -6,6 +6,7 @@
 */
 
 #include "Screens.h"
+#include "Motion.h"
 
 #import <AppKit/AppKit.h>
 
@@ -75,6 +76,12 @@ draw::Point pointerNow()
 }
 
 bool buttonsHeldNow() { return [NSEvent pressedMouseButtons] != 0; }
+
+// System Settings > Accessibility > Display > Reduce Motion (Motion.h, 0207).
+bool systemReducesMotion()
+{
+    @autoreleasepool { return [[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion]; }
+}
 
 // Whether Kalibre is the active app.
 bool inFront() { return NSApp != nil && [NSApp isActive]; }

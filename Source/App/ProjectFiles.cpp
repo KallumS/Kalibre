@@ -16,6 +16,9 @@
 #include "DawProject.h"
 #include "TrackPresets.h"
 #include "AudioFiles.h"
+#include "ClapFormat.h"
+#include "Vst3Host.h"
+#include "DeviceInstance.h"
 #include "MusicXml.h"
 #include "Theme.h"
 
@@ -60,7 +63,7 @@ int Controller::relinkFrom (const kf::File& folder)
 
 bool Controller::collectAndSave()
 {
-    if (! file.existsAsFile()) { say ("Save the project first, so its files have a folder to go in."); return false; }
+    if (! file.existsAsFile()) { say ("Save the project first."); return false; }
     const auto folder = projectFolder();
     const auto audio = folder.getChildFile ("Audio");
     audio.createDirectory();
@@ -110,7 +113,7 @@ bool Controller::archive (const kf::File& zip)
     zip.deleteFile();
     kf::FileOutputStream out (zip);
     if (! out.openedOk() || ! builder.writeToStream (out, nullptr)) { say ("The archive couldn't be written.", true); return false; }
-    say ("Archived the project and " + kf::String ((int) files.size()) + " files into " + zip.getFileName() + ". Unzip it anywhere and open the .kalibre inside.");
+    say ("Archived the project and " + kf::String ((int) files.size()) + " files into " + zip.getFileName() + ".");
     return true;
 }
 
@@ -121,13 +124,24 @@ kf::File Controller::templatesFolder() const
     return f;
 }
 
+std::vector<kf::File> Controller::templates() const
+{
+    const auto found = templatesFolder().findChildFiles (kf::File::findFiles, false, "*.kalibre");
+    std::vector<kf::File> out (found.begin(), found.end());
+    std::sort (out.begin(), out.end(), [] (const kf::File& a, const kf::File& b)
+    {
+        return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0;
+    });
+    return out;
+}
+
 bool Controller::saveTemplate (const kf::String& name, bool keepMusic)
 {
     storeDeviceStates();
     const auto t = projecttools::asTemplate (project, keepMusic);
     const auto f = own (templatesFolder()).getChildFile (kf::File::createLegalFileName (name) + ".kalibre");
     if (! f.replaceWithText (kf::String (file::save (t)))) { say ("The template couldn't be saved.", true); return false; }
-    say ("Saved the template " + name.quoted() + ". File > New from Template starts a song from it.");
+    say ("Saved the template " + name.quoted() + ".");
     return true;
 }
 
@@ -152,8 +166,9 @@ bool Controller::newFromTemplate (const kf::File& f)
     selectedClip = 0;
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
-    say ("A new song from the template " + f.getFileNameWithoutExtension().quoted() + ".");
+    say ("New project from the template " + f.getFileNameWithoutExtension().quoted() + ".");
     return true;
 }
 
@@ -171,20 +186,20 @@ bool Controller::exportXml (const kf::File& f)
     for (auto& p : projecttools::referencedFiles (project)) absolute[p] = resolve (p).getFullPathName().toStdString();
     projecttools::replaceFiles (copy, absolute);
     if (! f.replaceWithText (kf::String (projecttools::fcpXml (copy, seconds, 25)))) { say ("The XML couldn't be written.", true); return false; }
-    say ("Exported the audio clips as Final Cut XML: " + f.getFileName() + ". MIDI clips aren't in it; export them as audio first.");
+    say ("Exported the audio clips as Final Cut XML: " + f.getFileName() + ". MIDI clips aren't included.");
     return true;
 }
 
 bool Controller::importXml (const kf::File& f)
 {
     auto xml = kf::parseXML (f);
-    if (! xml || ! xml->hasTagName ("xmeml")) { say ("That isn't a Final Cut XML file.", true); return false; }
+    if (! xml || ! xml->hasTagName ("xmeml")) { say ("The file isn't a Final Cut XML.", true); return false; }
     auto* sequence = xml->getChildByName ("sequence");
     if (! sequence) sequence = xml->getChildByName ("project") ? xml->getChildByName ("project")->getChildByName ("children")->getChildByName ("sequence") : nullptr;
-    if (! sequence) { say ("The XML has no sequence in it.", true); return false; }
+    if (! sequence) { say ("The XML has no sequence.", true); return false; }
     const double fps = kf::largest (1.0, sequence->getChildByName ("rate") ? sequence->getChildByName ("rate")->getChildElementAllSubText ("timebase", "25").getDoubleValue() : 25.0);
     auto* audio = sequence->getChildByName ("media") ? sequence->getChildByName ("media")->getChildByName ("audio") : nullptr;
-    if (! audio) { say ("The XML has no audio in it.", true); return false; }
+    if (! audio) { say ("The XML has no audio.", true); return false; }
     std::map<kf::String, kf::String> filePaths;
     int clips = 0;
     const bool imported = apply ("Import XML", [&] (Project& p)
@@ -243,25 +258,52 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
     Engine::RenderOptions o;
     o.start = project.loop.on ? project.tempo.secondsAt (project.loop.start) : 0.0;
     o.end = project.loop.on ? project.tempo.secondsAt (project.loop.end) : project.tempo.secondsAt (project.songEnd());
-    o.loudnessTarget = b.loudness;
     o.tail = 0;
     o.ringOut = b.ringOut;
     o.secondPass = b.secondPass;
     bool ok = true;
     int made = 0;
-    if (b.mixWav) { o.format = "wav"; ok = exportAudio (folder.getChildFile (song + ".wav"), o, false) && ok; ++made; }
-    if (b.mixMp3) { o.format = "mp3"; ok = exportAudio (folder.getChildFile (song + ".mp3"), o, false) && ok; ++made; }
+    // What each has to say, said at the end with the rest: all that was, was how many (0228).
+    kf::String clipping, folded, rates;
+    double overDb = 0;
+    int clip = 0;
+    const auto exportOne = [&] (const kf::File& f, bool everyTrack)
+    {
+        ok = exportAudio (f, o, everyTrack) && ok;
+        ++made;
+        if (exportSaid.overDb > 0)
+        {
+            clipping += (clip++ == 0 ? "" : " and ") + f.getFileName();
+            overDb = kf::largest (overDb, exportSaid.overDb);
+        }
+        folded = folded.isEmpty() ? exportSaid.folded : folded;
+        if (! rates.contains (exportSaid.rate)) rates += exportSaid.rate;
+    };
+    if (b.mixWav) { o.format = "wav"; exportOne (folder.getChildFile (song + ".wav"), false); }
+    if (b.mixMp3) { o.format = "mp3"; exportOne (folder.getChildFile (song + ".mp3"), false); }
+    // The mix at a loudness is a file of its own, the plain ones left as they are (UAT 23 December).
+    kf::String loud;
+    if (b.loudness < 0)
+    {
+        o.format = "wav";
+        o.loudnessTarget = b.loudness;
+        exportOne (folder.getChildFile (song + " (" + kf::String (kf::roundToInt (b.loudness)) + " LUFS).wav"), false);
+        o.loudnessTarget = 0;
+        loud = engine.lastExportLoudness < b.loudness - 0.2
+                 ? " The one at " + kf::String (kf::roundToInt (b.loudness)) + " LUFS came to " + ui::number (engine.lastExportLoudness, 1) + ": any louder, its peaks would go over " + ui::number (o.truePeakCeiling, 0) + " dBTP."
+                 : " The mix for streaming is at " + ui::number (engine.lastExportLoudness, 1) + " LUFS.";
+    }
     if (b.stems)
     {
         auto stemsFolder = folder.getChildFile ("Tracks");
         stemsFolder.createDirectory();
         o.format = "wav";
-        o.loudnessTarget = 0;
-        ok = exportAudio (stemsFolder.getChildFile (song + ".wav"), o, true) && ok;
-        ++made;
+        exportOne (stemsFolder.getChildFile (song + ".wav"), true);
     }
     if (b.midi) { ok = exportMidi (folder.getChildFile (song + ".mid")) && ok; ++made; }
-    if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + ".");
+    if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + "." + loud
+                 + (clip == 0 ? kf::String() : " " + clipping + (clip > 1 ? " clip: their" : " clips: its") + " loudest moment is "
+                        + ui::number (overDb, 1) + " dB over full scale. Turn the master down.") + folded + rates, clip > 0);
     return ok;
 }
 
@@ -275,7 +317,7 @@ bool Controller::importVideo (const kf::File& f, Tick at)
     const bool sound = importFile (f, t, at);
     if (! sound) apply ("Remove Empty Track", [t] (Project& p) { edit::removeTrack (p, t); });
     zoneTab = ZoneTab::Video;
-    say ("The video starts at the cursor, in the Video tab." + kf::String (sound ? " Its sound is on its own track." : " Its sound couldn't be read: export it as WAV from the video program and import that."), ! sound);
+    say ("Video added at the cursor, in the Video tab." + kf::String (sound ? " Its sound is on a new track." : " Its sound couldn't be read. Import the sound separately as WAV."), ! sound);
     return true;
 }
 
@@ -293,7 +335,7 @@ bool Controller::exportMusicXml (const kf::File& f, bool everyTrack)
         ids.clear();
         for (auto& t : project.tracks) if (hasMidi (t)) ids.push_back (t.id);
     }
-    if (ids.empty()) { say ("There are no MIDI clips to write as notation.", true); return false; }
+    if (ids.empty()) { say ("No MIDI clips to export as notation.", true); return false; }
     musicxml::WriteOptions options;
     options.clean = cleanMusicXml;   // decision 0160
     if (! f.replaceWithText (kf::String::fromUTF8 (musicxml::write (project, ids, options).c_str())))
@@ -327,7 +369,7 @@ bool Controller::importMusicXml (const kf::File& f)
         }
         if (auto* e = zip.getEntry (inner))
             if (auto in = zip.createStreamForEntry (*e)) text = in->readEntireStreamAsString();
-        if (text.isEmpty()) { say ("There's no score inside " + f.getFileName() + ".", true); return false; }
+        if (text.isEmpty()) { say ("No score found in " + f.getFileName() + ".", true); return false; }
     }
     else text = f.loadFileAsString();
 
@@ -354,7 +396,7 @@ bool Controller::importMusicXml (const kf::File& f)
         {
             const Id t = edit::addTrack (p, TrackKind::Track, part.name, after);
             after = t;
-            if (auto* tr = p.track (t)) tr->colour = theme::trackColours()[(int) (made.size() + p.tracks.size()) % theme::trackColours().size()].getARGB();
+            if (auto* tr = p.track (t); tr && edit::newTrackColour() == nullptr) tr->colour = theme::trackColours()[(int) (made.size() + p.tracks.size()) % theme::trackColours().size()].getARGB();
             const Id clip = edit::addMidiClip (p, t, at, std::max<Tick> (score.length, PPQ * 4));
             if (auto* cl = p.clip (clip)) { cl->name = part.name; for (auto n : part.notes) edit::addNote (p, clip, n); }
             made.push_back (t);
@@ -545,24 +587,102 @@ bool Controller::setArticulationDelay (const std::string& name, const std::set<i
 
 //==============================================================================
 // DAWproject (decision 0077).
-bool Controller::exportDawProject (const kf::File& f)
+namespace
+{
+// A sound file as a DAWproject carries it: backwards, louder or upside down (0225).
+bool writeChanged (const kf::File& from, const kf::File& to, const dawproject::Written::Changed& how)
+{
+    auto reader = audiofile::open (from);
+    if (! reader || reader->lengthInSamples > std::numeric_limits<int>::max() - 8) return false;
+    const int frames = (int) reader->lengthInSamples;
+    kf::audio::Buffer<float> b ((int) reader->numChannels, frames);
+    if (! audiofile::read (*reader, b, 0, frames, 0, true, true)) return false;
+    if (how.reversed) b.reverse (0, frames);
+    if (how.gain != 1.0)
+        for (int c = 0; c < b.getNumChannels(); ++c)
+        {
+            auto* s = b.getWritePointer (c);
+            for (int i = 0; i < frames; ++i) s[i] = (float) (s[i] * how.gain);
+        }
+    to.deleteFile();
+    auto writer = audiofile::floatWav (to, reader->sampleRate, b.getNumChannels());
+    return writer && audiofile::writeWhole (*writer, b, 0, frames);
+}
+} // namespace
+
+bool Controller::exportDawProject (const kf::File& f, dawproject::Program program)
 {
     storeDeviceStates();
-    const auto w = dawproject::write (project, KALIBRE_VERSION);
+    auto found = [this] (const std::string& audio)
+    {
+        Clip probe;
+        probe.kind = Clip::Kind::Audio;
+        probe.audio.file = audio;
+        return fileOf (probe, false);
+    };
+    // What the core can't know: how long a file is, and a plug-in as other programs know it (0225).
+    dawproject::Options options;
+    // Cubase alone needs loops, bent warps and the master spelled out: the rest get them as they are (0227).
+    const bool cubase = program == dawproject::Program::cubase;
+    options.program = program;
+    options.spelledOut = cubase;
+    std::map<std::string, double> lengths;
+    options.fileSeconds = [&] (const std::string& audio)
+    {
+        const auto [it, fresh] = lengths.try_emplace (audio, 0.0);
+        if (fresh)
+            if (const auto reader = audiofile::open (found (audio)); reader && reader->sampleRate > 0) it->second = (double) reader->lengthInSamples / reader->sampleRate;
+        return it->second;
+    };
+    std::map<std::pair<kf::String, int>, kf::String> ids;
+    options.plugin = [&] (const Device& d)
+    {
+        dawproject::PluginForOthers o;
+        const bool vst3 = d.plugin.format == "VST3", clap = d.plugin.format == "CLAP";
+        kf::plugins::Description desc;
+        if (! (vst3 || clap) || ! PluginManager::descriptionFor (d.plugin, desc)) return o;
+        const auto [it, fresh] = ids.try_emplace ({ desc.fileOrIdentifier, desc.uniqueId });
+        // One that crashed, or is turned off by hand, isn't loaded to be asked.
+        if (fresh && ! engine.plugins().isBlocked (desc.fileOrIdentifier)) it->second = vst3 ? vst3::classId (desc) : clap::idOf (desc);
+        o.id = it->second.toStdString();
+        if (auto* playing = engine.deviceInstance (d.id))
+        {
+            int index = 0;
+            for (auto* knob : playing->getParameters())
+            {
+                if (auto* its = dynamic_cast<kf::plugins::PluginParameter*> (knob); its && its->getParameterID().isNotEmpty()) o.parameters[index] = its->getParameterID().toStdString();
+                ++index;
+            }
+        }
+        if (std::string state; vst3 && kf::base64::blockFromText (kf::String (d.state.str()), state))
+        {
+            o.extension = "vstpreset";
+            o.preset = vst3::presetFromState (state, it->second);
+        }
+        return o;
+    };
+    const auto w = dawproject::write (project, KALIBRE_VERSION, options);
     kf::ZipFile::Builder zip;
     auto text = [&zip] (const std::string& s, const kf::String& path) { zip.addEntry (s, 9, path, kf::Time::now()); };
     text (w.projectXml, "project.xml");
     text (w.metadataXml, "metadata.xml");
     int missing = 0;
+    // Made for this, gone once the zip's written.
+    struct Made { std::vector<kf::File> files; ~Made() { for (auto& x : files) x.deleteFile(); } } made;
     for (auto& [path, file] : w.audio)
     {
-        Clip probe;
-        probe.kind = Clip::Kind::Audio;
-        probe.audio.file = file;
-        const auto src = fileOf (probe, false);
+        auto src = found (file);
+        if (const auto how = w.changed.find (path); how != w.changed.end() && src.existsAsFile())
+        {
+            made.files.push_back (f.getSiblingFile (f.getFileName() + "." + kf::String ((int) made.files.size()) + ".part.wav"));
+            if (! writeChanged (src, made.files.back(), how->second)) { say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true); return false; }
+            src = made.files.back();
+        }
         if (src.existsAsFile()) zip.addFile (src, 0, kf::String (path));
         else ++missing;
     }
+    if (! w.kalibreXml.empty()) text (w.kalibreXml, dawproject::kalibreXmlPath);
+    for (auto& [path, bytes] : w.files) zip.addEntry (bytes, 9, kf::String (path), kf::Time::now());
     if (! w.kalibreAutomation.empty())
     {
         zip.addEntry (w.kalibreAutomation, 9, dawproject::kalibreAutomationPath, kf::Time::now());
@@ -583,9 +703,13 @@ bool Controller::exportDawProject (const kf::File& f)
         }
     }
     if (! part.moveFileTo (f)) { say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true); return false; }
-    say ("Exported " + f.getFileName() + ": the tracks, mix, tempo, markers, clips, audio, automation and warping. Plug-ins go by name; "
-         "other programs' plug-in settings aren't carried yet"
-         + (missing > 0 ? ". " + kf::String (missing) + " audio files were missing and left out." : kf::String (".")), missing > 0);
+    kf::String msg = "Exported " + f.getFileName() + (cubase ? ", for Cubase" : "") + ": the tracks, mix, tempo, markers, sections (as markers), clips, audio, plug-ins, automation and warping.";
+    if (! project.chords.empty()) msg << " Typed chords aren't included.";
+    if (! w.leftOut.empty()) msg << " Not carried: " << kf::join (std::vector<kf::String> (w.leftOut.begin(), w.leftOut.end()), "; ") << ".";
+    if (missing > 0) msg << " " << missing << " missing audio files were left out.";
+    // It has no place for the rate, and some programs open it at 44.1 kHz whatever the song's is (0229).
+    msg << " In the other program, set the sample rate to " << ui::kiloHertz (project.sampleRate > 0 ? project.sampleRate : engine.sampleRate()) << ".";
+    say (msg, missing > 0);
     return true;
 }
 
@@ -601,11 +725,13 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
             {
                 std::string bytes;
                 in->readIntoString (bytes);
-                return kf::String::fromUTF8 (bytes.data(), (int) bytes.size()).toStdString();   // as JUCE's MemoryBlock::toString
+                return kf::textFromBytes (bytes).toStdString();   // whatever it's written in: bytes that aren't UTF-8 couldn't be saved again (0220)
             }
         return {};
     };
-    const auto xml = entryText ("project.xml");
+    // Kalibre's own copy, where the song isn't quite the one other programs get (0225).
+    const auto own = entryText (dawproject::kalibreXmlPath);
+    const auto xml = own.empty() ? entryText ("project.xml") : own;
     if (xml.empty()) { say (f.getFileName() + " isn't a DAWproject: it has no project.xml.", true); return std::nullopt; }
     auto r = dawproject::read (xml, entryText ("metadata.xml"), entryText (dawproject::kalibreAutomationPath));
     if (! r.ok) { say (kf::String (r.error), true); return std::nullopt; }
@@ -646,16 +772,22 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
     {
         for (auto& d : t.devices)
         {
-            auto readState = [&] (const std::string& path)
+            auto readState = [&] (const std::string& path, bool preset = false)
             {
                 if (auto* e = zip.getEntry (kf::String (path)))
                     if (auto in = zip.createStreamForEntry (*e))
                     {
                         std::string bytes;
                         in->readIntoString (bytes);
-                        d.state = kf::base64::blockToText (bytes).toStdString();
+                        if (preset) bytes = vst3::stateFromPreset (bytes);
+                        if (! preset || ! bytes.empty()) d.state = kf::base64::blockToText (bytes).toStdString();
+                        return ! bytes.empty();
                     }
+                return false;
             };
+            // Another program's settings for a VST3 (0225); Kalibre's own copy, when it's there, over them.
+            if (auto it = r.presets.find (d.id); it != r.presets.end())
+                if (! readState (it->second, true) && zip.getEntry (kf::String (r.kalibreStates[d.id])) == nullptr) r.leftOut.push_back ("the settings of " + d.plugin.name);
             if (auto it = r.states.find (d.id); it != r.states.end()) readState (it->second);
             if (auto it = r.kalibreStates.find (d.id); it != r.kalibreStates.end()) readState (it->second);
             if (d.plugin.format == "Kalibre") continue;
@@ -704,6 +836,7 @@ bool Controller::importDawProject (const kf::File& f)
     selectedClips.clear();
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
     kf::String msg = "Opened " + f.getFileName() + " as a new song (save it to keep it).";
     if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";
@@ -752,7 +885,7 @@ bool Controller::importDawProjectTracks (const std::vector<kf::File>& files, boo
     }
     if (reads.empty())
     {
-        if (! empty.empty()) say (kf::join (empty, ", ") + (empty.size() == 1 ? " has" : " have") + " no tracks to bring in.", true);
+        if (! empty.empty()) say (kf::join (empty, ", ") + (empty.size() == 1 ? " has" : " have") + " no tracks to import.", true);
         return false;
     }
     std::vector<Id> made;

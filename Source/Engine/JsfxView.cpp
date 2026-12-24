@@ -1,4 +1,5 @@
 #include "JsfxView.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 #include "Maths.h"
@@ -12,6 +13,7 @@
 #include <queue>
 #include <thread>
 #include <tuple>
+#include <utility>
 
 namespace kal
 {
@@ -35,11 +37,15 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
     struct Input
     {
         uint32_t mods = 0, buttons = 0;
-        int32_t x = 0, y = 0;
+        int32_t x = 0, y = 0;   // in the picture's pixels, set as the frame's sent
         double wheel = 0, hwheel = 0;
         std::queue<std::tuple<uint32_t, uint32_t, bool>> keys;   // mods, key, pressed
         std::vector<kf::String> dropped;   // Kalibre: dropped since the last frame's message
     } input;
+    // Where the pointer is, and where the files waiting were let go of, in the view's own points:
+    // the picture's scale can change before the next frame (the first does as a window opens), and
+    // the pointer move on (UAT 23 December: a sample went to Transient Shuffler's other row).
+    kf::draw::Point pointer { 0, 0 }, droppedAt { 0, 0 };
 
     struct WindowState { bool hasFocus = false, isVisible = false, mouseOver = false, justReopened = true; } window;
 
@@ -58,7 +64,6 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
     // The last frame, opaque, for the view to show.
     std::mutex frameLock;
     kf::draw::Image frame;
-    int frames = 0;
     uint32_t waited = 0;   // frames asked for and not yet shown (the message thread's)
 
     // A menu the JSFX asked for, answered on its thread.
@@ -162,6 +167,9 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
             // Two @gfx can't run at once on different threads (ysfx's issue 44).
             static std::mutex oneAtATime;
             const std::lock_guard<std::mutex> g (oneAtATime);
+            // The family's scripts have Kalibre's themes and fades of their own, for REAPER (0210):
+            // here both are done from outside, so they're told not to.
+            if (auto* host = ysfx_find_var (effect, "kt_host")) *host = theme::scriptsOwnLook() ? 0 : 1;
             mustRepaint = ysfx_gfx_run (effect) || f.dirty;
         }
         if (mustRepaint)
@@ -172,13 +180,12 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
             for (size_t i = 0; i < out.size(); ++i) out[i] = t.pixels[i] | 0xff000000u;   // opaque, as ysfx made it
             const std::lock_guard<std::mutex> g (frameLock);
             frame = std::move (made);
-            ++frames;
         }
         kf::messages::post ([weak = weak_from_this(), mustRepaint]
         {
             if (auto impl = weak.lock(); impl && impl->self != nullptr)
             {
-                if (mustRepaint) impl->self->repaint();
+                if (mustRepaint) { impl->self->repaint(); impl->self->passing->newFrame(); }
                 if (impl->waited > 0) --impl->waited;
             }
         });
@@ -323,21 +330,19 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
 
     void keyModifiersNow() { input.mods = modifiers (kf::ui::modifiersNow()); }
 
-    void pointerAt (kf::draw::Point p)
-    {
-        input.x = kf::roundToInt (p.x * target->bitmapScale);
-        input.y = kf::roundToInt (p.y * target->bitmapScale);
-    }
+    void pointerAt (kf::draw::Point p) { pointer = p; }
 
     // The picture's size: the view's (or the JSFX's own, the first time), in the screen's pixels.
     bool updateTarget (int newWidth, int newHeight, int newRetina)
     {
-        const double dpi = (double) kf::largest (1.0f, self->pixelScale());
+        // A script that never says gfx_ext_retina draws in points, as in REAPER, and is shown larger on a
+        // sharp screen: given the screen's own pixels, Midular drew itself at half its size.
+        const bool retina = newRetina == -1 ? target->wantRetina : newRetina != 0;
+        const double dpi = retina ? (double) kf::largest (1.0f, self->pixelScale()) : 1.0;
         const float pixelFactor = (float) dpi / outputScaling;
         const float scaling = 1.0f / (outputScaling > 1.1f ? pixelFactor : 1.0f);
         newWidth = newWidth == -1 ? self->getWidth() : (int) ((float) newWidth * scaling);
         newHeight = newHeight == -1 ? self->getHeight() : (int) ((float) newHeight * scaling);
-        const bool retina = newRetina == -1 ? target->wantRetina : newRetina != 0;
         const int w = (int) ((float) newWidth * pixelFactor), h = (int) ((float) newHeight * pixelFactor);
         const bool changed = target->width != w || target->height != h || target->wantRetina != retina
                              || std::abs (target->bitmapScale - pixelFactor) > 1e-4;
@@ -363,6 +368,7 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         uint32_t dim[2] {};
         ysfx_get_gfx_dim (effect, dim);
         const bool retina = ysfx_gfx_wants_retina (effect);
+        const bool first = ! initialised;   // drawn at the JSFX's own size: files wait for the view's
         if (initialised ? updateTarget (-1, -1, -1) : updateTarget ((int) dim[0], (int) dim[1], retina ? 1 : 0))
         {
             dirty = true;
@@ -373,14 +379,15 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         f.dirty = dirty;
         f.input.mods = input.mods;
         f.input.buttons = input.buttons;
-        f.input.x = input.x;
-        f.input.y = input.y;
+        const bool dropping = ! first && ! input.dropped.empty();
+        const auto at = dropping ? droppedAt : pointer;
+        f.input.x = kf::roundToInt (at.x * target->bitmapScale);
+        f.input.y = kf::roundToInt (at.y * target->bitmapScale);
         f.input.wheel = input.wheel;
         f.input.hwheel = input.hwheel;
         f.input.keys = std::move (input.keys);
         input.keys = {};
-        f.input.dropped = std::move (input.dropped);
-        input.dropped.clear();
+        if (dropping) f.input.dropped = std::exchange (input.dropped, {});
         input.wheel = input.hwheel = 0;
         f.window = window;
         window.justReopened = false;
@@ -389,7 +396,7 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
     }
 };
 
-JsfxView::JsfxView() : impl (std::make_shared<Impl>())
+JsfxView::JsfxView() : impl (std::make_shared<Impl>()), passing (std::make_unique<theme::Passing> (*this))
 {
     impl->self = this;
     impl->window.hasFocus = hasKeyboardFocus();
@@ -417,10 +424,6 @@ void JsfxView::setEffect (ysfx_s* fx)
     impl->window.hasFocus = hasKeyboardFocus();
     impl->window.isVisible = isVisible();
     impl->waited = 0;
-    {
-        const std::lock_guard<std::mutex> g (impl->frameLock);
-        impl->frames = 0;
-    }
     if (fx == nullptr || ! ysfx_has_section (fx, ysfx_section_gfx))
     {
         stopTimer();
@@ -440,6 +443,7 @@ void JsfxView::filesDropped (const std::vector<kf::String>& files, kf::draw::Poi
 {
     impl->keyModifiersNow();
     impl->pointerAt (at);
+    impl->droppedAt = at;
     impl->input.dropped = files;   // Kalibre: sent with the next frame's pointer
 }
 
@@ -449,20 +453,15 @@ kf::draw::Image JsfxView::frame() const
     return impl->frame;
 }
 
-int JsfxView::framesDrawn() const
-{
-    const std::lock_guard<std::mutex> g (impl->frameLock);
-    return impl->frames;
-}
-
 void JsfxView::paint (kf::draw::Canvas& canvas)
 {
     auto picture = frame();
     if (! picture.isValid()) return;
     // In the theme now: a copy (made as it's changed), each colour turned to the theme's.
     theme::deviceColours (picture);
-    const float scale = impl->outputScaling / kf::largest (1.0f, pixelScale());
+    const float scale = 1.0f / (float) impl->target->bitmapScale;
     canvas.drawPicture (picture.shared(), { 0, 0, (float) picture.getWidth() * scale, (float) picture.getHeight() * scale }, 1.0f);
+    passing->paint (canvas);
 }
 
 void JsfxView::resized()
@@ -522,6 +521,8 @@ void JsfxView::visibilityChanged() { impl->window.isVisible = isVisible(); }
 
 void JsfxView::mouseDown (const kf::ui::Mouse& e)
 {
+    passing->pressed (e.position);
+    if (onHand) onHand (true);
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     uint32_t buttons = 0;
@@ -531,13 +532,15 @@ void JsfxView::mouseDown (const kf::ui::Mouse& e)
     impl->input.buttons = buttons;
 }
 
-void JsfxView::mouseDrag (const kf::ui::Mouse& e) { impl->keyModifiersNow(); impl->pointerAt (e.position); }
+void JsfxView::mouseDrag (const kf::ui::Mouse& e) { passing->dragged (e.position); impl->keyModifiersNow(); impl->pointerAt (e.position); }
 
 void JsfxView::mouseUp (const kf::ui::Mouse& e)
 {
+    passing->released();
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     impl->input.buttons = 0;
+    if (onHand) onHand (false);
 }
 
 void JsfxView::mouseWheel (const kf::ui::Mouse& e, const kf::ui::Wheel& w)
@@ -545,8 +548,10 @@ void JsfxView::mouseWheel (const kf::ui::Mouse& e, const kf::ui::Wheel& w)
     impl->keyModifiersNow();
     impl->pointerAt (e.position);
     const float pixelFactor = kf::largest (1.0f, pixelScale());   // ysfx's m_pixelFactor: the screen's
+    if (onHand) onHand (true);
     impl->input.wheel += w.deltaY / pixelFactor;
     impl->input.hwheel += w.deltaX / pixelFactor;
+    if (onHand) onHand (false);
 }
 
 } // namespace kal

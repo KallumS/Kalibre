@@ -73,6 +73,21 @@ def dests(d):
 
 # ---------------------------------------------------------------------------------------- checks
 
+def with_edits(engine, path, data, notes):
+    """A carried file with Kalibre's own changes to its copy made again ("edits" in engines.json)."""
+    edits = engine.get('edits', {}).get(path, [])
+    if not edits:
+        return data
+    text = data.decode('utf-8')
+    for e in edits:
+        if text.count(e['was']) == 1:
+            text = text.replace(e['was'], e['now'])
+        else:
+            notes.append("%s: Kalibre's own change can't be made again, as what it changes has moved on: %s. "
+                         "Make it by hand, and record it in engines.json's edits" % (path, e['why']))
+    return text.encode('utf-8')
+
+
 def slider_lines(text):
     out = {}
     for m in re.finditer(r'^slider(\d+):([^\n]*)$', text or '', re.M):
@@ -176,8 +191,10 @@ def update(engine, ref, copy, report):
             if data is None:
                 notes.append('%s is gone from the repository: Kalibre keeps its old copy (%s)' % (src, ', '.join(dests(dst))))
                 continue
+            theirs_data = data
             for d in dests(dst):
                 target = os.path.join(ROOT, d)
+                data = with_edits(engine, d, theirs_data, notes)
                 if read(target) == data:
                     continue
                 before = (read(target) or b'').decode('utf-8', 'replace')

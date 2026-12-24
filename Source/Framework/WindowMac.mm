@@ -513,7 +513,21 @@ Modifiers modsOf (NSEvent* ev, bool withButtons)
     if (owner == nullptr) return;
     CGContextRef c = [[NSGraphicsContext currentContext] CGContext];
     draw::MacCanvas canvas (c);
-    ownOf (self).paint (canvas, { (float) dirty.origin.x, (float) dirty.origin.y, (float) dirty.size.width, (float) dirty.size.height });
+    // Each part asked for by itself: AppKit's one rectangle round them all is the whole window
+    // when its top and its bottom change (UAT 23 December). Each cut to its own, or what's
+    // see-through in the others would be drawn twice.
+    const NSRect* parts = nullptr;
+    NSInteger count = 0;
+    [self getRectsBeingDrawn: &parts count: &count];
+    const auto part = [&] (NSRect r) { ownOf (self).paint (canvas, { (float) r.origin.x, (float) r.origin.y, (float) r.size.width, (float) r.size.height }); };
+    if (count <= 1 || count > 16) { part (dirty); return; }
+    for (NSInteger i = 0; i < count; ++i)
+    {
+        CGContextSaveGState (c);
+        CGContextClipToRect (c, NSRectToCGRect (parts[i]));
+        part (parts[i]);
+        CGContextRestoreGState (c);
+    }
 }
 
 - (void) updateTrackingAreas

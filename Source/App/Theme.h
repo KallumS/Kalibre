@@ -28,6 +28,7 @@
 
 #include "Platform.h"
 #include "Controls.h"
+#include "Motion.h"
 #include "TextBox.h"
 #include "Image.h"
 #include "Shape.h"
@@ -49,6 +50,14 @@ inline kf::String u8 (const char* utf8) { return kf::String::fromUTF8 (utf8); }
 inline kf::String number (double v, int places)
 {
     return places <= 0 ? kf::String (kf::roundToInt (v)) : kf::String (v, places);
+}
+
+// A sample rate as it's said: "48 kHz", "44.1 kHz", "11.025 kHz".
+inline kf::String kiloHertz (double rate)
+{
+    int places = 0;
+    for (double k = rate / 1000.0; places < 3 && std::abs (k - std::round (k)) > 1.0e-6; ++places) k *= 10.0;
+    return number (rate / 1000.0, places) + " kHz";
 }
 } // namespace kal::ui
 
@@ -135,20 +144,34 @@ Colour fade (Colour, float depth);
 // hue, light or dark enough to read on the theme's ground; their yellow, Kalibre's
 // first accent, is the theme's accent. In Midnight Yellow, very nearly as they were.
 Colour deviceColour (Colour);
-// One opaque colour (0xffRRGGBB) as deviceColours turns it (its cache, this thread's).
-uint32_t deviceColourOpaque (uint32_t argb);
+// The same for a script whose other yellows and oranges mean something (DAW Battle Pass's coins and
+// rarities): only Kalibre's yellow itself, and its shades, is the theme's accent.
+Colour deviceColourKeepingGolds (Colour);
+// The scripts have these themes, and Kalibre's fades, of their own, for REAPER (0210). In Kalibre
+// they leave both to it, unless a test says to look at theirs: then nothing here turns a colour.
+bool scriptsOwnLook();
+void setScriptsOwnLook (bool);
 // The same for a picture of Kalibre's own (0199 layer 7, piece 6, step 9): the same colours, pixel for pixel.
 void deviceColours (kf::draw::Image&);
 
-// Track colours offered (all R < G < B except the warm ones, which are content).
+// Track colours offered: the grey, then fifteen strong ones, which the musician chose from a picture of them
+// (0215). What a song keeps, whatever the theme, and what a dark theme shows; a light one shows a deeper one in each
+// one's place: trackColour, below. Content, so not from the theme's ramp; away from the accent's yellow.
 inline const std::vector<Colour>& trackColours()
 {
     static const std::vector<Colour> c {
-        Colour (0xffA9AFBA), Colour (0xff6FA8DC), Colour (0xff7FC8B6), Colour (0xff9DCB7A),
-        Colour (0xffE3C26F), Colour (0xffE89A6B), Colour (0xffE07A86), Colour (0xffB892D9),
+        Colour (0xffA9AFBA), Colour (0xff4C9AFF), Colour (0xff00CDB0), Colour (0xff78DC14),   // grey, blue, turquoise, lime
+        Colour (0xffFFBE00), Colour (0xffFF7F1A), Colour (0xffFF6694), Colour (0xffDB66FF),   // gold, orange, rose, magenta
+        Colour (0xff8590FF), Colour (0xff12C4FF), Colour (0xff14C93C), Colour (0xffBEDC00),   // indigo, sky, green, chartreuse
+        Colour (0xffFF5CC4), Colour (0xffFF6652), Colour (0xffA97FFF), Colour (0xffCB8E62),   // pink, red, purple, rust
     };
     return c;
 }
+// A saved song's track colour: one of the paler sixteen before those (0212) is the one in its place now, any other itself.
+std::uint32_t savedTrackColour (std::uint32_t);
+// The browser's maps' galaxies (0213), by number: the theme's own, from its ground's hue toward its
+// accent's, never quite there (the accent is what's chosen), each 4.5:1 on the darkest ground.
+Colour galaxyColour (int which);
 
 // The piano roll's notes coloured by velocity (decision 0157): the track colours' blue when
 // soft, through teal, green and amber, to their red when hard. Content, like a track's
@@ -163,15 +186,84 @@ inline constexpr float bodyPoints    = 13.0f;
 inline constexpr float smallPoints   = 11.0f;   // dense labels (bar numbers): Apple's Subheadline
 inline constexpr int   controlHeight = 28;      // the Mac's default control
 inline constexpr int   smallControl  = 20;      // the Mac's smallest: track headers, dense rows
-inline constexpr int   controlGap    = 12;
 inline constexpr int   margin        = 16;
 inline constexpr int   buttonPadding = 12;
 inline constexpr float cornerRadius  = 6.0f;
 inline constexpr int   focusRingWidth = 2;
 inline constexpr int   tooltipColumns = 64;
 
+// How a panel is set out and how it moves (0207), all from here, as its colours are. A panel at
+// a time takes it: one that's lively (kf::ui::View::setLively).
+namespace style
+{
+inline constexpr int   tight = 4, gap = 8, roomy = 12;             // the spaces between things
+inline constexpr float cornerSmall = 4.0f, cornerPanel = 8.0f;     // a row, a panel (a button: cornerRadius)
+inline constexpr kf::ui::Timing slide { 180, kf::ui::Timing::Curve::settle };    // something going to another place
+inline constexpr kf::ui::Timing arrive { 200, kf::ui::Timing::Curve::settle };   // a page coming in
+inline constexpr kf::ui::Timing pass { 160, kf::ui::Timing::Curve::both };         // a device's picture after a click
+inline constexpr float arriveFrom = 14.0f;                          // how far a page comes, in points
+}
+// A set of tabs (flat buttons): the sunken strip they're on; and over them, wherever it is on its
+// way to the one that's on, the accent, with the names it's over in the ink.
+void drawTabGround (Pen&, kf::draw::Rect, float corner = cornerRadius, bool onSunken = false);   // onSunken: darker still
+void drawTabPill (Pen&, kf::draw::Rect, const std::vector<const kf::ui::Button*>&, float corner = cornerRadius);
+// A list's row, chosen or under the pointer, by how much of each it is (0 to 1): a rounded wash
+// inside the row's edges.
+void drawRowWash (Pen&, int width, int height, float over, float chosen);
+// The chevron beside a heading that folds: right when shut, down when open, turned between.
+void drawFold (Pen&, kf::draw::Point centre, float size, float open, Colour);
+
+// One heading folding or opening in a lively list: how far its chevron has turned.
+class Folding
+{
+public:
+    explicit Folding (kf::ui::View& v) : turn (v, 1.0f) {}
+    // `what` (a heading's number, a folder's path) is now open, or shut.
+    void toggled (const kf::String& what, bool open) { which = what; turn.jump (open ? 0.0f : 1.0f); turn.to (open ? 1.0f : 0.0f, style::slide); }
+    float openness (const kf::String& what, bool open) const { return turn.isMoving() && what == which ? turn.now() : open ? 1.0f : 0.0f; }
+private:
+    kf::String which;
+    kf::ui::Motion turn;
+};
+
+// A favourite's star, `on` (0 to 1) of the way to filled in: it swells a little on its way.
+void drawFavouriteStar (Pen&, kf::draw::Rect, float on);
+// The star just clicked in a lively list, filling in or emptying.
+class Starring
+{
+public:
+    explicit Starring (kf::ui::View& v) : fill (v, 1.0f) {}
+    void toggled (const kf::String& what, bool on) { which = what; fill.jump (on ? 0.0f : 1.0f); fill.to (on ? 1.0f : 0.0f, style::arrive); }
+    float filled (const kf::String& what, bool on) const { return fill.isMoving() && what == which ? fill.now() : on ? 1.0f : 0.0f; }
+private:
+    kf::String which;
+    kf::ui::Motion fill;
+};
+
 double luminance (Colour);
 double contrast (Colour, Colour);
+// What's written in a track's colour (0215): a clip's notes and waveform, a note's name, a hit's marks. All black in a
+// dark theme, all white in a light one, the musician's choice; so a track's colour is a light one in a dark theme and
+// a deep one in a light, 7:1 from them (one from elsewhere, an import's, 4.5:1). `trackColour`: what a track, clip or section that keeps this one wears now.
+Colour marks();
+bool whiteMarks();
+Colour trackColour (Colour kept);
+inline Colour trackColour (std::uint32_t kept) { return trackColour (Colour (kept)); }
+// These take a colour as it's worn. A note or a hit, `shade` by its velocity: the full colour, and a softer one greyer.
+Colour noteBody (Colour worn, float shade = 1.0f);
+// A clip in the arrangement: the full colour, solid, and 20% see-through when it's chosen (the
+// musician's numbers, 0215); a muted one nearly grey.
+constexpr float clipOpacity (bool chosen) { return chosen ? 0.8f : 1.0f; }
+Colour clipBody (Colour worn, bool muted);
+Colour clearOf (Colour, Colour behind, double ratio = 4.5);   // a shape's colour, its hue kept, as far from what's behind it as it needs to be seen
+// The slight shade over a clip, a note and a waveform (0212): a picture, clear at one end,
+// stretched to whatever wears it, lighter at the top. clipShade and noteShade whiten to the top under black marks and darken to the foot under white,
+// so those read as well all the way down; waveShade
+// goes toward the ground it's on.
+const kf::draw::PictureRef& clipShade (bool words = false);   // words: an FX clip's, in the text's colour
+const kf::draw::PictureRef& noteShade();
+kf::draw::PictureRef waveShade (Colour ground);
+Colour lit (Colour, float howMuch);   // a note or a sample as the playhead's on it (0207): so much lighter, 0 to 1
 
 float scale();                 // the Text Size, 1.0 = 100%
 // View > Text Size's choices, in percent, smallest first (50% to 200%).
@@ -182,8 +274,6 @@ inline int px (int points) { return kf::roundToInt ((float) points * scale()); }
 // The theme's font, at the Text Size (0199 layer 7, piece 6, step 11): what it's measured
 // and drawn in.
 kf::draw::Font font (float points = bodyPoints, bool bold = false);
-// Called when the palette changes.
-void setPaletteWatcher (void (*)());
 // The tick before a menu item that's ticked, `height` high and twice as wide.
 kf::draw::Shape tickShape (float height);
 inline kf::draw::Font drawFont (float points = bodyPoints, bool bold = false) { return font (points, bold); }
@@ -360,7 +450,14 @@ public:
     void setText (const kf::String& t, bool sendTextChangeMessage = true) { kf::ui::TextBox::setText (t, sendTextChangeMessage); }
     kf::String getText() const { return kf::ui::TextBox::getText(); }
     kf::String getHighlightedText() const { return kf::ui::TextBox::getHighlightedText(); }
-    void setTextToShowWhenEmpty (const kf::String& t, Colour c) { kf::ui::TextBox::setTextToShowWhenEmpty (t, c); }
+    // In the theme's second grey, whichever theme it is now; or a colour that stays.
+    void setTextToShowWhenEmpty (const kf::String& t) { hintOfTheme = true; kf::ui::TextBox::setTextToShowWhenEmpty (t, textSecondary); }
+    void setTextToShowWhenEmpty (const kf::String& t, Colour c) { hintOfTheme = false; kf::ui::TextBox::setTextToShowWhenEmpty (t, c); }
+    void themeChanged() override
+    {
+        if (hintOfTheme) setTextToShowWhenEmpty (getTextToShowWhenEmpty());
+        kf::ui::TextBox::themeChanged();
+    }
     void setInputRestrictions (int maxLength, const kf::String& allowed = {}) { kf::ui::TextBox::setInputRestrictions (maxLength, allowed); }
     void setJustification (int justify) { kf::ui::TextBox::setJustification (justify); }   // kf::draw::Justify
     void setFont (const kf::draw::Font& f) { kf::ui::TextBox::setFont (f); }
@@ -369,6 +466,9 @@ public:
     bool hasKeyboardFocus (bool) const { return kf::ui::View::hasKeyboardFocus(); }
     // A tip: shown when the pointer rests on it, and a screen reader's help.
     void setTooltip (const kf::String& t) { kf::ui::View::setTooltip (t); }
+
+private:
+    bool hintOfTheme = false;
 };
 
 // A scroll bar and a scroll view, Kalibre's own (kf::ui::ScrollBar and
@@ -394,6 +494,9 @@ public:
     void listBoxItemDoubleClicked (int, const kf::ui::Mouse&) final;
 };
 
+// A row's key (ListBoxModel::rowKey), from words only that row has; never 0.
+inline std::uint64_t keyFor (const std::string& words) { return (std::uint64_t) std::hash<std::string>() (words) | 1u; }
+
 class ListBox : public AppControl<kf::ui::ListBox>
 {
 public:
@@ -414,7 +517,6 @@ public:
         const auto r = kf::ui::Viewport::getViewArea();
         return { (int) r.x, (int) r.y, (int) r.w, (int) r.h };
     }
-    kf::draw::IntPoint getViewPosition() const { return { getViewPositionX(), getViewPositionY() }; }
     using kf::ui::Viewport::setViewPosition;
     void setViewPosition (kf::draw::IntPoint p) { setViewPosition (p.x, p.y); }
 };
@@ -447,7 +549,6 @@ namespace kal::ui
 // (their gate).
 void setHostView (kf::ui::View* host, kf::ui::View* questionsBelow);
 kf::ui::View* hostView();
-kf::ui::View* questionsBelowView();
 kf::draw::IntRect questionBounds (kf::draw::IntRect host, kf::draw::IntRect above, kf::draw::IntRect question);
 // Over Kalibre's own main window (0199 layer 5): where on the screen a question
 // of this size goes (nothing if there's no own main window on the screen), and

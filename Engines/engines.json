@@ -5,7 +5,7 @@
       "name": "Good Idea",
       "repo": "KallumS/Good-Idea",
       "ref": "main",
-      "commit": "54dbdbb84dc5e81eb23a6f1b4ce8f459996118a8",
+      "commit": "9d190d10fc29b9cae093e9e55d52d289a2b939a2",
       "kind": "lua-window",
       "decision": "0062, 0093",
       "files": {
@@ -19,7 +19,8 @@
           "Engines/good-idea/gi_theory.lua"
         ],
         "reascripts/gi_midi.lua": "Engines/tools/good-idea/gi_midi.lua",
-        "LICENSE": "Engines/tools/good-idea/LICENSE"
+        "LICENSE": "Engines/tools/good-idea/LICENSE",
+        "reascripts/gi_look.lua": "Engines/tools/good-idea/gi_look.lua"
       },
       "standins": {
         "reascripts/gi_place.lua": "Engines/tools/gi_place.lua"
@@ -29,7 +30,7 @@
       "name": "Midi Evolver",
       "repo": "KallumS/Midi-Evolver",
       "ref": "main",
-      "commit": "3a2707528d8fb8cf99288f6bc4898703bb1eb9b5",
+      "commit": "1881e4017906b5f7d9f87df6cf5d3c3bc6eef814",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -45,7 +46,7 @@
       "name": "Transient Shuffler",
       "repo": "KallumS/Transient-Shuffler",
       "ref": "main",
-      "commit": "77e0d2c8a7d458ff42f1c259b6fb7ed44c3567e4",
+      "commit": "b9878bb07b31c646d8567f743e8849f7a92c6df6",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -56,7 +57,7 @@
       "name": "Reese Basser",
       "repo": "KallumS/Reese-Basser",
       "ref": "main",
-      "commit": "b251c94bda7e477685e1cbc7f29b629e0f2a339a",
+      "commit": "649cce0395f27b8a9a6df4ede0f80a8789872a88",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -67,7 +68,7 @@
       "name": "Reverberator",
       "repo": "KallumS/Reverberator",
       "ref": "main",
-      "commit": "e286efcb42ca2084f1050a1bc7c4bc90ad8a237c",
+      "commit": "145dfb001b58f94e0e79c148008506c6cefe9007",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -78,7 +79,7 @@
       "name": "Instrument Creator",
       "repo": "KallumS/Instrument-Creator",
       "ref": "main",
-      "commit": "0ca9a1690fe735bbf84606c849e2b07deefc60dd",
+      "commit": "6c235a6f4dfaed39a01cd38d52247fa869b5e6db",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -89,7 +90,7 @@
       "name": "Midular",
       "repo": "KallumS/Midular",
       "ref": "main",
-      "commit": "cd0c7caf10d70473c7a4fc2bf1f4cf4901d91927",
+      "commit": "6b02dd365f90e87cb313b81e3f17cd39f3147bfb",
       "kind": "jsfx",
       "decision": "0093",
       "files": {
@@ -106,7 +107,7 @@
       "name": "MIDI Production Center",
       "repo": "KallumS/MIDI-Production-Center",
       "ref": "main",
-      "commit": "cf287abd375565615fdbcee5d5d9638b3f79d608",
+      "commit": "9c7f649a8070982654bfb87dff337dc23b5c43ac",
       "kind": "jsfx",
       "decision": "0093",
       "note": "Taken from its fix-pad-stride-case branch until that is merged; then set ref to main.",
@@ -125,7 +126,7 @@
       "name": "AutoCC",
       "repo": "KallumS/AutoCC",
       "ref": "main",
-      "commit": "5108ff73cb54202721f0c97246d3685674dad6d6",
+      "commit": "8e000ed3156886b33ef6c4dc62cad37b35977d8b",
       "kind": "jsfx",
       "decision": "0147",
       "files": {
@@ -148,7 +149,7 @@
       "name": "Legato Creator",
       "repo": "KallumS/Legato-Creator",
       "ref": "ccr-e1aa53e4-3cytjx",
-      "commit": "d0a6dd81f8904d65ef58228a961e5a66eac27e79",
+      "commit": "8ac067ec76fd0420998ffefac2056b2e1a4e9032",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -170,7 +171,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "96ad96a4f511262d4787e35e030d8a9590b37482",
+      "commit": "7ee25c54504fbf573beb8600d469f75aeab142c1",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -198,7 +199,7 @@
       "name": "Filter Drawer",
       "repo": "KallumS/Filter-Drawer",
       "ref": "main",
-      "commit": "972d0347dd013ab169e285a27c7d87beb1d38788",
+      "commit": "028879d2c7ad90806061491d0101f243cdc2f52a",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -226,7 +227,7 @@
       "name": "EQ Drawer",
       "repo": "KallumS/EQ-Drawer",
       "ref": "main",
-      "commit": "5d9f5007c2990480c1442b9668a073f02314922f",
+      "commit": "8aa57426a2f0b7d6f370395d3ef0d761be5cc271",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -257,7 +258,7 @@
       "name": "Waveshape Drawer",
       "repo": "KallumS/Waveshape-Drawer",
       "ref": "main",
-      "commit": "7a188ac6d1824bf7fc8abe3378de83a0cf746fce",
+      "commit": "34c6983f208e37d67e56d92c014076ea79e2761b",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -286,7 +287,7 @@
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
       "ref": "main",
-      "commit": "55f75ebbe40abe2957517144e4df81d922cc4f80",
+      "commit": "6ef53f2ce47d438abc0559a59186ea6ec28f34e8",
       "kind": "jsfx",
       "decision": "0156",
       "files": {
@@ -317,7 +318,7 @@
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",
-      "commit": "02e87c10b0c104fc96ae2bb42a2c5e259f4e7f5e",
+      "commit": "7a8e0d4d515c167829109adc89845c3bdeb90b12",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -325,7 +326,8 @@
         "reascripts/sb_engine.lua": "Engines/tools/starting-blocks/sb_engine.lua",
         "reascripts/sb_midi.lua": "Engines/tools/starting-blocks/sb_midi.lua",
         "plugin/lua/imgui.lua": "Engines/tools/imgui.lua",
-        "LICENSE": "Engines/tools/starting-blocks/LICENSE"
+        "LICENSE": "Engines/tools/starting-blocks/LICENSE",
+        "reascripts/sb_look.lua": "Engines/tools/starting-blocks/sb_look.lua"
       },
       "standins": {
         "plugin/lua/sb_place.lua": "Engines/tools/sb_place.lua"
@@ -343,7 +345,7 @@
       "name": "Starting Blocks Notation",
       "repo": "KallumS/Starting-Blocks-Notation",
       "ref": "plugin",
-      "commit": "2b7de1495427adea47f38e3effa5f4ed9e9d6577",
+      "commit": "eb1aa61e8e4efdf3dec964d18680a54383689873",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -354,7 +356,8 @@
         "reascripts/sb_glyphs-OFL.txt": "Engines/tools/starting-blocks-notation/sb_glyphs-OFL.txt",
         "reascripts/sb_midi.lua": "Engines/tools/starting-blocks-notation/sb_midi.lua",
         "reascripts/sb_notate.lua": "Engines/tools/starting-blocks-notation/sb_notate.lua",
-        "LICENSE": "Engines/tools/starting-blocks-notation/LICENSE"
+        "LICENSE": "Engines/tools/starting-blocks-notation/LICENSE",
+        "reascripts/sb_look.lua": "Engines/tools/starting-blocks-notation/sb_look.lua"
       },
       "standins": {
         "plugin/lua/sb_place.lua": "Engines/tools/sb_place.lua"
@@ -372,7 +375,7 @@
       "name": "Midi Catalogue",
       "repo": "KallumS/Midi-Catalogue",
       "ref": "main",
-      "commit": "4eb91a83e5229a81b95ccfc35feb87772f98d7e7",
+      "commit": "950ec3f070e75e523ff78a062dd5d5357ff9df4c",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -381,7 +384,8 @@
         "reascripts/mc_midi.lua": "Engines/tools/midi-catalogue/mc_midi.lua",
         "reascripts/mc_orchestra.lua": "Engines/tools/midi-catalogue/mc_orchestra.lua",
         "reascripts/mc_theory.lua": "Engines/tools/midi-catalogue/mc_theory.lua",
-        "LICENSE": "Engines/tools/midi-catalogue/LICENSE"
+        "LICENSE": "Engines/tools/midi-catalogue/LICENSE",
+        "reascripts/mc_look.lua": "Engines/tools/midi-catalogue/mc_look.lua"
       },
       "standins": {
         "reascripts/mc_place.lua": "Engines/tools/mc_place.lua"
@@ -391,14 +395,15 @@
       "name": "Orchestration Helper",
       "repo": "KallumS/Orchestration-Helper",
       "ref": "main",
-      "commit": "5b851a6bdcf1e94acd5edc2057c9273a8eca2bba",
+      "commit": "b5a89c0ae726e4f95401b9ac0c09ca53cce8b46b",
       "kind": "lua-gfx",
       "decision": "0068",
       "files": {
         "Orchestration Helper.lua": "Engines/tools/orchestration-helper/Orchestration Helper.lua",
         "orchestration_data.lua": "Engines/tools/orchestration-helper/orchestration_data.lua",
         "orchestration_composers.lua": "Engines/tools/orchestration-helper/orchestration_composers.lua",
-        "LICENSE": "Engines/tools/orchestration-helper/LICENSE"
+        "LICENSE": "Engines/tools/orchestration-helper/LICENSE",
+        "orchestration_look.lua": "Engines/tools/orchestration-helper/orchestration_look.lua"
       },
       "hosts": [
         "macos/host.c",
@@ -462,8 +467,8 @@
     {
       "name": "Midi Suggester",
       "repo": "KallumS/Midi-Suggester",
-      "ref": "main",
-      "commit": "7514bb4fee334f0ee4f610b1e38290fb4c30396e",
+      "ref": "claude/automatic-checks",
+      "commit": "45ce3213f2a774d0447965d98d197f565aed9edf",
       "kind": "lua-engine",
       "decision": "0100",
       "files": {
@@ -478,7 +483,7 @@
       "name": "DAW Battle Pass",
       "repo": "KallumS/DAW-Battle-Pass",
       "ref": "main",
-      "commit": "c0035b5f36cea3d6115d9be3316b2f95d1bba657",
+      "commit": "b8811fe3149e3f6aed92a3978a556145866cbdcb",
       "kind": "lua-window",
       "decision": "0111, 0112",
       "files": {

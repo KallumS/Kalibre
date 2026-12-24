@@ -6,21 +6,20 @@
 
 #pragma once
 
-#include "Uikf.h"
-
 #include "Controller.h"
+#include "Declared.h"
 #include "Keys.h"
 #include "Theme.h"
+#include "Uikf.h"
 
 namespace kal
 {
 
-// Kalibre's own view (kf::ui, 0197, layer 2); its list and buttons JUCE's until layer 4.
-class KeysPanel : public kf::ui::View, private theme::ListBoxModel
+// A panel that says what it shows (kf::ui::Declared, 0209).
+class KeysPanel : public kf::ui::Declared, private theme::ListBoxModel
 {
 public:
     KeysPanel (Keys&);
-    void resized() override;
     void paint (kf::draw::Canvas&) override;
     bool keyPressed (const kf::ui::Key&) override;
     void refresh();
@@ -28,10 +27,8 @@ public:
 private:
     Keys& keys;
     theme::ListBox list;
-    theme::HouseButton resetOne { "Default Key", "Give the chosen command its usual key back." };
-    theme::HouseButton resetAll { "All Defaults", "Every command back to its usual key." };
     int capturing = -1;
-    uikf::Children jucePart { *this };
+    kf::ui::Part shows() override;
 
     int getNumRows() override { return (int) keys.all().size(); }
     void paintListBoxItem (int row, Pen&, int w, int h, bool selected) override;

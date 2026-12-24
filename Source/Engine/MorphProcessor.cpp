@@ -13,8 +13,10 @@
 #include "Base64.h"
 #include "OwnTypes.h"
 #include "XmlElement.h"
+#include <limits>
 #include <array>
 #include "MorphProcessor.h"
+#include "Notepad.h"
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 
@@ -127,6 +129,50 @@ private:
     float gain;
 };
 
+// Plays quiet noise over what comes in, never the same twice, as a synth's drift is (0221).
+class ChanceTest : public LatencyTest
+{
+public:
+    ChanceTest() : LatencyTest (0) {}
+    kf::String getName() const override { return "Chance Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
+    {
+        LatencyTest::processBlock (b, m);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                now = now * 1664525u + 1013904223u;
+                b.addSample (ch, i, (float) (std::int32_t) now * (0.1f / 2147483648.0f));
+            }
+    }
+
+private:
+    std::uint32_t now = (std::uint32_t) kf::time::msCounter() * 2654435761u;
+};
+
+// Passes sound on until it has played so many samples, then puts out what isn't a number, as
+// a filter that has blown up does: until it's reset, or for good (0220).
+class BrokenTest : public LatencyTest
+{
+public:
+    BrokenTest (int samples, bool always) : LatencyTest (0), after (samples), forGood (always) {}
+    kf::String getName() const override { return "Broken Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
+    {
+        LatencyTest::processBlock (b, m);
+        for (int i = 0; i < b.getNumSamples(); ++i, ++played)
+            if (played >= after && (forGood || ! mended))
+                for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, i, ch == 0 ? std::numeric_limits<float>::quiet_NaN() : std::numeric_limits<float>::infinity());
+    }
+    void reset() override { if (played >= after) mended = true; }
+
+private:
+    const int after;
+    const bool forGood;
+    long long played = 0;
+    bool mended = false;
+};
+
 // A gain with one parameter, read once at the start of each call as most
 // plug-ins read theirs: what sample-accurate automation is tested on (0089).
 class ParamGainTest : public LatencyTest
@@ -210,6 +256,19 @@ public:
 
 private:
     double seconds;
+};
+
+// Passes sound through, counting the blocks it plays: the tests see that a render plays only
+// what's heard (UAT 23 December, 3).
+class CountTest : public LatencyTest
+{
+public:
+    explicit CountTest (int which) : LatencyTest (0), count (blocksCounted()[(size_t) (which & 7)]) {}
+    kf::String getName() const override { return "Count Test"; }
+    void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override { ++count; LatencyTest::processBlock (b, m); }
+
+private:
+    std::atomic<int>& count;
 };
 
 std::unique_ptr<DeviceInstance> held (std::unique_ptr<kf::audio::Processor> p)
@@ -363,6 +422,12 @@ private:
 };
 } // namespace
 
+std::array<std::atomic<int>, 8>& blocksCounted()
+{
+    static std::array<std::atomic<int>, 8> counts {};
+    return counts;
+}
+
 std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager& pm)
 {
     if (ref.identifier == "test-arp") return held (std::make_unique<ArpTest>());
@@ -373,7 +438,9 @@ std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager
     if (auto j = makeJsfx (ref)) return j;   // the family's JSFX (decision 0066)
     if (ref.identifier == "instant-virtual-instrument") return makeInstantVirtualInstrument();   // decision 0067
     if (ref.identifier == "scaleview") return makeScaleView();   // decision 0093
+    if (ref.identifier == "notepad") return makeNotepad();   // decision 0216
     if (auto t = makeLuaTool (ref)) return t;   // the family's ReaImGui tools (decision 0068)
+    if (ref.identifier == "test-chance") return held (std::make_unique<ChanceTest>());
     if (ref.identifier == "test-sidechain") return held (std::make_unique<SidechainTest>());
     if (ref.identifier == "test-multiout") return held (std::make_unique<MultiOutTest>());
     if (ref.identifier == "xy-morph") return held (std::make_unique<MorphProcessor> (pm));
@@ -387,8 +454,13 @@ std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager
     if (ref.identifier == "hardware-insert") return held (std::make_unique<HardwareInsert>());
     if (kf::String (ref.identifier).startsWith ("test-gain:"))
         return held (std::make_unique<GainTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
+    if (kf::String (ref.identifier).startsWith ("test-broken:"))
+        return held (std::make_unique<BrokenTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue(),
+                                                   kf::String (ref.identifier).endsWith (":always")));
     if (kf::String (ref.identifier).startsWith ("test-busy:"))
         return held (std::make_unique<BusyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue()));
+    if (kf::String (ref.identifier).startsWith ("test-count:"))
+        return held (std::make_unique<CountTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue()));
     if (kf::String (ref.identifier).startsWith ("test-latency:"))
         return held (std::make_unique<LatencyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue()));
     return nullptr;
@@ -656,6 +728,7 @@ void MorphProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Bu
         for (int ch = 0; ch < 2; ++ch) scratch.copyFrom (ch, 0, buffer, kf::smallest (ch, buffer.getNumChannels() - 1), 0, n);
         scratchMidi.clear();
         scratchMidi.addEvents (midi, 0, n, 0);
+        corner.plugin->setPerNote (isPerNote());   // its track's MPE (0208)
         corner.plugin->processBlock (scratch, scratchMidi);
 
         // Held back by the difference to the slowest corner.
@@ -731,7 +804,11 @@ void MorphProcessor::setState (const std::uint8_t* data, std::size_t size)
             r.identifier = e->getStringAttribute ("identifier");
             r.name = e->getStringAttribute ("name");
             r.uid = e->getIntAttribute ("uid");
-            if (loadPlugin (c, r, error))
+            // The same plug-in is kept, and left alone if it's set the same (a knob's undo).
+            const auto& has = corners[(size_t) c];
+            const bool same = has.kind == Corner::Kind::Plugin && has.plugin != nullptr && has.ref.format == r.format && has.ref.identifier == r.identifier && has.ref.uid == r.uid;
+            if (same && editors::setAlready (*has.plugin, e->getStringAttribute ("state"))) continue;
+            if (same || loadPlugin (c, r, error))
             {
                 std::string state;
                 kf::base64::blockFromText (e->getStringAttribute ("state"), state);

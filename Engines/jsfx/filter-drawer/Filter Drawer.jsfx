@@ -1,6 +1,6 @@
 desc:Filter Drawer
 //author: kallums
-//version: 1.1
+//version: 1.2
 //tags: filter equalizer eq drawing spectrum
 //about:
 //  # Filter Drawer
@@ -20,6 +20,8 @@ slider4:0<-24,24,0.1>Output (dB)
 slider5:0<0,1,1{Natural,Linear}>Phase
 slider6:0<0,1,1{Off,On}>Bypass
 slider7:0<0,2,1{Normal,High,Highest}>Quality
+slider8:0<0,10,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Porcelain,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold}>-Theme
+slider9:0<0,1,1{On,Off}>-Fades
 
 in_pin:left input
 in_pin:right input

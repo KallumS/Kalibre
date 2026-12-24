@@ -49,6 +49,7 @@ public:
         int chosen = 0;                  // which choice, from 0 (choice)
         bool on = false;                 // ticked (tick)
         int width = 0, rows = 0;         // a tick's or lines' width, the lines shown at once
+        bool wrapped = false;            // lines too long go on under themselves (lines); `rows` is then the most shown
         std::shared_ptr<View> view;      // a panel of Kalibre's own (view)
     };
 
@@ -66,7 +67,7 @@ public:
     Question& addChoice (const String& name, const std::vector<String>& items, const String& label = {}, int chosen = 0);
     Question& addTick (const String& name, bool on, int width = 320);
     Question& addView (std::shared_ptr<View> panel);
-    Question& addLines (const std::vector<String>& lines, int rows, int width);
+    Question& addLines (const std::vector<String>& lines, int rows, int width, bool wrapped = false);
     Question& addWords (const String& block);   // more words, under the fields above
     // A list of ticks that scrolls when there are many (a template's hundreds of tracks).
     Question& addTicks (const String& name, const std::vector<String>& items, int rows, int width);

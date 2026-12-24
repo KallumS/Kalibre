@@ -16,6 +16,8 @@
 #include "RunLoopLinux.h"
 #include "View.h"
 
+#include <cmath>
+#include <cstdlib>
 #include <optional>
 
 #include <pluginterfaces/base/funknown.h>
@@ -34,6 +36,8 @@
 #include <pluginterfaces/vst/ivstmessage.h>
 #include <pluginterfaces/vst/ivstmidicontrollers.h>
 #include <pluginterfaces/vst/ivstparameterchanges.h>
+#include <pluginterfaces/vst/ivstnoteexpression.h>
+#include <pluginterfaces/vst/ivstphysicalui.h>
 #include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/ivstunits.h>
 #include <pluginterfaces/vst/ivstremapparamid.h>
@@ -240,7 +244,8 @@ struct ParamInfo
 class View;
 
 class Controller final : public Com<Vst::IEditController, Vst::IEditController2, Vst::IConnectionPoint, Vst::IMidiMapping,
-                                    Vst::IUnitInfo, Vst::IRemapParamID, Vst::ChannelContext::IInfoListener>
+                                    Vst::IUnitInfo, Vst::IRemapParamID, Vst::ChannelContext::IInfoListener,
+                                    Vst::INoteExpressionController, Vst::INoteExpressionPhysicalUIMapping>
 {
 public:
     std::atomic<bool> playing { false };
@@ -263,6 +268,8 @@ public:
         if (same (iid, Vst::IMidiMapping::iid)) return give (static_cast<Vst::IMidiMapping*> (this));
         if (same (iid, Vst::IUnitInfo::iid)) return give (static_cast<Vst::IUnitInfo*> (this));
         if (same (iid, Vst::IRemapParamID::iid)) return give (static_cast<Vst::IRemapParamID*> (this));
+        if (same (iid, Vst::INoteExpressionController::iid)) return give (static_cast<Vst::INoteExpressionController*> (this));
+        if (same (iid, Vst::INoteExpressionPhysicalUIMapping::iid)) return give (static_cast<Vst::INoteExpressionPhysicalUIMapping*> (this));
         if (same (iid, Vst::ChannelContext::IInfoListener::iid)) return give (static_cast<Vst::ChannelContext::IInfoListener*> (this));
         if (same (iid, ids().shared) && shared != nullptr) return give (shared);
         *obj = nullptr;
@@ -540,6 +547,33 @@ public:
         return true;
     }
 
+    // Note expression (0208): a note's tuning and brightness, and a pressure of its own kind,
+    // which it says is what pressing a key is.
+    static constexpr Vst::NoteExpressionTypeID pressureType = Vst::kCustomStart + 7;
+    int32 PLUGIN_API getNoteExpressionCount (int32 bus, int16) override { return bus == 0 ? 3 : 0; }
+    tresult PLUGIN_API getNoteExpressionInfo (int32 bus, int16, int32 i, Vst::NoteExpressionTypeInfo& info) override
+    {
+        if (bus != 0 || i < 0 || i > 2) return kResultFalse;
+        info = {};
+        info.typeId = i == 0 ? (Vst::NoteExpressionTypeID) Vst::kTuningTypeID : i == 1 ? (Vst::NoteExpressionTypeID) Vst::kBrightnessTypeID : pressureType;
+        info.unitId = -1;
+        info.valueDesc = { i == 0 ? 0.5 : 0.0, 0.0, 1.0, 0 };
+        return kResultOk;
+    }
+    tresult PLUGIN_API getNoteExpressionStringByValue (int32, int16, Vst::NoteExpressionTypeID, Vst::NoteExpressionValue, Vst::String128) override { return kResultFalse; }
+    tresult PLUGIN_API getNoteExpressionValueByString (int32, int16, Vst::NoteExpressionTypeID, const Vst::TChar*, Vst::NoteExpressionValue&) override { return kResultFalse; }
+    tresult PLUGIN_API getPhysicalUIMapping (int32 bus, int16, Vst::PhysicalUIMapList& list) override
+    {
+        if (bus != 0) return kResultFalse;
+        for (uint32 i = 0; i < list.count; ++i)
+        {
+            const auto ui = list.map[i].physicalUITypeID;
+            list.map[i].noteExpressionTypeID = ui == Vst::kPUIXMovement ? (Vst::NoteExpressionTypeID) Vst::kTuningTypeID
+                                             : ui == Vst::kPUIYMovement ? (Vst::NoteExpressionTypeID) Vst::kBrightnessTypeID : pressureType;
+        }
+        return kResultTrue;
+    }
+
     // IUnitInfo: the top unit (with the program list) and Tone.
     int32 PLUGIN_API getUnitCount() override { return 2; }
     tresult PLUGIN_API getUnitInfo (int32 index, Vst::UnitInfo& info) override
@@ -702,7 +736,7 @@ void Controller::askForMenu()
 class View final : public Com<IPlugView, IPlugViewContentScaleSupport>
 {
 public:
-    explicit View (Controller& c) : controller (c) { controller.addRef(); controller.view = this; }
+    explicit View (Controller& c) : controller (c), late (c.shared != nullptr && c.shared->plugin.sizeLate), wide (c.shared != nullptr && c.shared->plugin.staysWide) { controller.addRef(); controller.view = this; }
     ~View() override { native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
 
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
@@ -727,6 +761,12 @@ public:
         if (parent == nullptr || isPlatformTypeSupported (type) != kResultTrue || controller.shared == nullptr) return kResultFalse;
         frameLoop.emplace (frame);   // the run loop from the frame
         native = makeNativeView (parent, width, height, controller.shared->plugin);
+        if (late && frame != nullptr)   // its size told while it's being attached, as Kontakt 8 does
+        {
+            known = true;
+            ViewRect r (0, 0, width, height);
+            frame->resizeView (this, &r);
+        }
         return native != nullptr ? kResultTrue : kResultFalse;
     }
     tresult PLUGIN_API removed() override { native.reset(); frameLoop.reset(); return kResultTrue; }
@@ -736,6 +776,7 @@ public:
     tresult PLUGIN_API getSize (ViewRect* r) override
     {
         if (r == nullptr) return kInvalidArgument;
+        if (late && ! known) return kResultFalse;   // nothing said of it, as Kontakt 8
         *r = ViewRect (0, 0, width, height);
         return kResultTrue;
     }
@@ -749,11 +790,11 @@ public:
     }
     tresult PLUGIN_API onFocus (TBool) override { return kResultTrue; }
     tresult PLUGIN_API setFrame (IPlugFrame* f) override { frame = f; return kResultTrue; }
-    tresult PLUGIN_API canResize() override { return kResultTrue; }
+    tresult PLUGIN_API canResize() override { return late ? kResultFalse : kResultTrue; }
     tresult PLUGIN_API checkSizeConstraint (ViewRect* r) override
     {
         if (r == nullptr) return kInvalidArgument;
-        r->right = r->left + std::max (1, r->getWidth());
+        r->right = r->left + std::max (wide ? 390 : 1, r->getWidth());   // however short it is, as HALion 7
         r->bottom = r->top + std::max (1, r->getHeight());
         return kResultTrue;
     }
@@ -772,11 +813,17 @@ private:
     IPlugFrame* frame = nullptr;
     std::optional<HostLoopUse> frameLoop;
     int width = 400, height = 300;
+    const bool late;       // note 125
+    const bool wide;       // note 124
+    bool known = false;    // late, and told
 };
+
+static int viewsMade = 0;   // for the tests (kalibreTestViewsMade)
 
 IPlugView* PLUGIN_API Controller::createView (FIDString name)
 {
     if (shared == nullptr || name == nullptr || std::strcmp (name, Vst::ViewType::kEditor) != 0 || view != nullptr) return nullptr;
+    ++viewsMade;
     return new View (*this);
 }
 
@@ -846,7 +893,8 @@ public:
             info.channelCount = 2;
             toString128 (info.name, index == 0 ? (dir == Vst::kInput ? "Input" : "Output") : (dir == Vst::kInput ? "Sidechain" : "Second"));
             info.busType = index == 0 ? Vst::kMain : Vst::kAux;
-            info.flags = index == 0 ? Vst::BusInfo::kDefaultActive : 0;
+            // KALIBRE_TEST_NO_BUS_ON: none on by default, as IHNY-2 says of its own.
+            info.flags = index == 0 && std::getenv ("KALIBRE_TEST_NO_BUS_ON") == nullptr ? Vst::BusInfo::kDefaultActive : 0;
             return kResultTrue;
         }
         if (type == Vst::kEvent && index == 0)
@@ -1125,9 +1173,17 @@ private:
             auto note = [] (int16 n) { return (uint8_t) std::max (0, std::min (127, (int) n)); };
             switch (e.type)
             {
-                case Vst::Event::kNoteOnEvent: m.bytes[0] = (uint8_t) (0x90 | channel (e.noteOn.channel)); m.bytes[1] = note (e.noteOn.pitch); m.bytes[2] = velocityByte (e.noteOn.velocity); break;
+                case Vst::Event::kNoteOnEvent: m.bytes[0] = (uint8_t) (0x90 | channel (e.noteOn.channel)); m.bytes[1] = note (e.noteOn.pitch); m.bytes[2] = velocityByte (e.noteOn.velocity); m.number = e.noteOn.noteId; break;
                 case Vst::Event::kNoteOffEvent: m.bytes[0] = (uint8_t) (0x80 | channel (e.noteOff.channel)); m.bytes[1] = note (e.noteOff.pitch); m.bytes[2] = velocityByte (e.noteOff.velocity); break;
                 case Vst::Event::kPolyPressureEvent: m.bytes[0] = (uint8_t) (0xa0 | channel (e.polyPressure.channel)); m.bytes[1] = note (e.polyPressure.pitch); m.bytes[2] = velocityByte (e.polyPressure.pressure); break;
+                case Vst::Event::kNoteExpressionValueEvent:
+                    m.number = e.noteExpressionValue.noteId;
+                    m.value = e.noteExpressionValue.value;
+                    if (e.noteExpressionValue.typeId == Vst::kTuningTypeID) { m.move = MidiEvent::Move::tuning; m.value = std::round (240.0e9 * (m.value - 0.5)) / 1.0e9; }   // 12 semitones exactly, though told as 0.55
+                    else if (e.noteExpressionValue.typeId == Vst::kBrightnessTypeID) m.move = MidiEvent::Move::brightness;
+                    else if (e.noteExpressionValue.typeId == Controller::pressureType) m.move = MidiEvent::Move::pressure;
+                    else continue;
+                    break;
                 default: continue;
             }
             addMidi (m);
@@ -1288,13 +1344,19 @@ KT_EXPORT IPluginFactory* PLUGIN_API GetPluginFactory()
     return factory;
 }
 
+// How many times its file has been started and not ended, for the tests.
+static int started = 0;
+KT_EXPORT int kalibreTestStarted() { return started; }
+// How many windows its plug-ins have made.
+KT_EXPORT int kalibreTestViewsMade() { return kaltest::viewsMade; }
+
 #if defined (__APPLE__)
-KT_EXPORT bool bundleEntry (void*) { return true; }
-KT_EXPORT bool bundleExit() { return true; }
+KT_EXPORT bool bundleEntry (void*) { ++started; return true; }
+KT_EXPORT bool bundleExit() { --started; return true; }
 #elif defined (_WIN32)
-KT_EXPORT bool InitDll() { return true; }
-KT_EXPORT bool ExitDll() { return true; }
+KT_EXPORT bool InitDll() { ++started; return true; }
+KT_EXPORT bool ExitDll() { --started; return true; }
 #else
-KT_EXPORT bool ModuleEntry (void*) { return true; }
-KT_EXPORT bool ModuleExit() { return true; }
+KT_EXPORT bool ModuleEntry (void*) { ++started; return true; }
+KT_EXPORT bool ModuleExit() { --started; return true; }
 #endif

@@ -26,7 +26,6 @@ enum class Articulation : int
 constexpr int kNumArticulations = (int) Articulation::Count;
 
 kf::String articulationName (Articulation a);
-kf::String articulationShortName (Articulation a);
 std::vector<kf::String> articulationNames();
 
 /** One-shot articulations play to completion and ignore note-off. */

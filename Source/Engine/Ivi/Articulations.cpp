@@ -24,24 +24,6 @@ kf::String articulationName (Articulation a)
     return {};
 }
 
-kf::String articulationShortName (Articulation a)
-{
-    switch (a)
-    {
-        case Articulation::Sustain:    return "Sus";
-        case Articulation::Legato:     return "Leg";
-        case Articulation::Staccato:   return "Stac";
-        case Articulation::Spiccato:   return "Spic";
-        case Articulation::Marcato:    return "Marc";
-        case Articulation::Pizzicato:  return "Pizz";
-        case Articulation::Tremolo:    return "Trem";
-        case Articulation::Swell:      return "Swell";
-        case Articulation::Fortepiano: return "fp";
-        case Articulation::Count:      break;
-    }
-    return {};
-}
-
 std::vector<kf::String> articulationNames()
 {
     std::vector<kf::String> s;

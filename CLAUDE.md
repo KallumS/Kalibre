@@ -19,7 +19,7 @@ renders of what changed, and make sure every change reaches them as the CI's
 - [`docs/sessions/`](docs/sessions/): one log per working session.
 - [`docs/uat/`](docs/uat/): user acceptance tests, songs made in the real app, with its pictures (0109).
 - [`docs/UPDATING-ENGINES.md`](docs/UPDATING-ENGINES.md): bringing the family's engines up to date (`tools/update_engines.py`).
-- [`docs/CHANGES.md`](docs/CHANGES.md): what changed, by day; a line for every change (Kalibre is numbered by build, 0151).
+- [`docs/CHANGES.md`](docs/CHANGES.md): what changed, by version; a line for every change (Kalibre is 1.0.0 since 24 December 2026, 0234).
 - [`docs/AGENTS.md`](docs/AGENTS.md): what AI agents can do in Kalibre through MCP (0099); add a tool there when you add one.
 - [`docs/research/OWN-FRAMEWORK.md`](docs/research/OWN-FRAMEWORK.md): what Kalibre depends on, and a staged plan for its own framework in place of JUCE (stage 0, 0191, to stage 6, 0199: JUCE gone since Build 916).
 - [`docs/framework/`](docs/framework/README.md): the framework's manual, a page for every part of `kf` and where to look when something breaks; [`benchmark.md`](docs/framework/benchmark.md) for KalibreBench's numbers.
@@ -224,9 +224,34 @@ their makers' own files again (Vorbis with two marked changes of
 Kalibre's); the test plug-in's Audio Unit on Apple's SDK 1.4.0; then
 `LICENSE`, About and `Licences.txt` the GPL v3, and the six family
 repositories that were AGPL (Audio Drawer, Waveshape Drawer, Audio Gen,
-Good Idea, Filter Drawer, EQ Drawer) moved to it. Next: the UAT of this
-build (the prompt below). The session record's "Left, in order" says
-the rest.
+Good Idea, Filter Drawer, EQ Drawer) moved to it. The musician merged
+#65 into `main` on 21 December; work goes on on `claude/uat-gpl-v3`, begun
+with a test's fix for Windows (Build 932). The UAT, begun on Build 933,
+found Kalibre's own look missing from the real app since Build 905 (piece 7
+took it out of the app's start; tests and pictures make their own, so
+nothing showed it): the main window makes it now, and with it About
+Kalibre's crash, the ring on a question's main button and Apple's Audio
+Units' windows were mended. Build 935 passed on all three and its UAT was
+done on 22 December ([`docs/uat/2026-12-22/`](docs/uat/2026-12-22/README.md)):
+eight findings, the first seven fixed the same day, each from a test that
+failed first (Kontakt's window and its crash on quitting, MP3s 1 dB loud,
+XO tiny in the rack, a false "Edited", agents' Ogg, an AU's knobs). Then
+every installed plug-in, 415, opened one at a time with
+`tools/each_plugin.py` (its scaling, and taken out without a crash), and
+what it found mended
+([`docs/uat/2026-12-22/PLUG-INS.md`](docs/uat/2026-12-22/PLUG-INS.md)). Then the
+speed work's first part: silent plug-ins rest (0202) and the engine's own
+work on silent and still tracks cut (0203), measured with loading as
+needed on and off, as it changes every number; its second, tracks nobody's
+touching played ahead of the block (0204); its third, cheaper automation
+(0206). Then, asked for on the way, every
+device in the theme's own colours and no line under a chosen button (0205). Next, the
+musician's order (21 December): hundreds
+of tracks at a low buffer (done, 0202 to 0204 and 0206); styling and animations together, on one panel first
+(0207: done in every panel, `kf::ui::Motion`, `theme::style` and `Lively.h`, everything that comes and goes, and what's playing lighter; to try on the Mac); per-note expression for CLAP
+and VST3 (0208: done, `kf::midi::PerNote`, tried on Serum 2); then declarative views, a panel at a time (0209: `kf::ui::Declared`, `Source/App/Parts.h`; done for the settings windows, the browser, the mixer and the device rack; the rest left as they are, 0209 says why); staying in C++
+(`docs/research/OWN-FRAMEWORK.md`, "After JUCE"); then the devices' own repositories (0210: done, pushed on 22 December; the scripts have the themes and fades of their own for REAPER, and Kalibre tells them, `kt_host`, that it does both), then dead code pruned (0211: done, Kalibre's and the devices', pushed). 23 December: a full UAT of Build 946 with a song (`docs/uat/2026-12-23/README.md`), clips and track colours (0212), the browser's maps (0213, `Source/App/GalaxyMap.h`), then all thirteen of the UAT's findings fixed (0214; EQ Drawer, Waveshape Drawer and Reese Basser rest too, 0202), and stronger track colours, chosen by the musician, lighter in dark themes (all black on them) and deeper in the light one (all white), with the maps in the theme's (0215), a Notepad device (0216) and track presets by a right-click and in the browser (0217), then sample rate conversion written again, with Repitch and long files mended (0218), and Beats, Voice and Texture, three more ways to warp (0219), then what a review of the whole code found, all fixed (0220: what can't be saved is said, whole MIDI files, the sustain pedal, a broken plug-in silenced, quick edits with heavy plug-ins, the long functions in parts, memory and thread checks on GitHub; the musician's other repositories too, a pull request each), all to try on the Mac; then a UAT of the audio and every export (`docs/uat/2026-12-23-audio/README.md`: 22 findings, all fixed, 0221), with three things each off until turned on: random names for new tracks (0222), the chosen track taller (0223) and Predictive MIDI in the piano roll (0224, `Source/Core/Predict.cpp`). 24 December: what that UAT left out measured (its report's part two: findings 23 to 35, none fixed until the musician chooses), and Build 952 begun, its Mac part on "macos-26"; Kalibre compared with Cubase 15 (`docs/uat/2026-12-24-cubase/README.md`), and the DAWproject's nine faults it found mended and tried there again (0225); then with Bitwig 6 (`docs/uat/2026-12-24-bitwig/README.md`: the same sound, four DAWproject faults of its own, mended and tried in both: Export has a DAWproject for Cubase and one for the others, 0227); part two's thirteen findings all mended (0228); and with Fender Studio Pro 8 (`docs/uat/2026-12-24-studio-pro/README.md`: the same sound, every program's spectrum the same, their own DAWprojects brought back into Kalibre; eight findings, all mended, 0229), Build 957 passed on all three with the audio UAT's exact checks repeated on its app, and every picture in the guide taken again (`tools/RenderSketch.h`, `tools/guide_pictures.py`). Then the Start Screen (0230), every message short and impersonal (0231), chords and keys found anew and from audio (0232; in Midi Suggester, Midi Variator, Miderator and Noterator too, a pull request each), a chord typed over a detected one changing the music (0233), and detection compared with Cubase, Studio Pro and Bitwig (`docs/uat/2026-12-24-chords/README.md`); then Kalibre made version 1.0.0 (0234). The session record's
+"Left, in order" says the rest.
 Build 890's Mac menu bar held only the Kalibre menu (fixed, ee5b3ca; a
 fixed app of 890's code is in `../Kalibre-890-menus`, removed once the
 musician is on layer 6's CI build).
@@ -242,8 +267,14 @@ piece 8 begun, CI at piece 7's end), and `-part-4.md` (piece 8, steps b
 to e), `-part-5.md` (piece 9 to Build 916) and `-part-6.md` (layer 7's
 end, Builds 917 to 920, and the after-stage-6 order), then
 `docs/sessions/2026-12-21-gpl-v3-chat-history.md` (the libraries, the
-GPL v3 rewrite and the switch).
-The next session starts from [`docs/sessions/2026-12-21-uat-prompt.md`](docs/sessions/2026-12-21-uat-prompt.md): the UAT.
+GPL v3 rewrite and the switch) and `docs/sessions/2026-12-22-uat-chat-history.md`
+(the UAT).
+The work after the UAT is in `docs/sessions/2026-12-22-after-uat-chat-history.md`,
+and the devices' repositories and the dead code in `docs/sessions/2026-12-22-devices-repos-chat-history.md`.
+23 December's UAT, clip colours and maps are in `docs/sessions/2026-12-23-uat-colours-maps-chat-history.md`.
+The audio UAT and its fixes are in `docs/sessions/2026-12-23-audio-uat-chat-history.md` and `-part-2.md`.
+The comparisons with Cubase, Bitwig and Studio Pro are in `docs/sessions/2026-12-24-cubase-chat-history.md`.
+The next session starts from [`docs/sessions/2026-12-24-after-chords-prompt.md`](docs/sessions/2026-12-24-after-chords-prompt.md): what's left after the chord comparison, and the musician's rules.
 
 ## Working in it
 
@@ -257,7 +288,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 ```
 
 - Look at a render after any drawing change (0023).
-- Before CI, check Windows' and Linux's parts build: `tools/other_systems.py` (on the Mac, without their own headers), and `tools/std_includes.py` (standard headers Windows doesn't bring in by the way), and `tools/macro_hashes.py` (a `#if` inside a `CHECK`'s brackets, which only Windows refuses).
+- Before CI, check Windows' and Linux's parts build: `tools/other_systems.py` (on the Mac, without their own headers), and `tools/std_includes.py` (standard headers Windows doesn't bring in by the way), and `tools/macro_hashes.py` (a `#if` inside a `CHECK`'s brackets, which only Windows refuses), and `tools/argument_order.py` (a call that gives something away in one argument and reads it in another: the Mac's compiler goes left to right, the other two don't).
 - Drive the real app headless: `Xvfb :99`, `DISPLAY=:99`, `xdotool` (mousedown, several mousemoves, mouseup), `import -window root`.
 - Linux needs: ladspa-sdk libjack-jackd2-dev libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libxi-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev.
 - The Mac app is built and tested on CI. CI runs once a layer is
@@ -268,23 +299,24 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
   by its pull request only (`.github/workflows/build.yml`).
 - **`main` and one working branch**, the musician's way (11 December): all
   work goes on the one branch and its one pull request, whatever it is
-  (today `claude/framework-stage-1-layer-7`, #65), not a branch per piece. A new one
+  (today `claude/uat-gpl-v3`), not a branch per piece. A new one
   only once that's merged.
 - When fixing a bug, have a test fail first. Commit and push early.
 
 ## Rules
 
-- **Kalibre is numbered by its build** (0151): Build 372 is the Build
-  workflow's run 372, set by CI (`KALIBRE_BUILD`); nothing to raise by hand
-  (a local build is Build 0). Add every change's line to `docs/CHANGES.md`,
-  under the day's heading. Mac, Windows and Linux share it: one branch
-  (0137).
-- **A release** is a tag `build-<number>` on `main` (`build-372`), the
-  number of the build on `main` being released: CI builds it, numbered from
-  the tag, and attaches Kalibre-macOS.dmg, Kalibre-Windows.zip and
-  Kalibre-Linux.tar.gz to "Kalibre Build 372". This session's GitHub access
-  can't push tags, so the musician makes the release (Releases > Draft a
-  new release, tag `build-…`, target `main`).
+- **Kalibre is 1.0.0, and each update raises the last number** (0234): `KALIBRE_VERSION_NUMBER` in
+  `CMakeLists.txt`, nowhere else. An update is a finished piece of work that changes the app and is
+  built for the musician; commits on the way, and pages or tests alone, don't raise it. The first
+  two numbers change only when the musician says so. Until 1.0.0 is released, mends that get it
+  there stay 1.0.0. Add every change's line to `docs/CHANGES.md`, under its version's heading.
+  The build's number (CI's run, `KALIBRE_BUILD`, 0 on a computer of its own) is told beside it.
+- **"1.0.0" to "1.9.0" in pages from November 2026 are an earlier numbering**, headed "Early" in
+  `docs/CHANGES.md` (0136, 0145): never read them as today's versions, nor write "Early" on a new one.
+- **A release** is a tag `v<version>` on `main` (`v1.0.0`), the version in `CMakeLists.txt` (CI stops
+  if it isn't): CI builds it and attaches Kalibre-macOS.dmg, Kalibre-Windows.zip and
+  Kalibre-Linux.tar.gz to "Kalibre 1.0.0". This session's GitHub access can't push tags, so the
+  musician makes the release (Releases > Draft a new release, tag `v…`, target `main`).
 
 - **No JUCE in `Source/Core`.**
 - **Every part of the framework (`Source/Framework`, `kf`) has its page in
@@ -308,3 +340,5 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
 - **The piano roll's mouse rules are the user's** (0009): don't change them without asking.
 - **Keys and places on screen through `ui::words()`** (0129): Option-click is Alt+click on Windows and Linux, the Finder File Explorer or the file manager (0139).
 - Words on screen follow Apple's writing guidelines: Title Case on buttons and menus, an ellipsis when more input follows, "click", no "we".
+- **Messages are short and impersonal** (0231): what happened, then what to do; a question in a few words ("Save project?"), its buttons saying what they do. No asides, no apology, nothing chatty; names, numbers and menu paths stay.
+- **Chord and key finding is changed here first** (0232), scored with the songs in `../Chord tests`, then copied to Noterator, Miderator (`ChordFinder.*`), Midi Suggester and Midi Variator (Lua), and Midi Suggester's copy back into `Engines/`.

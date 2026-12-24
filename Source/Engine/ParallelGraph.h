@@ -112,6 +112,9 @@ enum class UpdateKind { sync, async, none };
 } // namespace graph
 
 class ParallelGraph;
+class AheadTrack;
+class TrackSource;
+struct AheadSong;
 
 // The graph's own ends: where the block's sound and MIDI
 // come in and go out. Their channels are the graph's own, asked of it as it plays.
@@ -252,7 +255,27 @@ public:
     std::atomic<int> midiDropped { 0 };
     // Tests: blocks played by the plan, and how many threads took part in the last one.
     std::atomic<int> blocksByPlan { 0 }, threadsInLastBlock { 0 };
+    std::atomic<int> handedOut { 0 }, playedInLastBlock { 0 };   // of the last block's parts, how many went through the queue, and how many there were (0203; tests, the benchmark)
+    //==========================================================================
+    // Tracks played ahead of the block (decision 0204, AheadTrack), by threads of their own,
+    // when the block is short, every core is used and it's playing live. The song they read,
+    // set once by the engine; whether a part is a track's source that may be (its source given),
+    // and whether a device after it may be with it: asked on the message thread, ten times a
+    // second, and a new plan made when an answer changes.
+    void setSong (const AheadSong&);
+    std::function<TrackSource* (DeviceInstance&)> aheadSource;
+    std::function<bool (DeviceInstance&)> mayPlayAhead;
+    int aheadTracks() const;              // how many are (tests, the window)
+    double aheadBusySeconds() const;      // the time those threads have spent playing, all told
+    int aheadThreads() const;
+    int aheadBlocks() const;              // blocks of a track taken from what was played ahead (tests)
+    int aheadWaits() const;               // blocks that waited for one of them (tests, the benchmark)
+    // The longest block a part is made ready for: the device's, or a piece played ahead.
+    int preparedBlock() const { return preparedBlockFor (getBlockSize()); }
+
     std::atomic<int> parks { 0 };   // how often a helper went to sleep for want of work (0142; tests)
+
+    int quietInLastBlock() const;   // the connections left out of the last block for bringing only silence (0203; tests, between blocks)
 
     struct Plan;
     kf::String describePlan() const;   // tests: each node, its latency and delayed inputs
@@ -280,7 +303,6 @@ private:
     std::atomic<Plan*> current { nullptr };
     Plan* planFor (int n);
     void playPlan (Plan&, kf::audio::Buffer<float>&, const kf::midi::Buffer&);
-    static constexpr int midiInRoom = 1 << 16;
     std::atomic<int> busy { 0 };
     std::unique_ptr<Plan> owned;                 // the plan `current` points to (message thread)
     std::vector<std::unique_ptr<Plan>> retired;
@@ -295,11 +317,18 @@ private:
     std::atomic<bool> open { false }, quitting { false };
     std::atomic<int> active { 0 };
     std::atomic<Plan*> job { nullptr };
-    std::atomic<int> jobSamples { 0 };
     std::atomic<std::uint32_t> threadMask { 0 };
     std::mutex workgroupLock;
     std::shared_ptr<void> workgroup;             // the os_workgroup_t, released when let go of
     std::atomic<int> workgroupVersion { 0 };
+
+    class Ahead;                                 // the threads ahead, and their tracks
+    std::unique_ptr<Ahead> ahead;
+    std::unique_ptr<AheadSong> song;
+    std::map<std::uint32_t, std::shared_ptr<AheadTrack>> newestAhead;   // each source's last (message thread)
+    static int preparedBlockFor (int block);
+    bool playsAhead() const;                     // whether any track may be now
+    void stopAhead();                            // what they hold dropped, none of them at it (any thread but the audio thread's)
 
     void refresh();            // every node prepared, then a plan made
     void buildPlan (int version);

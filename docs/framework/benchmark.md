@@ -42,7 +42,24 @@ cmake --build build --target KalibreBench     # a Release build for numbers to k
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --changes   # only the changes, at 128 and 2,000 tracks (stage 2, layer 3)
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --screen [seconds]   # only the window on the real screen (stage 5, 0196); a window opens for a few seconds
 ./build/KalibreBench_artefacts/Release/KalibreBench out-folder --automation [seconds [only]]   # 128 tracks plain and automated (layer 4); "only": the automated alone, to profile
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --song song.kalibre [seconds [samples]]   # a real song with its real plug-ins (0202)
+./build/KalibreBench_artefacts/Release/KalibreBench out-folder --mix tracks [seconds [samples]]   # a mix made here of the plug-ins the musician uses most
 ```
+
+`--song` and `--mix` open real plug-ins, listed in the file `KALIBRE_BENCH_PLUGINS`
+names (a copy of Kalibre's `Plug-ins.xml`), and play them at a sound card's
+pace, stopped and then playing. Never on CI, which has none. They read:
+
+| In the environment | What it does |
+| --- | --- |
+| `KALIBRE_BENCH_ADAPTIVE=on` | Loading as needed (0167) on. It decides what's loaded at all, so it's off unless asked for and printed with every result |
+| `KALIBRE_BENCH_CLIPS=40` | Notes given to the first 40 tracks with an instrument, for a template with no clips: without them, loading as needed leaves everything out |
+| `KALIBRE_BENCH_WARM=16` | Seconds played before it's timed; ten and a tail for plug-ins to rest |
+| `KALIBRE_BENCH_PACE=off` | Blocks back to back. The Mac runs its cores slower the less there is to do, so this is the one for comparing Kalibre's own work before and after |
+| `KALIBRE_RESTING=off` | Plug-ins with nothing to play played all the same (0202) |
+| `KALIBRE_AHEAD=off` | Every track played in the block, none ahead of it (0204). With it on, `.load` is the block's own time and `.ahead` what's played ahead between blocks, over the same cores: the two together are the work there is |
+
+A song is read, never written; run it on a copy all the same.
 
 The blocks are played on a real-time thread, as a sound card's are (from
 12 December; before, an ordinary one, so numbers from before then aren't
@@ -70,6 +87,7 @@ the run's summary page, and the files are in the run's artifacts.
 | `song.open` | The engine made ready for the big song, and memory before and after (detail). | Hundreds of tracks |
 | `window.arrangement`, `window.pianoRoll`, `window.mixer` | The whole window, 1600 x 1000, drawn into a picture: the big song's arrangement, its 100,000-note clip in the piano roll, the mixer. | A snappy window |
 | `response.edit` | A note moved in the big song (one undo step, as a drag ends) and the window drawn again: what the musician waits for after every gesture. One frame is 16.7 ms. | A snappy window |
+| `<song>.edit`, `<song>.edit.asking` | With `--song` and `--mix`, the musician's own plug-ins: a fader moved a little as one undo step, the middle of twenty and the longest; and, for comparison, every plug-in asked for its settings. 16 SINE Players on the musician's Mac: an edit 362 ms before 0220, 16 ms after (longest 567, 26). | A snappy window |
 | `ui.menu`, `ui.question`, `ui.settingsWindow`, `ui.typeOwn` (`ui.type` until 0199 layer 7) | The rest of the window (stage 5b, 0197): the Edit menu, a question (the tempo's), the Studio window, each from asked for to drawn on screen; a character typed into a text box and drawn. Left out where there's no screen. `--ui` measures only these. On the musician's Mac before 5b: 10.6, 13.6, 17.3 and 0.08 ms. `ui.typeOwn` is the same into Kalibre's own text box (layer 5): 0.078 ms, JUCE's 0.102 ms that run. `ui.type`, JUCE's text box, went with JUCE (0199 layer 7, piece 8, step e), and since then the window the menu, question and text box are measured in is Kalibre's own, as the app's; the question is timed until it's drawn in its own window. With the Mac's own menus (0199, layer 2, the default) `ui.menu` is until the menu is open on screen, then it's let go of (`uikf::closeMacMenuWhenOpen`): 36 ms on the musician's Mac (Debug). | A snappy window |
 | `ui.deviceTheme` | A device's 1520 by 960 frame (a JSFX's on a Retina screen) turned into the theme, every pixel (0198), in a light theme so every colour moves. On the musician's Mac: 2.80 ms. | Devices that follow the theme without slowing the window |
 | `screen.arrangement.*`, `screen.pianoRoll.*`, `screen.mixer.*` | The real window on the real screen (0196), the system's own drawing: the big song's arrangement scrolled down its tracks, its 100,000-note clip scrolled along in the piano roll, the mixer drawn again every refresh as its meters are while playing. Each moved once a screen refresh for a few seconds. `.draw` is each frame's drawing (ms), `.fps` the frames that reached the screen a second (the screen's own refreshes in detail). Left out where there's no screen. | A snappy window |

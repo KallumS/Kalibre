@@ -69,93 +69,87 @@ Chord parse (const std::string& text)
     Chord c;
     auto s = plain (text);
     if (s.empty()) return c;
-    // The bass after a slash.
-    if (const auto slash = s.find ('/'); slash != std::string::npos)
+    // The bass after the last slash; "6/9" has one of its own.
+    if (const auto slash = s.rfind ('/'); slash != std::string::npos && slash + 1 < s.size() && letterPc (s[slash + 1]) >= 0)
     {
         size_t used = 0;
         const int bass = readNote (s.substr (slash + 1), used);
-        if (bass < 0 || used != s.size() - slash - 1) return c;
+        if (used != s.size() - slash - 1) return c;
         c.bass = bass;
         s = s.substr (0, slash);
     }
     size_t used = 0;
     const int root = readNote (s, used);
     if (root < 0) return {};
-    std::string q = s.substr (used);
-    std::set<int> iv { 0 };
-    int third = 4, fifth = 7;
-    bool hasThird = true;
-    int seventh = -1;                 // 10 or 11
+    const std::string q = s.substr (used);
+    int third = 4, fifth = 7, seventh = -1;   // the seventh 10 or 11, or a diminished one's 9
+    bool hasThird = true, hasFifth = true;
     std::set<int> extra;
     size_t i = 0;
     auto take = [&] (const char* w) { if (startsWith (q, i, w)) { i += std::string (w).size(); return true; } return false; };
+    auto digit = [&] { return i < q.size() && std::isdigit ((unsigned char) q[i]); };
+    auto number = [&] { const int n = std::atoi (q.c_str() + i); while (digit()) ++i; return n; };
 
-    // The quality.
-    if (take ("maj") || take ("Maj") || take ("MA") || take ("M") )
-    {
-        // "Cmaj" alone is major; "Cmaj7", "CM9" a major seventh and beyond.
-        if (i < q.size() && std::isdigit ((unsigned char) q[i]))
-        {
-            const int n = std::atoi (q.c_str() + i);
-            while (i < q.size() && std::isdigit ((unsigned char) q[i])) ++i;
-            if (n == 7 || n == 9 || n == 11 || n == 13) seventh = 11;
-            if (n >= 9) extra.insert (14);
-            if (n >= 11) extra.insert (17);
-            if (n >= 13) extra.insert (21);
-        }
-    }
+    // The quality, and the seventh a number under it means.
+    int sevenIs = 10;
+    if (take ("maj") || take ("Maj") || take ("MA") || take ("M")) sevenIs = 11;
     else if (take ("min") || take ("mi") || take ("-") || take ("m"))
     {
         third = 3;
-        if (take ("maj") || take ("M") || take ("Δ")) seventh = 11;
+        if (take ("maj") || take ("Maj") || take ("M") || take ("Δ")) seventh = sevenIs = 11;
     }
-    else if (take ("dim")) { third = 3; fifth = 6; if (take ("7")) seventh = 9; }
+    else if (take ("dim")) { third = 3; fifth = 6; sevenIs = 9; }
     else if (take ("aug") || take ("+")) fifth = 8;
-    // Numbers: 5 (power chord), 6, 7, 9, 11, 13.
-    if (i < q.size() && std::isdigit ((unsigned char) q[i]))
+
+    // The number: 5 (power chord), 6, 6/9, 7, 9, 11, 13.
+    bool ninthImplied = false;   // by an 11 or a 13, whose ninth may be altered instead
+    if (digit())
     {
-        const int n = std::atoi (q.c_str() + i);
-        while (i < q.size() && std::isdigit ((unsigned char) q[i])) ++i;
-        switch (n)
+        const int n = number();
+        if (n == 5) hasThird = false;
+        else if (n == 6 || n == 69) { extra.insert (9); if (n == 69 || take ("/9")) extra.insert (14); }
+        else if (n == 7 || n == 9 || n == 11 || n == 13)
         {
-            case 5: hasThird = false; break;
-            case 6: extra.insert (9); break;
-            case 7: if (seventh < 0) seventh = 10; break;
-            case 9: if (seventh < 0) seventh = 10; extra.insert (14); break;
-            case 11: if (seventh < 0) seventh = 10; extra.insert (14); extra.insert (17); break;
-            case 13: if (seventh < 0) seventh = 10; extra.insert (14); extra.insert (21); break;
-            default: return {};
+            seventh = sevenIs;
+            if (n >= 9) extra.insert (14);
+            ninthImplied = n >= 11;
+            // An eleventh takes a major third's place, but for a major seventh's; a thirteenth has one only over a minor third.
+            if (n == 11 || (n == 13 && third == 3)) extra.insert (17);
+            if (n == 11 && third == 4 && sevenIs == 10) hasThird = false;
+            if (n == 13) extra.insert (21);
         }
+        else return {};
     }
+
     // Then alterations and additions, in any order.
     while (i < q.size())
     {
-        if (take ("sus2")) { third = 2; continue; }
-        if (take ("sus4") || take ("sus")) { third = 5; continue; }
-        if (take ("add")) { const int n = std::atoi (q.c_str() + i); while (i < q.size() && std::isdigit ((unsigned char) q[i])) ++i;
-                            if (n == 2 || n == 9) extra.insert (14); else if (n == 4 || n == 11) extra.insert (17); else if (n == 6 || n == 13) extra.insert (21); else return {}; continue; }
-        if (q[i] == 'b' || q[i] == '#' || q[i] == '(' || q[i] == ')' || q[i] == ',')
-        {
-            if (q[i] == '(' || q[i] == ')' || q[i] == ',') { ++i; continue; }
-            const int sign = q[i] == '#' ? 1 : -1;
-            ++i;
-            const int n = std::atoi (q.c_str() + i);
-            if (i >= q.size() || ! std::isdigit ((unsigned char) q[i])) return {};
-            while (i < q.size() && std::isdigit ((unsigned char) q[i])) ++i;
-            if (n == 5) fifth = 7 + sign;
-            else if (n == 9) extra.insert (14 + sign);
-            else if (n == 11) extra.insert (17 + sign);
-            else if (n == 13) extra.insert (21 + sign);
-            else return {};
-            if (seventh < 0 && n > 7) seventh = 10;
-            continue;
-        }
-        if (take ("alt")) { if (seventh < 0) seventh = 10; extra.insert (13); extra.insert (15); fifth = 6; continue; }
+        const char before = i > 0 ? q[i - 1] : ' ';
+        if (take ("(") || take (")") || take (",")) continue;
+        if (take ("sus2")) { third = 2; hasThird = true; continue; }
+        if (take ("sus4") || take ("sus")) { third = 5; hasThird = true; continue; }
         if (take ("no3")) { hasThird = false; continue; }
-        return {};   // something that isn't a chord
+        if (take ("no5")) { hasFifth = false; continue; }
+        if (take ("maj7") || take ("Maj7")) { if (seventh < 0) seventh = 11; else extra.insert (11); continue; }   // both sevenths
+        if (take ("alt")) { if (seventh < 0) seventh = 10; extra.insert (13); extra.insert (15); fifth = 6; continue; }
+        const bool added = take ("add") || take ("Add");
+        const int sign = take ("#") ? 1 : take ("b") ? -1 : 0;
+        // A bare number is an addition only when it says so, or in brackets: 7(13), 7(11,13).
+        if (! digit() || (sign == 0 && ! added && before != '(' && before != ',')) return {};
+        const int n = number();
+        if (n == 5 && sign != 0) fifth = 7 + sign;
+        else if (n == 2 || n == 9)
+        {
+            if (sign != 0 && ninthImplied) { extra.erase (14); ninthImplied = false; }
+            extra.insert (14 + sign);
+        }
+        else if (n == 4 || n == 11) extra.insert (17 + sign);
+        else if (n == 6 || n == 13) extra.insert (21 + sign);
+        else return {};
     }
+    std::set<int> iv { 0 };
     if (hasThird) iv.insert (third);
-    iv.insert (fifth);
+    if (hasFifth) iv.insert (fifth);
     if (seventh >= 0) iv.insert (seventh);
     for (int e : extra) iv.insert (e);
     c.root = root;

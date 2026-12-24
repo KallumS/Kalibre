@@ -35,6 +35,7 @@
 #include "TopBar.h"
 #include "Uikf.h"
 #include "Screens.h"
+#include "StartScreen.h"
 #include "MenuBar.h"
 
 namespace kal
@@ -78,10 +79,11 @@ public:
     // and each one's menu, Kalibre's own (0197 layer 3), made as it opens.
     static std::vector<kf::String> menuBarNames();
     kf::ui::Menu menuFor (int index);
+    kf::ui::Menu fileMenu(), editMenu(), trackMenu(), transportMenu(), automationMenu(), viewMenu(), scriptsMenu(), helpMenu();
     // The menu bar along the top on Windows and Linux (Kalibre's own, 0199 layer 7); the Mac's is its own.
     kf::ui::MenuBar* menuBarView() { return menuBar.get(); }
     kf::ui::Menu appMenu();
-    // About Kalibre: its version (1.0.0 and on; every change goes up, docs/CHANGES.md).
+    // About Kalibre: its version and build (0234).
     static kf::String aboutText();
     static kf::ui::Question aboutQuestion();   // its words and buttons: OK, and Licences... (2)
     static void showAbout();
@@ -91,16 +93,17 @@ public:
     // Asks before throwing away unsaved work; `then` runs if it's fine to go on.
     void checkSaved (std::function<void()> then);
     void openFile();
+    kf::String songName() const;
     void saveFile (std::function<void()> then = {});
     // Asks Record the Tail and Export the Second Pass (0097), then where the file goes.
     void exportAudio (bool stems, double loudnessTarget = 0);
-    void exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass);
+    void exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass, int bits);
     void exportMidi();
     void exportBatch();
     // File > Export...: one window holding every export (0181).
     void exportChoices();
     void exportMusicXml();
-    void exportDawProject();
+    void exportDawProject (dawproject::Program);   // Cubase has one of its own (0227)
     void exportFinalCut();
     // File > Import...: one window holding every import, as Export's (0189).
     void importChoices();
@@ -139,6 +142,12 @@ public:
     void hideLowerZone();
     bool lowerShown = true;
     void firstRun();   // after the window first shows: the questions asked once
+    // What Kalibre opens with (0230): a new project, a recent one, a template, a newer Kalibre.
+    void showStartScreen (const updates::Ask& = {});
+    void hideStartScreen();
+    StartScreen* startScreen() { return start.get(); }
+    static bool startScreenWanted();   // Show at Start
+    static std::vector<kf::File> recentProjects();   // those still there, newest first
     // DAW Battle Pass (0111): started by the app (not by tests or renders), running unseen;
     // the timer's seven clicks show it.
     void startBattlePass (int afterMs = 3000);
@@ -164,6 +173,10 @@ private:
     std::unique_ptr<LibraryFoldersWindow> libraryWindow;
     std::unique_ptr<StudioWindow> studioWindow;
     std::unique_ptr<KeysWindow> keysWindow;
+    std::unique_ptr<StartScreen> start;
+    std::function<void()> pluginsBack;   // plug-ins' windows, aside while it's shown
+    kf::File songFile;                   // as last seen: another is remembered among the recent ones
+    void newProjectSaved (std::function<bool()> begin);
 public:
     std::unique_ptr<BattlePass> battlePass;   // DAW Battle Pass, running unseen (0111)
 private:
@@ -178,7 +191,6 @@ private:
     static void forEveryView (kf::ui::View&, const std::function<void (kf::ui::View&)>&);
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // for delayed calls
     void changeListenerCallback (kf::ChangeBroadcaster*) override;
-    void showShortcuts();
     void registerKeys();
 public:
     // Workspaces (decision 0045): the window's layout, saved by name.

@@ -75,7 +75,8 @@ encoder to them once shine's download goes.
 - Kalibre downloads one library fewer when it's built, and its MP3
   export is Kalibre's own code, under the AGPLv3 with shine's authors
   credited (Licences.txt).
-- What Kalibre writes as MP3 doesn't change by a byte.
+- What Kalibre writes as MP3 doesn't change by a byte (until 22 December,
+  below).
 - Shine's limits stay (no psychoacoustic model, constant bitrate, long
   blocks only). A better encoder can be built on this one later, held to
   a listening test rather than to shine's bytes.
@@ -102,3 +103,19 @@ encoder to them once shine's download goes.
   Kalibre's follows, with its licence text in `ThirdParty/shine/COPYING`.
   Build 920, the first without shine, passed on all three: 264 encodes on
   each, none apart from shine's kept answers.
+
+## Amended 22 December: the song's own loudness
+
+The UAT of 22 December measured exports 1.02 dB louder than the song at every
+frequency: shine's MDCT gives exactly 9/8 of what a decoder turns back into
+the same sound. The musician chose to have it fixed. `mdctInitialise`
+multiplies its table by 8/9, once, so everything after it is as before. The
+test for it found another of shine's faults: at 32 kHz and 192 kbps a frame
+is 864 bytes, worked out in floating point as 863 and a fraction, so frames
+came out a byte short and nothing could follow the file. Those sums are in
+whole numbers now.
+
+`Settings::asShine` writes shine's own bytes, both faults too. Only the tests
+ask for it: the encoder is still held to shine's 264 kept answers, and the
+MP3 files JUCE's kept reader answers are of are still made the same, so no
+kept answer changed.

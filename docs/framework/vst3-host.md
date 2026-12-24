@@ -112,6 +112,15 @@ switch is on (below), so the rest of Kalibre needn't know.
   window asks of its host (its files watched and timers run on Kalibre's
   message thread). No AU.
 
+As the program ends, once every plug-in is gone, each file is told so
+(`bundleExit`, `ExitDll`, `ModuleExit`): `vst3::endFiles`, called by the
+app's `shutdown`. Without it Kontakt 8 crashed Kalibre as it quit (UAT 22
+December). The files stay loaded.
+
+A plug-in may know its window's size only once it's attached, and ask for it
+then (Kontakt 8): `resize` is heard while attaching, and a size it can't give
+yet (`getSize` failing) isn't taken as 0.
+
 The window's native holder is the one Kalibre's CLAP hosting already uses
 (`clap::makeNativeHost`).
 
@@ -159,6 +168,8 @@ every row passes on all three systems and by hand with real plug-ins.
 | A latency the plug-in changes while it plays, told to Kalibre, in its helper or not | "own hosting (0199, layer 4): a latency the plug-in changes while it plays…" | passes; an AU's in a helper a second late (the Mac's notice waits for the helper's messages to wake) | passes, within a block (an AU's heard straight from it, `kAudioUnitProperty_Latency`'s own listener) |
 | States: the same bytes, each opening in the other | "a state kept by either hosting" | passes | passes (Mac: VST3 and AU) |
 | Its window: size, resizing, the picture pixel for pixel, opened again | "its own window" | passes | passes (Mac: VST3 and AU) |
+| Its window keeps its size (Apple's views ask to stretch with what holds them: not let to) | "own hosting, AU (UAT 21 December)…" (AUDelay, AUReverb2) | passes | passes; before 21 December each grew for ever |
+| Behind an AU's window: white in light mode, the Mac's window colour in dark (its words are drawn for either) | "UAT 21 December: behind an Audio Unit's own window…" (7:1 or more, changed over while open) | white in both | passes (a difference kept, the musician's choice) |
 | Apart, in its helper: sound, latency, programs, state; its window | "apart, in its helper…", "apart, its own window" | passes | passes (Mac: VST3 and AU; the test program makes the test AU known in its helpers too) |
 | Windows and Linux | CI runs the VST3 tests | passes | to see on CI |
 | AUv3 units (made out of Kalibre's process, their view controller) | — | passes | built as JUCE's; not yet tested (the test plug-in is an AUv2) |
@@ -167,6 +178,8 @@ every row passes on all three systems and by hand with real plug-ins.
 | A plug-in's right-click menu in its window (VST3 `IContextMenu`): its items, a group as a submenu, ticks, greyed ones, at its place in the window; the chosen one told to it | "own hosting, VST3: a plug-in's right-click menu…" (the test plug-in asks as FabFilter's and u-he's do); real plug-ins by hand | passes | passes (Mac); real plug-ins by hand |
 | 64-bit processing, note expression, surround layouts beyond mono and stereo (VST3) | — (Kalibre plays at 32 bits, its tracks in stereo; JUCE's hosting drops note expression from a plug-in too) | passes | not used by Kalibre |
 | No JUCE in the hosts: Kalibre's own description, words, message-thread lock, ARA switch (`KALIBRE_HOSTS_ARA`) | every row above, run again (0199 layer 7, piece 5c); the lock "messages (0199, layer 7, piece 5c): Kalibre's own lock of the message thread…"; an AU's identifier "AudioUnit:…" as JUCE's wrote it | passes | passes (Mac) |
+| Buses on at first: those marked so; when no output is, the main in and out all the same (IHNY-2, which crashed when handed no channels; Kalibre's own, JUCE left them off) | "UAT 22 December: a plug-in that marks none of its outputs on by default…" | not asked | passes |
+| An ARA document and its plug-in taken out: the plug-in stopped and its regions taken out, then the plug-in let go of, then the document (`AraSession::leavePlugin`, `Engine::endAra`; ARA allows either order, Dreamtonics' crash the other way) | "UAT 22 December: an ARA plug-in taken out of a song has its document until it's gone itself…" | not asked | passes |
 | ARA (Melodyne): the factory from the ARA class of the audio class's name, joined to Kalibre's document through the component (VST3) or the unit's property (AU), in Kalibre and apart | "ARA (0199, layer 4): through Kalibre's own VST3 hosting…" (the test plug-in cancels against JUCE's hosting to silence, the same edit, either's opens in the other); every "ARA" test with `KALIBRE_OWN_HOSTING=vst3,au`; both ways | passes | passes (Mac; the AU by hand with Melodyne) |
 | ARA's document model (Kalibre's own, `AraModel.h`): each object made, changed and taken out in an edit, edits only round the outermost guard, regions taken from renderers however that ends, the document and its factory let go in JUCE's order; a renderer let go first takes out each region it holds (JUCE's crashes there with two or more) | "ARA (0199, layer 7, piece 5c, step 8): Kalibre's own ARA document model asks a plug-in's document what JUCE's does…" (call for call on a pretend document, proved by breaking it twice); "…a plug-in's renderer let go while it still holds regions…" (Kalibre's alone; crashed first); every "ARA" test, JUCE's hosting's plug-in now on Kalibre's model too (`Tests/App/JuceAra.cpp`) | passes | passes (Mac) |
 
@@ -176,6 +189,10 @@ None yet of its own. KalibreBench's `audio.apart.*` measures will cover
 it once plug-ins apart use it.
 
 ## History
+
+- 22 December 2026: the files told as the program ends, a window's size known
+  only once attached, and an AU's knobs read from the unit as it opens (the
+  UAT of 22 December), each from a test that failed first.
 
 - 17 December 2026: no JUCE in either host (0199 layer 7, piece 5c): each
   takes and gives Kalibre's own description, its words are `kf::String`

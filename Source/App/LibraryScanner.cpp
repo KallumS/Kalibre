@@ -4,7 +4,9 @@
 #include "Maths.h"
 #include "LibraryScanner.h"
 
+#include <algorithm>
 #include <fstream>
+#include <iterator>
 #include "AudioFiles.h"
 #include "OwnTypes.h"
 #include "AudioTools.h"
@@ -235,6 +237,7 @@ void LibraryScanner::run()
         const kf::ScopedLock sl (lock);
         work = live;   // live isn't changed off the message thread while this runs: it's only replaced here, from `shared`
     }
+    work.items.insert (away.items.begin(), away.items.end());   // known from before: only checked, if its drive is back
     std::vector<std::string> folders;
     {
         const kf::ScopedLock sl (lock);
@@ -244,10 +247,13 @@ void LibraryScanner::run()
 
     // Every readable file under the folders, with its size and date.
     std::map<std::string, std::pair<std::int64_t, std::int64_t>> files;
+    std::vector<std::string> gone;   // the chosen folders that aren't there now, each ending with a separator
+    const auto under = [] (const kf::File& dir) { const auto path = dir.getFullPathName(); return (path.endsWith (kf::File::getSeparatorString()) ? path : path + kf::File::getSeparatorString()).toStdString(); };
+    const auto isGone = [&gone] (const std::string& path) { return std::any_of (gone.begin(), gone.end(), [&path] (const std::string& f) { return path.compare (0, f.size(), f) == 0; }); };
     for (auto& folder : folders)
     {
         const kf::File dir (folder);   // JUCE's walk, with its guard against links that loop
-        if (! dir.isDirectory()) continue;
+        if (! dir.isDirectory()) { gone.push_back (under (dir)); continue; }
         bool stopped = false;
         dir.findChildFiles (kf::File::findFiles, true, pattern, kf::File::FollowSymlinks::noCycles, [&] (const kf::File::Found& e)
         {
@@ -261,11 +267,20 @@ void LibraryScanner::run()
             return true;
         });
         if (stopped) return;
+        if (! dir.isDirectory()) gone.push_back (under (dir));   // its drive went while it was looked through
     }
+    for (auto it = files.begin(); it != files.end();) it = isGone (it->first) ? files.erase (it) : std::next (it);
 
-    // What's gone, or no longer in a chosen folder, is forgotten.
+    // What's gone, or no longer in a chosen folder, is forgotten; but what's in a chosen folder that
+    // isn't there (a card or drive not connected) is only away: not shown, kept in the index, and only
+    // checked when it's back, as reading a whole drive again is long, and hard on a card.
+    away.items.clear();
     for (auto it = work.items.begin(); it != work.items.end();)
-        it = files.count (it->first) == 0 ? work.items.erase (it) : std::next (it);
+    {
+        if (files.count (it->first) != 0) { ++it; continue; }
+        if (isGone (it->first)) away.items.insert (*it);
+        it = work.items.erase (it);
+    }
 
     auto handOver = [this, &work]
     {
@@ -274,7 +289,13 @@ void LibraryScanner::run()
         fresh = true;
         triggerAsyncUpdate();
     };
-    auto save = [this, &work] { saveIndex (work, indexFile); };
+    auto save = [this, &work]
+    {
+        if (away.items.empty()) { saveIndex (work, indexFile); return; }
+        auto all = work;
+        all.items.insert (away.items.begin(), away.items.end());
+        saveIndex (all, indexFile);
+    };
     // Only what's new or changed is read; the rest was only checked.
     std::vector<std::pair<std::string, std::pair<std::int64_t, std::int64_t>>> pending;
     for (auto& [path, info] : files)
@@ -297,6 +318,8 @@ void LibraryScanner::run()
                             && cached->second.kind == library::Kind::Audio && cached->second.analysis == 2;
         if (onlyShape) { item = cached->second; if (! topUp (kf::File (path), item)) item.analysis = library::analysisVersion; }
         else analyse (kf::File (path), item);
+        // Gone meanwhile (its drive pulled out): not taken for a sound that can't be read, but read next time.
+        if (! kf::File (path).existsAsFile()) continue;
         ++analysed;
         item.size = info.first;
         item.modified = info.second;

@@ -64,6 +64,7 @@ std::vector<int> hitsAt (const std::vector<HitCandidate>&, double sensitivity, d
 // Where a moment of the file plays, in ticks from the clip's content start,
 // and back (decision 0022): through the markers, the file's tempo, or the song's.
 double sourceSecondsAt (const AudioData&, Tick contentTick);   // -1 when it plays at its own speed
+double sourceSecondsBetween (const AudioData&, double contentTick);   // the same, anywhere between two ticks (each is some 25 samples long)
 Tick tickForSource (const AudioData&, double sourceSeconds, const TempoMap&, Tick contentStart);
 
 // Warp markers that put every hit (seconds into the file) on the grid.

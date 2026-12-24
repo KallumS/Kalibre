@@ -23,6 +23,7 @@
 #include "AutoCc.h"
 #include "Engine.h"
 #include "ControlSettings.h"
+#include "DawProject.h"
 #include "Patterns.h"
 #include "NoteSelect.h"
 #include "StepInput.h"
@@ -31,6 +32,7 @@
 #include "Toolbox.h"
 #include "NoteTools.h"
 #include "Chords.h"
+#include "Listening.h"
 #include "Harmony.h"
 #include "LibraryDb.h"
 
@@ -127,6 +129,8 @@ public:
     // DAW Battle Pass (0111) reads these as REAPER's change count and its keyboard: each
     // change to the song (an undo step, Undo, Redo), and anything noted as activity.
     std::uint32_t changeCount = 0, activityCount = 0;
+    mutable std::set<Id> silent;               // isHeard's, and what it was worked out from
+    mutable std::uint64_t silentFor = 0;
     void tickWorkClock (double nowSeconds);
     void beginWorkClock();      // a song opened or started: its own time so far
     const Project& stampedForSaving();
@@ -276,16 +280,28 @@ public:
     // Where the playhead is to draw it, between ticks and between audio blocks, so it moves
     // evenly (0121); the cursor while stopped.
     double playheadExact() const;
+    // Whether a track's heard as the song stands (0207: what isn't isn't lit as it plays).
+    bool isHeard (Id track) const;
     void tapTempo();
 
     //==========================================================================
     // Files.
     void newProject();
+    int songsOpened = 0;   // new, or opened: what's kept of the last song's (where it's scrolled, its loudness) goes
+    // One of the track colours for a new track, at random (0212): never the grey, and none
+    // a second time while there's one that fewer of the song's tracks have.
+    static std::uint32_t randomTrackColour (const Project&);
+    static void inTodaysColours (Project&);
     bool open (const kf::File&);
     bool save();
     bool saveAs (const kf::File&);
     kf::File projectFolder() const;
     kf::File autosaveFile() const;   // a copy every few minutes, never over the project itself
+    // While recording: says so once if a take can't be written (0220). From the timer.
+    void watchRecording();
+    // A device that puts out what isn't a number is reset, and said; one that goes on is offered
+    // to be loaded again (0220). From the timer.
+    void watchBroken();
     void autosave();
     // Backups (decision 0073): every 15 minutes while it has changed, a copy
     // of its own, dated, in the project folder's Backups (or Kalibre's own,
@@ -321,8 +337,9 @@ public:
     bool exportMusicXml (const kf::File&, bool everyTrack = false);
     bool importMusicXml (const kf::File&);
     // DAWproject (decision 0077): the song as a .dawproject for Bitwig, Studio One,
-    // Cubase and others, its audio inside; and one opened as a new song.
-    bool exportDawProject (const kf::File&);
+    // Cubase and others, its audio inside; and one opened as a new song. Cubase has one of its own,
+    // as it reads less of the format, and its times another way (0227).
+    bool exportDawProject (const kf::File&, dawproject::Program = dawproject::Program::cubase);
     bool importDawProject (const kf::File&);
     // Its tracks added to this song, one undo step (0174); several files' at once, in one step,
     // their plug-ins turned off when asked (0188). What comes in isn't chosen, so with Load
@@ -330,6 +347,10 @@ public:
     bool importDawProjectTracks (const kf::File&, bool turnedOff = false);   // JUCE's file: a list of them takes one too
     bool importDawProjectTracks (const std::vector<kf::File>&, bool turnedOff = false);
     bool exportAudio (const kf::File&, const Engine::RenderOptions&, bool stems);
+    bool heldUnderPeaks = false;           // the last export's peaks kept it under the loudness it was to have
+    std::vector<kf::String> exportNotes;   // what there was to say of the last queue's exports, one each
+    // The song with one track alone at unity, as renderTrackAudio plays it.
+    Project aloneInCopy (Id track, const std::set<Id>& onlyClips, bool instrumentsOnly) const;
 
     // A project's files (decision 0041; ProjectFiles.cpp).
     kf::File resolve (const std::string& path) const;   // absolute, or from the project's folder
@@ -338,6 +359,7 @@ public:
     bool collectAndSave();                                 // every file into the project's folder, then save
     bool archive (const kf::File& zip);                  // the project and its files in one .zip
     kf::File templatesFolder() const;
+    std::vector<kf::File> templates() const;   // by name
     bool saveTemplate (const kf::String& name, bool keepMusic);
     bool newFromTemplate (const kf::File&);
     bool exportXml (const kf::File&);
@@ -346,6 +368,9 @@ public:
     struct Batch { bool mixWav = true, mixMp3 = true, stems = false, midi = false; double loudness = 0;
                    bool ringOut = true, secondPass = false; };   // Record the Tail, Export the Second Pass (0097)
     bool exportBatch (const kf::File& folder, const Batch&);
+    // What the last export has to say besides that it's done: how far over full scale it clips
+    // (0: it doesn't), that it was folded down to stereo, and its rate when that isn't the song's.
+    struct ExportSaid { double overDb = 0; kf::String folded, rate; } exportSaid;
 
     //==========================================================================
     // Tracks and clips.
@@ -384,6 +409,9 @@ public:
     std::optional<drumkit::Kit> drumKitOn (Id track) const;
     void chooseSongVersion (int index);
     void deleteSongVersion (int index);
+    void freezeItself (Id);          // as adaptive freezing does it, to be unfrozen when it's chosen
+    void unfreezeItself (Id);        // and then not a step in Undo
+    void sendTo (Id track, Id to);   // this track, or every chosen one when it's one of them
     // Freeze (decision 0080): the track rendered, quietly, through its own plug-ins to a
     // 32-bit float WAV, and its plug-ins unloaded with their states kept. Unfreezing
     // deletes the render and loads them again as they were.
@@ -404,7 +432,8 @@ public:
     // `start` to `end` seconds and `tail` more, into a 32-bit float WAV. Nothing else is unloaded.
     bool renderTrackAudio (Id track, const std::set<Id>& onlyClips, double start, double end, double tail,
                            const kf::File& out, kf::String& error, bool instrumentsOnly = false,
-                           std::function<void (Project&)> adjust = {});   // changes to the copy rendered, never the song
+                           std::function<void (Project&)> adjust = {},   // changes to the copy rendered, never the song
+                           bool tillSilent = false);                      // past the tail, on until it's fallen silent (0221)
 
     // Fix Note Timings and Volume (decision 0085): Note Position & Volume Fixer,
     // built in. The clip's track rendered quietly (its instruments, no effects),
@@ -421,6 +450,7 @@ public:
     NoteFixOptions lastNoteFix;   // what the dialog chose last
     // After Undo or Redo: a frozen track whose render was deleted by Unfreeze is rendered again.
     void refreezeMissing();
+    bool renderFrozen (Id track, const kf::File& out, kf::String& error);   // what a frozen track plays (0221)
     Id newMidiClip (Id track, Tick start, Tick length);
     void deleteSelection();
     void duplicateSelection();
@@ -472,6 +502,9 @@ public:
     void setChosenPluginsActive (bool);
     bool chosenHavePlugins (bool active) const;   // whether any chosen track has a plug-in that is (or isn't) on
     void storeDeviceStates();   // every loaded plug-in's state into the project, before a save
+    // For an edit (0220): only the plug-ins whose settings may have changed since they were last
+    // kept are asked. Those asked are noted, so keepWhatGoes can ask the rest it needs.
+    void storeChangedStates();
 
     // Presets and A/B (decision 0039; Presets.cpp).
     kf::File presetsFolder (const PluginRef&) const;
@@ -502,6 +535,9 @@ public:
     //==========================================================================
     // Capture (decision 0017).
     void captureMidi();
+    // The clip it last made, and how many it has: a view that hasn't shown it yet has it arrive (0207).
+    struct Captured { Id clip = 0; int count = 0; };
+    Captured captured;
     void captureAudio (double seconds = 30);
 
     //==========================================================================
@@ -598,8 +634,15 @@ public:
     enum class NoteColours { Track = 0, Velocity = 1, Pitch = 2 };
     NoteColours noteColours = NoteColours::Track;
     bool showChordTones = false;
+    // A track added with no name of its own has one of two random words (0222); the chosen track
+    // is drawn twice the standard height (0223); how the notes being put in might go on is shown
+    // in the piano roll (0224). Off until turned on, and kept.
+    bool randomTrackNames = false, tallerChosenTrack = false, predictiveMidi = false;
     // The CC1 lane drawn as pp to ff and hairpins (decision 0159). Kept between songs.
     bool cc1AsDynamics = false;
+    void setPredictiveMidi (bool);
+    // The idea shown kept: its notes put in the chosen clip, and chosen, in one undo step.
+    void keepIdea (const std::vector<Note>&);
     // Small note tools (0157), each one undo step: on the chosen notes, or every note of the clip.
     void doubleAtOctave (int octaves);
     void removeDuplicateNotes();
@@ -614,9 +657,24 @@ public:
     // The harmony lane (0158): a chord typed over a stretch (empty: Kalibre's again),
     // the line between two moved, the notes under it revoiced. Each one undo step.
     void typeChord (Tick start, Tick end, const kf::String& name);
+    // The same, and the notes and audio under it changed from the chord there to it (0233): the chosen
+    // clips, else those whose chords are shown, else every clip with notes. One undo step. What was
+    // done is said; false when nothing could be.
+    bool changeChord (Tick start, Tick end, const kf::String& from, const kf::String& to);
+    std::set<Id> clipsOfChord (Tick start, Tick end) const;
     void moveChordChange (Id region, Tick at);
     void revoice (Tick from, Tick to, chords::Revoice);
     std::vector<harmony::ChordSpan> laneChords (const std::vector<harmony::ChordSpan>& heard) const;
+    // Audio clips listened to for their chords and key (0232): those ready now. The rest start
+    // being listened to, on a thread of their own; `heardCount` goes up, and everything's told,
+    // as each is done. `waiting`: whether any isn't ready.
+    harmony::HeardClips heardClips (bool detectedOnly, bool* waiting = nullptr);
+    std::uint32_t heardCount = 0;
+    // The song's scale set to the one its notes and audio are in, once the audio's been listened to.
+    void findScale();
+    void heardMore();   // an audio clip has been listened to
+    Listening listening;
+    bool findingScale = false;
     // MusicXML written clean (0160); kept between songs.
     bool cleanMusicXml = true;
     bool importTurnedOff = true;   // the Import window's Bring Them In Turned Off (0188, 0189)
@@ -629,6 +687,7 @@ public:
     // Track presets (0162).
     kf::File presetsFolderForTracks;   // empty: beside the plug-in list (tests set it)
     kf::File trackPresetsFolder() const;
+    std::vector<kf::File> trackPresets() const;   // those saved, by name
     bool saveTrackPreset (const std::vector<Id>& tracks, const kf::File&);
     bool loadTrackPreset (const kf::File&);
     // Tidy by Name (0163): the chosen tracks (or all) in score order, a folder a family.
@@ -664,6 +723,7 @@ public:
     kf::String trackFootnote (Id track) const;
     // The export queue (0165): every export kept with the song, done in one go.
     bool runExportQueue (const kf::File& folder);
+    std::vector<const Track*> playedOnce() const;
     bool exportJob (const ExportJob&, const kf::File& folder);
     // Half Time Record and Quick Sample Record (0166): the next recording only.
     void recordHalfTime();
@@ -710,8 +770,20 @@ private:
     std::uint32_t lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
     kf::String lastBackupText;
     double recordFromSeconds = 0;
-    struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0; };
+    struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0;
+                     std::vector<AutoTarget> targets; };   // those written so far
     void finishWriting();
+    void anotherSong();
+    // A knob, or a JSFX's window, of one of Kalibre's own devices in the hand (UAT 23 December):
+    // its settings before, and once it's let go of, one undo step if they've changed.
+    struct Turning { Id device = 0; int param = -1, held = 0, version = 0; kf::String name; std::string state; };
+    Turning turning;
+    struct Turned { Id device = 0; int param = -1; std::uint32_t at = 0, change = 0; size_t steps = 0; };
+    Turned turned;   // the last such step: a wheel's next notch joins it
+    void beginTurning (Id device, int param, const kf::String& name);
+    void endTurning (Id device);
+    void jsfxHeld (DeviceInstance&, bool down);
+    bool ownerWrites (Id track) const;   // its automation mode writes what's moved now
     Writing writing;
 
     void syncEngine();
@@ -724,6 +796,10 @@ private:
     std::vector<song::TrackMix> lastMix;   // the mix as last synced, for grouped tracks
     void timerCallback() override;
     void finishRecording();
+    std::set<Id> askedForEdit;   // storeChangedStates'
+    void keepWhatGoes (Project& before);
+    std::map<Id, std::uint32_t> resetAt;   // watchBroken's: when each was last reset, 0 once given up on
+    bool toldDisk = false, toldLost = false;   // watchRecording has said so, this recording
 };
 
 } // namespace kal

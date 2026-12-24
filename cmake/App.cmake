@@ -433,7 +433,9 @@ add_library(KalibreApp STATIC
     Source/Engine/Mp3Writer.cpp
     Source/Engine/Warp.cpp
     Source/Engine/Engine.cpp
+    Source/Engine/EngineSync.cpp
     Source/Engine/ParallelGraph.cpp
+    Source/Engine/AheadTrack.cpp
     Source/Engine/OwnAudioDevice.cpp
     Source/Engine/OwnMidi.cpp
     Source/Engine/AudioFiles.cpp
@@ -442,15 +444,22 @@ add_library(KalibreApp STATIC
     Source/Engine/SyncDevices.cpp
     Source/App/Theme.cpp
     Source/App/Uikf.cpp
+    Source/App/Parts.cpp
     Source/App/OwnFilePanelsWin.cpp     # Windows' own Open and Save panels (0199 layer 5); what they set, on every system
     Source/App/OwnFilePanelsLinux.cpp   # Linux's (kdialog or zenity); what they run, on every system
     Source/App/Controller.cpp
+    Source/App/ControllerRecording.cpp
+    Source/App/ControllerFiles.cpp
+    Source/App/ControllerTracks.cpp
+    Source/App/ControllerAutomation.cpp
     Source/App/ReaperScripts.cpp
     Source/App/AudioEditing.cpp
     Source/App/TransientQuestion.cpp
+    Source/App/WarpMenu.cpp
     Source/App/Presets.cpp
     Source/App/ProjectFiles.cpp
     Source/App/NoteFixing.cpp
+    Source/App/Listening.cpp
     Source/App/Orchestra.cpp
     Source/App/OrchestraDialogs.cpp
     Source/App/SampleEditor.cpp
@@ -478,12 +487,14 @@ add_library(KalibreApp STATIC
     Source/App/NotationView.cpp
     Source/App/DeviceRack.cpp
     Source/App/Mixer.cpp
-    Source/App/LowerZone.cpp
+    Source/App/LowerZone.cpp Source/App/Lively.cpp
     Source/App/Browser.cpp
     Source/App/LibraryScanner.cpp
     Source/App/PreviewPlayer.cpp
     Source/App/LibraryView.cpp
     Source/App/LibraryFolders.cpp
+    Source/App/StartScreen.cpp
+    Source/App/GalaxyMap.cpp
     Source/App/MainView.cpp
     Source/App/MainWindow.cpp
     Source/App/Menus.cpp
@@ -503,6 +514,8 @@ add_library(KalibreApp STATIC
 # piece 9): the tests keep its answers, and tools/update_engines.py brings its
 # new versions there, to show what changed.
 target_sources(KalibreApp PRIVATE Source/Engine/ScaleViewDevice.cpp Source/Engine/ScaleViewPanel.cpp)
+# The Notepad (decision 0216): Kalibre's own, its panel with it.
+target_sources(KalibreApp PRIVATE Source/Engine/Notepad.cpp)
 
 # Instant Virtual Instrument (KallumS/Instant-Virtual-Instrument, GPL-3.0), a
 # built-in instrument (decision 0067): Kalibre's own copy since 0199's layer 4
@@ -646,7 +659,7 @@ target_link_libraries(KalibreApp
 target_compile_definitions(KalibreApp PUBLIC
     KALIBRE_HOSTS_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>   # Kalibre's own hosts host ARA (0199 layer 7)
     KALIBRE_BUILD=${KALIBRE_BUILD}
-    KALIBRE_VERSION="Build ${KALIBRE_BUILD}")
+    KALIBRE_VERSION="${PROJECT_VERSION}")
 
 #==============================================================================
 # The app, made by Kalibre's own CMake (0199 layer 7, piece 2), where and as
@@ -672,7 +685,10 @@ function(kalibre_program target)
 endfunction()
 
 set(KALIBRE_PLIST_VERSION ${PROJECT_VERSION})
-string(REPLACE "." "," KALIBRE_RC_VERSION "${PROJECT_VERSION}.0")
+# The Mac keeps the build in a number of its own (CFBundleVersion), which picks the newest of several copies:
+# it was 958.0.0 before 1.0.0 (0234), so it goes on from there. Windows takes it fourth.
+set(KALIBRE_PLIST_BUILD ${KALIBRE_BUILD})
+string(REPLACE "." "," KALIBRE_RC_VERSION "${PROJECT_VERSION}.${KALIBRE_BUILD}")
 add_executable(Kalibre WIN32 MACOSX_BUNDLE Source/App/Main.cpp)
 kalibre_program(Kalibre)
 if(APPLE)
@@ -710,11 +726,12 @@ if(KALIBRE_BUILD_TESTS)
         target_link_options(KalibreAppTests PRIVATE /STACK:8388608)
     endif()
     kalibre_program(KalibreAppTests)
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestLively.cpp Tests/App/TestGalaxyMap.cpp Tests/App/TestDeclared.cpp Tests/App/TestStartScreen.cpp Tests/App/TestHearing.cpp Tests/App/TestPerNote.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
-    Tests/App/TestUatFound.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
-    Tests/App/TestApartPlugins.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp Tests/App/TestOwnImage.cpp
+    Tests/App/TestUatFound.cpp Tests/App/TestUat23.cpp Tests/App/TestNotepad.cpp Tests/App/TestResampling.cpp Tests/App/TestAudioUat.cpp Tests/App/TestAudioUatTwo.cpp Tests/App/TestTrackHelpers.cpp
+    Tests/App/TestReview.cpp Tests/App/TestWarpModes.cpp Tests/App/TestModulators.cpp Tests/App/TestClipLauncher.cpp Tests/App/TestActivityLog.cpp Tests/App/TestPictures.cpp
+    Tests/App/TestApartPlugins.cpp Tests/App/TestResting.cpp Tests/App/TestAhead.cpp Tests/App/TestFader.cpp Tests/App/TestOwnHosting.cpp Tests/App/TestOwnLadspa.cpp Tests/App/TestOwnLv2.cpp Tests/App/TestOwnDevices.cpp Tests/App/TestOwnDevicesLinux.cpp Tests/App/TestOwnDevicesWindows.cpp Tests/App/TestOwnMidi.cpp Tests/App/TestJuceGone.cpp Tests/App/TestText.cpp Tests/App/TestOwnFiles.cpp Tests/App/TestOwnThreads.cpp Tests/App/TestOwnXml.cpp Tests/App/TestOwnState.cpp Tests/App/TestOwnStreams.cpp Tests/App/TestOwnNetwork.cpp Tests/App/TestOwnLeftovers.cpp Tests/App/TestOwnTextFiles.cpp Tests/App/TestOwnImage.cpp
     Tests/App/TestOwnAudioFiles.cpp Tests/App/TestOwnDraw.cpp Tests/App/TestOwnUi.cpp Tests/App/TestOwnSystem.cpp Tests/App/TestOwnContainers.cpp Tests/App/TestOwnApp.cpp Tests/App/TestDrawnMenus.cpp Tests/App/TestOwnWindowLinux.cpp Tests/App/TestOwnWindowWin.cpp Tests/App/TestOwnFilePanels.cpp Tests/App/TestOwnFonts.cpp Tests/App/TestOwnScreens.cpp Tests/App/TestOwnShapes.cpp Tests/App/TestOwnLook.cpp
     Tests/App/TestAra.cpp Tests/App/TestOwnSoundTypes.cpp Tests/App/TestOwnDeviceManager.cpp Tests/App/TestDeviceInstance.cpp Tests/App/TestDevicePanel.cpp Tests/App/TestResizing.cpp Tests/App/TestChannelSet.cpp Tests/App/TestGenericPanel.cpp Tests/App/TestTreeView.cpp Tests/App/TestTransform.cpp Tests/App/TestOwnParameterAttachment.cpp
     Tests/App/TestAraModel.cpp)
@@ -722,8 +739,8 @@ if(KALIBRE_BUILD_TESTS)
     target_sources(KalibreAppTests PRIVATE Tests/App/TestIvi.cpp)
     target_include_directories(KalibreAppTests PRIVATE Tests)
     if(APPLE)
-        target_sources(KalibreAppTests PRIVATE Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm Tests/App/TestOwnClipboardMac.mm)
-        set_source_files_properties(Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm Tests/App/TestOwnClipboardMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        target_sources(KalibreAppTests PRIVATE Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm Tests/App/TestEachPluginMac.mm Tests/App/TestOwnClipboardMac.mm)
+        set_source_files_properties(Tests/App/TestKontaktDropMac.mm Tests/App/TestOwnWindowMac.mm Tests/App/TestNativeCutMac.mm Tests/App/TestOwnLeftoversMac.mm Tests/App/TestUatMac.mm Tests/App/TestEachPluginMac.mm Tests/App/TestOwnClipboardMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     endif()
     if(WIN32)
         target_sources(KalibreAppTests PRIVATE Tests/App/TestCrashWin.cpp Tests/App/TestOwnLeftoversWin.cpp)
@@ -757,8 +774,8 @@ if(KALIBRE_BUILD_TESTS)
         ${KALIBRE_VST3_SDK}/public.sdk/source/vst/vstinitiids.cpp)
     # Their version is the build's, as JUCE's made ones' (Build 894: "894.0.0"), in their code,
     # Info.plists and moduleinfo.json (made from Tests/Plugin/Own's, @KT_VERSION@ filled in).
-    set(KT_VERSION ${PROJECT_VERSION})
-    math(EXPR KT_VERSION_INT "${PROJECT_VERSION_MAJOR} * 65536 + ${PROJECT_VERSION_MINOR} * 256 + ${PROJECT_VERSION_PATCH}")
+    set(KT_VERSION ${KALIBRE_BUILD}.0.0)
+    math(EXPR KT_VERSION_INT "${KALIBRE_BUILD} * 65536")
     set(KT_MADE ${CMAKE_BINARY_DIR}/OwnTestPlugins)
     foreach(_kt_file Vst3Info.plist AraVst3Info.plist AuInfo.plist moduleinfo.json AraModuleinfo.json)
         configure_file(Tests/Plugin/Own/${_kt_file} ${KT_MADE}/${_kt_file} @ONLY)
@@ -868,6 +885,18 @@ if(KALIBRE_BUILD_TESTS)
     endif()
     add_dependencies(KalibreAppTests KalibreTestClap)
     target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP="$<TARGET_FILE:KalibreTestClap>")
+    # Two CLAP instruments, one taking notes CLAP's own way, one asking for MPE (0208).
+    foreach(_kind Notes MPE)
+        add_library(KalibreTestClap${_kind} MODULE Tests/Plugin/TestClapNotes.cpp)
+        target_include_directories(KalibreTestClap${_kind} PRIVATE ${clap_SOURCE_DIR}/include)
+        set_target_properties(KalibreTestClap${_kind} PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "Kalibre Test CLAP ${_kind}"
+            CXX_VISIBILITY_PRESET hidden LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test-clap"
+            LIBRARY_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/test-clap" LIBRARY_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/test-clap")
+        add_dependencies(KalibreAppTests KalibreTestClap${_kind})
+    endforeach()
+    target_compile_definitions(KalibreTestClapMPE PRIVATE KALIBRE_TEST_CLAP_MPE=1)
+    target_compile_definitions(KalibreAppTests PRIVATE KALIBRE_TEST_CLAP_NOTES="$<TARGET_FILE:KalibreTestClapNotes>"
+                                                       KALIBRE_TEST_CLAP_MPE="$<TARGET_FILE:KalibreTestClapMPE>")
 
     # A LADSPA library for the tests only (0199, layer 4), on the standard's own
     # interface: Kalibre's own LADSPA hosting held to JUCE's answers, kept (Linux),

@@ -15,6 +15,7 @@
 #include "AudioBuffer.h"
 #include "Messages.h"
 #include "Controller.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -29,6 +30,7 @@ public:
     ~SampleEditor() override;
 
     void paint (kf::draw::Canvas&) override;
+    void paintOver (kf::draw::Canvas&) override;
     void resized() override;
     void mouseDown (const kf::ui::Mouse&) override;
     void mouseDrag (const kf::ui::Mouse&) override;
@@ -42,6 +44,7 @@ private:
     Controller& c;
     theme::HouseButton waveButton { "Waveform", "The file as a waveform.", true };
     theme::HouseButton spectrumButton { "Spectrum", "The file as a spectrogram: pitch up, loudness as brightness.", true };
+    theme::Tabs views { *this, { &waveButton, &spectrumButton } };
     theme::HouseButton normalise { "Normalise", "Raise or lower the clip's gain so its loudest peak is at -0.3 dB. The file isn't changed." };
     theme::HouseButton gainButton { ui::u8 ("Gain\xe2\x80\xa6"), "Make the chosen range louder or quieter." };
     theme::HouseButton silenceButton { "Silence", "Make the chosen range silent." };
@@ -63,13 +66,22 @@ private:
     int peaksWidth = 0;
     std::vector<int> hits;         // samples
     kf::draw::PictureRef spectrogram;
+    std::vector<float> levels;     // the spectrogram's, in dB, as the file is
+    int levelsAcross = 0;
+    double spectrogramGain = 0;    // the gain it was drawn at
+    bool spectrogramBack = false;
     int selStart = -1, selEnd = -1, dragFrom = -1;
 
     kf::draw::IntRect waveArea() const;
     int sampleAt (float x) const;
     float xOf (int sample) const;
+    bool backwards() const;   // the clip is Reversed: shown as it plays
+    kf::draw::Rect across (int from, int to) const;   // these samples, from the top to the bottom
     void makePeaks();
+    kf::draw::Colour waveColour() const;   // its track's, as in the arrangement, clear of what's behind it (0212)
     void makeSpectrogram();
+    void paintSpectrogram();       // from its levels, at the clip's gain
+    double gainDb() const;         // the clip's: what's drawn is as loud as it plays (0212)
     // The chosen range, or the part the clip plays.
     std::pair<int, int> range() const;
     void run (const kf::String& label, std::function<void (kf::audio::Buffer<float>&, int, int)>);

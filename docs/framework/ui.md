@@ -303,7 +303,19 @@ Layer 2 gives the views their own kind (`kf::ui`):
   out of its view first. Its pixels a point are the window's (Windows'
   DPI, Linux's as Kalibre's own window counts them), or told by whoever
   holds it (`setPixelsPerPoint`: a JUCE peer's scale). Cut and shrunk as
-  its window tells it (`cutTo`, 0199 layer 7, piece 6): on the Mac it sits
+  its window tells it (`cutTo`, 0199 layer 7, piece 6). On the Mac a plug-in
+  that draws with OpenGL at its shrunk size (JUCE's do, XO) has its surface
+  made that size too, else it's drawn tiny in the corner of a full-size one:
+  looked at 10 times a second for 5 seconds after its scale changes, then
+  once a second, and made to follow at once when the scale changes again
+  (`fitSurfaces`, `followShrinking`; UAT 22 December). As some draw again
+  only when they're shrunk differently (ShaperBox 3), it's shrunk a fiftieth
+  more for a tenth of a second when its surface is made that size
+  (`Native::nudge`). It says how much it's shrunk (`shrunkTo`) and whether a
+  height is what the screen had free below it lately (`hadRoomBelow`, the Mac
+  only), for `PluginView::onlyForBeingShrunk`: a plug-in shown shrunk to fit
+  (`shownToFit`, the rack's) that asks of itself to be the size it's shown at,
+  or only as tall as the screen has room for, is refused. On the Mac it sits
   in a clipping view of its own (cutting its layer too) whose bounds are
   scaled, so AppKit draws the plug-in's view smaller and hands it the mouse
   in its own points, and the view the plug-in is in keeps its own size, never
@@ -330,8 +342,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   sight), laid out by the drawing's own shaper (`kf::draw::measurer()`), so
   kerning, letters joined and right-to-left words put the caret where the
   letters are. The caret blinks every 380 ms while it has the keys. One
-  line only: Kalibre has no box of several lines. `theme::TextBox` keeps
-  JUCE's names and colour ids.
+  line, unless `setMultiLine (true)` (0216, Kalibre's own, no JUCE behind it):
+  then Return starts a new line, words wrap at the box's width, Up and Down
+  move by rows (keeping their place across), the wheel scrolls, and
+  `contentHeight`, `visibleHeight`, `scrollPosition` and `onScroll` tie it to a
+  scroll bar. Line ends of other systems become "\n". The whole page is laid
+  out again at each change (2,000 lines: about 30 ms in a debug build).
+  `theme::TextBox` keeps JUCE's names and colour ids.
 - `kf::ui::TextInput`: what a box typed into says to the system's typing
   and to a screen reader (JUCE's `TextInputTarget` and
   `AccessibilityTextInterface` in Kalibre's words). The carrier
@@ -404,7 +421,13 @@ Layer 2 gives the views their own kind (`kf::ui`):
   calls `uikf::setUpSystem()`, Kalibre's own: the system's clipboard, the
   modal gate for the system's Open and Save panels (and JUCE's modal parts
   through the carriers), and the windows' menus. The app's own start
-  calls it in piece 7.
+  calls it in piece 7. **The main window makes the look** when there is none
+  (`MainWindow::look`, 21 December): piece 7 had left it out of the app's
+  start, and Builds 905 to 933 drew the framework's plain controls. With no
+  look, controls are plain and words are measured roughly
+  (`PlainMeasurer`): if Kalibre ever looks like that, no look was made.
+  Tests and tools make their own (`testing::TheLook`), so only "window (UAT
+  21 December)…" opens the window as the app does.
 - A view's own look (`View::setLook`, JUCE's `Component::setLookAndFeel`):
   it and what it holds are drawn with it in place of the app's; a control
   asks `kf::ui::lookFor`, which finds the nearest view up from it that has
@@ -592,7 +615,11 @@ Layer 2 gives the views their own kind (`kf::ui`):
   colours and JUCE's alert fonts (`Look::questionStyle`). Its fields are
   Kalibre's own text boxes, lists, ticks and scrolled lists. A button's key
   clicks it, Escape answers 0 when no button takes it, Return clicks the
-  only button; dragged by its background, kept inside its parent.
+  only button; dragged by its background, kept inside its parent. With
+  nothing to type in, the keys go to `readyButton()`, ringed: Return's
+  button, else the first. Lines are balanced a letter's width at a time,
+  each letter measured whole (a byte of one is no text: About Kalibre
+  crashed, 21 December).
   `answered()` is the question as it's left. `uikf::ask` shows it over the
   main window as it showed JUCE's (`ui::present`: plug-ins step aside, the
   rest waits for the answer, the first box to type in ready with its words
@@ -1388,3 +1415,7 @@ typed 0.078 ms, JUCE's 0.102 ms. With the question window Kalibre's own
   thread, set only when it's another value, a drag one gesture); its
   processor's notes and its settings store's say what they do in their own
   words. Its tests pass unchanged, its settings saved to the byte.
+- 23 December 2026 (0214): scrolling sideways over a control goes to what holds it when that can move
+  sideways (`Viewport::canScrollAcross`), and never turns the control; on the Mac a window paints only the
+  parts that asked to be, each by itself, not the box round them all.
+- 23 December 2026 (0216): `TextBox::setMultiLine`, a box of many lines, for the Notepad device; the box of one line as it was.

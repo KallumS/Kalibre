@@ -21,10 +21,6 @@ struct PitchTracker
 {
     static std::vector<PitchEstimate> track (const float* x, int numSamples, double sampleRate,
                                              int hop, float fMin, float fMax);
-
-    /** Single-shot estimate over a whole buffer region (used by the tests). */
-    static PitchEstimate estimate (const float* x, int numSamples, double sampleRate,
-                                   float fMin = 27.0f, float fMax = 4500.0f);
 };
 
 } // namespace kal::ivi

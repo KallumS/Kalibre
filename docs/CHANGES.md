@@ -1,16 +1,358 @@
-# What changed, build by build
+# What changed, version by version
 
-Kalibre is numbered by its build (0151): **Build 372** is the 372nd run of
-the Build workflow in GitHub Actions, the one its Actions list shows as
-#372. **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
-Linux) says which you have, as does every song's activity log. Each change
-has its line here, under the day it was made; a release's notes name its
-build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
-0145); those keep their names below. The decision records
-(`docs/decisions/`) say why.
+Kalibre is **1.0.0** since 24 December 2026, and each update raises the last
+number (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
+Linux) says which you have, and its build: the number of the GitHub Actions run
+that made it. Each change has its line here, under its version. The decision
+records (`docs/decisions/`) say why.
+
+Before that, Kalibre was numbered by build alone (0151, 30 November to 24
+December: the headings that are dates), and before that by an **early** 1.0.0
+to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
+nothing to do with the versions since.
+
+## 1.0.0 (24 December 2026)
+
+- **Kalibre is version 1.0.0** (0234): in About Kalibre, on the Start Screen and in the Finder. About Kalibre, crash reports and a song's activity log say the build beside it. Everything below is in it.
+- **A samples card or drive that's taken out and put back isn't read all over again**: its sounds are remembered, hidden while it's away, and only checked when it's back. One pulled out part-way through a scan no longer leaves its other sounds
+  marked as unreadable for good (0094).
+- **Exporting a DAWproject says which versions stay behind**: only the song version and track versions playing go, as before, but nothing said so.
+
+## 24 December 2026
+
+- **Kalibre compared with Cubase**, the same songs exported from both: [what was found](uat/2026-12-24-cubase/README.md). They sound the same: audio songs null to
+  silence, and every volume matches to 0.012 dB. The DAWproject Kalibre wrote opened empty in Cubase, though:
+- **A DAWproject from Kalibre opens in Cubase** (0225), with its tracks, plug-ins and their settings, clips, loops, warping, automation, tempo changes and master, and sounds the same
+  there. What can't be carried is said when you export. Cubase's own folders open as folders in Kalibre.
+- **Kalibre compared with Bitwig**, the same way: [what was found](uat/2026-12-24-bitwig/README.md). They sound the same, by DAWproject or built by hand, every volume to 0.001 dB. Four faults in the DAWproject
+  that only Bitwig shows (plug-in settings from an earlier song; tempo changes, gradual ones and time signature changes in the wrong place), all mended since:
+- **A DAWproject for Cubase, and one for other programs** (0227): two buttons in File > Export…, as Cubase and Bitwig read tempo changes differently. Tried in both: tempo and time signature changes land where they should, and each song has its own
+  plug-in settings. Bitwig still gets a fade's length wrong after a tempo change; no file can mend that.
+- The Linux thread check builds again.
+- **Recording, surround, modulators, Several at Once, the Clip Launcher and the browser's preview measured**: [what was found](uat/2026-12-23-audio/README.md#part-two-recording-surround-modulators-several-at-once-the-clip-launcher-and-the-preview).
+  Thirteen findings, all mended the same day (0228):
+- **A recorded take lands where you played it**: the sound card's delay and your plug-ins' are allowed for, for audio and for MIDI.
+- **Surround**: a frozen or bounced track is heard where it was; an MP3 has every speaker's sound, folded down to stereo; loudness is measured over every speaker; a stereo sound keeps its left and right; and fully left, ahead,
+  is the left speaker.
+- **The Clip Launcher is clean at any tempo**, and its clips' first hit is there when the song starts. A clip whose end doesn't lead into its start keeps the two apart.
+- **Modulators are in time with the song** whatever the buffer, envelopes start on their notes, and two exports are the same. Joined-up notes no longer let an envelope go.
+- **Several at Once says when a mix clips**, and when it's at another rate than the song's.
+- **A sound heard in the browser with Sync comes in on the beat**, and one stopped or changed for another doesn't click.
+- **Every note is played on its very sample**: now and then one came a sample early (part of 0221).
+- On Linux, a background job that's stuck and has to be stopped by force is waited for until it's really gone.
+- GitHub makes the Mac app on macOS 26 now, as it had no macOS 15 machines to give.
+- **A sound file cut short is silent past its last sound** on the Mac, where the piece before the cut was heard over and over to the end; and an MP3 named as another kind no longer
+  ends with a few stray samples (0226).
+- The Mac tests have answers of their own for macOS 26, each measured against macOS 15's first (0226).
+- **Kalibre compared with Fender Studio Pro**, the same way: [what was found](uat/2026-12-24-studio-pro/README.md). They sound the same: the volume to 0.001 dB, audio songs null to -165 dB, and the balance of
+  Kalibre's, Studio Pro's, Cubase's and Bitwig's exports is the same from bottom to top. Each program's own DAWprojects were brought back into Kalibre too. Eight findings, all mended since (0229):
+- **MP3s are cleaner**: a new encoder puts the noise every MP3 adds where the sound hides it. At 128 and 192 kb/s the top is no longer 1 dB too loud, and a sharp start no longer has noise before it. Measured, it's the equal of LAME, and better than
+  Studio Pro's at 320.
+- **DAWprojects from Studio Pro and Cubase keep their effect channels**, and Studio Pro's audio clips their length. Nothing is said to be missing when nothing is.
+- **Exporting a DAWproject says which sample rate to set in the other program**, as the file can't; Studio Pro always opens one at 44.1 kHz.
+- **The Export Queue's messages are shown whole**, and a mix that clips also says when it's not at the song's sample rate.
+- **The first time Kalibre opens, the computer's sample rate is left as it is.**
+- The audio UAT's most exact checks repeated on GitHub's own Mac app (Build 957): the same results.
+- **Every picture in the User Guide and on the main page that KalibreRender can draw is taken again**, in Kalibre's look of today. KalibreRender draws an orchestral sketch with its questions and menus too
+  (`tools/RenderSketch.h`), and `tools/guide_pictures.py` puts them all in place.
+- **Chords and scales found much better** (0232): a tune's passing notes, broken chords and walking basses no longer make chords of their own, and a progression's key is told by its chords as well as its notes.
+- **Detect Chords and Find the Scale work on audio**, on MIDI, or on both together (0232). Audio is listened to in the background.
+- **A chord typed over a detected one changes the music** (0233): double-click it in the Chord lane, type another and choose Change. MIDI notes move to it, and in audio only the notes that differ, so C can become Cm. One undo step.
+- **The Start Screen** (0230): a new project, the ten last worked on, templates, and whether there's a newer Kalibre. A new project asks where to save first. Turn it off with Show at Start; File > Start Screen shows it at any time.
+- **Every message shorter and impersonal** (0231), by Apple's guidelines: "Save project?" in place of a sentence.
+- Midi Suggester's engine is up to date, with the same chord and key finding; Midi Suggester, Midi Variator, Noterator and Miderator have it too, a pull request each.
+- **Chord and key detection compared with Cubase, Studio Pro and Bitwig**: [what was found](uat/2026-12-24-chords/README.md). Kalibre finds the most from audio, in arrangements and for keys; on rare chords
+  the three are level; Bitwig has none.
+- **Every chord name Kalibre writes, it reads** (0233): CminAdd9, Fmin6/9, AminMaj7 and some 2,800 more can be changed, played and fitted to. C11 has no third, as it's usually played.
+- Templates are listed by name, on the opening screen and in File > New from Template (0230).
+
+## 23 December 2026
+
+- **Predictive MIDI** (0224): put notes in the piano roll, and how they might go on is shown darker after them, in key and in the same rhythm. Tab keeps it,
+  Option-Tab has another idea (Shift+Tab on Windows). Off until you turn it on: **Track > Predictive MIDI**.
+- **Random names for new tracks** (0222): "Velvet Harbour", not "Track 5". Off until you turn it on: **Track > Random Names for New Tracks**.
+- **The chosen track, taller** (0223): twice the standard height while it's chosen. Off until you turn it on: **View > Taller Chosen Track**.
+- **A UAT of the audio and every export**: [what was found](uat/2026-12-23-audio/README.md). All 22 fixed since (0221):
+- **MP3s of loud bass are clean**: they were garbled. MP3s start on time, loop without a gap, and keep under -1 dB when made to a loudness.
+- **Kalibre Sampler is clean at any pitch**: it was dull and gritty away from the sample's own rate.
+- **A note that fell exactly between two blocks of sound was lost** now and then, mostly at tempo changes. None are.
+- **Freeze keeps Polarity right, and long tails whole.** If you'd frozen a track with Ø on, unfreeze and freeze it once.
+- **Bounce in Place keeps the volume, pan, mute and send automation**, and long tails.
+- **Granular, Spectral and Voice hold their pitch**, Voice its loudness too, and a stretched clip split in two has no click at the cut.
+- **Every clip has its waveform**, as long as the clip, whatever the sample rate.
+- **The Mix… and Every Track… ask the bit depth.** AIFF and FLAC are 24-bit at most, and have the song's details in them.
+- **Stems That Add Up**: The Rest holds only the master and shared effects, with plug-ins that never play twice the same too.
+- **Every Track makes no silent files**, and two tracks of one name are two files.
+- **Kalibre says** when an export's rate isn't the song's, which queued exports their peaks kept quieter, that a frozen track's devices are frozen, and that Warp Off keeps a clip's transposing for later.
+- **A waveform lights up where the playhead has just been**, fading behind it (0212).
+- **The sample editor's waveform follows the clip's gain**: Normalise makes it taller there too, and the
+  spectrum brighter.
+- **Every new track has a colour of its own**, picked at random, however the track's made; its clips wear it. No
+  colour comes twice until all are used, and none is the grey.
+- **Sixteen track colours**, not eight.
+- **The sample editor's waveform is in its track's colour**, as the piano roll's notes are.
+- **Clips have a slight gradient, and are solid**; the ones you've selected are 20% see-through, so the bar lines show through them (they were all 15%).
+- **Notes, drum hits and waveforms in the lower zone have a slight gradient too.**
+- **A map of what's in the browser** (0213): **Map** in Plug-ins, Presets, Patches and Sounds opens it all in a
+  window to move around in, like a galaxy: plug-ins with their pictures, patches and presets by name, sounds with
+  their waveforms, each beside what it belongs with. Drag, pinch, click to hear, double-click to use.
+- **Track colours are stronger**, near the primaries, not pastels (0215): sixteen, chosen by the musician. Clips, notes in
+  the piano roll, the sample editor's waveform and the mixer all have them, and so do hits in Drums, Steps and the Euclidean sequencer,
+  which were the theme's yellow. Songs you've saved open in the new ones.
+- **Notes, waveforms and note names are all black in a dark theme and all white in a light one** (0215). The track colours go with the theme:
+  lighter in the dark ones, deeper in Porcelain; a track keeps its place in the sixteen.
+- **The browser's maps are in the theme's colours**, and change with it; pan one and its stars trail a little, then swing to rest.
+- **Notepad, a new device** (0216): **+ Add > Kalibre > Audio Effects > Notepad**. Type notes into it; they're saved with the project and there when
+  you open it again. The sound passes untouched.
+- **Track presets by a right-click, and in the browser** (0217): right-click a track > **Save as a Track Preset…** (plug-ins and settings,
+  no clips); the browser's **Presets** tab lists them in every project: double-click to add one. Saving over one now asks first.
+- **Three more ways to warp** (0219), in a clip's Warp menu: **Beats** moves each drum hit and leaves its sound alone, **Voice** keeps a singer's
+  character when the pitch moves, **Texture** makes pads from grains you shape (Warp > Texture…).
+- **Spectral is the same every time**: past double length, an export was never quite what was heard.
+- **Sample rate conversion is far better** (0218): files at another rate than the song's keep their top end and gain no false tones,
+  in clips, Drums, Drum Pads, the Clip Launcher and the browser. They're on time to the sample, too (they came 2 late).
+- **Repitch is clean**: it held and jumped, which made high sounds into noise.
+- **Files longer than half an hour play to their end.**
+- **A full UAT of Build 946**, with a song made for it: [what was found](uat/2026-12-23/README.md). All of it fixed since:
+- **Choosing a Kontakt track no longer freezes Kalibre for ten seconds**: its window is made once, not three times.
+- **Automation in Touch goes back to the lane** when you let go.
+- **Exporting every track is quicker**: only what's heard in each file is played.
+- **Kalibre does less when nothing's playing**: only what changes is drawn, and Reese Basser, EQ Drawer and
+  Waveshape Drawer rest when silent, as do plug-ins after them.
+- **Turning a knob on one of Kalibre's own devices can be undone** (0214).
+- **The mixer's sends have places of their own**, clear of the fader and meter, however low the mixer is.
+- **Scrolling sideways over the mixer moves the mixer**, not a fader or knob.
+- **"The Mix at -14 LUFS" is a file of its own**, and Kalibre says when the peaks kept it quieter than that.
+- **A song isn't "Edited" just because it was opened.**
+- **New and opened songs start at the start**: first track, first bar, the playhead and the loudness readings too.
+- **Duplicating the same clip twice** puts the second copy after the first.
+- **Transient Shuffler puts a sample in the row it's dropped on**, even as soon as its window opens.
+- **The sample editor shows a Reversed clip backwards.**
+- **The Clip Launcher's rows can be read** at the rack's usual height.
+- **An empty list in the browser says why**, and its buttons' names fit when it's narrow (on Windows too: **Listed** is the short name for each library's own order).
+- **Linux: a note's or clip's shading stays inside it.** It spilled a few pixels onto the grid beside it.
+- **Send To works on every chosen track.** Unfreezing done for you takes no step in Undo. A factory preset is ticked only
+  while its knobs are as it set them. No more "-0.00". A menu low on the screen opens upwards. Strips that scroll into sight
+  don't flash old levels. File > Open twice shows the one panel.
+- **MIDI, MusicXML, DAWproject and Final Cut XML are named after the song**, and a DAWproject has the song's sections, as markers.
+- **Two articulation maps with one name are told apart** by the keys they start from.
+- **An AI agent's list has each of Kalibre's own devices once.**
+- **Kalibre says when something can't be saved** (0220): a recording that can't be made or that the disk stops taking, an autosave, a backup, an
+  export, a freeze or an edited clip. Exports used to say "Exported" with only some of the song in the file.
+- **A moment the disk can't keep up with while recording is silence**, so the rest of the take stays in time.
+- **A song with odd characters in its names saves**: an imported DAWproject's could stop it.
+- **MIDI files hold everything that's played** (File > Export… and Import…): controllers, pitch bend, pressure, programs and track names, not only notes.
+- **The sustain pedal works in Kalibre Synth and Kalibre Sampler**, and the Synth's vibrato is smooth at every buffer size.
+- **A plug-in that breaks goes quiet by itself**, and the message line says which, with Load Again. It could silence the whole song before.
+- **Edits are far quicker with heavy plug-ins**: with 16 SINE Players in the song, 16 ms where it was 362.
+- **Reese Basser 1.5**: Hard Sync is cleaner on high notes.
+
+## 22 December 2026
+
+- **A wide plug-in played apart is shown whole in the rack**, shrunk, as when it isn't apart
+  (HALion 7's kind was squeezed and cut short). Only with plug-ins set to run apart.
+- **Look Again in the Patches tab no longer closes Kalibre** when it finds fewer patches
+  than before (a drive not connected, a library taken out). The list was drawn again a moment
+  before its rows were worked out from what was found.
+- **Dead code taken out** (0211): functions and variables nothing uses any more, most of them
+  left behind by JUCE's going. Nothing looks or sounds different.
+- **The devices have Kalibre's themes in REAPER too** (0210): each of the family's
+  scripts has the eleven themes in its View or Options menu, fades what a
+  click changes, and has no line under a chosen button. In Kalibre nothing looks different: it
+  still does the colours and the fades itself, and the scripts leave them to it.
+- **The mixer's version buttons (1 to 4) back on Windows and Linux.** Build
+  943 didn't draw them there: those compilers work a line's parts out in
+  another order than the Mac's. `tools/argument_order.py` finds any other
+  place like it (there's none).
+- **The user guide's pictures taken again** with the new look: 77 of them;
+  the menus and small cut-outs are still the old ones. The picture maker
+  waits for no animation now, and keeps the patches on the computer it runs
+  on out of the pictures.
+- **The settings windows made the new way** (0209): each says what it shows in
+  one place, and the framework keeps the screen matching. They look and
+  work as they did.
+- **Undo is seen on a modulator's knobs** (0209): the sound went back but the knob stayed
+  where it was dragged. The device rack's panels (the buttons over each device, the modulators, the
+  Note Splitter) are made the new way.
+- **A send's knob in the mixer can be dragged** (0209): it let go after the first small
+  move, because its strip made it again at every change. The mixer's strips are made
+  the new way, which cures it, and a mixer of a thousand tracks opens sooner.
+- **The browser made the new way too** (0209), and its Sounds tab. With no folders
+  chosen yet, the Sounds tab says what to do: those words were hidden behind the list.
+- **A MIDI port that's unplugged stays chosen in the Studio window** (0209):
+  changing anything else there used to forget it. It's shown as Not Plugged In.
+- **A screen reader hears the settings windows' words** (0209), not only their
+  controls.
+- **What's playing lights up** (0207): a note gets a little lighter while the
+  playhead's on it and fades just after, as in the scrolling piano videos: in
+  the piano roll, the drum, step and Euclidean sequencers, and the
+  arrangement's clips; a sample is lighter for as long as it plays. Nothing
+  muted, or left out by a Solo, lights up. Only the drawing changes.
+- **Everything added or taken away is seen to come and go** (0207): drum hits,
+  steps and Euclidean hits; clips, markers, sections, chords, tempo and
+  automation points (the line bends to where it's going) and warp markers;
+  the lanes above the tracks; controller lanes, and a note's articulation;
+  notes in Notation; mixer strips and sends; LFOs in the rack; rows in the
+  browser and the settings windows' lists; a message. Splitting, gluing, and
+  copying by dragging are there at once: you've seen them already.
+- **Add Drum in the Euclidean sequencer scrolls to the drum it added** (0207):
+  it could be out of sight.
+- **The browser has a new look, and moves** (0207), the first panel to: its
+  tabs are one strip, with the accent sliding to the one chosen; pages come in
+  from that side; headings turn and open; rows and buttons light up as the
+  pointer passes. A fifth of a second at most, and none of it with the Mac's
+  Reduce Motion on.
+- **The rest of Kalibre has the browser's look and movement** (0207): the
+  lower zone's tabs, the Sample Editor's and Notation's, the settings windows,
+  and every button in the main window.
+- **What you add, delete, open and close is seen to** (0207), a fifth of a
+  second at most, the edit itself made at once: notes grow in and fade out;
+  a waveform is drawn along its clip the first time it's read; Retrospective
+  Record's clip comes in from its first note to its last; tracks, folders,
+  takes and automation lanes open out and close up; devices in the rack slide
+  along to make room or close a gap; a favourite's star fills in; Play, Record,
+  Loop, Mute, Solo and the rest light up from their middle and give a little
+  when pressed.
+- **Kalibre's devices move too** (0207): a click in Audio Drawer, Good Idea,
+  MIDI Production Center and the family's other scripts passes from the
+  picture before to the one after; Instant Virtual Instrument's buttons light
+  up as Kalibre's do; drum steps, pads, the Clip Launcher's clips and
+  ScaleView's scales fade from one to the next. Dragging and drawing follow
+  the hand as before. Other makers' plug-ins are as their makers drew them.
+- **Two devices that didn't fill their windows** (the musician, seeing the
+  tests): Midular drew itself at half its size on a sharp (Retina) screen; the
+  Drum Machine's steps stopped partway across, and now go to the edge.
+- **The settings windows' lists grow with the text size** (0207), as the
+  browser's do.
+- **The word in an empty search box follows the theme** (0207): it kept the
+  first theme's grey until Kalibre was opened again, all but unseen in
+  Porcelain; in the browser, the Plug-in Manager and the Articulation Manager.
+- **The browser's rows grow with the text size** (0207): at 150% and 200%
+  their words were cut until Kalibre was opened again.
+- **Automation costs less** (0206): a plug-in is called again within a block
+  only where one of its lanes changes, and the engine reads lanes and tempo a
+  stretch at a time; the same sound to the bit. 128 tracks with six lanes and
+  two LFOs each: 22 to 25% where it was 31 to 35%.
+- **Playing ahead keeps out of the block's way** (0204): with no time to spare
+  it had made a big song slower; now it costs nothing then.
+- **Every device follows the theme** (0205): Instant Virtual Instrument and
+  ScaleView, which stayed in Kalibre's first colours, take the theme's; what's
+  chosen in the family's scripts is the theme's accent itself (it was washed
+  out nearly to white in most themes, and nearly black in Porcelain); a
+  device in a window of its own changes with the theme too.
+- **DAW Battle Pass follows the theme** (0205), also while it's open. Its
+  coins stay gold and its rarities keep their colours, whichever theme it is.
+- **No line under a chosen button in the devices** (0205): the colour says
+  it. MIDI Production Center's chosen tab is red, as its chosen buttons are.
+- The full UAT of Build 935, the first Kalibre with no JUCE and under the
+  GPL v3, on the Mac: [what was found](uat/2026-12-22/README.md), beside
+  16 December's row by row. Seven of that day's nine faults are gone or
+  weren't seen again; eight new findings, none fixed yet (the musician
+  chooses): Kontakt's window a black dot and a crash on quitting after it's
+  shown, MP3s 1 dB loud, XO tiny in the rack, and four smaller.
+- **Its first seven findings fixed**, each from a test that failed first:
+  - Kontakt 8's window is its real size, in the rack and in its own window
+    (it was a black dot).
+  - Kalibre no longer crashes as it quits after Kontakt's been shown: each
+    VST3 is told the program's ending, as the standard asks.
+  - **MP3 exports are as loud as the song** (they were 1 dB louder, as
+    shine's always were), and a 32 kHz song at 192 kbps no longer makes a
+    file nothing can play.
+  - XO, and other plug-ins that draw with OpenGL, fill their place in the
+    rack, sharp, from the first time they're shown.
+  - A song with Kalibre Drums or Drum Pads isn't "Edited" just by being
+    opened with a sound card not at 48 kHz.
+  - An agent asking for an Ogg or Opus export is told Kalibre doesn't
+    write them (it got a WAV with the wrong ending).
+  - An Audio Unit's knobs read right from the start (AUReverb2's mix said
+    50% when it was 0.5%).
+- **Hundreds of tracks at a low buffer, the first part.** At 64 samples the
+  musician's 282-track template, every instrument loaded, dropped a fifth of
+  its blocks stopped and 1 in 15 with 40 tracks playing; now none:
+  - Plug-ins with nothing to play rest (0202): VST3, Audio Unit and CLAP, from
+    ten seconds after they fall silent (half a minute for those that say they
+    never do). They wake in the very block a note, sound, knob, patch, Play,
+    Stop or jump comes. Not while their window is open or a song is exported.
+  - Kalibre's own work for a silent or still track is much less (0203), the
+    sound the same to the bit.
+  - KalibreBench can measure a real song or a mix of real plug-ins (`--song`,
+    `--mix`), with loading as needed on or off.
+- **The second part: tracks nobody's touching are played ahead** (0204). At
+  buffers up to 256 samples, while a song plays, each track you aren't
+  playing, recording or looking into has its plug-ins played up to 43 ms
+  early, by cores with time to spare; faders, sends and the master still
+  answer at once, and the sound is the same to the bit. A mix of 36 tracks
+  with 113 plug-ins at 64 samples: 66% of each buffer's time became 13%, and
+  its late buffers none. The template, playing with every instrument loaded:
+  35% became 10%.
+  - KalibreBench no longer crashes as it closes after playing Kontakt (it
+    tells each VST3 it's ending, as Kalibre does).
+- **Every installed plug-in opened, one at a time** (415 on the musician's
+  Mac: in the rack, the rack made taller, in a window of its own, back, and
+  taken out while playing): [what was found](uat/2026-12-22/PLUG-INS.md).
+  Mended, each from a test that failed first:
+  - Shown whole in the rack: HALion 7, HALion Sonic, Groove Agent SE (cut
+    off below), DS Thorn, DS Tantra 2, Riffer, Unfiltered Audio's (moved
+    down or cut), Trinity Shaper, ShaperBox 3 and MidiShaper (tiny in a
+    corner until the rack was made taller).
+  - Melodya and MIDIMutator no longer shrink to nothing in the rack, then
+    crash Kalibre.
+  - IHNY-2 (Baby Audio) plays; it crashed Kalibre as soon as sound began.
+  - Taking out an ARA plug-in (Instrument X, Synthesizer V Studio 2) no
+    longer crashes Kalibre.
+  - An Audio Unit's window closed and opened again at once is its own
+    again, not the Mac's plain panel.
+- Build 937, failed on all three, read and mended, each fault from a test
+  that failed first:
+  - A plug-in that says its window's size only once it's shown (Kontakt 8)
+    could be held at 10 by 10 on some screens: the rule that refuses HALion's
+    cut-off height now refuses only a shorter window, not a taller one.
+  - On Windows a VST3 known by its folder and by the file inside it was
+    started twice, and told to end twice; now once, whichever way its path
+    is written.
+  - On Linux the test of HALion's window expects it whole at its own size, as
+    a plug-in's window can't be shrunk there (0139).
+- **One note of a chord bends by itself in more plug-ins** (0208): on a track set
+  to MPE, a CLAP or VST3 with note expression of its own is told each note's
+  bend, pressure and slide its own way: Serum 2 bends each note exactly, where it
+  bent a third of a semitone and lost the song's first note. Plug-ins that take
+  MPE, and every other track, hear what they always have.
+- **Starting playback exactly on a note no longer misses its articulation**
+  (0208): the switch goes a moment before the note, and starting on the note (or
+  looping back to it) jumped over it, so it played with the last articulation
+  used. The same for an MPE note's first bend.
 
 ## 21 December 2026
 
+- **Kalibre looks like Kalibre again** (found on trying Build 933, the UAT's
+  start). Since Build 905 (19 December, when the app's own start replaced
+  JUCE's) nothing switched Kalibre's own look on in the real app: words cut
+  to "…", black track names, a white browser list, blue for on, grey knobs
+  with no pointer, on all three systems. The tests and pictures each switch
+  it on themselves, so none of them showed it. The main window now brings
+  the look with it, and a test opens it as the app does and compares every
+  point. No JUCE in it
+  ([before and after](uat/2026-12-21/01-look-before-and-after.jpg)).
+- About Kalibre no longer closes Kalibre: with the look back, the question
+  window's words were measured a byte at a time (new in the GPL v3
+  rewrite), and part of a "…" is no letter. Any long question with an
+  accent, a curly quote or an ellipsis in it could have done the same.
+  Words that aren't whole text at all (a plug-in's odd name) can't crash
+  the Mac's drawing either.
+- A question's main button has its white ring again, as in JUCE's day: the
+  one Return presses, or the first when none is Return's (Return did
+  nothing in the Export Queue).
+- Apple's own Audio Units (AUDelay, AUReverb2 and the like) show in the
+  rack: their windows stretched with what held them, and Kalibre grew that
+  to fit, each making the other bigger for ever, until the rack shrank them
+  to a line ("0% to fit") and Kalibre used a whole core doing nothing.
+- Behind an Audio Unit's window is the Mac's own dark window colour in dark
+  mode, not white (the musician's choice): AUReverb2's words were white on
+  white, as they were with JUCE. Light mode is as it was, and it changes
+  over as the Mac does.
+- The test that Licences.txt names Kalibre's licence reads Windows' line
+  ends too (Build 932 failed there: the file was right, the test, new that
+  day, looked for the Mac's line ends only). Nothing in Kalibre changed.
 - Build 926 found that Opus files written on Windows come out a few bytes
   apart on Intel and AMD processors (the Opus library's quick approximate
   sums round apart on the two; not heard). Both makers' answers are to be
@@ -1709,7 +2051,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Kalibre and the Actions list say the same (0151). A release is a tag
   `build-372`.
 
-## 1.9.0 (30 November 2026)
+## Early 1.9.0 (30 November 2026)
 
 - New: **Random Shape** (Add > Kalibre > Modulators; 0150): a modulator with
   a shape made by chance, a new one each time you choose it: smooth waves,
@@ -1717,7 +2059,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   **New Random Shape** under Shape) rolls another; ⌘Z goes back to the last.
   Draw on it, smooth it or print it like any Drawn Wavetable.
 
-## 1.8.0 (30 November 2026)
+## Early 1.8.0 (30 November 2026)
 
 - New: **draw a modulator's curve with the mouse** (0149). Add > Kalibre >
   Modulators > **Drawn Wavetable**, then drag across its shape in the rack;
@@ -1725,7 +2067,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   button adds Smooth the Shape, Start Again from a Sine and Flat Line. The
   shape is shown bigger, to draw on.
 
-## 1.7.0 (30 November 2026)
+## Early 1.7.0 (30 November 2026)
 
 - New: **modulators under + Add > Kalibre > Modulators** (LFO, ADSR
   Envelope, ADR Envelope, Envelope Follower, Wavetable; 0148). Each appears
@@ -1741,7 +2083,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Fixed: a modulator removed or switched off leaves its control where it
   sat before; it used to stay wherever the modulator last pushed it.
 
-## 1.6.0 (29 November 2026)
+## Early 1.6.0 (29 November 2026)
 
 - New: **AutoCC** as a device (Add > Kalibre, a MIDI effect; 0147). Put it
   before the instrument and play: while a key is held it plays CC1
@@ -1753,7 +2095,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   the C3 key now shows C3 in the piano roll, the info line, the Sampler, the
   tuner, the drum pads and the Sounds tab (it showed C4; 0146).
 
-## 1.5.4 (29 November 2026)
+## Early 1.5.4 (29 November 2026)
 
 - Fixed: on the Mac, plug-ins in the rack shown smaller to fit (Model 77 at
   65%) were drawn full size and cut off. 1.5.3 hid and showed a plug-in's own
@@ -1761,25 +2103,25 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   being shrunk; that's undone. A plug-in out of view still isn't drawn: what
   holds it is hidden, as before.
 
-## 1.5.3 (28 November 2026)
+## Early 1.5.3 (28 November 2026)
 
 - On the Mac, a plug-in scrolled out of the rack's view, or in a rack that's
   hidden, now has its own window hidden too, so the plug-in knows it isn't
   seen and can stop drawing (it wasn't drawn on the screen before either).
 
-## 1.5.2 (28 November 2026)
+## Early 1.5.2 (28 November 2026)
 
 - Plug-in pictures are kept in memory only while they're on screen: folding a
   heading, searching, choosing another tab or shutting the browser lets go of
   them (0144).
 
-## 1.5.1 (28 November 2026)
+## Early 1.5.1 (28 November 2026)
 
 - Plug-in pictures are kept only as big as the browser shows them (600 by
   280 pixels at most, a tenth of the space or less); ones taken before
   shrink the first time they're shown (0143).
 
-## 1.5.0 (28 November 2026)
+## Early 1.5.0 (28 November 2026)
 
 - **Window Off**: an eye on every plug-in's header turns its window off, to
   save memory and the processor's time; it keeps playing. Off by default,
@@ -1791,7 +2133,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Less memory: undo no longer keeps a copy of every plug-in's settings for
   each step; the browser keeps fewer, smaller plug-in pictures.
 
-## 1.4.0 (26 November 2026)
+## Early 1.4.0 (26 November 2026)
 
 - In the arrangement, as in Ableton Live: drag a clip by its **name bar**
   (the darker strip along its top) to move it; drag lower in it to mark a
@@ -1802,13 +2144,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   each track become one, on several tracks at once, one undo step. It
   replaces Consolidate the Chosen Clips.
 
-## 1.3.2 (26 November 2026)
+## Early 1.3.2 (26 November 2026)
 
 - Fixed: on Windows and Linux, Kalibre's network MIDI session said yes to a
   computer joining before it counted it, so for a moment the Studio window
   could say nobody was connected (found by a test on Windows).
 
-## 1.3.1 (26 November 2026)
+## Early 1.3.1 (26 November 2026)
 
 - Fixed: Kalibre could quit unexpectedly while taking plug-ins' pictures on
   the Mac. Each plug-in is now let go of two seconds after its window has
@@ -1817,14 +2159,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Kalibre wrote no crash report, the next start brings in macOS's report
   instead, and says which plug-in's picture was being taken.
 
-## 1.3.0 (26 November 2026)
+## Early 1.3.0 (26 November 2026)
 
 - Kalibre for Linux (0139): **Kalibre-Linux.tar.gz** beside the Mac's and
   Windows' downloads, with an installer for the applications menu. VST3,
   LV2, CLAP and LADSPA plug-ins; JACK and ALSA; Linux's keys and words.
   On the Mac and Windows nothing changes.
 
-## 1.2.0 (26 November 2026)
+## Early 1.2.0 (26 November 2026)
 
 - Plug-in pictures (0138): each plug-in can have a picture of its window,
   shown under its name in the browser's Plug-ins tab. The Plug-in Manager's
@@ -1834,13 +2176,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The Plug-ins tab's headings (MIDI Effects, Instruments, Audio Effects)
   fold away when clicked, and Kalibre remembers which.
 
-## 1.1.0 (25 November 2026)
+## Early 1.1.0 (25 November 2026)
 
 - The Mac and Windows versions are one: `main` holds both, and every build
   makes the Mac's .dmg and Windows' .zip from the same code (0137). On the
   Mac nothing changes. On Windows, About Kalibre is in the Help menu.
 
-## 1.0.0 (25 November 2026)
+## Early 1.0.0 (25 November 2026)
 
 Kalibre is the musician's main DAW from here. Everything up to now, as
 `docs/FEATURES.md` lists it, including, from the last days:

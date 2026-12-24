@@ -77,8 +77,7 @@ DevicePanel* DeviceInstance::createEditor()
     // panel of its own (a plug-in apart: its helper's window over it), that.
     if (plugin != nullptr)
     {
-        if (! plugin->hasWindow()) return nullptr;
-        if (found != panels().end()) return found->second (*this);
+        if (found != panels().end()) return plugin->hasWindow() ? found->second (*this) : nullptr;
         auto v = plugin->openView();
         return v != nullptr ? new PluginViewEditor (*this, std::move (v)) : nullptr;
     }
@@ -90,11 +89,13 @@ DevicePanel* DeviceInstance::createEditorAndMakeActive()
     // None while one's open.
     if (activePanel != nullptr) return nullptr;
     activePanel = createEditor();
+    ++stirred;
     return activePanel;
 }
 
 void DeviceInstance::panelGone (DevicePanel* p) noexcept
 {
+    ++stirred;
     if (activePanel == p) activePanel = nullptr;
 }
 
@@ -327,11 +328,13 @@ void DeviceInstance::tellListeners (Call&& call)
 
 void DeviceInstance::updateHostDisplay (const ChangeDetails& d)
 {
+    ++stirred;
     tellListeners ([&] (Listener& l) { l.audioProcessorChanged (this, d); });
 }
 
 void DeviceInstance::parameterValueChanged (int index, float v)
 {
+    ++stirred;
     tellListeners ([&] (Listener& l) { l.audioProcessorParameterChanged (this, index, v); });
 }
 

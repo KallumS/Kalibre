@@ -38,7 +38,6 @@
 --]]
 
 local TITLE   = "DAW Battle Pass"
-local SECTION = "DAWBattlePass"
 
 ------------------------------------------------------------------------------
 -- Dependencies
@@ -126,7 +125,6 @@ local SUNKEN   = 0x1A1D23FF
 local DEEP     = 0x111419FF
 local RULE     = 0x3A404AFF
 local CONTROL  = 0xA9AFBAFF
-local GRAB     = 0x585F6BFF
 local BRIGHT   = 0xF2F4F7FF
 local XP_COL   = 0x3D8EFFFF   -- the level bar: Rare's blue
 local PASS_COL = 0xFF8A1CFF   -- the season track: Legendary's orange

@@ -82,7 +82,7 @@ bool Arrange::toolDown (const uikf::Event& e)
         {
             if (! clip) return true;
             const Id id = clip->id;
-            if (clip->locked || owner->locked) { c.say ("That clip is locked.", true); return true; }
+            if (clip->locked || owner->locked) { c.say ("The clip is locked.", true); return true; }
             std::vector<Id> targets { id };
             if (d.mode == tools::splitmode::EveryChosen && c.selectedClips.count (id))
                 targets.assign (c.selectedClips.begin(), c.selectedClips.end());
@@ -120,10 +120,10 @@ bool Arrange::toolDown (const uikf::Event& e)
             else if (g.needsRender)
             {
                 c.consolidate ({ id, g.next });
-                c.say ("They were two different recordings, so they were rendered into one new file (Consolidate).", false, true);
+                c.say ("Clips from two recordings rendered to one new file.", false, true);
             }
             else if (g.mixed) c.say ("A MIDI clip and an audio clip can't be glued.", true);
-            else if (! g.next) c.say ("There's no clip after this one on its track to glue it to.");
+            else if (! g.next) c.say ("No clip follows this one on its track.");
             else c.say ("A locked clip can't be glued.", true);
             return true;
         }
@@ -361,12 +361,12 @@ void Arrange::toolUp (const uikf::Event& e)
             Project trial = c.project;
             if (! tools::warpBeat (trial, beat, to))
             {
-                c.say ("The beat can't go there: it would come before the tempo change before it.", true);
+                c.say ("The beat can't be placed before the previous tempo change.", true);
                 break;
             }
             c.apply (d.moved ? "Time Warp" : "Add Tempo Change", [beat, to] (Project& p) { tools::warpBeat (p, beat, to); });
             if (d.moved)
-                c.say ("Bar " + kf::String (c.project.tempo.formatBarBeat (beat)) + " now falls where you let go; the tempo before it is "
+                c.say ("Bar " + kf::String (c.project.tempo.formatBarBeat (beat)) + " moved. The tempo before it is "
                        + kf::String (c.project.tempo.bpmAt (beat - 1), 2) + " BPM.", false, true);
             break;
         }

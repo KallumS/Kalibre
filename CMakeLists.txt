@@ -1,20 +1,24 @@
 cmake_minimum_required(VERSION 3.22)
 cmake_policy(SET CMP0091 NEW)   # CMAKE_MSVC_RUNTIME_LIBRARY
 
-# Which build this is (decision 0151): CI's run number ("Build 372", as the
-# Actions list numbers its runs), or a release's, from its tag (build-372).
-# Nothing to raise by hand. A build made on a computer of its own is 0.
+# Kalibre's version (decision 0234): raised here, and only here. The last number goes up with each
+# update unless the musician says otherwise; the other two only when they say so. Its release's tag
+# is the same with a v (v1.0.0). The 1.0.0 to 1.9.0 of November 2026 were an earlier numbering.
+set(KALIBRE_VERSION_NUMBER 1.0.0)
+
+# Which build of it this is (0151): CI's run number, as the Actions list numbers its runs. Nothing to
+# raise by hand. A build made on a computer of its own is 0.
 if(DEFINED ENV{KALIBRE_BUILD} AND NOT "$ENV{KALIBRE_BUILD}" STREQUAL "")
     set(KALIBRE_BUILD_DEFAULT "$ENV{KALIBRE_BUILD}")
 else()
     set(KALIBRE_BUILD_DEFAULT 0)
 endif()
-set(KALIBRE_BUILD "${KALIBRE_BUILD_DEFAULT}" CACHE STRING "This build's number: CI's run number, or a release tag's")
+set(KALIBRE_BUILD "${KALIBRE_BUILD_DEFAULT}" CACHE STRING "This build's number: CI's run number")
 if(NOT KALIBRE_BUILD MATCHES "^[0-9]+$")
     message(FATAL_ERROR "KALIBRE_BUILD is a whole number (the build's), not \"${KALIBRE_BUILD}\"")
 endif()
 
-project(Kalibre VERSION ${KALIBRE_BUILD}.0.0 LANGUAGES C CXX)
+project(Kalibre VERSION ${KALIBRE_VERSION_NUMBER} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -85,7 +89,10 @@ add_library(KalibreCore STATIC
     Source/Core/Edit.cpp
     Source/Core/Roll.cpp
     Source/Core/Patterns.cpp
+    Source/Core/ChordFinder.cpp
     Source/Core/Harmony.cpp
+    Source/Core/NoteHearing.cpp
+    Source/Core/NoteMoving.cpp
     Source/Core/Playback.cpp
     Source/Core/Modulation.cpp
     Source/Core/Capture.cpp
@@ -121,6 +128,8 @@ add_library(KalibreCore STATIC
     Source/Core/Library.cpp
     Source/Core/Mcp.cpp
     Source/Core/RandomSong.cpp
+    Source/Core/TrackNames.cpp
+    Source/Core/Predict.cpp
     Source/Core/DrumKit.cpp
     Source/Core/DrumPads.cpp
     Source/Core/ClipLauncher.cpp
@@ -140,6 +149,7 @@ add_library(KalibreCore STATIC
     Source/Core/Patches.cpp
     Source/Core/PatchMaps.cpp
     Source/Core/Browse.cpp
+    Source/Core/Galaxy.cpp
     ${EMBEDDED_LUA_CPP}
     Source/Script/LuaHost.cpp)
 target_include_directories(KalibreCore PUBLIC Source/Core Source/Script ThirdParty)
@@ -158,6 +168,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/AudioFormats.cpp
     Source/Framework/AudioWriting.cpp
     Source/Framework/Mp3Encoder.cpp
+    Source/Framework/Mp3Hearing.cpp
     Source/Framework/AudioSystem.cpp
     Source/Framework/DeviceManager.cpp
     Source/Framework/Base64.cpp
@@ -171,6 +182,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/MidiMessage.cpp
     Source/Framework/AudioBuffer.cpp
     Source/Framework/Dsp.cpp
+    Source/Framework/Resampler.cpp
     Source/Framework/PluginDescription.cpp
     Source/Framework/PluginList.cpp
     Source/Framework/Plugin.cpp
@@ -200,6 +212,8 @@ add_library(KalibreFramework STATIC
     Source/Framework/Gpu.cpp
     Source/Framework/GpuView.cpp
     Source/Framework/Ui.cpp
+    Source/Framework/Motion.cpp
+    Source/Framework/Declared.cpp
     Source/Framework/Menu.cpp
     Source/Framework/Question.cpp
     Source/Framework/Controls.cpp
@@ -329,6 +343,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestEvents.cpp
         Tests/Framework/TestMidiBuffer.cpp
         Tests/Framework/TestMidiMessage.cpp
+        Tests/Framework/TestMidiPerNote.cpp
         Tests/Framework/TestAudioBuffer.cpp
         Tests/Framework/TestGain.cpp
         Tests/Framework/TestParameter.cpp
@@ -338,6 +353,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/Framework/TestText.cpp
         Tests/Framework/TestThreads.cpp
         Tests/Framework/TestUi.cpp
+        Tests/Framework/TestDeclared.cpp
         Tests/Framework/TestWindow.cpp
         Tests/Framework/TestXml.cpp
         Tests/TestTempo.cpp
@@ -345,6 +361,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestEdit.cpp
         Tests/TestRoll.cpp
         Tests/TestPatterns.cpp
+        Tests/TestDetection.cpp
         Tests/TestHarmony.cpp
         Tests/TestPlayback.cpp
         Tests/TestModulation.cpp
@@ -376,6 +393,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestPatches.cpp
         Tests/TestPatchMaps.cpp
         Tests/TestBrowse.cpp
+        Tests/TestGalaxy.cpp
         Tests/TestNoteSelect.cpp
         Tests/TestStepInput.cpp
         Tests/TestNoteSplit.cpp
@@ -387,6 +405,8 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestLibrary.cpp
         Tests/TestMcp.cpp
         Tests/TestRandomSong.cpp
+        Tests/TestTrackNames.cpp
+        Tests/TestPredict.cpp
         Tests/TestDrumKit.cpp
         Tests/TestDrumPads.cpp
         Tests/TestClipLauncher.cpp

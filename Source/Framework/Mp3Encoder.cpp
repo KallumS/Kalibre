@@ -11,6 +11,10 @@
 // Romain Beauxis and others; see Kalibre's notices).
 #include "Mp3Encoder.h"
 #include "Mp3EncoderTables.h"
+#include "Mp3Hearing.h"
+
+#include <algorithm>
+#include <array>
 
 #include <cmath>
 #include <cstdlib>
@@ -88,6 +92,8 @@ struct Mp3Encoder::State
     std::int32_t l3_sb_sample[maxChannels][maxGranules + 1][18][sbLimit] {};
     std::int32_t mdct_freq[maxChannels][maxGranules][granuleSize] {};
     int ResvSize = 0, ResvMax = 0;
+    bool whole = false;   // every byte given at the end, not as shine
+    int gain = 210;   // what a quantiser's step of 0 is, as the decoder's told it
     struct
     {
         std::int32_t* xr = nullptr;
@@ -217,11 +223,19 @@ std::int32_t mdctCA (double coef) { return (std::int32_t) (coef / std::sqrt (1.0
 std::int32_t mdctCS (double coef) { return (std::int32_t) (1.0 / std::sqrt (1.0 + (coef * coef)) * 0x7fffffff); }
 constexpr double aliasCoefficients[8] { -0.6, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037 };
 
-void mdctInitialise (State& c)
+// Shine's MDCT gives 9/8 of what the standard's decoder turns back into the same sound:
+// 8/9 here, once, makes an MP3 as loud as what it's made from (UAT 22 December). And a quarter,
+// told to the decoder in each granule's gain: a loud low tone's one number filled all 32 bits and
+// went round to the other end, as noise (UAT 23 December).
+constexpr double headroom = 0.25;
+constexpr int headroomGain = 8;   // in its steps of 2^(1/4)
+void mdctInitialise (State& c, bool asShine)
 {
+    const double level = asShine ? 1.0 : 8.0 / 9.0 * headroom;
+    c.gain = 210 + (asShine ? 0 : headroomGain);
     for (int m = 18; m--;)
         for (int k = 36; k--;)
-            c.mdct.cos_l[m][k] = (std::int32_t) (std::sin (PI36 * (k + 0.5)) * std::cos ((PI / 72) * (2 * k + 19) * (2 * m + 1)) * 0x7fffffff);
+            c.mdct.cos_l[m][k] = (std::int32_t) (std::sin (PI36 * (k + 0.5)) * std::cos ((PI / 72) * (2 * k + 19) * (2 * m + 1)) * level * 0x7fffffff);
 }
 
 void mdctSub (State& c, int stride)
@@ -693,7 +707,7 @@ void iterationLoop (State& c)
             // all spectral values zero? (then the step stays as the last granule left it, as shine's)
             if (lp.xrmax) cod_info.part2_3_length = (unsigned) outerLoop (max_bits, ix, gr, ch, c);
             resvAdjust (cod_info, c);
-            cod_info.global_gain = (unsigned) (cod_info.quantizerStepSize + 210);
+            cod_info.global_gain = (unsigned) (cod_info.quantizerStepSize + c.gain);
         }
     }
     resvFrameEnd (c);
@@ -882,9 +896,16 @@ int Mp3Encoder::mpegVersion (int sampleRate, int kbps)
 Mp3Encoder::Mp3Encoder (const Settings& s)
 {
     if (mpegVersion (s.sampleRate, s.kbps) < 0 || (s.channels != 1 && s.channels != 2)) return;
+    stereo = s.channels == 2;
+    if (! s.asShine && mpegVersion (s.sampleRate, s.kbps) == MPEG_I)
+    {
+        hearing = std::make_unique<Mp3Hearing> (s.channels, s.sampleRate, s.kbps,
+                                                (std::uint8_t) (((unsigned) (s.channels == 1 ? Mode::mono : s.mode) << 6) | (s.copyright ? 8u : 0u) | (s.original ? 4u : 0u) | (unsigned) s.emphasis));
+        return;
+    }
     auto c = std::make_unique<State>();
     subbandInitialise (*c);
-    mdctInitialise (*c);
+    mdctInitialise (*c, s.asShine);
     loopInitialise (*c);
     c->wave.channels = s.channels;
     c->wave.samplerate = s.sampleRate;
@@ -910,6 +931,15 @@ Mp3Encoder::Mp3Encoder (const Settings& s)
                                      * (1000 * (double) c->mpeg.bitr / (double) c->mpeg.bits_per_slot);
     c->mpeg.whole_slots_per_frame = (int) avg_slots_per_frame;
     c->mpeg.frac_slots_per_frame = avg_slots_per_frame - (double) c->mpeg.whole_slots_per_frame;
+    if (! s.asShine)
+    {
+        // In whole numbers: 32 kHz at 192 kbps is 864 bytes a frame, which came out as 863
+        // and a fraction, and the frames a byte short.
+        const long long bytesBySecond = (long long) c->mpeg.granules_per_frame * granuleSize * 1000 * c->mpeg.bitr / c->mpeg.bits_per_slot;
+        c->mpeg.whole_slots_per_frame = (int) (bytesBySecond / c->wave.samplerate);
+        c->mpeg.frac_slots_per_frame = (double) (bytesBySecond % c->wave.samplerate) / c->wave.samplerate;
+    }
+    c->whole = ! s.asShine;
     c->mpeg.slot_lag = -c->mpeg.frac_slots_per_frame;
     if (c->mpeg.frac_slots_per_frame == 0) c->mpeg.padding = 0;
     c->bs.data.assign (bufferSize, 0);
@@ -924,7 +954,7 @@ Mp3Encoder::Mp3Encoder (const Settings& s)
 
 Mp3Encoder::~Mp3Encoder() = default;
 
-int Mp3Encoder::samplesPerPass() const { return state != nullptr ? state->mpeg.granules_per_frame * granuleSize : 0; }
+int Mp3Encoder::samplesPerPass() const { return hearing != nullptr ? Mp3Hearing::frame : state != nullptr ? state->mpeg.granules_per_frame * granuleSize : 0; }
 
 std::span<const std::uint8_t> Mp3Encoder::encodePass (int stride)
 {
@@ -944,8 +974,33 @@ std::span<const std::uint8_t> Mp3Encoder::encodePass (int stride)
     return { c.bs.data.data(), (size_t) written };
 }
 
+std::span<const std::uint8_t> Mp3Encoder::encode (const float* const* channels)
+{
+    if (hearing != nullptr) return hearing->encode (channels);
+    if (state == nullptr) return {};
+    std::array<std::array<std::int16_t, maxGranules * granuleSize>, maxChannels> whole {};
+    for (int ch = 0; ch < state->wave.channels; ++ch)
+        for (int i = 0; i < samplesPerPass(); ++i) whole[(size_t) ch][(size_t) i] = (std::int16_t) std::lround (std::clamp (channels[ch][i], -1.0f, 1.0f) * 32767.0f);
+    const std::int16_t* const both[] { whole[0].data(), whole[1].data() };
+    return encode (both);
+}
+
+// Shine's 16 bits for the way that hears, one channel after `stride` others.
+static std::span<const std::uint8_t> heard (Mp3Hearing& h, const std::int16_t* left, const std::int16_t* right, int stride)
+{
+    std::array<std::array<float, Mp3Hearing::frame>, 2> x {};
+    for (size_t i = 0; i < x[0].size(); ++i)
+    {
+        x[0][i] = (float) left[(size_t) stride * i] / 32767.0f;
+        if (right != nullptr) x[1][i] = (float) right[(size_t) stride * i] / 32767.0f;
+    }
+    const float* const both[] { x[0].data(), x[1].data() };
+    return h.encode (both);
+}
+
 std::span<const std::uint8_t> Mp3Encoder::encode (const std::int16_t* const* channels)
 {
+    if (hearing != nullptr) return heard (*hearing, channels[0], stereo ? channels[1] : nullptr, 1);
     if (state == nullptr) return {};
     state->buffer[0] = channels[0];
     if (state->wave.channels == 2) state->buffer[1] = channels[1];
@@ -954,6 +1009,7 @@ std::span<const std::uint8_t> Mp3Encoder::encode (const std::int16_t* const* cha
 
 std::span<const std::uint8_t> Mp3Encoder::encodeInterleaved (const std::int16_t* samples)
 {
+    if (hearing != nullptr) return heard (*hearing, samples, stereo ? samples + 1 : nullptr, stereo ? 2 : 1);
     if (state == nullptr) return {};
     state->buffer[0] = samples;
     if (state->wave.channels == 2) state->buffer[1] = samples + 1;
@@ -962,7 +1018,15 @@ std::span<const std::uint8_t> Mp3Encoder::encodeInterleaved (const std::int16_t*
 
 std::span<const std::uint8_t> Mp3Encoder::flush()
 {
+    if (hearing != nullptr) return hearing->flush();
     if (state == nullptr) return {};
+    if (state->whole)
+        // The whole bytes still in the cache too: without them the last frame was short by up to three.
+        for (auto& bs = state->bs; bs.cache_bits <= 24; bs.cache_bits += 8, bs.cache <<= 8)
+        {
+            if (bs.data_position >= (int) bs.data.size()) bs.data.resize (bs.data.size() + 8);
+            bs.data[(size_t) bs.data_position++] = (std::uint8_t) (bs.cache >> 24);
+        }
     const int written = state->bs.data_position;
     state->bs.data_position = 0;
     return { state->bs.data.data(), (size_t) written };

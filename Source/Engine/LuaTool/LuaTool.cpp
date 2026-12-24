@@ -11,6 +11,7 @@
 #include "ToolProcessor.h"
 #include "ToolSession.h"
 #include "GfxTool.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -29,7 +30,7 @@ std::function<bool (DeviceInstance&, const ToolBlock&)> insertToolBlock;
 LuaToolSpec& battlePassSpec()
 {
     static LuaToolSpec spec { "daw-battle-pass", "DAW Battle Pass", "DAW Battle Pass.lua",
-                              "A battle pass that rewards you for making music" };
+                              "A battle pass that rewards you for making music", false, nullptr, true };
     return spec;
 }
 
@@ -437,16 +438,17 @@ struct Tinted
 };
 } // namespace
 
-void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const kf::draw::Image &atlas)
+void drawImGui(kf::draw::Canvas &g, ImDrawData *dd, const kf::draw::Image &atlas, bool keepGolds)
 {
     if (!dd || !atlas.isValid()) return;
     static Tinted tinted;   // the message thread's
     const ImVec2 white = ImGui::GetIO().Fonts->TexUvWhitePixel;
     const float aw = (float)atlas.getWidth(), ah = (float)atlas.getHeight();
     // The tool's own colours in the theme now (theme::deviceColour).
-    auto colour = [](ImU32 c) {
-        return theme::deviceColour(kf::draw::Colour::fromRGBA((uint8_t)(c & 255), (uint8_t)((c >> 8) & 255),
-                                                              (uint8_t)((c >> 16) & 255), (uint8_t)((c >> 24) & 255))).getARGB();
+    auto colour = [keepGolds](ImU32 c) {
+        const auto its = kf::draw::Colour::fromRGBA((uint8_t)(c & 255), (uint8_t)((c >> 8) & 255),
+                                                    (uint8_t)((c >> 16) & 255), (uint8_t)((c >> 24) & 255));
+        return (keepGolds ? theme::deviceColourKeepingGolds(its) : theme::deviceColour(its)).getARGB();
     };
     for (int l = 0; l < dd->CmdListsCount; ++l) {
         const ImDrawList *list = dd->CmdLists[l];
@@ -546,7 +548,8 @@ public:
     {
         g.setColour(kf::draw::Colour(theme::ground.getARGB()));
         g.fillAll();
-        if (ToolSession *s = m_proc.session()) drawImGui(g, s->drawData(), s->atlas());
+        if (ToolSession *s = m_proc.session()) drawImGui(g, s->drawData(), s->atlas(), m_proc.spec.keepsGolds);
+        m_passing.paint(g);
     }
 
     void resized() override
@@ -565,12 +568,14 @@ public:
     void mouseDown(const kf::ui::Mouse &e) override
     {
         grabKeyboardFocus();
+        m_passing.pressed(e.position);
         pos(e);
         if (ToolSession *s = m_proc.session()) s->mouseButton(button(e), true);
     }
-    void mouseDrag(const kf::ui::Mouse &e) override { pos(e); }
+    void mouseDrag(const kf::ui::Mouse &e) override { m_passing.dragged(e.position); pos(e); }
     void mouseUp(const kf::ui::Mouse &e) override
     {
+        m_passing.released();
         pos(e);
         if (ToolSession *s = m_proc.session()) s->mouseButton(button(e), false);
     }
@@ -616,6 +621,7 @@ private:
             // The keys held as they change, as JUCE's modifierKeysChanged told it.
             modifiers(s, kf::ui::modifiersNow());
             s->frame((float)getWidth(), (float)getHeight(), pixelScale());
+            m_passing.newFrame();
             repaint();
             const double cost = kf::time::msCounterHiRes() - now;
             m_nextFrameAt = cost > 8.0 ? now + cost * 3.0 : 0.0;
@@ -627,6 +633,7 @@ private:
         m_mods = m.withoutButtons();
         s->modifiers(m);
     }
+    theme::Passing m_passing { *this };   // a click's change fades in (0207)
     double m_nextFrameAt = 0;
     kf::ui::Modifiers m_mods { -1 };
     void pos(const kf::ui::Mouse &e)

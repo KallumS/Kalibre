@@ -1,5 +1,7 @@
 # 0140. Take Pictures' crash, and crashes with no report
 
+> The numbers here are the **early** 1.0.0 to 1.9.0 of November 2026, not the ones since 24 December ([0234](0234-version-1.md)).
+
 ## Context
 
 The musician (26 November, 1.3.0 on a MacBook Air): Kalibre quit while Take

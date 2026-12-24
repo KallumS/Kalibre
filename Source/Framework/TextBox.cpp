@@ -1,4 +1,4 @@
-// kf::ui::TextBox - a box to type a line into (TextBox.h).
+// kf::ui::TextBox - a box to type a line, or a page, into (TextBox.h).
 #include "TextBox.h"
 #include <algorithm>
 #include <chrono>
@@ -25,6 +25,9 @@ bool inWord (char32_t c) { return text::isLetterOrDigit (c) || c > 128; }
 // The right-click menu's items, by the numbers commands have always had.
 enum MenuIds { del = 0x1002, cutId = 0x1003, copyId = 0x1004, pasteId = 0x1005, selectAllId = 0x1006, undoId = 0x1008, redoId = 0x1009 };
 constexpr int mostEditsInAStep = 100;
+
+// Line breaks as any system writes them, as "\n".
+String asLines (const String& t) { return t.replace ("\r\n", "\n").replace ("\r", "\n"); }
 }
 
 namespace
@@ -69,8 +72,9 @@ void TextBox::post (std::function<void (TextBox&)> f)
     messages::post ([stillHere = alive, this, f = std::move (f)] { if (*stillHere) f (*this); });
 }
 
-void TextBox::setText (const String& newText, bool send)
+void TextBox::setText (const String& given, bool send)
 {
+    const auto newText = page ? asLines (given) : given;
     if (newText.length() == count && newText == words) return;
     auto oldCaret = caretPos;
     const bool wasAtEnd = oldCaret >= count;
@@ -170,6 +174,7 @@ KF_COLOUR (caretColour, caret)
 
 void TextBox::relayOut()
 {
+    if (page) { layOutPage(); checkLayout(); return; }
     line = draw::measurer().layOut (shownText(), getFont());
     checkLayout();
 }
@@ -202,6 +207,7 @@ float TextBox::justificationOffset() const
 float TextBox::caretX (int index) const
 {
     index = std::clamp (index, 0, count);
+    if (page) return xIn (rows[rowOf (index)], index);
     return justificationOffset() + (index < (int) line.carets.size() ? line.carets[(size_t) index] : 0.0f);
 }
 
@@ -220,6 +226,15 @@ float TextBox::yOffset() const
 void TextBox::checkLayout()
 {
     const int vw = viewportWidth(), vh = viewportHeight();
+    if (page)
+    {
+        holderWidth = vw;
+        pageHeight = 2 * topIndent + (int) std::ceil (rows.back().top + rows.back().height);
+        viewX = 0;
+        viewY = std::clamp (viewY, 0, std::max (0, pageHeight - vh));
+        tellScroll();
+        return;
+    }
     holderWidth = std::max (vw, (int) std::ceil (line.width) + leftIndent + 2);
     const int textBottom = topIndent + (int) std::ceil (yOffset() + lineHeight());
     const int holderHeight = std::max (textBottom, vh);
@@ -237,6 +252,7 @@ void TextBox::resized()
 // scroll, the line's place down it rounded to whole points.
 draw::Point TextBox::textOrigin() const
 {
+    if (page) return { (float) (leftIndent + border.left), (float) (topIndent + border.top - viewY) };
     return { (float) (leftIndent + border.left - viewX),
              (float) (roundToInt ((float) topIndent + (float) border.top + yOffset()) - viewY) };
 }
@@ -244,6 +260,13 @@ draw::Point TextBox::textOrigin() const
 // The caret before a character: 2 points wide and the line's height, out to whole points.
 draw::Rect TextBox::getCaretRectangleForCharIndex (int index) const
 {
+    if (page)
+    {
+        const auto& r = rows[rowOf (std::clamp (index, 0, count))];
+        const auto from = textOrigin();
+        // A space hanging past the edge: at the edge.
+        return { from.x + std::floor (std::clamp (caretX (index), 0.0f, (float) maximumTextWidth())), from.y + r.top, 2.0f, r.height };
+    }
     const float x = count == 0 ? justificationOffset() : caretX (index);
     const float left = std::floor (x), right = std::ceil (x + 2.0f);
     const auto origin = textOrigin();
@@ -257,6 +280,13 @@ int TextBox::getTextIndexAt (draw::Point p) const
     const auto origin = textOrigin();
     const float x = (float) roundToInt (p.x) - origin.x;
     const float y = std::max (0.0f, (float) roundToInt (p.y) - origin.y);
+    if (page)
+    {
+        const auto& last = rows.back();
+        if (y >= last.top + last.height) return count;
+        const auto after = std::upper_bound (rows.begin(), rows.end(), y, [] (float at, const Row& r) { return at < r.top; });
+        return nearestIn (*std::prev (after), x);
+    }
     if (count == 0 || y >= lineHeight()) return count;
     for (int i = 0; i < count; ++i)
         if (x < (caretX (i) + caretX (i + 1)) / 2.0f) return i;
@@ -266,6 +296,7 @@ int TextBox::getTextIndexAt (draw::Point p) const
 // A screen reader's or the system's point: kept inside the words' area first.
 int TextBox::indexAt (draw::Point p) const
 {
+    if (page) return getTextIndexAt (p);
     const auto areas = textAreas ({ 0, count });
     if (areas.empty()) return getTextIndexAt (p);
     const auto& a = areas.front();
@@ -276,6 +307,19 @@ std::vector<draw::Rect> TextBox::textAreas (Range r) const
 {
     const int s = std::clamp (r.start, 0, count), e = std::clamp (r.end, 0, count);
     if (e <= s) return {};
+    if (page)
+    {
+        std::vector<draw::Rect> areas;
+        const auto from = textOrigin();
+        for (size_t i = rowOf (s); i < rows.size() && rows[i].start < e; ++i)
+        {
+            const auto& r = rows[i];
+            const float a = xIn (r, std::max (s, r.start)), b = xIn (r, std::min (e, r.end));
+            const float left = std::floor (from.x + std::min (a, b));
+            areas.push_back ({ left, from.y + r.top, std::ceil (from.x + std::max (a, b)) - left, r.height });
+        }
+        return areas;
+    }
     // From the leftmost caret in the range to the rightmost (right to left text runs back).
     float lo = caretX (s), hi = lo;
     for (int i = s; i <= e; ++i) { lo = std::min (lo, caretX (i)); hi = std::max (hi, caretX (i)); }
@@ -293,6 +337,15 @@ void TextBox::scrollToMakeSureCursorIsVisible()
     if (! keepCaretSeen) return;
     const int vw = viewportWidth(), vh = viewportHeight();
     const auto caret = getCaretRectangle();
+    if (page)
+    {
+        // Its row whole, with the page's own margin at its first and last.
+        const auto& r = rows[rowOf (caretPos)];
+        const int above = (int) std::floor (r.top), below = 2 * topIndent + (int) std::ceil (r.top + r.height);
+        if (above < viewY) setScrollPosition (above);
+        else if (below > viewY + vh) setScrollPosition (below - vh);
+        return;
+    }
     // The caret's place along the words, with their indent, unscrolled.
     const int caretInHolder = (int) caret.x - (border.left - viewX);
     const int relative = caretInHolder - viewX;
@@ -344,6 +397,7 @@ void TextBox::Blink::timerCallback()
 
 void TextBox::moveCaret (int newCaretPos)
 {
+    goalX = -1;
     const int clamped = std::clamp (newCaretPos, 0, count);
     if (clamped == caretPos) return;
     caretPos = clamped;
@@ -562,7 +616,7 @@ void TextBox::insertTextAtCaret (const String& t)
     String filtered = t;
     if (allowedChars.isNotEmpty()) filtered = filtered.retainCharacters (allowedChars);
     if (limit > 0) filtered = filtered.substring (0, std::max (0, limit - (count - chosen.length())));
-    const auto newText = filtered.replaceCharacters ("\r\n", "  ");
+    const auto newText = page ? asLines (filtered) : filtered.replaceCharacters ("\r\n", "  ");
     const int insertIndex = chosen.start;
     const int newCaretPos = insertIndex + newText.length();
     remove (chosen, newText.isNotEmpty() ? newCaretPos - 1 : newCaretPos);
@@ -694,6 +748,12 @@ bool TextBox::keyPressed (const Key& key)
     if (keyFunction (key).has_value()) return true;
     const int code = key.code();
 
+    if (page && code == Key::enter && ! key.modifiers().isCommandDown() && ! key.modifiers().isCtrlDown() && ! key.modifiers().isAltDown())
+    {
+        newTransaction();
+        insertTextAtCaret ("\n");
+        return true;
+    }
     if (key == Key::enter)
     {
         newTransaction();
@@ -847,6 +907,7 @@ void TextBox::paint (draw::Canvas& g)
     if (port.empty()) return;
     g.save();
     g.clipTo (port);
+    if (page) { paintPage (g); g.restore(); return; }
     const float ox = (float) (border.left - viewX + leftIndent);
     const float oy = (float) (border.top - viewY + topIndent) + yOffset();
     const auto f = getFont();
@@ -937,6 +998,225 @@ void TextBox::paintOver (draw::Canvas& g)
     }
     if (auto* l = lookFor (*this)) l->drawTextBoxOutline (g, *this);
     else plainOutline (g, *this);
+}
+
+// ---- A page of lines (0216) ----
+
+void TextBox::setMultiLine (bool b)
+{
+    if (page == b) return;
+    page = b;
+    paragraphs.clear();
+    if (page) words = asLines (words);
+    else rows.clear();
+    count = words.length();
+    viewX = viewY = 0;
+    relayOut();
+    moveCaretTo (caretPos, false);
+    repaint();
+}
+
+// The paragraphs wrapped, those whose words are as they were kept: from the first and back
+// from the last, so typing in one lays out that one.
+void TextBox::layOutPage()
+{
+    const auto font = getFont();
+    const int width = maximumTextWidth();
+    if (width != wrappedTo || ! (font == wrappedIn)) paragraphs.clear();
+    wrappedTo = width;
+    wrappedIn = font;
+
+    std::vector<std::u32string> texts (1);
+    for (const auto c : words.characters())
+        if (c == U'\n') texts.emplace_back();
+        else texts.back() += c;
+
+    const size_t most = std::min (texts.size(), paragraphs.size());
+    size_t front = 0, back = 0;
+    while (front < most && paragraphs[front]->text == texts[front]) ++front;
+    while (back < most - front && paragraphs[paragraphs.size() - 1 - back]->text == texts[texts.size() - 1 - back]) ++back;
+    std::vector<std::unique_ptr<Paragraph>> now (texts.size());
+    for (size_t i = 0; i < front; ++i) now[i] = std::move (paragraphs[i]);
+    for (size_t i = 0; i < back; ++i) now[now.size() - 1 - i] = std::move (paragraphs[paragraphs.size() - 1 - i]);
+    for (size_t i = front; i < now.size() - back; ++i)
+    {
+        now[i] = std::make_unique<Paragraph>();
+        now[i]->text = std::move (texts[i]);
+        wrap (*now[i], (float) width, font);
+    }
+    paragraphs = std::move (now);
+
+    rows.clear();
+    int at = 0;
+    float y = 0;
+    for (const auto& p : paragraphs)
+    {
+        for (const auto& w : p->wrapped)
+        {
+            const float h = std::ceil (w.line.height());
+            rows.push_back ({ at + w.start, at + w.end, &w == &p->wrapped.back(), y, h, &w });
+            y += h;
+        }
+        at += (int) p->text.size() + 1;   // and its line break
+    }
+}
+
+// Broken after the last space that leaves the words before it inside the width (spaces may
+// hang past it), or inside a word too long for a row.
+void TextBox::wrap (Paragraph& p, float width, const draw::Font& f) const
+{
+    const auto& t = p.text;
+    const int n = (int) t.size();
+    const auto add = [&] (int from, int to)
+    {
+        Wrapped w { from, to, String::fromCharacters (t.substr ((size_t) from, (size_t) (to - from))), {} };
+        w.line = draw::measurer().layOut (w.text, f);
+        p.wrapped.push_back (std::move (w));
+    };
+    if (n == 0) { add (0, 0); return; }
+    const auto whole = draw::measurer().layOut (String::fromCharacters (t), f);
+    const auto x = [&] (int i) { return whole.carets[(size_t) std::min (i, (int) whole.carets.size() - 1)]; };
+    int from = 0;
+    while (from < n)
+    {
+        int end = n, breakAt = from;
+        for (int i = from + 1; i <= n; ++i)
+        {
+            if (text::isWhitespace (t[(size_t) i - 1])) { breakAt = i; continue; }
+            if (std::abs (x (i) - x (from)) <= width) continue;
+            end = breakAt > from ? breakAt : std::max (from + 1, i - 1);
+            break;
+        }
+        add (from, end);
+        from = end;
+    }
+}
+
+// The row a place in the words is on: at a wrap, the row that starts there.
+size_t TextBox::rowOf (int index) const
+{
+    const auto after = std::upper_bound (rows.begin(), rows.end(), index, [] (int at, const Row& r) { return at < r.start; });
+    return after == rows.begin() ? 0 : (size_t) std::distance (rows.begin(), after) - 1;
+}
+
+float TextBox::xIn (const Row& r, int index) const
+{
+    const auto& carets = r.as->line.carets;
+    if (carets.empty()) return 0;
+    return carets[(size_t) std::clamp (index - r.start, 0, (int) carets.size() - 1)];
+}
+
+int TextBox::nearestIn (const Row& r, float x) const
+{
+    int best = r.start;
+    float off = std::abs (x - xIn (r, r.start));
+    for (int i = r.start + 1; i <= lastPlaceIn (r); ++i)
+        if (const float d = std::abs (x - xIn (r, i)); d < off) { off = d; best = i; }
+    return best;
+}
+
+int TextBox::rowsSeen() const { return std::max (1, (int) ((float) viewportHeight() / std::max (1.0f, rows.front().height)) - 1); }
+
+// Up or down by rows, to the letter nearest where the caret was before the first of them;
+// past the first row its start, past the last the end.
+bool TextBox::moveByRows (int by, bool selecting)
+{
+    const float x = goalX >= 0 ? goalX : caretX (caretPos);
+    const int to = (int) rowOf (caretPos) + by;
+    if (to < 0) return moveCaretWithTransaction (0, selecting);
+    if (to >= (int) rows.size()) return moveCaretWithTransaction (count, selecting);
+    moveCaretWithTransaction (nearestIn (rows[(size_t) to], x), selecting);
+    goalX = x;
+    return true;
+}
+
+void TextBox::setScrollPosition (int y)
+{
+    const int to = page ? std::clamp (y, 0, std::max (0, pageHeight - viewportHeight())) : viewY;
+    if (to == viewY) return;
+    viewY = to;
+    repaint();
+    if (auto* p = peer()) p->textChosenSaid();   // where the caret's seen has moved
+    tellScroll();
+}
+
+void TextBox::tellScroll()
+{
+    if (viewY == toldScroll && pageHeight == toldHeight && viewportHeight() == toldView) return;
+    toldScroll = viewY;
+    toldHeight = pageHeight;
+    toldView = viewportHeight();
+    if (onScroll) onScroll();
+}
+
+// A page scrolls by the wheel, as a scroll view does; at its end, what holds it may.
+void TextBox::mouseWheel (const Mouse& m, const Wheel& w)
+{
+    const int was = viewY;
+    if (page && w.deltaY != 0 && ! m.mods.isAltDown() && ! m.mods.isCtrlDown() && ! m.mods.isCommandDown())
+    {
+        const float by = w.deltaY * 14.0f * 16.0f;
+        setScrollPosition (viewY - roundToInt (by < 0 ? std::min (by, -1.0f) : std::max (by, 1.0f)));
+    }
+    if (viewY == was) passWheelOn();
+}
+
+// Only the rows that show.
+void TextBox::paintPage (draw::Canvas& g)
+{
+    const auto origin = textOrigin();
+    const float foot = (float) (border.top + viewportHeight());
+    const auto f = getFont();
+    const auto ground = highlightColour().withMultipliedAlpha (hasKeyboardFocus() ? 1.0f : 0.5f);
+    const auto first = std::upper_bound (rows.begin(), rows.end(), (float) border.top - origin.y, [] (float at, const Row& r) { return at < r.top + r.height; });
+    for (auto it = first; it != rows.end() && origin.y + it->top < foot; ++it)
+    {
+        const auto& r = *it;
+        const float y = origin.y + r.top;
+        const int s = std::max (chosen.start, r.start), e = std::min (chosen.end, r.end);
+        const bool breakChosen = r.endsParagraph && chosen.start <= r.end && chosen.end > r.end;
+        const float a = xIn (r, s), b = xIn (r, std::max (s, e));
+        const float left = origin.x + std::min (a, b), right = origin.x + std::max (a, b) + (breakChosen ? 5.0f : 0.0f);
+        if (e > s || breakChosen)
+        {
+            g.setColour (ground);
+            g.fillRect ({ left, y, right - left, r.height });
+        }
+        if (r.end > r.start)
+        {
+            g.setFont (f);
+            const auto& carets = r.as->line.carets;
+            const draw::Rect where { origin.x + *std::min_element (carets.begin(), carets.end()), y, r.as->line.width + 1000.0f, r.height };
+            g.setColour (textColour());
+            g.drawText (r.as->text, where, draw::topLeft, false);
+            if (e > s && highlightedTextColour() != textColour())
+            {
+                g.save();
+                g.clipTo ({ left, y, right - left, r.height });
+                g.setColour (ground);
+                g.fillRect ({ left, y, right - left, r.height });
+                g.setColour (highlightedTextColour());
+                g.drawText (r.as->text, where, draw::topLeft, false);
+                g.restore();
+            }
+        }
+        // What the system is composing, underlined as in one line.
+        for (const auto& c : composing)
+        {
+            const int from = std::max (c.start, r.start), to = std::min (c.end, r.end);
+            if (to <= from) continue;
+            const int startX = roundToInt (origin.x + xIn (r, from)), endX = roundToInt (origin.x + xIn (r, to));
+            g.setColour (textColour());
+            for (int px = startX; px < endX; ++px)
+                if (((px - endX) / 3) % 2 == 0) g.fillRect ({ (float) px, (float) roundToInt (y + r.as->line.ascent + 0.5f), 1.0f, 1.0f });
+        }
+    }
+    if (blink.shown)
+    {
+        const auto c = getCaretRectangle();
+        g.setColour (caretColour());
+        g.fillRect (c);
+    }
 }
 
 } // namespace kf::ui

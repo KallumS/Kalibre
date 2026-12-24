@@ -1306,12 +1306,35 @@ File hiddenBeside (const File& target)
                                                                 target.getFileExtension(), false);
 }
 
+// What's been written to the file, out of the system's memory and onto the disk. False only
+// if the disk refused it; a place that can't be asked (some network folders) is taken as is.
+bool onDisk (const File& f)
+{
+   #if defined (_WIN32)
+    const HANDLE h = openForWriting (f.getFullPathName());
+    if (h == INVALID_HANDLE_VALUE) return true;
+    const bool done = FlushFileBuffers (h) != 0;
+    const auto why = done ? 0 : GetLastError();
+    CloseHandle (h);
+    return done || (why != ERROR_DISK_FULL && why != ERROR_HANDLE_DISK_FULL && why != ERROR_WRITE_FAULT && why != ERROR_IO_DEVICE);
+   #else
+    const int fd = open (f.getFullPathName().toRawUTF8(), O_RDONLY);
+    if (fd < 0) return true;
+    const bool done = fsync (fd) == 0;
+    const int why = done ? 0 : errno;
+    close (fd);
+    return done || (why != EIO && why != ENOSPC && why != EDQUOT);
+   #endif
+}
+
 // The written one put in the target's place: tried five times, a tenth of a second apart
 // (another program may hold the target for a moment, on Windows); gone after, whatever
 // happened.
 bool swapIn (const File& written, const File& target)
 {
-    if (written.exists())
+    // Its bytes on the disk itself first: otherwise a power cut just after could leave the
+    // new name on a file with nothing in it, and the old one gone (0220).
+    if (written.exists() && onDisk (written))
         for (int tries = 0; tries < 5; ++tries)
         {
             if (written.replaceFileIn (target)) return true;

@@ -181,6 +181,7 @@ public:
         gain.setSliderStyle (theme::Slider::RotaryHorizontalVerticalDrag);
         gain.setTextBoxStyle (theme::Slider::TextBoxBelow, false, 64, 14);
         gainAttachment = std::make_unique<uikf::SliderAttachment> (*proc.param (HardwareInsert::InputGain), gain);
+        gain.textFromValueFunction = [] (double v) { const kf::String said (v, 1); return said == "-0.0" ? kf::String ("0.0") : said; };
         addAndMakeVisible (gain);
         setResizable (true, false);
         setResizeLimits (260, 160, 2000, 1200);
@@ -194,6 +195,7 @@ public:
     {
         choosers[0]->setButtonText ("Out " + kf::String (proc.pair (0) * 2 + 1) + "-" + kf::String (proc.pair (0) * 2 + 2));
         choosers[1]->setButtonText ("In " + kf::String (proc.pair (1) * 2 + 1) + "-" + kf::String (proc.pair (1) * 2 + 2));
+        resized();   // as wide as their names
         repaint();
     }
 

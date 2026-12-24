@@ -34,3 +34,18 @@ Before anything else, get:
 | The window slow to answer, scrolling stutters | The window's drawing | `window.*` and `response.edit` in the [benchmark](benchmark.md) |
 | A song slow to open | Reading the file, then the engine made ready | `song.read` and `song.open` in the [benchmark](benchmark.md) |
 | A run's numbers worse than the last | The change between the two builds | [benchmark.md](benchmark.md), "Reading the numbers": run both on one machine before believing it |
+
+## Crashes now and then, or sound that breaks only sometimes (0220)
+
+Two threads at the same thing, or memory used after it's let go. The
+compiler can watch for both:
+
+```sh
+tools/thread_checks.sh ../kalibre-threads "engine: " "apart"   # the engine's tests, two threads at once
+cmake -B ../kalibre-memory -G Ninja -DKALIBRE_BUILD_APP=OFF -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -g"   # the core's, its memory
+```
+
+GitHub's "Memory and threads (Linux)" does both for the core on every build.
+Read a report from its first line down: "Write of… by" and "Previous … by"
+are the two sides, each with where it was. One that's harmless goes into
+`tools/thread_checks.txt` with why.

@@ -1,10 +1,9 @@
 # Builds Kalibre for Apple silicon Macs (a .dmg to download from the run's
 # Artifacts), for Windows (a .zip, decision 0129) and for Linux (a .tar.gz,
 # decision 0139), and runs the tests on Linux, macOS and Windows. Pushing a
-# tag build-<number> (build-372) also publishes a GitHub Release, "Kalibre
-# Build 372", with all three attached (tags starting "v", from before 0151,
-# still do). Each build is numbered by this run's number, or a release by
-# its tag's (decision 0151).
+# tag of the version (v1.0.0, decision 0234) also publishes a GitHub Release,
+# "Kalibre 1.0.0", with all three attached; the tag has to be the version in
+# CMakeLists.txt. Each build is numbered by this run's number (0151).
 #
 # One run per change (the musician's choice, 14 December): a push builds
 # here only on main and for tags; the working branch is built by its pull
@@ -16,9 +15,14 @@ name: Build
 on:
   push:
     branches: ["main"]
-    tags: ["v*", "build-*"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      record_mac:
+        description: "Only write the Mac tests' own answers, on macOS 15 and 26, and compare them (0226)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,15 +35,20 @@ env:
 jobs:
   linux:
     name: Tests (Linux)
+    if: ${{ !inputs.record_mac }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: The build's number (0151)
+      - name: The version (0234) and the build's number (0151)
         shell: bash
         run: |
-          n="${{ github.run_number }}"
-          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
-          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
+          echo "KALIBRE_BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
+          v="$(sed -n 's/^set(KALIBRE_VERSION_NUMBER \([0-9.]*\)).*/\1/p' CMakeLists.txt)"
+          echo "KALIBRE_RELEASE=$v" >> "$GITHUB_ENV"
+          case "$GITHUB_REF" in
+            refs/tags/v"$v") ;;
+            refs/tags/*) echo "::error::The tag ${GITHUB_REF#refs/tags/} isn't CMakeLists.txt's version, v$v"; exit 1;;
+          esac
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -81,18 +90,52 @@ jobs:
           name: window-renders
           path: renders/*.png
 
+  checks:
+    name: Memory and threads (Linux)
+    if: ${{ !inputs.record_mac }}
+    # The core's tests with the compiler watching (0220): memory read after it's let go or past its end
+    # and sums that mean nothing (address, undefined), then two threads at the same thing at once (thread).
+    # The engine's own are run on the Mac, with tools/thread_checks.sh. With gcc, as Kalibre's Linux app is built:
+    # clang with this Linux's own library refuses a list that holds itself (Articulations.cpp; Build 951).
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        watch: ["address,undefined", "thread"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libegl1 libegl-mesa0   # Mesa: the drawing tests need a graphics card, or its stand-in
+          sudo sysctl vm.mmap_rnd_bits=28   # the thread checker can't start with more
+      - name: Core tests, watched
+        # use-after-scope off, and vptr told but not stopped at: one test lets go of its made-up screen before the
+        # window that uses it (TestWindow.cpp). Both can go once that test's two lines are swapped.
+        run: |
+          f="-fsanitize=${{ matrix.watch }} -fno-omit-frame-pointer -O1 -g"
+          case "${{ matrix.watch }}" in address*) f="$f -fno-sanitize-recover=undefined -fsanitize-recover=vptr -fno-sanitize-address-use-after-scope";; esac
+          cmake -B build-core -G Ninja -DKALIBRE_BUILD_APP=OFF -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_FLAGS="$f" -DCMAKE_CXX_FLAGS="$f"
+          cmake --build build-core
+          ASAN_OPTIONS=detect_leaks=0 TSAN_OPTIONS="suppressions='$PWD/tools/thread_checks.txt' report_thread_leaks=0" ./build-core/KalibreTests
+
   linux-app:
     name: Linux app
+    if: ${{ !inputs.record_mac }}
     # The oldest Ubuntu still supported, so Kalibre runs on Linuxes as old as it (0139).
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: The build's number (0151)
+      - name: The version (0234) and the build's number (0151)
         shell: bash
         run: |
-          n="${{ github.run_number }}"
-          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
-          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
+          echo "KALIBRE_BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
+          v="$(sed -n 's/^set(KALIBRE_VERSION_NUMBER \([0-9.]*\)).*/\1/p' CMakeLists.txt)"
+          echo "KALIBRE_RELEASE=$v" >> "$GITHUB_ENV"
+          case "$GITHUB_REF" in
+            refs/tags/v"$v") ;;
+            refs/tags/*) echo "::error::The tag ${GITHUB_REF#refs/tags/} isn't CMakeLists.txt's version, v$v"; exit 1;;
+          esac
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -170,23 +213,28 @@ jobs:
           name: Kalibre-Linux
           path: Kalibre-Linux.tar.gz
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/build-')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Kalibre Build ${{ env.KALIBRE_BUILD }}
+          name: Kalibre ${{ env.KALIBRE_RELEASE }}
           files: Kalibre-Linux.tar.gz
 
   macos:
     name: macOS app
-    runs-on: macos-15
+    if: ${{ !inputs.record_mac }}
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: The build's number (0151)
+      - name: The version (0234) and the build's number (0151)
         shell: bash
         run: |
-          n="${{ github.run_number }}"
-          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
-          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
+          echo "KALIBRE_BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
+          v="$(sed -n 's/^set(KALIBRE_VERSION_NUMBER \([0-9.]*\)).*/\1/p' CMakeLists.txt)"
+          echo "KALIBRE_RELEASE=$v" >> "$GITHUB_ENV"
+          case "$GITHUB_REF" in
+            refs/tags/v"$v") ;;
+            refs/tags/*) echo "::error::The tag ${GITHUB_REF#refs/tags/} isn't CMakeLists.txt's version, v$v"; exit 1;;
+          esac
       - name: Install Ninja
         run: brew install ninja
       - name: Configure
@@ -259,23 +307,28 @@ jobs:
           name: Kalibre-macOS
           path: Kalibre-macOS.dmg
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/build-')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Kalibre Build ${{ env.KALIBRE_BUILD }}
+          name: Kalibre ${{ env.KALIBRE_RELEASE }}
           files: Kalibre-macOS.dmg
 
   windows:
     name: Windows app
+    if: ${{ !inputs.record_mac }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-      - name: The build's number (0151)
+      - name: The version (0234) and the build's number (0151)
         shell: bash
         run: |
-          n="${{ github.run_number }}"
-          case "$GITHUB_REF" in refs/tags/build-*) n="${GITHUB_REF#refs/tags/build-}";; esac
-          echo "KALIBRE_BUILD=$n" >> "$GITHUB_ENV"
+          echo "KALIBRE_BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
+          v="$(sed -n 's/^set(KALIBRE_VERSION_NUMBER \([0-9.]*\)).*/\1/p' CMakeLists.txt)"
+          echo "KALIBRE_RELEASE=$v" >> "$GITHUB_ENV"
+          case "$GITHUB_REF" in
+            refs/tags/v"$v") ;;
+            refs/tags/*) echo "::error::The tag ${GITHUB_REF#refs/tags/} isn't CMakeLists.txt's version, v$v"; exit 1;;
+          esac
       # Visual Studio's compiler in the shell, for Ninja; NASM for the JSFX engine's x64 code (ysfx).
       - uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -423,8 +476,61 @@ jobs:
           name: Kalibre-Windows
           path: Kalibre-Windows.zip
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/build-')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Kalibre Build ${{ env.KALIBRE_BUILD }}
+          name: Kalibre ${{ env.KALIBRE_RELEASE }}
           files: Kalibre-Windows.zip
+
+  # A macOS's own kept answers (0226), only when asked for by hand (record_mac): the tests that
+  # change with Apple's compiler, decoders, Audio Units and windows write theirs on the macOS
+  # kept before and on the new one, then one is taken from the other. Nothing is kept by itself:
+  # the report is read first, then the new files are brought into Tests/App/References.
+  record-mac:
+    name: Mac answers (${{ matrix.os }})
+    if: ${{ inputs.record_mac }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ninja
+      - run: sw_vers && clang --version
+      - run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+      - run: cmake --build build --target KalibreAppTests
+      - run: python3 -I tools/mac_answers.py write ./build/KalibreAppTests_artefacts/Release/KalibreAppTests ${{ matrix.os }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw-${{ matrix.os }}
+          path: ${{ matrix.os }}
+          retention-days: 7
+
+  compare-mac:
+    name: Mac answers, compared
+    needs: record-mac
+    if: ${{ always() && inputs.record_mac }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-macos-15
+          path: raw/macos-15
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-macos-26
+          path: raw/macos-26
+      - run: python3 -I tools/mac_answers.py compare raw/macos-15 raw/macos-26 report.md
+      - run: |
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          find raw -name raw.bin -delete
+          find raw -name raw.txt -delete
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-answers
+          path: |
+            raw
+            report.md

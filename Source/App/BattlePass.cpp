@@ -524,7 +524,10 @@ bool BattlePass::isShown() const { return shownIn != nullptr && shownIn->isVisib
 // Shut, it goes on four times a second: the clock, the scan, its saving.
 void BattlePass::timerCallback()
 {
-    if (! isShown()) frameNow();
+    if (isShown()) return;
+    // Nothing playing and nothing done since: once a second will do (UAT 23 December).
+    if (c.engine.isPlaying() || std::exchange (activitySeen, c.activityCount) != c.activityCount) quietTicks = 0;
+    if (++quietTicks < 20 || quietTicks % 4 == 0) frameNow();
 }
 
 void BattlePass::frameNow()

@@ -45,6 +45,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <map>
+#include <atomic>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -331,6 +332,12 @@ private:
 std::mutex liveLock;
 std::set<const void*> live;
 
+// The documents plug-ins still here are joined to, and how many ended before their plug-in
+// (kalibreAraDocumentsEndedFirst: ARA allows it; some plug-ins crash).
+std::mutex joinedLock;
+std::multiset<const void*> joined;
+std::atomic<int> endedFirst { 0 };
+
 class Controller final : public ARA::PlugIn::DocumentController
 {
 public:
@@ -344,6 +351,10 @@ public:
     ~Controller() override
     {
         timer.stop();
+        {
+            std::lock_guard<std::mutex> j (joinedLock);
+            if (joined.count (toRef (this)) != 0) ++endedFirst;
+        }
         std::lock_guard<std::mutex> g (liveLock);
         live.erase (this);
     }
@@ -958,8 +969,13 @@ class Component final : public Com<Vst::IComponent, Vst::IAudioProcessor, Vst::I
 {
 public:
     explicit Component (FUnknown* hostContext) : host (hostContext), hostLoop (hostContext) { if (host != nullptr) host->addRef(); rememberMessageThread(); }
+    const void* document = nullptr;   // joined to
     ~Component() override
     {
+        {
+            std::lock_guard<std::mutex> j (joinedLock);
+            if (const auto it = joined.find (document); it != joined.end()) joined.erase (it);
+        }
         if (shared != nullptr) shared->release();
         if (host != nullptr) host->release();
     }
@@ -1009,6 +1025,12 @@ public:
     const ARA::ARAPlugInExtensionInstance* PLUGIN_API bindToDocumentControllerWithRoles (ARA::ARADocumentControllerRef ref, ARA::ARAPlugInInstanceRoleFlags known,
                                                                                          ARA::ARAPlugInInstanceRoleFlags assigned) override
     {
+        if (document == nullptr)
+        {
+            std::lock_guard<std::mutex> j (joinedLock);
+            document = ref;
+            joined.insert (document);
+        }
         return shared->bindToARA (ref, known, assigned);
     }
 
@@ -1377,6 +1399,7 @@ private:
 } // namespace
 } // namespace kaltest
 
+KT_EXPORT int kalibreAraDocumentsEndedFirst() { return kaltest::endedFirst; }
 KT_EXPORT IPluginFactory* PLUGIN_API GetPluginFactory()
 {
     static kaltest::Factory* factory = new kaltest::Factory();

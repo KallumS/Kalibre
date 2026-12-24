@@ -61,9 +61,9 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     chord.label = "Chord";
     chord.big = true;
     timer.label = "Making Music";
-    timer.setTooltip (theme::wrapTip ("How long you've been making music in this song: it counts while you edit, play, record or move the mouse in Kalibre, "
-                                      "and pauses after 3 minutes with nothing happening (8 minutes while the song plays), or the minutes you choose: right-click the bar. "
-                                      "The mouse counts only while Kalibre is the app in front. Saved with the song."));
+    timer.setTooltip (theme::wrapTip ("Time spent making music in this song. Counts while editing, playing, recording or moving the mouse in Kalibre, "
+                                      "and pauses after 3 idle minutes (8 while playing). Right-click to change. "
+                                      "Saved with the project."));
     // Nothing says so: seven left clicks in a row open DAW Battle Pass (0111).
     timer.onDown = [this] (const uikf::Event& e)
     {
@@ -77,8 +77,8 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     tempo.setTooltip (theme::wrapTip ("Drag up or down to change the tempo, double-click to type it. Tempo changes and ramps are drawn in the tempo lane (View > Tempo Lane)."));
     signature.setTooltip ("Double-click to change the time signature from the bar the cursor is in.");
     scale.setTooltip (theme::wrapTip ("The scale the song is in. Its notes are shaded in the piano roll, and chords are spelled for it."));
-    chord.setTooltip (theme::wrapTip ("The chord you're playing on a MIDI keyboard. The chords of clips are shown in the chord lane: right-click clips > Detect Chords."));
-    cpu.setTooltip (theme::wrapTip ("How much the plug-ins delay the sound in all. Kalibre lines every track up by this much (plug-in delay compensation)."));
+    chord.setTooltip (theme::wrapTip ("The chord played on a MIDI keyboard. For clips, right-click > Detect Chords."));
+    cpu.setTooltip (theme::wrapTip ("The plug-ins' total latency, compensated on every track."));
 
     follow.onClick = [this]
     {
@@ -172,6 +172,7 @@ void TopBar::showNow()
     repaint();
     if (auto* own = kf::ui::Window::holding (*this))
     {
+        lineComes.jump (1.0f);   // no frames to come in by while it's busy
         if (auto* system = own->getSystem()) system->drawNow();   // Kalibre's own window (0197 layer 7)
     }
 }
@@ -193,7 +194,8 @@ void TopBar::paint (kf::draw::Canvas& canvas)
     if (line.isNotEmpty())
     {
         auto r = uikf::area (*this).withTop (barsHeight).reduced (theme::px (12), 0);
-        g.setColour (lineIsMessage ? (c.messageIsWarning ? theme::warnText : theme::text) : theme::textSecondary);
+        const theme::Colour words = lineIsMessage ? (c.messageIsWarning ? theme::warnText : theme::text) : theme::textSecondary;
+        g.setColour (lineComes.isMoving() ? words.withAlpha (lineComes.now()) : words);
         g.setFont (theme::font (theme::smallPoints));
         auto textArea = r.withTrimmedRight ((undoMessage.isVisible() ? undoMessage.getWidth() + theme::px (12) : 0)
                                             + (actMessage.isVisible() ? actMessage.getWidth() + theme::px (12) : 0));
@@ -341,11 +343,10 @@ void TopBar::update()
         const bool two = p.songVersions() == 2;
         songOne.setToggleState (playing == 0, false);
         songTwo.setToggleState (playing == 1, false);
-        const kf::String tipOne = playing == 0 ? "Song version 1, playing." : "Song version 1. Click to play it: its plug-ins load again as they were, and version 2's are unloaded.";
-        const kf::String tipTwo = ! two ? "Song version 2. Click to make it: a copy of the whole song to change freely, with 1 kept as it is. "
-                                      "The version not playing has its plug-ins unloaded and its audio let go of, so it costs almost nothing."
+        const kf::String tipOne = playing == 0 ? "Song version 1, playing." : "Song version 1. Click to switch to it.";
+        const kf::String tipTwo = ! two ? "Song version 2. Click to add it, as a copy of version 1."
                             : playing == 1 ? "Song version 2, playing."
-                                           : "Song version 2. Click to play it: its plug-ins load again as they were, and version 1's are unloaded.";
+                                           : "Song version 2. Click to switch to it.";
         if (songOne.getTooltip() != theme::wrapTip (tipOne + " Right-click for more.")) songOne.setTip (tipOne + " Right-click for more.");
         if (songTwo.getTooltip() != theme::wrapTip (tipTwo + " Right-click for more.")) songTwo.setTip (tipTwo + " Right-click for more.");
     }
@@ -365,7 +366,8 @@ void TopBar::update()
 
     // The message line: a message until things move on, then what's chosen or pointed at.
     c.retireMessage();
-    lineIsMessage = c.message.isNotEmpty();
+    const bool wasMessage = std::exchange (lineIsMessage, c.message.isNotEmpty());
+    if (lineIsMessage && ! wasMessage) { lineComes.jump (0.0f); lineComes.to (1.0f, theme::style::arrive); }
     line = lineIsMessage ? c.message : c.infoLine();
     const bool undoable = lineIsMessage && c.messageCanUndo && c.history.canUndo();
     if (undoMessage.isVisible() != undoable) { undoMessage.setVisible (undoable); resized(); }
@@ -388,8 +390,15 @@ void TopBar::update()
         }
         grid.value = c.snap ? g : kf::String ("Off");
     }
-    for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &cpu, &load }) r->repaint();
-    repaint();
+    // Twenty times a second: only what reads differently is drawn again (UAT 23 December: the
+    // whole bar was each time, a third of an idle Kalibre's work).
+    for (auto* r : { &position, &tempo, &signature, &grid, &scale, &chord, &cpu, &load }) r->repaintIfChanged();
+    if (const auto now = lineNow(); now != lineDrawn) { lineDrawn = now; repaint(); }
+}
+
+std::tuple<kf::String, bool, bool, bool, bool> TopBar::lineNow() const
+{
+    return { line, lineIsMessage, c.messageIsWarning, undoMessage.isVisible(), actMessage.isVisible() };
 }
 
 std::vector<int> TopBar::heldPitches() const
@@ -444,7 +453,7 @@ void TopBar::showMenu()
                        [this, s] { c.cpuEverySeconds = s; cpuSince = 0; update(); });
     m.addSeparator();
     m.addSubMenu ("Change the CPU Reading", every);
-    // The timer's "minutes before you count as away", as the battle pass's Stats page has it (0091).
+    // The timer's "minutes until away", as the battle pass's Stats page has it (0091).
     kf::ui::Menu away;
     const int now = (int) std::lround (c.workClock.awayAfter / 60.0);
     for (int mins : { 1, 2, 3, 5, 10, 15 })
@@ -500,7 +509,7 @@ void TransportBar::update()
     playButton.setToggleState (c.engine.isPlaying(), false);
     playButton.setTitle ("Play");   // always ▶, lit while playing: Stop (■) is its own button (0107)
     const bool recording = c.engine.isRecording();
-    if (recordButton.getToggleState() != recording) { recordButton.setToggleState (recording, false); repaint(); }
+    if (recordButton.getToggleState() != recording) { recordButton.setToggleState (recording, false); ring.to (recording ? 1.0f : 0.0f, theme::style::arrive); repaint(); }
     loop.setToggleState (p.loop.on, false);
     punch.setToggleState (p.punch.on, false);
     click.setToggleState (p.metronome.on, false);
@@ -518,10 +527,10 @@ void TransportBar::paint (kf::draw::Canvas& canvas)
     g.setColour (theme::rule);
     g.fillRect (0, 0, getWidth(), 1);
     // The record button is red while recording: shape (a ring) and colour.
-    if (c.engine.isRecording())
+    if (const float shown = ring.now(); shown > 0.0f)
     {
-        g.setColour (theme::warn);
-        g.drawRoundedRectangle (recordButton.getBounds().toFloat().expanded (1.5f), 6.0f, 2.0f);
+        g.setColour (theme::warn.withAlpha (shown));
+        g.drawRoundedRectangle (recordButton.getBounds().toFloat().expanded (1.5f + 4.0f * (1.0f - shown)), 6.0f, 2.0f);
     }
 }
 
@@ -582,7 +591,7 @@ void TopBar::chooseGrid()
 
 void TopBar::editTempo()
 {
-    kf::ui::Question w ("Tempo", "BPM at the cursor (a change from there on):");
+    kf::ui::Question w ("Tempo", "BPM from the cursor on:");
     w.addText ("bpm", own (kf::String (c.project.tempo.bpmAt (c.cursor), 2)));
     w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -602,7 +611,7 @@ void TopBar::editTempo()
 
 void TopBar::editSignature()
 {
-    kf::ui::Question w ("Time Signature", "From the bar the cursor is in:");
+    kf::ui::Question w ("Time Signature", "From the cursor's bar on:");
     const auto& m = c.project.tempo.meterAt (c.cursor);
     w.addText ("sig", own (kf::String (m.numerator) + "/" + kf::String (m.denominator)));
     w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
@@ -616,7 +625,7 @@ void TopBar::editSignature()
         const int bar = c.project.tempo.barAt (c.cursor);
         c.apply ("Time Signature", [=] (Project& p) { p.tempo.setMeterAt (bar, num, den); });
         if (c.project.tempo.meterAtBar (bar).numerator != num)
-            c.say ("Write it as beats/note value, like 7/8. The note value is 1, 2, 4, 8, 16 or 32.", true);
+            c.say ("Enter beats/note value, such as 7/8. The note value is 1, 2, 4, 8, 16 or 32.", true);
     });
 }
 
@@ -646,7 +655,7 @@ void TopBar::chooseScale()
     m.addSubMenu ("Scale", scales);
     m.addSeparator();
     m.addItem (2000, "Shade the Scale in the Piano Roll", true, c.project.scale.highlight);
-    m.addItem (2001, "Find the Scale from the Notes");
+    m.addItem (2001, "Find the Scale");
     m.addItem (2002, "Random Scale");   // any root, any scale (0102)
     uikf::show (m, &scale, [this] (int r)
     {
@@ -655,18 +664,7 @@ void TopBar::chooseScale()
         else if (r < 2000) c.apply ("Scale", [r] (Project& p) { p.scale.scale = r - 1000; });
         else if (r == 2000) c.apply ("Scale Shading", [] (Project& p) { p.scale.highlight = ! p.scale.highlight; });
         else if (r == 2002) randomScale();
-        else
-        {
-            const auto ranked = harmony::rankKeys (harmony::collect (c.project, 0, c.project.endTick()));
-            if (ranked.empty() || harmony::collect (c.project, 0, c.project.endTick()).empty())
-            {
-                c.say ("There are no notes to find a scale from yet.");
-                return;
-            }
-            const auto best = ranked.front();
-            c.apply ("Find Scale", [best] (Project& p) { p.scale.root = best.root; p.scale.scale = best.scale; });
-            c.say ("The notes fit " + kf::String (harmony::scaleName (c.project.scale)) + " best.", false, true);
-        }
+        else c.findScale();
     });
 }
 

@@ -1,6 +1,7 @@
 // The browser's Sounds tab (decision 0094): scanning the chosen folders,
 // hearing a sound in time with the song, and bringing it into the song.
 #include "Check.h"
+#include "Browser.h"
 #include "Maths.h"
 #include "AudioFormats.h"
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
@@ -239,6 +240,69 @@ TEST ("sounds: what a scan has read is saved as it goes, so one stopped part-way
     CHECK (again.waitUntilDone (20000));
     CHECK_EQ (again.filesToRead(), 0);
     CHECK_EQ (again.filesAnalysed(), 0);
+}
+
+TEST ("sounds: a drive that's gone and comes back is only checked, not all read again; while it's gone its sounds aren't shown (1.0.0)")
+{
+    const auto drive = libraryFolder ("scan-drive"), kept = libraryFolder ("scan-drive-kept"), away = drive.getSiblingFile ("scan-drive-away");
+    away.deleteRecursively();
+    for (int i = 0; i < 6; ++i) writeAudio (drive.getChildFile ("Kit/Hit " + String (i) + ".wav"), Format::wav, 0.2);
+    writeAudio (kept.getChildFile ("Here.wav"), Format::wav, 0.2);
+    const std::vector<std::string> both { drive.getFullPathName().toStdString(), kept.getFullPathName().toStdString() };
+    const auto indexFile = libraryFolder ("scan-drive-store").getChildFile ("Library Index.json");
+    const auto look = [&] (LibraryScanner& s, const std::vector<std::string>& folders) { s.scan (folders); CHECK (s.waitUntilDone (20000)); };
+    {
+        LibraryScanner first (indexFile);
+        look (first, both);
+        CHECK_EQ ((int) first.index().items.size(), 7);
+        // Gone, and looked for twice: not shown, so nothing (the Random button's song) can choose them.
+        CHECK (drive.moveFileTo (away));
+        look (first, both);
+        look (first, both);
+        CHECK_EQ ((int) first.index().items.size(), 1);
+        // Back, in the same sitting.
+        CHECK (away.moveFileTo (drive));
+        look (first, both);
+        CHECK_EQ ((int) first.index().items.size(), 7);
+        CHECK_EQ (first.filesAnalysed(), 0);
+        CHECK (drive.moveFileTo (away));
+    }
+    // Kalibre opened without it, then with it, a file gone and one new.
+    { LibraryScanner without (indexFile); look (without, both); CHECK_EQ ((int) without.index().items.size(), 1); }
+    CHECK (away.moveFileTo (drive));
+    CHECK (drive.getChildFile ("Kit/Hit 0.wav").deleteFile());
+    writeAudio (drive.getChildFile ("Kit/New.wav"), Format::wav, 0.2);
+    {
+        LibraryScanner with (indexFile, 0);   // the index opened by the scan's thread, too
+        look (with, both);
+        CHECK_EQ ((int) with.index().items.size(), 7);
+        CHECK_EQ (with.filesAnalysed(), 1);
+        // No longer chosen while it's gone: forgotten, as any folder taken out.
+        CHECK (drive.moveFileTo (away));
+        look (with, { both[1] });
+        CHECK (away.moveFileTo (drive));
+        look (with, both);
+        CHECK_EQ (with.filesAnalysed(), 6);
+    }
+}
+
+TEST ("sounds: a drive that goes part-way through a scan leaves nothing taken for unreadable; back, the rest is read (1.0.0)")
+{
+    const auto drive = libraryFolder ("scan-pulled"), away = drive.getSiblingFile ("scan-pulled-away");
+    away.deleteRecursively();
+    for (int i = 0; i < 12; ++i) writeAudio (drive.getChildFile ("Hit " + String (i) + ".wav"), Format::wav, 0.2);
+    LibraryScanner s (libraryFolder ("scan-pulled-store").getChildFile ("Library Index.json"));
+    int seen = 0;   // the scan's thread only
+    s.afterEach = [&] { if (++seen == 4) drive.moveFileTo (away); };
+    s.scan ({ drive.getFullPathName().toStdString() });
+    CHECK (s.waitUntilDone (20000));
+    for (auto& [path, item] : s.index().items) CHECK (item.readable);
+    CHECK (away.moveFileTo (drive));
+    s.scan ({ drive.getFullPathName().toStdString() });
+    CHECK (s.waitUntilDone (20000));
+    CHECK_EQ ((int) s.index().items.size(), 12);
+    for (auto& [path, item] : s.index().items) CHECK (item.readable);
+    CHECK_EQ (s.filesAnalysed(), 8);
 }
 
 TEST ("sounds: a sound scanned by the last version has only its hit's shape added, not all of it heard again (0106)")
@@ -791,4 +855,46 @@ TEST ("split at transients: a sample whose first hit comes after its start says 
     CHECK_EQ (c.splitAtTransients (one, 0.5), 4);
     CHECK (c.message.contains ("3 hits"));
     CHECK (! c.message.contains ("one for each hit."));
+}
+
+TEST ("galaxy map (0213): the sounds' map has each folder's together, with waveforms; a click plays one, a double-click puts it in the song, and no folder has to be open")
+{
+    const auto dir = makeSounds ("map");
+    writeAudio (dir.getChildFile ("Drums/Kicks/Round/Deep.wav"), Format::wav, 0.5);
+    const auto store = libraryFolder ("map-store");
+    library::Settings s;
+    s.folders = { dir.getFullPathName().toStdString() };
+    s.asked = true;
+    store.getChildFile ("Library Settings.json").replaceWithText (library::toJson (s));
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    c.focusTrack = 0;
+    Browser browser (c);
+    browser.library().useStore (store);
+    CHECK (browser.library().scanner().waitUntilDone (20000));
+    browser.showMap (Browser::Tab::Files);
+    auto* w = browser.mapOf (Browser::Tab::Files);
+    CHECK (w != nullptr);
+    if (w == nullptr) return;
+    auto& m = w->map();
+    for (int i = 0; i < 100 && m.size() < 6; ++i) kf::messages::runDispatchLoopUntil (10);
+    CHECK_EQ (m.size(), 6);
+    std::map<std::string, std::string> in;
+    for (auto& t : m.subject().things()) in[t.name.toStdString()] = (t.galaxy + "|" + t.cluster).toStdString();
+    CHECK (in["Groove"] == "Drums|Drums" && in["Pad"] == "Keys|Keys" && in["Chords"] == "Keys|Keys");
+    CHECK (in["Deep"] == String::fromUTF8 ("Drums|Kicks \xe2\x80\xba Round").toStdString());   // whichever way the system's slashes lean
+    const auto beat = pathOf (dir, "Drums/Beat 120bpm.wav").toStdString();
+    m.look ("beat");
+    m.nextFound();
+    m.settle();
+    CHECK (m.chosenKey() == beat);
+    CHECK_EQ (browser.library().player().playingPath(), String (beat));   // Auto-Play's on
+    if (const char* f = std::getenv ("KALIBRE_TEST_PICTURES")) { m.look ({}); w->snapshot (2.0f).writePng (File (String (f)).getChildFile ("map-sounds.png")); }
+    const auto before = c.project.tracks.size();
+    CHECK (m.openChosen());
+    CHECK_EQ (c.project.tracks.size(), before + 1);
+    CHECK (! c.project.tracks.back().clips().empty());
+    browser.library().player().stop();
 }

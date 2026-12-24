@@ -31,6 +31,7 @@ struct Spelled
     int letter = 0;        // 0 C ... 6 B
     int accidental = 0;    // -2..2
     int octave = 4;        // scientific: middle C is C4
+    bool operator== (const Spelled&) const = default;
 };
 
 // A pitch spelled for the scale ("F#" in G major, "Gb" in Db major).
@@ -52,6 +53,7 @@ struct Duration
     Value value = Value::Quarter;
     bool dotted = false;
     Tick ticks = PPQ;
+    bool operator== (const Duration&) const = default;
 };
 
 // A length broken into note values, longest first, each a plain or dotted value.
@@ -66,6 +68,7 @@ struct Glyph
     std::vector<Spelled> spelled;
     std::vector<int> steps;            // staff steps, matching pitches
     bool tieToNext = false;
+    bool operator== (const Glyph&) const = default;
 };
 
 struct Bar
@@ -74,6 +77,7 @@ struct Bar
     Tick start = 0, length = 0;
     int numerator = 4, denominator = 4;
     std::vector<Glyph> glyphs;
+    bool operator== (const Bar&) const = default;
 };
 
 // Where a note's start or end is read on the staff: the nearest 1/32 or

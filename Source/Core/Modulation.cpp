@@ -197,13 +197,33 @@ void Runner::reset()
     current = 0;
 }
 
-double Runner::nextRandom()
+namespace
 {
-    random ^= random << 13;
-    random ^= random >> 17;
-    random ^= random << 5;
-    return static_cast<double> (random) / 4294967295.0 * 2.0 - 1.0;
+// Sample and Hold's value in a cycle, -1 to 1: chance, but the same each time that cycle's played
+// (splitmix64 of the modulator and the cycle).
+double chanceIn (Id modulator, double cycle)
+{
+    auto x = static_cast<std::uint64_t> (modulator) * 0x9e3779b97f4a7c15ull + static_cast<std::uint64_t> (static_cast<std::int64_t> (cycle));
+    for (int i = 0; i < 2; ++i)
+    {
+        x += 0x9e3779b97f4a7c15ull;
+        x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
+        x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
+        x ^= x >> 31;
+    }
+    return static_cast<double> (x >> 11) / 9007199254740992.0 * 2.0 - 1.0;
 }
+
+// An LFO's or a wavetable's, `cycles` round.
+double cyclic (const Modulator& m, double cycles)
+{
+    const double held = m.kind == ModKind::Lfo && m.shape == LfoShape::SampleAndHold ? chanceIn (m.id, std::floor (cycles)) : 0.0;
+    const double v = m.kind == ModKind::Lfo ? lfoShape (m.shape, cycles, held) : tableAt (m.table, cycles);
+    return m.bipolar ? v : v * 0.5 + 0.5;
+}
+} // namespace
+
+double valueAt (const Modulator& m, double ppq) { return cyclic (m, ppq / std::max (1e-6, m.syncBeats) + m.phase); }
 
 double Runner::runEnvelope (const Modulator& m, double seconds, bool hasSustain)
 {
@@ -263,23 +283,11 @@ double Runner::advance (const Modulator& m, const Clock& clock, double inputLeve
         case ModKind::Lfo:
         case ModKind::Wavetable:
         {
-            double ph;
-            if (m.sync && clock.playing)
-            {
-                // Locked to the bar: the same place in the song gives the same value.
-                ph = clock.ppq / std::max (1e-6, m.syncBeats) + m.phase;
-            }
-            else
-            {
-                const double rate = m.sync ? clock.bpm / 60.0 / std::max (1e-6, m.syncBeats) : m.rateHz;
-                phase = wrap (phase + rate * seconds);
-                ph = phase + m.phase;
-            }
-            const double cycle = std::floor (ph);
-            if (cycle != lastCycle) { lastCycle = cycle; held_ = nextRandom(); }
-            double v = m.kind == ModKind::Lfo ? lfoShape (m.shape, ph, held_) : tableAt (m.table, ph);
-            if (! m.bipolar) v = v * 0.5 + 0.5;
-            current = v;
+            // Locked to the bar: the same place in the song gives the same value. When the song
+            // stops, it goes on from there.
+            if (m.sync && clock.playing) phase = clock.ppq / std::max (1e-6, m.syncBeats);
+            else phase += (m.sync ? clock.bpm / 60.0 / std::max (1e-6, m.syncBeats) : m.rateHz) * seconds;
+            current = cyclic (m, phase + m.phase);
             break;
         }
         case ModKind::Adsr: current = runEnvelope (m, seconds, true); break;

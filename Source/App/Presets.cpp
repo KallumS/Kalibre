@@ -58,7 +58,7 @@ bool Controller::savePreset (Id deviceId, const kf::String& name)
     const auto* d = project.device (deviceId);
     if (! d) return false;
     const auto state = engine.stateOf (deviceId);
-    if (state.empty()) { say ("The plug-in has to be on to save a preset."); return false; }
+    if (state.empty()) { say ("Turn the plug-in on to save a preset."); return false; }
     const auto folder = own (presetsFolder (d->plugin));
     folder.createDirectory();
     kf::json::Value o = kf::json::Value::object();
@@ -77,7 +77,7 @@ bool Controller::loadPreset (Id deviceId, const kf::File& f)
     auto* inst = engine.deviceInstance (deviceId);
     if (! inst) return false;
     std::string m;
-    if (! kf::base64::blockFromText (stateIn (own (f)), m)) { say ("That preset can't be read.", true); return false; }
+    if (! kf::base64::blockFromText (stateIn (own (f)), m)) { say ("The preset couldn't be read.", true); return false; }
     storeDeviceStates();
     const Project before = project;
     {
@@ -95,7 +95,7 @@ Id Controller::presetOnNewTrack (Id fromDevice, const kf::File& f)
     const auto* d = project.device (fromDevice);
     if (! d) return 0;
     std::string m;
-    if (! kf::base64::blockFromText (stateIn (own (f)), m)) { say ("That preset can't be read.", true); return 0; }
+    if (! kf::base64::blockFromText (stateIn (own (f)), m)) { say ("The preset couldn't be read.", true); return 0; }
     const auto ref = d->plugin;
     const auto role = d->role;
     const auto name = f.getFileNameWithoutExtension();
@@ -188,10 +188,10 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
     storeDeviceStates();
     auto* d = project.device (deviceId);
     auto* inst = engine.deviceInstance (deviceId);
-    if (! d || ! inst) { say ("Switch the plug-in on first: its controls are set by chance while it's loaded.", true); return 0; }
+    if (! d || ! inst) { say ("Turn the plug-in on first.", true); return 0; }
     if (const auto why = randomsong::whyNoRandom (d->plugin.name); ! why.empty())
     {
-        say (kf::String (d->plugin.name) + " is " + kf::String (why) + ": its controls are all volume, tuning or pitch, so Random leaves it alone.", true);
+        say (kf::String (d->plugin.name) + " is " + kf::String (why) + ": Random leaves it alone, as its controls are all volume, tuning or pitch.", true);
         return 0;
     }
     const Project before = project;
@@ -206,11 +206,11 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
         params[(size_t) i]->setValueNotifyingHost (rng.nextFloat());
         ++changed;
     }
-    if (changed == 0) { say (kf::String (d->plugin.name) + " has no controls chance may change.", true); return 0; }
+    if (changed == 0) { say (kf::String (d->plugin.name) + " has no controls to randomise.", true); return 0; }
     changedDevice = deviceId;
     pluginChanged (before, "Random Settings");
-    say (kf::String (d->plugin.name) + ": " + kf::String (changed) + (changed == 1 ? " control" : " controls") + " set by chance"
-         + (kept > 0 ? kf::String ("; ") + kf::String (kept) + " for volume, tuning and pitch (and settings that aren't the sound) left as they were."
+    say (kf::String (d->plugin.name) + ": " + kf::String (changed) + (changed == 1 ? " control" : " controls") + " randomised"
+         + (kept > 0 ? kf::String ("; ") + kf::String (kept) + " left as they were (volume, tuning, pitch and non-sound settings)."
                      : kf::String (".")), false, true);
     return changed;
 }
@@ -262,8 +262,8 @@ kf::String randomReportText (const std::vector<PluginManager::PluginControls>& a
 void Controller::randomSettingsReport (const kf::File& out)
 {
     auto& pm = engine.plugins();
-    if (pm.readingControls() || pm.scanning()) { say ("Wait for the plug-ins being looked at now, then ask again."); return; }
-    say ("Reading every plug-in's controls for the Random Settings Report" + ui::u8 ("\xe2\x80\xa6") + " Each opens in the helper, so this takes a few minutes.");
+    if (pm.readingControls() || pm.scanning()) { say ("A plug-in scan is still running. Try again when it finishes."); return; }
+    say ("Reading every plug-in's controls for the Random Settings Report" + ui::u8 ("\xe2\x80\xa6") + " This takes a few minutes.");
     auto progress = [this] (float p, const kf::String& what)
     {
         if (p < 1.0f) say ("Random Settings Report, " + kf::String (kf::roundToInt (p * 100)) + "%: reading " + what + ui::u8 ("\xe2\x80\xa6"));
@@ -283,7 +283,7 @@ void Controller::randomSettingsReport (const kf::File& out)
                 if (alive.expired()) return;
                 if (! written) { say ("The Random Settings Report couldn't be written to " + out.getFullPathName() + ".", true); return; }
                 out.revealToUser();
-                say ("The Random Settings Report is on your Desktop: " + out.getFileName() + " (" + kf::String (plugins) + " plug-ins, "
+                say ("Random Settings Report saved to the Desktop: " + out.getFileName() + " (" + kf::String (plugins) + " plug-ins, "
                      + kf::String (controls) + " controls).");
             });
         });

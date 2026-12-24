@@ -9,6 +9,7 @@
 #include "OwnTypes.h"
 
 #include "Platform.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Pen.h"
 
@@ -44,7 +45,7 @@ public:
         }
         if (h.kind == Hit::Column) return "Column " + columnName (h.column) + ": click for all its clips on or off.";
         if (h.kind == Hit::Row) return "Row " + rowName (h.row) + ": click for all its clips on or off.";
-        return {};
+        return isShort() ? about() : kf::String();
     }
     explicit ClipLauncherView (ClipLauncherProcessor& p) : proc (p)
     {
@@ -53,13 +54,27 @@ public:
         startTimerHz (20);
     }
 
+    static kf::String about()
+    {
+        return "Drag in samples, or clips from the arrangement. Click a clip, a column's number or a row's letter to choose what plays with the song; "
+               + kf::String (ui::words().option) + ui::words().join + "click a number or letter to play only that.";
+    }
+
     ~ClipLauncherView() override { *alive = false; proc.onGridChanged = nullptr; }
 
     //==========================================================================
     // Where things are.
-    kf::draw::IntRect gridArea() const { return uikf::area (*this).reduced (theme::px (8)).withTrimmedTop (theme::px (34)); }
+    // Where it's short, as in the rack at its usual height, the rows have it all: the words above are
+    // its tip alone, and the columns' numbers and the edges close up (UAT 23 December).
+    bool isShort() const { return getHeight() < theme::px (16 + 34 + 26) + kf::largest (1, proc.grid().rows) * theme::px (24); }
+    kf::draw::IntRect gridArea() const
+    {
+        if (isShort()) return uikf::area (*this).reduced (theme::px (8), theme::px (3));
+        return uikf::area (*this).reduced (theme::px (8)).withTrimmedTop (theme::px (34));
+    }
     int headerWidth() const { return theme::px (34); }
-    int headerHeight() const { return theme::px (26); }
+    int headerHeight() const { return theme::px (isShort() ? 18 : 26); }
+    int between() const { return isShort() ? 1 : 2; }
     kf::draw::IntRect columnHeader (int c) const
     {
         const auto g = gridArea();
@@ -97,14 +112,13 @@ public:
         const auto& grid = proc.grid();
         g.setColour (theme::textSecondary);
         g.setFont (theme::font (theme::smallPoints));
-        g.drawFittedText ("Drag in samples, or clips from the arrangement. Click a clip, a column's number or a row's letter to choose what plays with the song; "
-                          + kf::String (ui::words().option) + ui::words().join + "click a number or letter to play only that.",
-                          uikf::area (*this).reduced (theme::px (8)).removeFromTop (theme::px (28)),
+        if (! isShort())
+            g.drawFittedText (about(), uikf::area (*this).reduced (theme::px (8)).removeFromTop (theme::px (28)),
                           kf::draw::centredLeft, 2);
 
         auto header = [&] (kf::draw::IntRect r, const kf::String& name, launcher::Lit lit)
         {
-            const auto box = r.reduced (2).toFloat();
+            const auto box = r.reduced (between()).toFloat();
             const bool all = lit == launcher::Lit::All;
             g.setColour (all ? theme::accent : lit == launcher::Lit::Empty ? theme::raised : theme::control);
             g.fillRoundedRectangle (box, 4.0f);
@@ -125,7 +139,7 @@ public:
             for (int r = 0; r < grid.rows; ++r)
             {
                 const auto& s = grid.at (c, r);
-                auto box = cell (c, r).reduced (2).toFloat();
+                auto box = cell (c, r).reduced (between()).toFloat();
                 const bool over = dropping && dropAt.column == c && dropAt.row == r;
                 if (s.empty())
                 {
@@ -142,7 +156,7 @@ public:
                     g.setColour (theme::control);
                     g.drawRoundedRectangle (box.reduced (1.0f), 4.0f, 2.0f);
                 }
-                auto words = box.toNearestInt().reduced (theme::px (6), theme::px (3));
+                auto words = box.toNearestInt().reduced (theme::px (6), isShort() ? 0 : theme::px (3));
                 const kf::String length = proc.loaded (c, r) ? lengthText (s.beats) : kf::String ("Can't Be Read");
                 if (words.getHeight() >= theme::px (28))
                 {
@@ -172,6 +186,7 @@ public:
                     g.fillRect (kf::draw::Rect (box.getX(), box.getBottom() - 3.0f, x - box.getX(), 2.0f));
                 }
             }
+        passing.paint (canvas);
     }
 
 
@@ -250,7 +265,9 @@ public:
         auto g = proc.grid();
         fn (g);
         if (g == proc.grid()) return;
+        passing.take();
         proc.perform (label, [this, g] { proc.setGrid (g); });
+        passing.go();
     }
 
     //==========================================================================
@@ -276,10 +293,12 @@ public:
         const auto h = hitAt (pointOf (d.at));
         endDrop();
         if (h.kind != Hit::Cell) return;
+        passing.take();
         const auto t = kf::String::fromUTF8 (d.description.toRawUTF8());
         if (t.startsWith ("file:")) proc.dropFile (h.column, h.row, t.fromFirstOccurrenceOf ("file:", false, false));
         else if (t.startsWith ("clip:") && ClipLauncherProcessor::dropClip)
             ClipLauncherProcessor::dropClip (proc, (Id) t.fromFirstOccurrenceOf ("clip:", false, false).getLargeIntValue(), h.column, h.row);
+        passing.go();
     }
     bool interestedInFiles (const std::vector<kf::String>&) override { return true; }
     void fileDragEnter (const std::vector<kf::String>&, kf::draw::Point p) override { showDrop (pointOf (p)); }
@@ -292,11 +311,13 @@ public:
         if (h.kind != Hit::Cell) return;
         // Several files fill the slots down the column from where they're let go.
         int row = h.row;
+        passing.take();
         for (auto& f : files)
         {
             if (row >= proc.grid().rows) break;
             proc.dropFile (h.column, row++, f);
         }
+        passing.go();
     }
 
     void timerCallback() override
@@ -310,6 +331,7 @@ public:
     uikf::FilePanels chooser;
     bool dropping = false, wasPlaying = false;
     Hit dropAt;
+    theme::Passing passing { *this };   // what plays, chosen (0207)
     kf::draw::IntPoint lastMouse;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };

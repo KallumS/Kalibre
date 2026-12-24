@@ -26,6 +26,7 @@
 #include "PluginApartPlayed.h"
 #include "ChannelSet.h"
 #include "PluginManager.h"
+#include "Version.h"
 #include "Vst3Host.h"
 #include "LadspaHost.h"
 #include "AuHost.h"
@@ -139,7 +140,7 @@ void writeInfo (kf::OutputStream& o, DeviceInstance& p, int parameterCount)
     o.writeBool (p.acceptsMidi());
     o.writeBool (p.producesMidi());
     o.writeBool (p.isMidiEffect());
-    o.writeDouble (p.getTailLengthSeconds());
+    o.writeDouble (p.tailNeverEnds() ? -1.0 : p.getTailLengthSeconds());
     o.writeInt (p.getLatencySamples());
     o.writeInt (p.getNumPrograms());
     o.writeInt (p.getCurrentProgram());
@@ -216,6 +217,7 @@ public:
         m.wanted.store (v, std::memory_order_relaxed);
         m.value.store (v, std::memory_order_relaxed);   // as set, until the plug-in's had it (after its next block)
         m.fromKalibre.fetch_add (1, std::memory_order_release);
+        owner.wake();
         wire::soundOf (owner.lines->sound).kalibreChanged.fetch_add (1, std::memory_order_release);
     }
     float getDefaultValue() const override { return p.defaultValue; }
@@ -699,6 +701,7 @@ void PluginApart::playPart (kf::audio::Buffer<float>& audio, kf::midi::Buffer& m
     const int channels = kf::smallest (audio.getNumChannels(), wire::maxChannels);
     s.samples = (uint32_t) length;
     s.channels = (uint32_t) channels;
+    s.perNote = isPerNote() ? 1 : 0;
     for (int c = 0; c < channels; ++c)
         std::memcpy (s.audio[c], audio.getReadPointer (c, start), sizeof (float) * (size_t) length);
 
@@ -914,6 +917,7 @@ struct OwnPlayed final : Played, private DeviceInstance::Listener
     void writeInfo (kf::OutputStream& o, int parameterCount) override { kal::writeInfo (o, *device, parameterCount); }
     void setPlayHead (const kf::audio::PlayHead* h) override { device->setPlayHead (h); }
     void setNonRealtime (bool b) override { device->setNonRealtime (b); }
+    void setPerNote (bool b) override { device->setPerNote (b); }
     void setRateAndBufferSizeDetails (double r, int b) override { device->setRateAndBufferSizeDetails (r, b); }
     void prepareToPlay (double r, int b) override
     {
@@ -1065,7 +1069,7 @@ struct Helper
                 plugin->setPlayHead (&head);
                 plugin->writeInfo (o, parameterCount);
                 // The plug-in's own thread for its sound, real-time as Kalibre's audio thread is.
-                soundThread = std::thread ([this] { playing(); });
+                soundThread = std::thread ([this, usec = (int64_t) (1.0e6 * block / rate)] { playing (usec); });
                 return true;
             }
             case wire::Op::Prepare:
@@ -1087,7 +1091,13 @@ struct Helper
                 return true;
             }
             case wire::Op::Release: stop(); plugin->releaseResources(); return true;
-            case wire::Op::Reset: plugin->reset(); return true;
+            case wire::Op::Reset:
+            {
+                const bool was = stop();   // not played while what it holds is let go (0220)
+                plugin->reset();
+                prepared = was;
+                return true;
+            }
             case wire::Op::SetOffline: plugin->setNonRealtime (in.readBool()); return true;
             case wire::Op::GetState:
             {
@@ -1248,9 +1258,9 @@ struct Helper
 
     //==========================================================================
     // The sound line: one call, one block (or a part of one), played in place.
-    void playing()
+    void playing (int64_t blockMicros)   // told, not read: the message thread may be changing the block
     {
-        apart::makeRealtime ((int64_t) (1.0e6 * block / rate));
+        apart::makeRealtime (blockMicros);
         float* pointers[wire::maxChannels];
         for (;;)
         {
@@ -1268,6 +1278,7 @@ struct Helper
                 sound->answered();
                 continue;
             }
+            plugin->setPerNote (w.perNote != 0);
             // Kalibre's parameter sets since the last call.
             if (const auto k = w.kalibreChanged.load (std::memory_order_acquire); k != kalibreChangesSeen)
             {
@@ -1346,7 +1357,7 @@ int PluginApart::runHelper (int argc, char* argv[])
     std::vector<std::string> rest (args.begin() + 1, args.end());
     // Its crash written where Kalibre said, naming its plug-in (layer 4, 0073).
     for (size_t i = 0; i + 1 < rest.size(); ++i)
-        if (rest[i] == "--crash-report") crash::installForHelper (kf::File (kf::String (rest[i + 1])), KALIBRE_VERSION);
+        if (rest[i] == "--crash-report") crash::installForHelper (kf::File (kf::String (rest[i + 1])), KALIBRE_VERSION_AND_BUILD);
     const auto soundHanded = apart::handedOver (rest, soundLine, lineCount);
     const auto controlHanded = apart::handedOver (rest, controlLine, lineCount);
 

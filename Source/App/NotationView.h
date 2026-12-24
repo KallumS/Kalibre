@@ -14,6 +14,7 @@
 #include "CcLanes.h"
 #include "Controller.h"
 #include "Notation.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Ui.h"
 #include "Uikf.h"
@@ -29,18 +30,22 @@ public:
     explicit NotationView (Controller&);
     ~NotationView() override;
     void paint (kf::draw::Canvas&) override;
+    void paintOver (kf::draw::Canvas&) override;
     void resized() override;
     void mouseDown (const kf::ui::Mouse&) override;
 
 private:
     Controller& c;
     kf::OwnedArray<theme::HouseButton> values;
+    theme::Tabs valueTabs { *this, {} };
     theme::HouseButton dotted { ".", "Dotted: half as long again.", true };
     theme::HouseButton triplet { "3", "Triplet: two-thirds as long.", true };
     theme::HouseButton rest { "Rest", "Move the cursor on by the value, leaving a rest." };
     notation::Value value = notation::Value::Quarter;
     std::vector<notation::Bar> bars;
     notation::Clef clef = notation::Clef::Treble;
+    Id barsOf = 0;                        // the clip they're of
+    theme::Passing passing { *this };     // from the staff as it was to as it is, a note added or gone (0207)
 
     struct Placed { Tick start; int pitch; kf::draw::Rect r; };
     std::vector<Placed> placed;

@@ -21,6 +21,10 @@ alone until JUCE went (0199 layer 7, piece 9).
   way, real forward and back, and magnitudes. The Stereo Split shares
   sound between left, middle and right by frequency with it, and the
   Multiband's and Stereo Split's panels draw their spectra with it.
+- **`LiveReader`** (`Resampler.h`, 0221), for a sound whose speed changes as it's read (a sampler's voice): `prepare` once with the
+  sound, then `read (position, speed, out, Quality::fine or light, loopFrom)` for each sample. Sums of sines, 32 crossings a side
+  (90 dB of stopband) or 12 (65 dB); read faster than it was recorded, it uses copies made an octave down each, so what would be too
+  high to hear is gone before it could fold back. A loop's end is read on into its start. `prepare` allocates; `read` doesn't.
 - **`LagrangeInterpolator`**, a resampler: a stream of samples read at
   another speed through a fourth-order Lagrange curve (five samples a
   point). A sound loaded at another rate is brought to the project's with
@@ -38,7 +42,13 @@ alone until JUCE went (0199 layer 7, piece 9).
   had just written. The test now reads only what's there (proved with the
   address checker), and the sum is still kept apart.
 
-All three do JUCE's arithmetic in JUCE's order and types, so the samples are
+- **`Resampler` and `VarispeedReader`** (0218, `Source/Framework/Resampler.*`), Kalibre's own, with no JUCE
+  behind them: a sound brought to another rate, and one read at a changing
+  speed, each sample from 192 or more of its neighbours (a sinc under a
+  Kaiser window, 120 dB of stopband). They took the Lagrange one's place
+  in everything above but the tests' own MP3s.
+
+The other three do JUCE's arithmetic in JUCE's order and types, so the samples are
 identical to the bit; replaced from `juce::dsp::LinkwitzRileyFilter`,
 `juce::dsp::FFT` and `juce::LagrangeInterpolator`.
 
@@ -62,8 +72,19 @@ kf::dsp::LagrangeInterpolator resample;   // one a channel; reset() where the st
 const int used = resample.process (44100.0 / 48000.0, in, out, outCount, inCount, 0);
 ```
 
+```cpp
+const kf::dsp::Resampler convert (44100.0, 48000.0);          // allocates; one for both channels
+std::vector<float> to ((size_t) convert.outputFor (count));
+convert.process (from, count, to.data(), (std::int64_t) to.size());   // nothing late: to[i] is at i / 48000 s
+
+kf::dsp::VarispeedReader tape;                                // keeps its weights by speed, 3% apart
+float both[2];
+tape.read (channels, 2, count, 1234.56, 1.5, both);           // the place in samples, and the speed there
+```
+
 ## Threads
 
+`Resampler` and `VarispeedReader` allocate: a background or the message thread, never the audio thread.
 `prepare()` allocates: on the message thread, before playing.
 `processSample()`, the resampler and every FFT call don't allocate or wait on the system:
 safe on the audio thread. One FFT is used by one thread at a time; a second
@@ -112,7 +133,9 @@ JUCE's to the bit.
 
 ## Measures
 
-None of its own; it's the same arithmetic as JUCE's.
+The crossover, FFT and Lagrange: none of their own; it's the same arithmetic as JUCE's.
+`Resampler`, a release build on the musician's Mac: 300 s of one channel from 44.1 to 48 kHz in 0.23 s; `VarispeedReader`, 14.7 million
+stereo samples in 0.9 s. What they add to a tone is under -110 dB at every pair of rates tried (`Tests/App/TestResampling.cpp`).
 
 ## History
 
@@ -129,3 +152,5 @@ None of its own; it's the same arithmetic as JUCE's.
   themselves, not after JUCE's code; the same samples to the bit (its tests
   and the Multiband's, Stereo Split's and sampler's pass unchanged; the
   new code compared with the old on 181,456 cases, fused sums or not).
+- 23 December 2026 (0218): `Resampler` and `VarispeedReader`, in place of the Lagrange resampler everywhere a file is read at another rate.
+- 23 December 2026 (0221): `LiveReader`, for Kalibre Sampler, which mixed two neighbouring samples.

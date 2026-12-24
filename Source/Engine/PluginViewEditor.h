@@ -64,6 +64,8 @@ public:
     void resized() override
     {
         if (view == nullptr) return;
+        // What holds it first: some put their view where its height says (DS Thorn, UAT 22 December).
+        view->area().setBounds (localBounds());
         if (! fromPlugin) view->resize (getWidth(), getHeight());
         view->area().setBounds (localBounds());
     }

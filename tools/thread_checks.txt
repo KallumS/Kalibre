@@ -1,0 +1,13 @@
+# What ThreadSanitizer finds in Kalibre that's known and harmless (0220).
+# Add a line only once the report's been read, and say why it's here.
+
+# A test stops a thread that won't stop, by force, as Kalibre does as a last resort: nothing tidies up after it.
+# race_top, not race: every thread of Kalibre's goes through these, and only their own last words are meant.
+race_top:kf::Thread::threadEntryPoint
+race_top:kf::Thread::runOnNewThread
+# The JSFX engine's running total of the memory every script holds. Nothing reads it.
+race_top:__NSEEL_RAMAlloc
+# Mesa's own threads, drawing on GitHub's machines, which have no graphics card: not built to be watched.
+race:libgallium
+race:libEGL_mesa
+race:swrast_dri

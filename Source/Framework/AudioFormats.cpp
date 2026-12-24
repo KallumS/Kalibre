@@ -1410,6 +1410,8 @@ struct FileSink final : Writer::Sink
         return written == n;
     }
 
+    bool flush() override { return std::fflush (file) == 0; }
+
     std::FILE* file;
     long long filePlace = 0;
 };
@@ -1808,14 +1810,27 @@ Writer::Writer() = default;
 
 Writer::~Writer()
 {
-    if (encoder != nullptr)
+    finish();   // then the sink closes the file
+}
+
+bool Writer::finish()
+{
+    if (! finished)
     {
-        encoder.reset();   // finishes the file; then the sink closes it
-        return;
+        finished = true;
+        if (encoder != nullptr)
+        {
+            failed = ! encoder->flush() || failed;
+            encoder.reset();   // finishes its file
+        }
+        else if (sink != nullptr)
+        {
+            if (isAiff && (bytesWritten & 1) != 0) sink->writeByte (0);
+            writeHeader();
+        }
+        if (sink != nullptr) failed = ! sink->flush() || sink->refused || failed;
     }
-    if (sink == nullptr) return;
-    if (isAiff && (bytesWritten & 1) != 0) sink->writeByte (0);
-    writeHeader();
+    return ! failed;
 }
 
 std::unique_ptr<Writer> Writer::wav (const File& f, const WriterOptions& o)                    { return make (createFile (f), o, false); }
@@ -1873,6 +1888,19 @@ std::unique_ptr<Writer> Writer::fromEncoder (std::unique_ptr<Encoder> e, int cha
     return w;
 }
 
+namespace
+{
+// A chunk of an AIFF, whole: its name, its length, and what's in it, padded to an even length.
+std::string aiffChunk (const char* name, const std::string& in)
+{
+    std::string c (name, 4);
+    for (const int shift : { 24, 16, 8, 0 }) c += (char) ((in.size() >> shift) & 0xff);
+    c += in;
+    if ((in.size() & 1) != 0) c += '\0';
+    return c;
+}
+} // namespace
+
 std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOptions& o, bool aiff)
 {
     // Refused: no sink; a depth not written (AIFF has no 32-bit); no channels, or more
@@ -1900,6 +1928,8 @@ std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOp
             w->mark = markFrom (m);
             w->comt = comtFrom (m);
             w->inst = aiffInstFrom (m);
+            for (const char* name : { "NAME", "AUTH", "ANNO" })
+                if (const auto text = valueOf (m, name); text.isNotEmpty()) w->words += aiffChunk (name, text.toStdString());
         }
         else
         {
@@ -1915,6 +1945,7 @@ std::unique_ptr<Writer> Writer::make (std::unique_ptr<Sink> sink, const WriterOp
             w->trkn = trknFrom (m);
         }
     }
+    if (aiff && ! o.id3.empty()) w->words += aiffChunk ("ID3 ", std::string (o.id3.begin(), o.id3.end()));
     w->writeHeader();
     return w;
 }
@@ -1930,7 +1961,7 @@ void Writer::writeAiffHeader()
     auto& out = *sink;
     out.position = 0;
     const auto sized = [] (const std::string& c) { return c.empty() ? 0 : (int) c.size() + 8; };
-    const int headerLength = 54 + sized (mark) + sized (comt) + sized (inst);
+    const int headerLength = 54 + sized (mark) + sized (comt) + sized (inst) + (int) words.size();
     int audioBytes = (int) (lengthInSamples * ((bitsPerSample * numChannels) / 8));
     audioBytes += audioBytes & 1;
 
@@ -1952,6 +1983,7 @@ void Writer::writeAiffHeader()
         out.intBE ((int) c->size());
         out.write (*c);
     }
+    out.write (words);
     out.intLE (chunk ("SSND"));
     out.intBE (audioBytes + 8);
     out.intLE (0);   // offset
@@ -2040,16 +2072,17 @@ void Writer::writeWavHeader()
 
 bool Writer::flush()
 {
+    if (finished) return ! failed;
     if (encoder != nullptr) return encoder->flush();
     const auto end = sink->position;
     writeHeader();
     sink->position = end;
-    return true;
+    return sink->flush() && ! failed;
 }
 
 bool Writer::writeInts (const int* const* data, int numSamples)
 {
-    if (failed) return false;
+    if (failed || finished) return false;
     if (encoder != nullptr)
     {
         if (numSamples <= 0) return true;
@@ -2094,7 +2127,7 @@ bool Writer::writeInts (const int* const* data, int numSamples)
 bool Writer::write (const float* const* channels, int numSourceChannels, int numSamples)
 {
     if (numSamples <= 0) return true;
-    if (numSourceChannels <= 0) return false;
+    if (numSourceChannels <= 0 || finished) return false;
     if (encoder != nullptr && encoder->takesFloats())
     {
         if (! encoder->writeFloats (channels, numSourceChannels, numSamples)) return false;

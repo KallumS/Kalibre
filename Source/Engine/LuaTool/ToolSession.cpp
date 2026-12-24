@@ -347,6 +347,8 @@ ToolSession::ToolSession (ToolProcessor& p) : processor (p)
     for (auto name : { "SetToggleCommandState", "RefreshToolbar2", "set_action_options", "ShowConsoleMsg" })
         reg (L, this, name, r_nothing);
     if (p.spec.extendReaper != nullptr) p.spec.extendReaper (L);
+    // The scripts' own themes and fades are for REAPER (0210): here Kalibre does both, from outside.
+    if (! theme::scriptsOwnLook()) { lua_pushboolean (L, 1); lua_setglobal (L, "KT_HOST"); }
     lua_setglobal (L, "reaper");
 
     lua_newtable (L);

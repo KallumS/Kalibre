@@ -8,12 +8,19 @@
 #include "Image.h"
 #include "Uikf.h"
 
+#include <vector>
+#include <typeinfo>
+#include <string>
+#include <map>
 #include <set>
 #include "Demo.h"
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "MainWindow.h"
 #include "SettingsWindow.h"
+#include "Version.h"
 #include "Window.h"
+#include <functional>
+#include <vector>
 
 using namespace kal;
 using kf::String;
@@ -620,6 +627,7 @@ TEST ("export: File > Export... is one item; its window holds every export, each
                             "For Broadcast (-23 LUFS)\xe2\x80\xa6", "Every Track\xe2\x80\xa6", "MIDI\xe2\x80\xa6", "MusicXML\xe2\x80\xa6",
                             "A DAWproject\xe2\x80\xa6", "Final Cut XML\xe2\x80\xa6", "Several at Once\xe2\x80\xa6", "The Export Queue\xe2\x80\xa6" })
             CHECK (buttons.contains (kf::String (ui::u8 (want))));
+        CHECK (buttons.contains (kf::String (ui::u8 ("A DAWproject for Cubase\xe2\x80\xa6"))));   // which has one of its own (0227)
         CHECK (buttons.contains ("Cancel"));
         // The MusicXML tick is here now, and still the setting.
         CHECK (clean != nullptr);
@@ -1020,9 +1028,13 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
     }
 }
 
-TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 0151); About Kalibre, first in the Kalibre menu, says which")
+TEST ("window: Kalibre has a version of three numbers (0234), its build told beside it; About Kalibre, first in the Kalibre menu, says both")
 {
-    CHECK_EQ (String (KALIBRE_VERSION), "Build " + String (KALIBRE_BUILD));
+    CHECK (updates::isVersion (KALIBRE_VERSION));
+    CHECK (! updates::newer ("1.0.0", KALIBRE_VERSION));   // the numbering of 24 December 2026 starts at 1.0.0
+    // Where a copy has to be told from every other (crash reports, a song's activity log): the build too, as
+    // 1.0.0 to 1.9.0 were used once before, in November 2026.
+    CHECK_EQ (String (KALIBRE_VERSION_AND_BUILD), String (KALIBRE_VERSION) + " (Build " + String (KALIBRE_BUILD) + ")");
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
@@ -1035,8 +1047,8 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
     const auto items = namesIn (app);
     CHECK (! items.isEmpty());
     if (! items.isEmpty()) CHECK_EQ (items[0], String ("About Kalibre"));
-    CHECK (MainView::aboutText().startsWith (String (KALIBRE_VERSION)));
-    CHECK (! MainView::aboutText().contains ("Version"));
+    CHECK (MainView::aboutText().startsWith ("Version " + String (KALIBRE_VERSION) + " ("));
+    if (KALIBRE_BUILD != 0) CHECK (MainView::aboutText().contains ("Build " + String (KALIBRE_BUILD)));
 }
 
 TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Licences... button finds every library's licence beside the program")
@@ -1054,7 +1066,8 @@ TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Li
     const auto file = MainView::licencesFile();
     std::printf ("    the licences at %s\n", file.getFullPathName().toRawUTF8());
     CHECK (file.existsAsFile());
-    const auto text = file.loadFileAsString();
+    // Windows' build writes it with Windows' line ends (CR LF), as its Notepad has them: a line is a line either way.
+    const auto text = file.loadFileAsString().replace ("\r\n", "\n");
     for (auto* name : { "FLAC", "libogg", "libvorbis", "libopus", "opusfile", "zlib", "VST 3 SDK", "CLAP", "minimp3", "shine",
                         "Signalsmith Stretch", "Ableton Link", "ysfx", "Dear ImGui", "Lua", "JSON for Modern C++", "Bravura",
                         "GNU GENERAL PUBLIC LICENSE" })
@@ -1117,6 +1130,83 @@ TEST ("window (0197, layer 2): the main window's frame is Kalibre's own view, an
         CHECK (view.keyPressed (kf::ui::Key ('B', kf::ui::Modifiers { kf::ui::Modifiers::command }, 'b')));
         CHECK (! view.browserShown);
     }
+}
+
+TEST ("window (UAT 21 December): Kalibre's main window opens in Kalibre's own look, whatever made it: the theme's buttons, knobs, lists and words, not the framework's plain ones")
+{
+    // Builds 905 to 933: the app's start stopped making the look (JUCE's was switched on there), and
+    // every test and picture makes its own, so only the real app showed the plain controls: words cut
+    // to dots, black names, white lists, knobs without a pointer. Here the window is opened as the
+    // app opens it, with none made for it.
+    struct NoLook
+    {
+        NoLook() { kf::ui::setLook (nullptr); kf::draw::setMeasurer (nullptr); }
+        ~NoLook() { kf::ui::setLook (look); kf::draw::setMeasurer (&measurer); }
+        kf::ui::Look* look = kf::ui::look();
+        kf::draw::Measurer& measurer = kf::draw::measurer();
+    };
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = demo::song();
+    c.refresh();
+    if (! c.project.tracks.empty()) c.selectedTracks = { c.project.tracks.front().id };
+    auto drawn = [&]
+    {
+        MainWindow window (c, false);
+        window.view().setSize (1440, 860);
+        kf::messages::runDispatchLoopUntil (100);
+        CHECK (dynamic_cast<theme::LookAndFeel*> (kf::ui::look()) != nullptr);
+        return kf::draw::Image::drawn (1440, 860, 1.0f, [&] (kf::draw::Canvas& g) { window.ownWindow()->paint (g, window.view().localBounds()); });
+    };
+    std::map<std::string, int> parts;   // what's drawn where they differ, and how many points of it
+    // Drawn as the app opens it between two with the look made already: where those two differ from
+    // each other (Build 934, Windows only: 33,561 points), it isn't the look that differs.
+    const auto withTheLook = [&]
+    {
+        theme::LookAndFeel look;
+        auto i = drawn();
+        CHECK (kf::ui::look() == &look);   // one made already is left in place
+        return i;
+    };
+    NoLook none;
+    const auto before = withTheLook();
+    kf::draw::setMeasurer (nullptr);
+    CHECK (kf::ui::look() == nullptr);
+    const auto asTheAppOpensIt = drawn();
+    CHECK (kf::ui::look() == nullptr);   // the window's own went with it
+    const auto after = withTheLook();
+    int apart = 0, unsteady = 0;
+    std::vector<kf::draw::Point> where;
+    for (int y = 0; y < 860; ++y)
+        for (int x = 0; x < 1440; ++x)
+        {
+            const bool steady = before.pixel (x, y) == after.pixel (x, y);
+            const bool same = asTheAppOpensIt.pixel (x, y) == after.pixel (x, y);
+            if (! steady) ++unsteady;
+            if (steady && ! same) ++apart;
+            if (! steady || ! same) where.push_back ({ (float) x, (float) y });
+        }
+    std::printf ("  %d of %d points apart; %d more not the same twice with the look made\n", apart, 1440 * 860, unsteady);
+    if (! where.empty())
+    {
+        theme::LookAndFeel look;
+        MainWindow window (c, false);
+        window.view().setSize (1440, 860);
+        for (auto& at : where)
+            if (auto* v = window.ownWindow()->viewAt (at)) ++parts[typeid (*v).name()];
+        for (auto& [name, n] : parts) std::printf ("    %d of them in %s\n", n, name.c_str());
+        std::printf ("    from %.0f,%.0f to %.0f,%.0f in reading order\n", where.front().x, where.front().y, where.back().x, where.back().y);
+        if (auto* to = std::getenv ("KALIBRE_OWN_PICTURES"); to != nullptr && *to)
+        {
+            const kf::File folder { kf::String (to) };
+            before.writePng (folder.getChildFile ("window-look-before.png"));
+            asTheAppOpensIt.writePng (folder.getChildFile ("window-look-as-the-app-opens-it.png"));
+            after.writePng (folder.getChildFile ("window-look-after.png"));
+        }
+    }
+    CHECK (unsteady < 1440 * 860 / 10);   // most of it is held to
+    CHECK_EQ (apart, 0);
 }
 
 TEST ("window (0197, layer 7): the main window is Kalibre's own: its view straight in it, the song's name its title, a key with nothing focused Kalibre's, a question asked over it under the top bar while it waits")

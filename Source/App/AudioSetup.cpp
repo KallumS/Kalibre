@@ -379,13 +379,6 @@ void AudioSetup::flipChannel (bool inputs, int row)
     dm.setAudioDeviceSetup (config, true);
 }
 
-std::vector<kf::String> AudioSetup::labelsShown() const
-{
-    std::vector<kf::String> v;
-    for (auto& [text, r] : labels) v.push_back (text);
-    return v;
-}
-
 std::vector<std::pair<kf::String, int>> AudioSetup::labelRows() const
 {
     std::vector<std::pair<kf::String, int>> v;

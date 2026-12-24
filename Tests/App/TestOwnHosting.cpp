@@ -878,6 +878,7 @@ TEST ("own hosting, VST3: a plug-in's right-click menu is shown by Kalibre, as J
 // with the test CLAP (Tests/Plugin/TestClap.cpp), as it was and once it's Kalibre's
 // own processor.
 #include "ClapFormat.h"
+#include "Programs.h"
 
 namespace
 {
@@ -1200,6 +1201,45 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
 
 #endif
 
+#if KF_MAC
+// The UAT of 21 December: Apple's own Audio Units' windows stretch with what they're put in
+// (their view's autoresizing), and Kalibre made what holds them the size they became: each
+// made the other bigger for ever, the rack shrunk AUReverb2 to a line ("0% to fit"), and
+// Kalibre used a whole core doing nothing. A window left alone keeps its size.
+TEST ("own hosting, AU (UAT 21 December): an Audio Unit whose window stretches with what holds it (Apple's AUDelay, AUReverb2) keeps its size in Kalibre's window, and is as big as it says")
+{
+    for (auto* id : { "AudioUnit:Effects/aufx,dely,appl", "AudioUnit:Effects/aufx,rvb2,appl" })
+    {
+        const auto found = kal::au::describe (id);
+        CHECK (! found.empty());
+        if (found.empty()) continue;
+        auto own = byKalibre (found.front());
+        if (own == nullptr) { CHECK (false); continue; }
+        PluginWindow b ("Kalibre's hosting", editors::open (*own), {});
+        auto* shown = b.panel();
+        CHECK (shown != nullptr && ! testing::generic (shown));
+        if (shown == nullptr) continue;
+        const int w0 = shown->getWidth(), h0 = shown->getHeight();
+        b.setTopLeftPosition ({ 120, 140 });
+        b.setVisible (true);
+        std::vector<std::pair<int, int>> sizes;
+        for (int i = 0; i < 12; ++i)
+        {
+            kf::messages::runDispatchLoopUntil (100);
+            const std::pair<int, int> now { shown->getWidth(), shown->getHeight() };
+            if (sizes.empty() || sizes.back() != now) sizes.push_back (now);
+        }
+        std::printf ("  %s: opened at %dx%d, then", found.front().name.toRawUTF8(), w0, h0);
+        for (auto& z : sizes) std::printf (" %dx%d", z.first, z.second);
+        std::printf ("\n");
+        CHECK_EQ ((int) sizes.size(), 1);   // the one size, all along
+        CHECK ((sizes.back() == std::pair<int, int> { w0, h0 }));
+        CHECK ((w0 > 100 && w0 < 1200 && h0 > 50 && h0 < 1000));
+        b.empty();
+    }
+}
+#endif
+
 TEST ("stage 6 (0199, layer 7): VST3 and Audio Unit plug-ins open in Kalibre's own hosting; KALIBRE_JUCE_HOSTING=on no longer brings JUCE's back, only a test asking for it does")
 {
     const char* had = std::getenv ("KALIBRE_JUCE_HOSTING");
@@ -1302,6 +1342,7 @@ TEST ("own hosting (0199, layer 4): Apple's own Audio Units, real plug-ins on ev
         auto b = byKalibre (d);
         CHECK (b != nullptr);
         if (b == nullptr) continue;
+        refs::rawLabel() = d.name.toStdString();
         auto ours = appleSays (*b);
         const auto mb = b->getStateInformation();
         ours.push_back ("state " + kf::base64::blockToText (mb.data(), mb.size()).toStdString());
@@ -1347,3 +1388,379 @@ TEST ("clap hosting (UAT 16 December): a CLAP's file stays loaded once its last 
     if (still != nullptr) dlclose (still);   // NOLOAD's own hold given back
    #endif
 }
+
+#include "Controller.h"
+#include "DeviceRack.h"
+#include "Edit.h"
+#include "Engine.h"
+#include "MainWindow.h"
+#include "TheLook.h"
+
+namespace
+{
+DeviceRack* rackIn (kf::ui::View& v)
+{
+    if (auto* r = dynamic_cast<DeviceRack*> (&v)) return r;
+    for (auto* k : v.children()) if (auto* r = rackIn (*k)) return r;
+    return nullptr;
+}
+} // namespace
+
+// Kontakt 8 says nothing of its window's size until it's put in Kalibre's, and asks for it
+// while it is: the rack had read its size before and wasn't listening yet, and then held it
+// to that, 10 points by 10; its own window the same.
+TEST ("UAT 22 December: a plug-in that says its window's size only once it's in Kalibre's (Kontakt 8, a black dot) shows at that size in the rack and in a window of its own")
+{
+    kal::testing::TheLook look;
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    c.focusTrack = t;
+    c.selectedTracks = { t };
+    c.zoneTab = ZoneTab::Devices;
+    c.refresh();
+    MainWindow window (c, false);
+    MainView& view = window.view();
+    view.showLowerZone();
+    kf::messages::runDispatchLoopUntil (100);
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    Id dev {};
+    c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, ref, DeviceRole::Instrument); if (auto* x = p.device (dev)) x->windowOff = true; });
+    CHECK (waitUntil ([&] { return engine.deviceInstance (dev) != nullptr; }));
+    auto* inst = engine.deviceInstance (dev);
+    if (inst == nullptr) { window.setVisible (false); return; }
+    {
+        using S = Side<DeviceInstance>;
+        S::Audio buffer (std::max (inst->getTotalNumInputChannels(), inst->getTotalNumOutputChannels()), 64);
+        buffer.clear();
+        S::Midi notes;
+        notes.addEvent (S::Message::noteOn (1, 125, (std::uint8_t) 100), 0);
+        inst->prepareToPlay (rate, 64);   // no sound card here: played by hand
+        inst->processBlock (buffer, notes);
+    }
+    c.apply ("Window On", [&] (Project& p) { if (auto* x = p.device (dev)) x->windowOff = false; });
+    auto* rack = rackIn (view);
+    CHECK (rack != nullptr);
+    if (rack == nullptr) { window.setVisible (false); return; }
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    if (auto* editor = rack->editorOf (dev); editor != nullptr)
+    {
+        CHECK_EQ (editor->getWidth(), 400);
+        CHECK_EQ (editor->getHeight(), 300);
+        CHECK (! editor->isResizable());   // the late one
+    }
+    rack->float_ (dev);
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ ((int) PluginWindow::all().size(), 1);
+    if (! PluginWindow::all().empty())
+    {
+        auto* own = PluginWindow::all().front();
+        CHECK_EQ (own->getWidth(), 400);
+        CHECK_EQ (own->getHeight(), 300);
+        CHECK (own->panel() != nullptr);
+        if (own->panel() != nullptr) CHECK_EQ (own->panel()->getWidth(), 400);
+    }
+    rack->dock (dev);
+    kf::messages::runDispatchLoopUntil (100);
+    if (auto* editor = rack->editorOf (dev); editor != nullptr) CHECK_EQ (editor->getWidth(), 400);   // and back in the rack
+    window.setVisible (false);
+}
+
+// HALion 7, HALion Sonic and Groove Agent SE, asked to be as small as the rack, keep their width
+// and only go shorter: most of them cut off (every plug-in opened, the same day).
+// IHNY-2 (every plug-in opened, UAT 22 December) marks neither its in nor its out as on by
+// default, so Kalibre left both off, handed it no channels, and it crashed as sound began.
+TEST ("UAT 22 December: a plug-in that marks none of its outputs on by default has its main in and out on all the same (IHNY-2, crashed as sound began)")
+{
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    const auto channels = [&]
+    {
+        kf::String error;
+        auto inst = vst3::create (d, 48000, 512, error);
+        const auto listed = vst3::describe (d.fileOrIdentifier, false);
+        if (listed.empty() || inst == nullptr) return std::pair { -1, -1 };
+        CHECK_EQ (listed[0].numOutputChannels, inst->getTotalNumOutputChannels());   // the list says the same
+        return inst != nullptr ? std::pair { inst->getTotalNumInputChannels(), inst->getTotalNumOutputChannels() } : std::pair { -1, -1 };
+    };
+    const auto usual = channels();
+   #if KF_WINDOWS
+    _putenv_s ("KALIBRE_TEST_NO_BUS_ON", "1");
+   #else
+    setenv ("KALIBRE_TEST_NO_BUS_ON", "1", 1);
+   #endif
+    const auto none = channels();
+   #if KF_WINDOWS
+    _putenv_s ("KALIBRE_TEST_NO_BUS_ON", "");
+   #else
+    unsetenv ("KALIBRE_TEST_NO_BUS_ON");
+   #endif
+    std::printf ("  as usual %d in, %d out; none on by default %d in, %d out\n", usual.first, usual.second, none.first, none.second);
+    CHECK (usual.second >= 2);
+    CHECK_EQ (none.first, usual.first);
+    CHECK_EQ (none.second, usual.second);
+}
+
+TEST ("UAT 22 December: a plug-in whose window stays wide however short it's made (HALion 7, its top and bottom cut off) is shown whole in the rack, shrunk, not cut short")
+{
+    kal::testing::TheLook look;
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    c.focusTrack = t;
+    c.selectedTracks = { t };
+    c.zoneTab = ZoneTab::Devices;
+    c.refresh();
+    MainWindow window (c, false);
+    MainView& view = window.view();
+    view.showLowerZone();
+    kf::messages::runDispatchLoopUntil (100);
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    Id dev {};
+    c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, ref, DeviceRole::Instrument); if (auto* x = p.device (dev)) x->windowOff = true; });
+    CHECK (waitUntil ([&] { return engine.deviceInstance (dev) != nullptr; }));
+    auto* inst = engine.deviceInstance (dev);
+    if (inst == nullptr) { window.setVisible (false); return; }
+    {
+        using S = Side<DeviceInstance>;
+        S::Audio buffer (std::max (inst->getTotalNumInputChannels(), inst->getTotalNumOutputChannels()), 64);
+        buffer.clear();
+        S::Midi notes;
+        notes.addEvent (S::Message::noteOn (1, 124, (std::uint8_t) 100), 0);
+        inst->prepareToPlay (rate, 64);   // no sound card here: played by hand
+        inst->processBlock (buffer, notes);
+    }
+    c.apply ("Window On", [&] (Project& p) { if (auto* x = p.device (dev)) x->windowOff = false; });
+    auto* rack = rackIn (view);
+    CHECK (rack != nullptr);
+    if (rack == nullptr) { window.setVisible (false); return; }
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    if (auto* editor = rack->editorOf (dev); editor != nullptr)
+    {
+        CHECK (editor->isResizable());
+        const auto shown = window.ownWindow()->shownOf (*editor);
+        std::printf ("  in the rack %d x %d, shown at %.3f\n", editor->getWidth(), editor->getHeight(), shown.scale);
+        CHECK_EQ (editor->getWidth(), 400);
+        CHECK_EQ (editor->getHeight(), 300);
+       #if KF_LINUX
+        CHECK_EQ (shown.scale, 1.0f);   // an X window, which nothing can shrink (0139): whole, the part that fits seen
+       #else
+        CHECK (shown.scale < 0.95f);
+        CHECK (shown.scale > 0.2f);
+       #endif
+    }
+    window.setVisible (false);
+}
+
+// The test VST3's file, as the system has it loaded.
+static kf::File insideTheTestVst3 (const kf::plugins::Description& d)
+{
+    const kf::File bundle (d.fileOrIdentifier);
+   #if KF_MAC
+    return bundle.getChildFile ("Contents/MacOS").getChildFile (bundle.getFileNameWithoutExtension());
+   #else
+    kf::File inside;
+    for (auto& f : bundle.getChildFile ("Contents").findChildFiles (kf::File::findFiles, true))
+        if (f.hasFileExtension ("so;vst3")) inside = f;
+    return inside;
+   #endif
+}
+
+TEST ("UAT 23 December: choosing a track makes its plug-in's window once, not three times (Kontakt 8 held Kalibre up for seconds)")
+{
+    kal::testing::TheLook look;
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id other = edit::addTrack (c.project, TrackKind::Track, "Other"), t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    c.focusTrack = other;
+    c.selectedTracks = { other };
+    c.zoneTab = ZoneTab::Devices;
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::Instrument);
+    c.refresh();
+    MainWindow window (c, false);
+    MainView& view = window.view();
+    view.showLowerZone();
+    CHECK (waitUntil ([&] { return engine.deviceInstance (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    kf::DynamicLibrary lib;
+    CHECK (lib.open (insideTheTestVst3 (d).getFullPathName()));
+    auto* made = (int (*)()) lib.getFunction ("kalibreTestViewsMade");
+    CHECK (made != nullptr);
+    auto* rack = rackIn (view);
+    CHECK (rack != nullptr);
+    if (made == nullptr || rack == nullptr) { window.setVisible (false); return; }
+    const int before = made();
+    c.focusOn (t);
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ (made() - before, 1);
+    // Shown again, and moved out to a window of its own: once each.
+    c.focusOn (other);
+    kf::messages::runDispatchLoopUntil (100);
+    c.focusOn (t);
+    CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+    CHECK_EQ (made() - before, 2);
+    rack->float_ (dev);
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ (made() - before, 3);
+    // Asked again and again whether it has one: known.
+    for (int i = 0; i < 5; ++i) CHECK (engine.deviceInstance (dev)->hasEditor());
+    CHECK_EQ (made() - before, 3);
+    rack->dock (dev);
+    window.setVisible (false);
+}
+
+TEST ("UAT 23 December: a song just opened isn't Edited because its plug-ins say they've changed as they finish loading; it is once one's been turned by hand, or has settled")
+{
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    if (d.name.isEmpty()) return;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    auto ref = refOf (d);
+    ref.manufacturer.clear();
+    ref.uid = 0;
+    const Id dev = edit::addDevice (c.project, t, ref, DeviceRole::Instrument);
+    c.refresh();
+    const auto song = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-uat23-edited.kalibre");
+    c.file = song;
+    CHECK (c.save());
+    // As VST3's setDirty and restartComponent, CLAP's mark_dirty and an AU's do.
+    const auto says = [&]
+    {
+        if (auto* p = engine.deviceInstance (dev)) p->get().tellStateChanged (kf::audio::Processor::Changed::settings);
+        kf::messages::runDispatchLoopUntil (20);
+    };
+    CHECK (c.open (song));
+    CHECK (engine.deviceInstance (dev) != nullptr);
+    says();
+    kf::messages::runDispatchLoopUntil (100);
+    says();
+    CHECK (! c.dirty);
+    auto* knob = engine.deviceInstance (dev)->getParameters()[0];
+    knob->beginChangeGesture();
+    knob->setValueNotifyingHost (0.4f);
+    knob->endChangeGesture();
+    kf::messages::runDispatchLoopUntil (20);
+    c.dirty = false;
+    says();
+    CHECK (c.dirty);
+    // Settled: believed.
+    engine.settleMs = 150;
+    CHECK (c.open (song));
+    says();
+    CHECK (! c.dirty);
+    kf::messages::runDispatchLoopUntil (300);
+    says();
+    CHECK (c.dirty);
+    song.deleteFile();
+}
+
+TEST ("UAT 22 December: as Kalibre ends each VST3's file is told so (bundleExit), once its plug-ins are gone and not before (never told, Kontakt 8 crashed Kalibre as it quit)")
+{
+    const auto d = testVst3();
+    CHECK (d.name.isNotEmpty());
+    auto own = byKalibre (d);
+    CHECK (own != nullptr);
+    if (own == nullptr) return;
+    // The file, as the system has it loaded.
+    const kf::File bundle (d.fileOrIdentifier);
+   #if KF_MAC
+    const auto inside = bundle.getChildFile ("Contents/MacOS").getChildFile (bundle.getFileNameWithoutExtension());
+   #else
+    kf::File inside;
+    for (auto& f : bundle.getChildFile ("Contents").findChildFiles (kf::File::findFiles, true))
+        if (f.hasFileExtension ("so;vst3")) inside = f;
+   #endif
+    kf::DynamicLibrary lib;
+    CHECK (lib.open (inside.getFullPathName()));
+    auto* started = (int (*)()) lib.getFunction ("kalibreTestStarted");
+    CHECK (started != nullptr);
+    if (started == nullptr) return;
+    CHECK_EQ (started(), 1);
+    // The same file written another way is the same file: not started a second time (Build 937).
+    const auto file = kf::File (d.fileOrIdentifier);
+    auto otherwise = d;
+    otherwise.fileOrIdentifier = file.getParentDirectory().getFullPathName() + "//" + file.getFileName();
+    CHECK (byKalibre (otherwise) != nullptr);
+    kal::editors::Retired::letGoOfAll();
+    CHECK_EQ (started(), 1);
+   #if KF_WINDOWS
+    // Nor by the path of its file inside the bundle, as Windows lists it.
+    otherwise.fileOrIdentifier = inside.getFullPathName();
+    CHECK (byKalibre (otherwise) != nullptr);
+    kal::editors::Retired::letGoOfAll();
+    CHECK_EQ (started(), 1);
+   #endif
+    CHECK (! vst3::endFiles());   // a plug-in of it still open
+    CHECK_EQ (started(), 1);
+    own = nullptr;
+    kal::editors::Retired::letGoOfAll();
+    CHECK (vst3::endFiles());
+    CHECK_EQ (started(), 0);
+    CHECK (vst3::endFiles());   // told once
+    CHECK_EQ (started(), 0);
+    // Asked for again, it's started again, and plays.
+    own = byKalibre (d);
+    CHECK (own != nullptr);
+    CHECK_EQ (started(), 1);
+}
+
+#if KF_MAC
+TEST ("UAT 22 December: an Audio Unit's knobs read as the unit has them from the start, not as it says they start (AUReverb2's mix read 50% when it was 0.5%)")
+{
+    int units = 0, knobs = 0;
+    for (const char* name : { "rvb2", "dely", "lpas", "dcmp", "nbeq" })
+    {
+        const auto found = kal::au::describe (kf::String ("AudioUnit:Effects/aufx,") + name + ",appl");
+        if (found.empty()) continue;
+        auto own = byKalibre (found.front());
+        CHECK (own != nullptr);
+        if (own == nullptr) continue;
+        ++units;
+        std::vector<float> atFirst;
+        for (auto* p : own->getParameters()) atFirst.push_back (p->getValue());
+        // Its own settings put back: every knob's then read from the unit.
+        const auto state = own->getStateInformation();
+        own->setStateInformation (state.data(), (int) state.size());
+        const auto& after = own->getParameters();
+        CHECK_EQ (atFirst.size(), after.size());
+        for (size_t i = 0; i < std::min (atFirst.size(), after.size()); ++i, ++knobs)
+        {
+            const float is = after[i]->getValue();
+            if (std::abs (is - atFirst[i]) > 1.0e-4f) std::printf ("    %s, %s: read %f, is %f\n", name, after[i]->getName (64).toRawUTF8(), atFirst[i], is);
+            CHECK (std::abs (is - atFirst[i]) <= 1.0e-4f);
+        }
+    }
+    CHECK (units >= 2);
+    CHECK (knobs > 5);
+}
+#endif

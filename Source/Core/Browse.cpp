@@ -1,4 +1,5 @@
 #include "Browse.h"
+#include "JsonText.h"
 
 #include <nlohmann/json.hpp>
 
@@ -60,7 +61,7 @@ std::string save (const Lists& l)
     j["kalibreBrowser"] = 1;
     j["plugins"] = toJson (l.plugins);
     j["patches"] = toJson (l.patches);
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 Lists load (const std::string& text)

@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "Lively.h"
 #include "ScaleViewDevice.h"
 #include "Ui.h"
 
@@ -57,6 +58,7 @@ private:
     int lastChanges = -1;
     std::array<bool, 12> heldClasses {};
     std::string chordLabel;   // empty when nothing is held
+    theme::Passing passing { *this };   // from one scale to the next (0207)
 };
 
 } // namespace kal

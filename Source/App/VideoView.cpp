@@ -93,7 +93,7 @@ void VideoView::paint (kf::draw::Canvas& canvas)
     Pen g (canvas);
     g.fillAll (theme::roll);
     kf::String note;
-    if (c.project.video.file.empty()) note = "No video yet: File > Import Video.";
+    if (c.project.video.file.empty()) note = "No video. Choose File > Import Video.";
    #if ! KALIBRE_VIDEO
     else note = "The video's picture is shown on the Mac and Windows; here only its sound plays.";
    #endif

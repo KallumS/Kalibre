@@ -7,10 +7,9 @@
     the clips' notes and the keys held on a MIDI keyboard - named the way
     ScaleView names it (`scaleview::chordName`, unchanged, decision 0015).
 
-    The chord lane along the timeline is read with Miderator's detector,
-    ported: beat by beat, merged where the harmony hasn't moved. Key finding
-    is Midi Suggester's, ported (Krumhansl-Kessler profiles with the family's
-    weights).
+    The chord lane along the timeline, and finding the key, are ChordFinder's
+    (decision 0232): from the clips' notes, and from recordings once they've
+    been listened to (NoteHearing), which whoever asks does and passes in.
 
     Drums aren't harmony: notes on MIDI channel 10, and tracks whose name
     says drums or percussion, are left out.
@@ -21,7 +20,11 @@
 #pragma once
 
 #include "Model.h"
+#include "NoteHearing.h"
 
+#include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -49,6 +52,15 @@ struct KeyGuess
     double score = 0;
 };
 
+// An audio clip that's been listened to: `sound` is of its audio as it plays (warped,
+// transposed), or of its file, whose `start`th second its content begins at.
+struct HeardClip
+{
+    std::shared_ptr<const HeardSound> sound;
+    double start = 0;
+};
+using HeardClips = std::map<Id, HeardClip>;
+
 bool isDrumTrack (const Track&);
 
 // Every pitched note in the project in [from, to), at its place in time,
@@ -63,11 +75,18 @@ std::vector<int> soundingAt (const Project&, Tick);
 // scale ("Fmaj7", "C/E"); empty for fewer than two pitch classes.
 std::string chordName (const std::vector<int>& pitches, const ScaleChoice&);
 
-// The chord lane: chords along [from, to), beat by beat.
-std::vector<ChordSpan> chordsAlong (const Project&, Tick from, Tick to, bool detectedOnly = false);
+// The chord lane: chords along [from, to), from the notes and the audio clips in `heard`.
+std::vector<ChordSpan> chordsAlong (const Project&, Tick from, Tick to, bool detectedOnly = false, const HeardClips* heard = nullptr);
+
+// Whether an audio clip has anything to say: not muted, nor on a drum track.
+std::vector<Id> audioToHear (const Project&, bool detectedOnly);
 
 // The keys that fit the notes best, best first.
 std::vector<KeyGuess> rankKeys (const std::vector<TimedPitch>&);
+
+// The scale the whole song is in, its notes and what's been heard of its audio: major, minor, or
+// another scale of ScaleView's where the notes plainly are (Dorian, Mixolydian…). None: nothing to tell from.
+std::optional<KeyGuess> findScale (const Project&, const HeardClips* heard = nullptr);
 
 // Whether a pitch is one of the scale's notes.
 bool inScale (const ScaleChoice&, int pitch);

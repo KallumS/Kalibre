@@ -55,8 +55,8 @@ struct HiddenWindow
 class Loader : private kf::Timer
 {
 public:
-    Loader (Controller& c_, Id track_, Id device_, kf::File nki_, Way way_)
-        : c (c_), track (track_), device (device_), nki (std::move (nki_)), way (way_) {}
+    Loader (Controller& c_, Id device_, kf::File nki_, Way way_)
+        : c (c_), device (device_), nki (std::move (nki_)), way (way_) {}
 
     void start()
     {
@@ -79,7 +79,7 @@ public:
 
 private:
     Controller& c;
-    Id track, device;
+    Id device;
     kf::File nki;
     Way way;
     kf::String format;
@@ -293,12 +293,12 @@ bool busy() { return running != nullptr; }
 
 void load (Controller& c, Id track, const kf::File& nki, Way way)
 {
-    if (running) return c.say ("An .nki is still loading. Wait for it to finish.", true);
+    if (running) return c.say ("An .nki is still loading.", true);
     const auto device = kontaktOn (c, track);
-    if (device == 0) return c.say ("This track's instrument isn't Kontakt. Add Kontakt to it first.", true);
-    if (! nki.existsAsFile()) return c.say ("That .nki isn't there.", true);
+    if (device == 0) return c.say ("Add Kontakt to the track first.", true);
+    if (! nki.existsAsFile()) return c.say ("The .nki wasn't found.", true);
     c.say ("Loading " + nki.getFileName() + " into Kontakt" + kf::String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
-    running = std::make_unique<Loader> (c, track, device, nki, way);
+    running = std::make_unique<Loader> (c, device, nki, way);
     running->start();
 }
 

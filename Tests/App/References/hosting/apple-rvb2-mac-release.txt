@@ -1,10 +1,10 @@
 knobs 7
-'Dry/Wet Mix' 0.5 [50]
-'Gain' 0.5 [0]
+'Dry/Wet Mix' 0.00499999989 [0.5]
+'Gain' 0.524999976 [0.999999]
 'Min Delay Time' 0.00790079031 [0.008]
 'Max Delay Time' 0.0499049909 [0.05]
 'Low Freq Decay Time' 0.0499524958 [1]
-'High Freq Decay Time' 0.0499524958 [1]
+'High Freq Decay Time' 0.0249512475 [0.5]
 'Randomize Reflections' 0 [1]
 sound 2 x 71936 737853faea738200
 state 207.hAGaoMGcv.i0AHv.DTfAGfPBJr.CT4VXsUFWsEla0YVXiQWcxUlbTQVXzEFUzkGbkc0b0IFc4AWYWYWYxMWZu4FVU4FcoQGakQlDgAGbr8DDDA..............G.....fPLB......A7Cf......f.7LfDuA...LPOLwby....D7Cf......PA+........XvO.B..RDVclgmDxYmXx.A.HTgFmvRL4DjROY4lfB.......DP..........z....................fn

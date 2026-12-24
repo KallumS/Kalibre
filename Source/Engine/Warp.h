@@ -13,12 +13,18 @@
         stays in time when the project is at 96 or speeding up.
       - With neither, it plays at its own speed.
 
-    The three ways to stretch:
+    The ways to stretch:
       - Repitch: read faster or slower, like tape. Pitch follows tempo.
       - Granular: overlapping 50 ms grains, each read from where the
         timeline says; good for drums and textures, keeps transients sharp.
       - Spectral: Signalsmith Stretch, a phase vocoder; best for tonal
         material and mixes, and for transposing without changing length.
+      - Voice (0219): Spectral, with the formants left where they are when
+        it's transposed, so a singer is still that singer.
+      - Beats (0219): cut at its hits, each moved to its time and none
+        stretched. Slower, a hit's end fades into the gap before the next.
+      - Texture (0219): grains of a chosen length, scattered by a chosen
+        amount of chance, the same chance every time.
 */
 
 #pragma once

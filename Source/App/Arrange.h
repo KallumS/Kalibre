@@ -28,9 +28,15 @@
 #include "Pen.h"
 #include "Controller.h"
 #include "Harmony.h"
+#include "Lively.h"
+#include "Motion.h"
 #include "Theme.h"
 #include "Timeline.h"
 #include "Uikf.h"
+
+#include <map>
+#include <memory>
+#include <tuple>
 
 namespace kal
 {
@@ -51,13 +57,18 @@ public:
     void update (const Track&);
     void refreshButtons();
     void showMenu();
+    kf::ui::Menu menu();   // the right-click's
     // The small words under the name: "3 inside" for a folder, "Frozen" for a
     // frozen track (the UAT: a frozen track looked as it did before).
     kf::String footnote() const;
 
     Id id;
+    // Laid out this tall, however much of it can be seen while its row opens (0207).
+    int whole = 0;
+    void setWhole (int);
 
 private:
+    kf::draw::IntRect full() const { return { 0, 0, getWidth(), kf::largest (whole, getHeight()) }; }
     Arrange& arrange;
     Controller& c;
     theme::HouseButton version { "1", "This track's versions: choose one, or make a new one." };
@@ -76,7 +87,16 @@ private:
     ArmButton arm { "R", "Arm for recording.", true };
     // Loading and freezing as needed (0167): lit, the track is never unloaded or frozen for you.
     theme::HouseButton keep { "L", "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.", true };
-    theme::HouseButton fold { kf::String::fromUTF8 ("\xe2\x96\xbe"), "Fold the folder shut, or open it." };
+    // Its arrow turns as the folder opens and shuts (0207).
+    struct FoldButton : theme::HouseButton
+    {
+        using HouseButton::HouseButton;
+        void setOpen (bool);
+        void paint (kf::draw::Canvas&) override;
+        bool open = true, told = false;
+        kf::ui::Motion turn { *this, 1.0f };
+    };
+    FoldButton fold { "", "Fold the folder shut, or open it." };
     theme::Label name;
     int depth = 0;
     bool dragging = false;
@@ -125,15 +145,20 @@ public:
     void filesDropped (const std::vector<kf::String>&, int x, int y);
 
     Timeline timeline;
+    // How far down the tracks it's scrolled.
+    int scrolledDown() const { return scrollY; }
+    void scrollDownTo (int y) { scrollY = kf::largest (0, y); layoutRows(); repaint(); }
     float xOfTick (Tick t) const { return xOf (t); }   // where a moment is, across the arrangement
     // The track headers: at small text sizes no narrower than 150 points, so names still fit beside the buttons.
     int headerWidth() const { return kf::largest (150, theme::px (220)); }
     int rulerHeight() const;
     int sectionLaneHeight() const;
+    int chordLaneHeight() const;
+    int tempoLaneHeight() const;
     void drawSectionLane (Pen&, kf::draw::IntRect);
     void sectionMenu (Id section, Tick at);
     void trackPanelMenu();
-    int laneHeightOf (const Track& t) const { return theme::px (kf::limit (t.isFolder() ? 28 : 36, 240, t.height)); }
+    int laneHeightOf (const Track&) const;   // its own height, or taller when it's the chosen one (0223)
 
     void zoomToFit();
     void reorder (Id track, int y);   // a header was dragged here
@@ -142,6 +167,7 @@ public:
     // this zoom), and a marker's name: after the number when they'd meet (the UAT).
     kf::draw::IntRect barNumberArea (int bar) const;
     kf::draw::IntRect markerNameArea (const Marker&) const;
+    kf::draw::Rect clipArea (Id clip) const;   // where a clip is drawn, scrolled out of sight or not; empty: in no row (tests)
 
 private:
     Controller& c;
@@ -155,15 +181,72 @@ private:
     kf::ui::View headerColumn;
     theme::ScrollBar vbar { true }, hbar { false };   // Kalibre's own (0197 layer 4)
     int scrollY = 0;
+    int songSeen = c.songsOpened;
 
     // A row is a track's clips, one of its automation lanes, or one of its takes.
     struct Row
     {
         Id track; int y, h; int automation = -1; int take = -1;
+        int whole = 0;   // its height once it's open: more than h while it opens (0207)
         bool isClips() const { return automation < 0 && take < 0; }
     };
     std::vector<Row> rows;
     int contentHeight = 0;
+    // Rows that come open out, and where rows went closes up, those below moving with them (0207):
+    // a track added or deleted, a folder opened or shut, automation or takes shown.
+    using RowKey = std::tuple<Id, int, int>;
+    static RowKey keyOf (const Row& r) { return { r.track, r.automation, r.take }; }
+    std::vector<std::pair<RowKey, int>> rowsSeen;    // as they were last laid out, and each one's height then
+    std::map<RowKey, float> opening;                 // how open each was when this began
+    std::map<RowKey, int> closing;                   // under this row (or {}: at the top), so much still to close
+    kf::ui::Motion rowsMove { *this, 1.0f, [this] { layoutRows(); repaint(); } };
+    void openAndClose();
+    // View > Taller Chosen Track (0223): the chosen track at twice the standard height, or its own
+    // if that's more; the one before goes back to its own. The song's heights aren't touched.
+    Id tallTrack = 0;
+    std::map<Id, float> tallFrom;                    // how much taller each was when this began, 0 to 1
+    std::optional<int> tallTop;                      // where the one chosen was on the screen: it stays there
+    float tallNow (Id) const;
+    void followTall();
+    kf::ui::Motion tallMove { *this, 1.0f, [this] { layoutRows(); repaint(); } };
+    // A captured clip uncovered from its start, and a file's waveform drawn along each clip of it
+    // as it's first read (0207).
+    int capturesSeen = 0;
+    Id captured = 0;
+    kf::ui::Motion capturedComes { *this, 1.0f };
+    std::map<kf::String, std::unique_ptr<kf::ui::Motion>> drawingIn;
+
+    // Whatever else is added or taken away comes and goes (0207): clips, warp markers, the ruler's
+    // markers, sections, chords, tempo and automation points; a lane's line passes from the one it
+    // had to the one it has; and the lanes above the tracks open and shut.
+    struct ClipSeen { Id track = 0; Tick start = 0, end = 0; std::uint32_t colour = 0; bool muted = false; std::string name; };
+    theme::Comings<Id, ClipSeen> clipsCome { *this };
+    theme::Comings<std::pair<Id, Tick>, char> warpsCome { *this };
+    theme::Comings<Id, Marker> markersCome { *this };
+    theme::Comings<Id, std::pair<Section, size_t>> sectionsCome { *this };   // each with its place in the song, for its colour
+    theme::Comings<std::tuple<Tick, Tick, std::string>, char> chordsCome { *this };
+    theme::Comings<Tick, double> temposCome { *this };
+    theme::Comings<std::pair<Id, Tick>, double> pointsCome { *this };
+    std::map<Id, AutomationLane> linesSeen, linesFrom;
+    kf::ui::Motion linesMove { *this, 1.0f };
+    TempoMap tempoSeen, tempoFrom;
+    kf::ui::Motion tempoMoves { *this, 1.0f };
+    kf::ui::Motion sectionLane { *this, 1.0f, [this] { resized(); repaint(); } }, chordLane { *this, 1.0f, [this] { resized(); repaint(); } },
+                   tempoLane { *this, 0.0f, [this] { resized(); repaint(); } };
+    kf::ui::Motion loopOn { *this }, punchOn { *this };
+    bool copiesLanded = false;      // copied by dragging: seen on their way, so simply there
+    bool takeSeen = false;          // a take was seen growing: its clip is there already
+    bool anotherSong() const { return ! c.history.canUndo() && ! c.history.canRedo(); }
+    void comeAndGo();
+
+    // What's under the playhead, lighter (0207): each clip's notes, or its sample, that are lit
+    // now, and where, to be drawn again only as that changes.
+    theme::Playing playing { *this };
+    struct Lit { kf::draw::Rect where; double howMuch = 0; std::uint64_t which = 0; };
+    std::map<Id, Lit> litNow;
+    kf::draw::Rect trailNow;   // the part of the waveforms just run over (0212), to be drawn again as it goes
+    void followLit();
+    float litOf (const Clip&, const Note&, Tick base) const;
 
     std::vector<harmony::ChordSpan> chords;
     std::uint32_t chordsFor = 0;
@@ -213,6 +296,7 @@ private:
     Project dragBefore;
     Id dragLane = 0;
 
+    double peaksRate = 0;                            // the rate they were read at
     std::map<kf::String, std::vector<float>> peaks;   // a file's overview, for drawing
 
     kf::draw::IntRect laneArea() const;
@@ -226,6 +310,7 @@ private:
     void drawChordLane (Pen&, kf::draw::IntRect);
     void drawTempoLane (Pen&, kf::draw::IntRect);
     void drawClip (Pen&, const Track&, const Clip&, kf::draw::Rect, bool chosen);
+    void drawComing (Pen&, const Track&, const Clip&, kf::draw::Rect, bool chosen, float there);
     void drawAutomation (Pen&, const Track&, const AutomationLane&, kf::draw::IntRect);
     void drawTake (Pen&, const Track&, int take, kf::draw::IntRect);
     int swipeTake = -1;

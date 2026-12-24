@@ -20,6 +20,7 @@
 #include "Messages.h"
 #include "Ui.h"
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -216,6 +217,12 @@ public:
     // The pointer over it; held down.
     bool isOver() const { return over; }
     bool isDown() const { return down || flashing; }
+    // How far into each state it's drawn, 0 to 1 (0207): on its way there in a lively view
+    // (View::setLively), else there already.
+    struct Shown { float over = 0, down = 0, on = 0; };
+    Shown shown() const;
+    // Drawn without a ground of its own: what's behind it shows which of its group is on.
+    bool flat = false;
 
     // The edges it shares with a button beside it, which a look may draw square
     // (these flags, together).
@@ -261,6 +268,9 @@ protected:
     void describeAgain();
 
 private:
+    struct Fades;
+    std::unique_ptr<Fades> fades;   // once it's been drawn in a lively view
+    void fade();                    // a state changed: on its way, and drawn again
     String words, givenTitle, givenDescription;
     bool on = false, clickToggles = false, over = false, down = false, flashing = false;
     int group = 0;
@@ -454,6 +464,8 @@ public:
     bool keyPressed (const Key&) override;
     // Uses the wheel if it can scroll that way (true if it did).
     bool useWheel (const Mouse&, const Wheel&);
+    // Whether there's more of it to the side than's seen, and a wheel may go there.
+    bool canScrollAcross() const { return content != nullptr && (showH || allowH) && content->bounds().w > (float) holder.getWidth(); }
 
 private:
     struct Holder final : View
@@ -468,7 +480,6 @@ private:
     int thickness = 0, stepX = 16, stepY = 16;
     bool showV = true, showH = true, allowV = false, allowH = false;
     draw::Rect seen;   // what was last seen: none at first
-    bool updating = false;
 
     draw::Point toContentPosition (int x, int y) const;
     void updateVisibleArea();
@@ -771,6 +782,8 @@ public:
     virtual String getTooltipForRow (int) { return {}; }
     // What a screen reader calls the row.
     virtual String getNameForRow (int row) { return "Row " + String (row + 1); }
+    // What the row is, wherever it is in the list (0: the model doesn't say): ListBox::rowsChanged.
+    virtual std::uint64_t rowKey (int) { return 0; }
 };
 
 // A list of rows, chosen by clicks and keys, scrolled, dragged from. Its rows are
@@ -786,6 +799,9 @@ public:
     const String& getName() const { return listName; }
     // The model's rows changed: asked again.
     void updateContent();
+    // The same, for rows added, taken away or moved: in a lively view those that are new fade in,
+    // and the rest slide from where they were (0207). Known by the model's rowKey.
+    void rowsChanged();
 
     void setMultipleSelectionEnabled (bool b) { multipleSelection = b; }
     void setClickingTogglesRowSelection (bool b) { alwaysFlipSelection = b; }
@@ -824,11 +840,18 @@ public:
     void setMinimumContentWidth (int);
     void repaintRow (int);
     Viewport& getViewport();
+    // How much a row shows the pointer over it, and being chosen, 0 to 1 (0207): passing from one
+    // row to the next in a lively view; else 0, and chosen or not.
+    float overness (int row) const;
+    float chosenness (int row) const;
+    // These rows have just come (a heading opened): in a lively view they slide and fade in.
+    void rowsArrive (int first, int count);
     // Its own ground and outline (else the look's).
     void setBackgroundColour (std::optional<draw::Colour> c) { background = c; repaint(); }
     void setOutlineColour (std::optional<draw::Colour> c) { outline = c; repaint(); }
     draw::Colour backgroundColour() const;
     draw::Colour outlineColour() const;
+    void setCorner (float c) { corner = c; repaint(); }   // its ground's corners rounded
 
     void paint (draw::Canvas&) override;
     void paintOver (draw::Canvas&) override;
@@ -854,7 +877,15 @@ private:
     int totalItems = 0, rowHeight = 22, minimumRowWidth = 0, outlineThickness = 0, lastRowSelected = -1;
     bool multipleSelection = false, alwaysFlipSelection = false, hasDoneInitialUpdate = false, selectOnMouseDown = true;
     std::optional<draw::Colour> background, outline;
+    float corner = 0;
     String listName;
+    struct Moving;
+    std::unique_ptr<Moving> passing;   // once it's lively
+    Moving* moving();
+    void pointedAt (int row);          // -1: none
+    void chosenNow (int row);
+    std::vector<std::uint64_t> rowKeys;   // as last told, for rowsChanged; none in a list of thousands
+    std::vector<std::uint64_t> keysNow() const;
 
     void selectRowInternal (int row, bool dontScroll, bool deselectOthersFirst, bool isMouseClick);
     void tellChosen (int last);

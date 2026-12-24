@@ -19,6 +19,7 @@
 #include "Draw.h"
 #include "Menu.h"
 #include "Messages.h"
+#include "Theme.h"
 #include "Ui.h"
 
 #include <bitset>
@@ -33,37 +34,37 @@ namespace kal::ivi
 namespace theme
 {
     using kf::draw::Colour;
-    // The four that carry it, and the ramp (the original's Theme.h).
-    inline constexpr Colour accent       { 0xffFFF200u };
-    inline constexpr Colour control      { 0xffA9AFBAu };
-    inline constexpr Colour ground       { 0xff23272Eu };
-    inline constexpr Colour ink          { 0xff14171Cu };
-    inline constexpr Colour roll         { 0xff111419u };
-    inline constexpr Colour sunken       { 0xff1A1D23u };
-    inline constexpr Colour rollLine     { 0xff1E2228u };
-    inline constexpr Colour frameHover   { 0xff22262Du };
-    inline constexpr Colour popup        { 0xff2A2F37u };
-    inline constexpr Colour rule         { 0xff3A404Au };
-    inline constexpr Colour thumb        { 0xff6D7581u };
-    inline constexpr Colour edge         { 0xff8A919Cu };
-    inline constexpr Colour controlHeld  { 0xff8F96A2u };
-    inline constexpr Colour textDim      { 0xffB0B6C0u };
-    inline constexpr Colour label        { 0xffBFC5CEu };
-    inline constexpr Colour controlHover { 0xffC0C6CFu };
-    inline constexpr Colour text         { 0xffDDE1E7u };
-    inline constexpr Colour focus        { 0xffF2F4F7u };
-    inline constexpr Colour warn         { 0xffD2483Fu };
-    inline constexpr Colour warnText     { 0xffFF9E96u };
+    // The original's Theme.h, by its names: each is Kalibre's own colour of that part, read as
+    // it's drawn, so the window follows the theme chosen (0205). In Kalibre's first theme
+    // they're the original's, every one.
+    inline const Colour& accent       = kal::theme::accent;
+    inline const Colour& control      = kal::theme::control;
+    inline const Colour& ground       = kal::theme::ground;
+    inline const Colour& ink          = kal::theme::ink;
+    inline const Colour& roll         = kal::theme::roll;
+    inline const Colour& sunken       = kal::theme::sunken;
+    inline const Colour& rollLine     = kal::theme::lane;
+    inline const Colour& frameHover   = kal::theme::frameHover;
+    inline const Colour& popup        = kal::theme::raised;
+    inline const Colour& rule         = kal::theme::rule;
+    inline const Colour& thumb        = kal::theme::scrollGrab;
+    inline const Colour& edge         = kal::theme::edge;
+    inline const Colour& controlHeld  = kal::theme::controlHeld;
+    inline const Colour& textDim      = kal::theme::textSecondary;
+    inline const Colour& label        = kal::theme::textOnRaised;
+    inline const Colour& controlHover = kal::theme::controlHover;
+    inline const Colour& text         = kal::theme::text;
+    inline const Colour& focus        = kal::theme::focusRing;
+    inline const Colour& warn         = kal::theme::warn;
+    inline const Colour& warnText     = kal::theme::warnText;
 
     constexpr float textPt = 13.0f;   // the font's whole height, not its points
     constexpr int controlHeight = 28;
     constexpr int gap = 12;
-    constexpr int tooltipLine = 64;
 
     kf::draw::Font font();                // 13 points high, as the original's
     float textWidth (const kf::String&);
     int buttonWidth (const kf::String&);
-    kf::String lines (const kf::String&, int max = tooltipLine);
     Colour interpolated (Colour, Colour other, float proportionOfOther);   // a part of the way to the other
     Colour shade (Colour, float amount);
     Colour withAlpha (Colour, float);
@@ -223,7 +224,6 @@ public:
     KeyboardView (IviDevice&, KeyboardState&, const float& s);
     void paintScaled (kf::draw::Canvas&) override;
     void setKeyWidth (float w) { keyWidth = w; repaint(); }
-    float getKeyWidth() const { return keyWidth; }
     kf::draw::Rect rectangleForKey (int note) const;
     struct NoteAndVelocity { int note = -1; float velocity = 0; };
     NoteAndVelocity noteAt (kf::draw::Point unscaledPoint) const;
@@ -308,9 +308,6 @@ public:
 
     static constexpr int minimumWidth = 560;
     static constexpr int preferredWidth = 1320;
-
-    // A control by its name over it (the tests).
-    kf::ui::View* controlNamed (const kf::String&) const;
 
 private:
     kf::ui::Slider& knob (Group&, const char* id, const kf::String& name, const kf::String& tip);

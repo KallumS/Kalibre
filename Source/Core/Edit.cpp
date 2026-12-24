@@ -77,7 +77,7 @@ Id addCue (Project& p)
     t.id = p.newId();
     t.kind = TrackKind::Cue;
     t.name = "Cue";
-    t.colour = 0xff6FA8DC;
+    t.colour = 0xff4C9AFF;
     t.input.audioChannel = -1;
     t.input.midiDevice = "None";
     t.versions.front().id = p.newId();
@@ -87,6 +87,12 @@ Id addCue (Project& p)
     return t.id;
 }
 
+TrackColour& newTrackColour()
+{
+    static TrackColour pick = nullptr;
+    return pick;
+}
+
 Id addTrack (Project& p, TrackKind kind, const std::string& name, Id after, Id parent)
 {
     if (kind == TrackKind::Cue) return addCue (p);
@@ -94,12 +100,13 @@ Id addTrack (Project& p, TrackKind kind, const std::string& name, Id after, Id p
     t.id = p.newId();
     t.kind = kind == TrackKind::Master ? TrackKind::Track : kind;
     t.name = name;
+    if (newTrackColour() != nullptr) t.colour = newTrackColour() (p);
     t.versions.front().id = p.newId();
     t.versions.front().name = "Version 1";
     t.versions.front().ownDevices = true;
     if (kind == TrackKind::Folder) t.height = 40;
     // A Summing track records the master, not an input (decision 0052).
-    if (kind == TrackKind::Summing) { t.input.audioChannel = -1; t.input.midiDevice = "None"; t.colour = 0xffE3C26F; }
+    if (kind == TrackKind::Summing) { t.input.audioChannel = -1; t.input.midiDevice = "None"; t.colour = 0xffFFBE00; }
     if (kind == TrackKind::Return) t.colour = 0xff8F96A2;
     // An FX track (0172): nothing played into it; the master's sound goes through it.
     if (kind == TrackKind::Fx) { t.input.audioChannel = -1; t.input.midiDevice = "None"; }
@@ -629,6 +636,14 @@ Id duplicateClip (Project& p, Id clipId)
     if (! c) return 0;
     Clip copy = *c;
     copy.start = c->end();
+    // After a clip that's right where it would go, and that it would hide whole, such as the
+    // copy made last time (UAT 23 December).
+    for (bool hides = true; hides;)
+    {
+        hides = false;
+        for (auto& x : owner->clips())
+            if (x.id != clipId && x.start == copy.start && x.end() <= copy.end()) { copy.start = x.end(); hides = true; break; }
+    }
     copy.locked = false;
     for (auto& n : copy.midi.notes) n.id = p.newId();
     return addClip (p, owner->id, copy);
@@ -1072,6 +1087,28 @@ double valueAtTicks (const AutomationLane& lane, double tick, double fallback, s
     return between (pts[b - 1], pts[b], tick);
 }
 
+void LaneReader::find (double tick)
+{
+    const auto& pts = lane.points;
+    value = valueAtTicks (lane, tick, fallback, hint);
+    flat = true;
+    from = tick;
+    to = tick;   // this place alone, unless it's found below
+    if (pts.empty()) { from = -1e300; to = 1e300; return; }
+    if (tick <= (double) pts.front().tick) { from = -1e300; to = (double) pts.front().tick; return; }
+    if (tick >= (double) pts.back().tick) { from = (double) pts.back().tick; to = 1e300; return; }
+    const auto& a = pts[hint - 1];
+    const auto& b = pts[hint];
+    from = (double) a.tick;
+    to = (double) b.tick;
+    value = a.value;
+    rise = b.value - a.value;
+    flat = a.step || b.tick == a.tick || rise == 0.0;
+    length = static_cast<double> (b.tick - a.tick);
+    bent = std::abs (a.curve) > 1e-6;
+    bend = bent ? std::pow (2.0, a.curve * 3.0) : 1.0;
+}
+
 void addPoint (AutomationLane& lane, AutoPoint pt)
 {
     pt.value = std::clamp (pt.value, 0.0, 1.0);
@@ -1091,6 +1128,45 @@ void writeValue (AutomationLane& lane, Tick from, Tick to, double value)
     if (to < from) std::swap (from, to);
     eraseIf (lane.points, [from, to] (const AutoPoint& p) { return p.tick > from && p.tick <= to; });
     addPoint (lane, { to, value, 0, false });
+}
+
+void returnToLane (AutomationLane& lane, const AutomationLane& original, Tick at)
+{
+    if (original.points.empty()) return;
+    // A tick later, so the last value written stays where it was let go of.
+    const Tick back = at + 1;
+    for (auto& p : original.points) if (p.tick == back) return;   // a point of its own there already
+    const AutoPoint* before = nullptr;
+    const AutoPoint* after = nullptr;
+    for (auto& p : original.points)
+    {
+        if (p.tick <= back) before = &p;
+        else if (after == nullptr) after = &p;
+    }
+    addPoint (lane, { back, valueAt (original, back, 0.5), 0, before != nullptr && before->step });
+    // The rest of a bend, taken up part of the way through: a few points along it.
+    if (before != nullptr && after != nullptr && ! before->step && std::abs (before->curve) > 1e-6)
+        for (int i = 1; i < 12; ++i)
+            if (const Tick t = back + (after->tick - back) * i / 12; t > back && t < after->tick) addPoint (lane, { t, valueAt (original, t, 0.5) });
+}
+
+void leaveLane (AutomationLane& lane, const AutomationLane& original, Tick at)
+{
+    if (original.points.empty() || at <= 0) return;
+    const Tick last = at - 1;
+    for (auto& p : original.points) if (p.tick == last) return;
+    const bool step = std::any_of (original.points.begin(), original.points.end(), [last] (const AutoPoint& p) { return p.tick <= last; })
+                    && std::prev (std::upper_bound (original.points.begin(), original.points.end(), last, [] (Tick t, const AutoPoint& p) { return t < p.tick; }))->step;
+    // Up to a bend's middle it was as it is; the line it's cut into is drawn by a few points.
+    const auto next = std::upper_bound (original.points.begin(), original.points.end(), last, [] (Tick t, const AutoPoint& p) { return t < p.tick; });
+    if (next != original.points.begin() && next != original.points.end())
+        if (const auto& from = *std::prev (next); ! from.step && std::abs (from.curve) > 1e-6)
+        {
+            for (auto& p : lane.points) if (p.tick == from.tick) p.curve = 0;
+            for (int i = 1; i < 12; ++i)
+                if (const Tick t = from.tick + (last - from.tick) * i / 12; t > from.tick && t < last) addPoint (lane, { t, valueAt (original, t, 0.5) });
+        }
+    addPoint (lane, { last, valueAt (original, last, 0.5), 0, step });
 }
 
 void writeTrim (AutomationLane& lane, const AutomationLane& original, Tick from, Tick to, double delta)
@@ -1156,6 +1232,14 @@ bool History::redo (Project& current)
     current = std::move (redoStack.back().project);
     redoStack.pop_back();
     return true;
+}
+
+void History::amend (const Project& current, const std::function<void (Project&)>& change)
+{
+    for (auto* stack : { &undoStack, &redoStack })
+        for (auto& e : *stack) change (e.project);
+    for (size_t i = undoStack.size(); i-- > 0;)
+        if (undoStack[i].project == (i + 1 < undoStack.size() ? undoStack[i + 1].project : current)) undoStack.erase (undoStack.begin() + (std::ptrdiff_t) i);
 }
 
 } // namespace kal::edit

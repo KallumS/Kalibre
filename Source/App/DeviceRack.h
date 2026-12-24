@@ -32,6 +32,7 @@
 #include "OwnedArray.h"
 #include "Maths.h"
 #include "Controller.h"
+#include "Motion.h"
 #include "Theme.h"
 #include "Uikf.h"
 
@@ -123,13 +124,18 @@ private:
     Id shownTrack = 0;
     Id reveal = 0;                 // a device just added, kept in view a moment (revealNew)
     std::uint32_t revealUntil = 0;
-    void revealNew();
+    void revealNew (kf::draw::IntRect place);
     bool dropping = false;
     kf::String shownShape;
     std::map<Id, std::unique_ptr<PluginWindow>> windows;
     std::map<Id, DeviceInstance*> windowFor;   // the device each window shows
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // gone with the rack: a picture's delayed call checks it
 
+    // A device added or taken out: those after it slide along from where they were, and the new
+    // one's panel fades in (0207).
+    std::map<Id, float> slidFrom;                // where each was; 0: the + Add button
+    std::set<Id> arriving;
+    kf::ui::Motion slide { *this, 1.0f, [this] { layoutStrip(); repaint(); } };
     void layoutStrip();
     void placeEditors();
     void closeStaleWindows();

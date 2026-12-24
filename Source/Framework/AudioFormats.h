@@ -244,8 +244,13 @@ struct WriterOptions
     // ("NumSampleLoops", "Loop0Start" ...), the instrument, cues, their labels, notes
     // and regions, RIFF INFO ("INAM", "IART" ...), the ISRC, ACID's and Tracktion's
     // loop info, and ASWG's tags ("project", "category" ...) in its iXML; in an AIFF
-    // markers, comments and the instrument.
+    // markers, comments, the instrument, and its name, author and annotation ("NAME", "AUTH",
+    // "ANNO"); in a FLAC, an Ogg Vorbis or an Opus "id3title", "id3artist", "id3album",
+    // "id3comment", "id3date", "id3genre", "id3trackNumber" and "isrc".
     Metadata metadata;
+
+    // AIFF: an ID3v2 tag, whole, put in as it is ("ID3 ", where players look for the rest).
+    std::vector<std::uint8_t> id3;
 };
 
 // A WAV or AIFF written byte for byte as Kalibre always has written them, from floats
@@ -306,6 +311,10 @@ public:
     // The header with the length so far (also done when destroyed).
     bool flush();
 
+    // The file finished: all of it handed to the system, and false if any of it wouldn't go (the
+    // disk full, or gone). Nothing more can be written. Destroying it finishes it too, unheard.
+    bool finish();
+
     long long samplesWritten() const noexcept { return (long long) lengthInSamples; }
     int getNumChannels() const noexcept { return (int) numChannels; }
     int getBitsPerSample() const noexcept { return (int) bitsPerSample; }
@@ -329,12 +338,12 @@ private:
 
     std::unique_ptr<Sink> sink;
     std::unique_ptr<Encoder> encoder;   // FLAC, or another's: then sink is only what it writes to
-    bool isAiff = false, floating = false, failed = false;
+    bool isAiff = false, floating = false, failed = false, finished = false;
     unsigned int numChannels = 0, bitsPerSample = 0;
     double sampleRate = 0;
     int channelMask = 0;
     unsigned long long lengthInSamples = 0, bytesWritten = 0;
-    std::string bext, ixml, axml, smpl, inst, cue, list, listInfo, acid, trkn, mark, comt;   // the tag chunks
+    std::string bext, ixml, axml, smpl, inst, cue, list, listInfo, acid, trkn, mark, comt, words;   // the tag chunks
     std::vector<unsigned char> block;
     std::vector<int> scratch;
 };

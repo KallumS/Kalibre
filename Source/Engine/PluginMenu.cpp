@@ -12,6 +12,7 @@
 #include "JsfxDevice.h"
 #include "LuaTool/LuaTool.h"
 #include "MorphProcessor.h"
+#include "Notepad.h"
 #include "MultibandProcessor.h"
 #include "NoteSplitter.h"
 #include "StereoSplitProcessor.h"
@@ -78,6 +79,7 @@ const std::vector<OwnDevice>& ownDevices()
         add ("Container (Plug-ins on a Band, the Mid or the Sides)", "Container", containerRef(), DeviceRole::AudioFx, true);
         add ("Multiband (2 to 4 Bands, Plug-ins on Each)", "Multiband", multibandRef(), DeviceRole::AudioFx, true);
         add ("Stereo Split (Left, Middle, Right or Middle and Sides, Plug-ins on Each)", "Stereo Split", stereoSplitRef(), DeviceRole::AudioFx, true);
+        add ("Notepad (Notes Kept with the Song)", "Notepad", notepadRef(), DeviceRole::AudioFx, false);   // decision 0216
         add ("Note Splitter (a Chord's Notes to Several Tracks)", "Note Splitter", noteSplitterRef(), DeviceRole::MidiFx, false);
         // ScaleView reads what's played: before the instrument, where the notes are (decision 0093).
         add ("ScaleView", "ScaleView", scaleViewRef(), DeviceRole::MidiFx, false);

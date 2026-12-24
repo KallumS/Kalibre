@@ -13,6 +13,7 @@
 
 #include "Model.h"
 
+#include <cmath>
 #include <functional>
 #include <set>
 #include <string>
@@ -25,6 +26,11 @@ namespace kal::edit
 
 // Adds a track after `after` (0: at the end), inside `parent` (0: top level).
 Id addTrack (Project&, TrackKind, const std::string& name, Id after = 0, Id parent = 0);
+
+// The colour a new track is given, however it's made (0212): the app's is one of the house's
+// at random. None set, as in the tests: the model's own grey. A Summing track and a Return have their own.
+using TrackColour = std::uint32_t (*) (const Project&);
+TrackColour& newTrackColour();
 // At most this many tracks (folders, returns and Summing tracks count; the master and
 // the Cue track don't): whatever would make more is refused as a whole (decision 0088).
 inline constexpr int maxTracks = 5000;   // 0088, raised from 1000 (0175)
@@ -170,11 +176,39 @@ double valueAtTicks (const AutomationLane&, double ticks, double fallback);
 // lane read sample by sample finds its place at once, not by a search each sample
 // (stage 2, layer 4). Exactly the value above; a hint from anywhere is safe.
 double valueAtTicks (const AutomationLane&, double ticks, double fallback, size_t& hint);
+// The same, to the bit, for reading a lane place after place (a block's samples): the stretch
+// between two points is looked up once, and its bend worked out once, until a place is outside it.
+class LaneReader
+{
+public:
+    LaneReader (const AutomationLane& l, double f, size_t& h) : lane (l), fallback (f), hint (h) {}
+    double at (double tick)
+    {
+        if (! (tick >= from && tick < to)) find (tick);
+        if (flat) return value;
+        double f = (tick - from) / length;
+        if (bent) f = std::pow (f, bend);
+        return value + rise * f;
+    }
+
+private:
+    void find (double tick);
+    const AutomationLane& lane;
+    const double fallback;
+    size_t& hint;
+    double from = 1, to = 0;   // nothing read yet
+    double value = 0, rise = 0, length = 1, bend = 1;
+    bool flat = true, bent = false;
+};
 void addPoint (AutomationLane&, AutoPoint);
 void removePointsIn (AutomationLane&, Tick from, Tick to);
 // Writes a value at a tick as a performer would: Touch and Latch replace what
 // was there from the last write to here.
 void writeValue (AutomationLane&, Tick from, Tick to, double value);
+// Let go of at `at` in Touch or Trim: just after it the lane is `original` again (nothing if that had no points).
+void returnToLane (AutomationLane&, const AutomationLane& original, Tick at);
+// Taken hold of at `at`: the lane up to it stays as `original` has it, instead of leading to the first value written.
+void leaveLane (AutomationLane&, const AutomationLane& original, Tick at);
 // Trim mode: over [from, to] the lane becomes what it was (`original`) moved by `delta`.
 void writeTrim (AutomationLane&, const AutomationLane& original, Tick from, Tick to, double delta);
 // Copy and paste: the points of [from, to), from `from`, with its two edges' values.
@@ -201,6 +235,9 @@ public:
     bool undo (Project& current);
     bool redo (Project& current);
     void clear() { undoStack.clear(); redoStack.clear(); }
+    // Something that isn't the musician's doing, made so in every step kept, not a step itself;
+    // a step that then changes nothing goes (UAT 23 December).
+    void amend (const Project& current, const std::function<void (Project&)>&);
     size_t size() const { return undoStack.size(); }
 
     static constexpr size_t limit = 500;

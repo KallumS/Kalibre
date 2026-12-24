@@ -43,6 +43,8 @@ struct LuaToolSpec
     // More of `reaper` for this tool, added to its table (on the stack) before the
     // script runs: DAW Battle Pass's, answered from the song (App/BattlePass.cpp, 0111).
     void (*extendReaper) (lua_State*) = nullptr;
+    // Its golds and oranges mean something, so only the accent's yellow is the theme's (0205).
+    bool keepsGolds = false;
 };
 
 // DAW Battle Pass (decision 0111): a window script like the others, but never a

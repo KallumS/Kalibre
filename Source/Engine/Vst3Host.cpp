@@ -1,5 +1,6 @@
 #include "System.h"
 #include "MidiMessage.h"
+#include "MidiPerNote.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "Locks.h"
@@ -26,6 +27,8 @@
 #include <pluginterfaces/vst/ivstmessage.h>
 #include <pluginterfaces/vst/ivstmidicontrollers.h>
 #include <pluginterfaces/vst/ivstparameterchanges.h>
+#include <pluginterfaces/vst/ivstnoteexpression.h>
+#include <pluginterfaces/vst/ivstphysicalui.h>
 #include <pluginterfaces/vst/ivstprocesscontext.h>
 #include <pluginterfaces/vst/ivstunits.h>
 #include <pluginterfaces/vst/vstspeaker.h>
@@ -293,7 +296,7 @@ struct Changes final : public Counted<Vst::IParameterChanges>
 struct Events final : public Counted<Vst::IEventList>
 {
     std::vector<Vst::Event> events;
-    Events() { events.reserve (2048); }
+    Events() { events.reserve (8192); }   // room for a block of notes each moving by itself (0208)
     KALIBRE_VST3_QUERY ({ FUnknown_iid, static_cast<Vst::IEventList*> (this) }, { Vst::IEventList_iid, static_cast<Vst::IEventList*> (this) })
     int32 PLUGIN_API getEventCount() override { return (int32) events.size(); }
     tresult PLUGIN_API getEvent (int32 i, Vst::Event& e) override
@@ -319,13 +322,51 @@ struct Module
 {
     IPtr<IPluginFactory> factory;
     kf::String error;
+    std::function<void()> end;   // its exit, once it's been started (endFiles)
 };
 
-Module& moduleFor (const kf::String& path)
+// Kept to the program's end, never destroyed by it: what's told then is endFiles' to say.
+struct Modules
 {
-    static std::mutex lock;
-    static std::map<kf::String, Module> loaded;
-    std::lock_guard<std::mutex> l (lock);
+    std::mutex lock;
+    std::map<kf::String, Module> loaded;
+    std::atomic<int> open { 0 };   // plug-ins made from them, still there
+};
+Modules& modules() { static auto& m = *new Modules(); return m; }
+
+// The file the system loads for a VST3's path: a bundle's own one inside it, but on the Mac,
+// which loads the bundle.
+kf::File loadedFile (const kf::String& named)
+{
+    kf::File f (named);
+   #if KF_WINDOWS
+    if (f.isDirectory())
+    {
+       #if defined (_M_ARM64) || defined (__aarch64__)
+        const char* arch = "arm64-win";
+       #else
+        const char* arch = "x86_64-win";
+       #endif
+        f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
+    }
+   #elif ! KF_MAC
+    if (f.isDirectory())
+    {
+        utsname u {};
+        uname (&u);
+        f = f.getChildFile ("Contents").getChildFile (kf::String (u.machine) + "-linux").getChildFile (f.getFileNameWithoutExtension() + ".so");
+    }
+   #endif
+    return f;
+}
+
+// The file at `named`, loaded and started once however its path is written, and whether it's
+// the bundle's or its file's inside (Windows lists both ways; Build 937 started one twice).
+Module& moduleFor (const kf::String& named)
+{
+    const auto path = loadedFile (named).getFullPathName();
+    auto& loaded = modules().loaded;
+    std::lock_guard<std::mutex> l (modules().lock);
     auto [it, fresh] = loaded.try_emplace (path);
     auto& m = it->second;
     if (! fresh) return m;
@@ -339,38 +380,27 @@ Module& moduleFor (const kf::String& path)
     auto entry = (Entry) CFBundleGetFunctionPointerForName (bundle, CFSTR ("bundleEntry"));
     if (entry == nullptr) entry = (Entry) CFBundleGetFunctionPointerForName (bundle, CFSTR ("BundleEntry"));
     if (entry != nullptr && ! entry (bundle)) { m.error = "it wouldn't start (bundleEntry)"; return m; }
+    using Exit = bool (*)();
+    auto exit = (Exit) CFBundleGetFunctionPointerForName (bundle, CFSTR ("bundleExit"));
+    if (exit == nullptr) exit = (Exit) CFBundleGetFunctionPointerForName (bundle, CFSTR ("BundleExit"));
+    if (exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) CFBundleGetFunctionPointerForName (bundle, CFSTR ("GetPluginFactory"));
    #elif KF_WINDOWS
-    kf::File f (path);
-    if (f.isDirectory())
-    {
-       #if defined (_M_ARM64) || defined (__aarch64__)
-        const char* arch = "arm64-win";
-       #else
-        const char* arch = "x86_64-win";
-       #endif
-        f = f.getChildFile ("Contents").getChildFile (arch).getChildFile (f.getFileName());
-    }
-    const auto full = f.getFullPathName();
-    std::vector<char16_t> wide (full.copyToUTF16 (nullptr, 0) / 2 + 1, 0);
-    full.copyToUTF16 (wide.data(), wide.size() * sizeof (char16_t));
+    std::vector<char16_t> wide (path.copyToUTF16 (nullptr, 0) / 2 + 1, 0);
+    path.copyToUTF16 (wide.data(), wide.size() * sizeof (char16_t));
     HMODULE dll = LoadLibraryW (reinterpret_cast<const wchar_t*> (wide.data()));
     if (dll == nullptr) { m.error = "its file couldn't be loaded"; return m; }
     using Entry = bool (PLUGIN_API*)();
     if (auto entry = (Entry) GetProcAddress (dll, "InitDll"); entry != nullptr && ! entry()) { m.error = "it wouldn't start (InitDll)"; return m; }
+    if (auto exit = (Entry) GetProcAddress (dll, "ExitDll"); exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) GetProcAddress (dll, "GetPluginFactory");
    #else
-    kf::File f (path);
-    if (f.isDirectory())
-    {
-        utsname u {};
-        uname (&u);
-        f = f.getChildFile ("Contents").getChildFile (kf::String (u.machine) + "-linux").getChildFile (f.getFileNameWithoutExtension() + ".so");
-    }
-    void* so = dlopen (f.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_LOCAL);
+    void* so = dlopen (path.toRawUTF8(), RTLD_LAZY | RTLD_LOCAL);
     if (so == nullptr) { m.error = kf::String ("its file couldn't be loaded: ") + dlerror(); return m; }
     using Entry = bool (*) (void*);
     if (auto entry = (Entry) dlsym (so, "ModuleEntry"); entry != nullptr && ! entry (so)) { m.error = "it wouldn't start (ModuleEntry)"; return m; }
+    using Exit = bool (*)();
+    if (auto exit = (Exit) dlsym (so, "ModuleExit"); exit != nullptr) m.end = [exit] { exit(); };
     get = (GetFactory) dlsym (so, "GetPluginFactory");
    #endif
     if (get == nullptr) { m.error = "it isn't a VST3 (no GetPluginFactory)"; return m; }
@@ -396,6 +426,18 @@ std::optional<Vst::SpeakerArrangement> arrangementOf (const ChannelSet& s)
     if (s == ChannelSet::mono()) return Vst::SpeakerArr::kMono;
     if (s == ChannelSet::stereo()) return Vst::SpeakerArr::kStereo;
     return {};   // surround layouts: not yet
+}
+
+// Whether it marks no output as on by default: its main in and out are on all the same, as it
+// would be heard by no one (IHNY-2, which crashed when handed no channels, UAT 22 December).
+bool noOutputOn (Vst::IComponent& c)
+{
+    for (int32 i = c.getBusCount (Vst::kAudio, Vst::kOutput); --i >= 0;)
+    {
+        Vst::BusInfo info {};
+        if (c.getBusInfo (Vst::kAudio, Vst::kOutput, i, info) == kResultOk && (info.flags & Vst::BusInfo::kDefaultActive) != 0) return false;
+    }
+    return true;
 }
 
 class Instance;
@@ -452,6 +494,7 @@ public:
         {
             owner.values[(size_t) index].store (v, std::memory_order_relaxed);
             owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
+            owner.forProcessor();
             // The controller told at once on the message thread, else soon after there.
             if (kf::messages::isThisTheMessageThread())
                 owner.controller->setParamNormalized (info.id, v);
@@ -465,7 +508,7 @@ public:
         void fromPlugin (float v, bool toProcessor)
         {
             const float was = owner.values[(size_t) index].exchange (v, std::memory_order_relaxed);
-            if (toProcessor) owner.toProcessor[(size_t) index].store (true, std::memory_order_release);
+            if (toProcessor) { owner.toProcessor[(size_t) index].store (true, std::memory_order_release); owner.forProcessor(); }
             if (was != v || toProcessor) sendValueChangedMessageToListeners (v);
         }
         kf::String getText (float v, int most) const override
@@ -555,6 +598,7 @@ public:
         controller->setComponentHandler (nullptr);
         if (! single) controller->terminate();
         component->terminate();
+        --modules().open;   // its last parts let go as this ends, on this thread
        #if KALIBRE_HOSTS_ARA
         if (araMain != nullptr) araMain->release();
        #endif
@@ -615,12 +659,16 @@ public:
         const auto tail = processor->getTailSamples();
         return rate > 0 && tail != Vst::kInfiniteTail ? (double) tail / rate : 0.0;
     }
+    bool tailNeverEnds() const override { return processor->getTailSamples() == Vst::kInfiniteTail; }
+    bool mayRest() const override { return true; }
     // Its window, if it has one (asked by making a view and letting it go).
     bool hasWindow() const override
     {
-        if (holder != nullptr && holder->getActiveEditor() != nullptr) return true;
-        return makeView() != nullptr;
+        if (windowSeen || (holder != nullptr && holder->getActiveEditor() != nullptr)) return true;
+        windowSeen = makeView() != nullptr;
+        return windowSeen;
     }
+    mutable bool windowSeen = false;   // it's made one before: not asked again, making one is slow
     // The device holding it (its window is that one's panel), set by create.
     DeviceInstance* holder = nullptr;
     std::unique_ptr<kf::plugins::PluginView> openView() override;
@@ -655,6 +703,7 @@ public:
         component->setActive (true);
         processor->setProcessing (true);
         active = true;
+        perNote.clear();
     }
     void releaseResources() override { const kf::messages::MessageThreadLock lock; deactivate(); }
     void reset() override
@@ -718,11 +767,16 @@ public:
         inEvents->events.clear();
         outEvents->events.clear();
         int count = 0;
+        // On an MPE track, each note with a number of its own and what's said of it alone (0208).
+        const bool expressive = takesTuning.load (std::memory_order_relaxed) && isPerNote();
+        if (std::exchange (wasExpressive, expressive) != expressive) perNote.clear();
         if (acceptsMidi())
             for (const auto m : midi)
             {
                 if (++count > 2048) break;
                 const kf::midi::Message msg (m.data, m.numBytes, m.samplePosition);
+                if (expressive && ! (slideType.load (std::memory_order_relaxed) == Vst::kInvalidTypeID && msg.isControllerOfType (74))
+                    && perNote.take (m.data, m.numBytes, [this, at = m.samplePosition] (const kf::midi::PerNote::Event& e) { express (e, at); })) continue;
                 if (mapped (msg, m.samplePosition)) continue;
                 if (auto e = eventOf (msg, m.data)) { e->busIndex = 0; e->sampleOffset = m.samplePosition; inEvents->addEvent (*e); }
             }
@@ -730,16 +784,17 @@ public:
         data.outputEvents = outEvents.get();
 
         // Kalibre's parameter sets since the last block, at its start.
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (toProcessor[i].exchange (false, std::memory_order_acq_rel))
-            {
-                int32 q = 0;
-                if (auto* queue = inChanges->addParameterData (parameters[i]->info.id, q))
+        if (anyForProcessor.exchange (false, std::memory_order_acq_rel))   // thousands of them, in some: looked through only when one was set
+            for (size_t i = 0; i < parameters.size(); ++i)
+                if (toProcessor[i].exchange (false, std::memory_order_acq_rel))
                 {
-                    int32 at = 0;
-                    queue->addPoint (0, values[i].load (std::memory_order_relaxed), at);
+                    int32 q = 0;
+                    if (auto* queue = inChanges->addParameterData (parameters[i]->info.id, q))
+                    {
+                        int32 at = 0;
+                        queue->addPoint (0, values[i].load (std::memory_order_relaxed), at);
+                    }
                 }
-            }
 
         processor->process (data);
 
@@ -863,6 +918,7 @@ public:
         }
         if ((flags & Vst::kLatencyChanged) != 0) setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
         if ((flags & Vst::kMidiCCAssignmentChanged) != 0) mapMidi();
+        if ((flags & Vst::kNoteExpressionChanged) != 0) mapExpression();
         if ((flags & Vst::kParamValuesChanged) != 0) resetParameters();
         if ((flags & Vst::kParamTitlesChanged) != 0)
             for (auto* p : parameters) { controller->getParameterInfo (p->index, p->info); p->retitle(); }
@@ -899,6 +955,8 @@ private:
     std::vector<Parameter*> parameters;
     std::map<Vst::ParamID, int> idToIndex;
     std::unique_ptr<std::atomic<float>[]> values;
+    std::atomic<bool> anyForProcessor { true };   // one of toProcessor is set
+    void forProcessor() noexcept { anyForProcessor.store (true, std::memory_order_release); wake(); }
     std::unique_ptr<std::atomic<bool>[]> toProcessor, toController;
     std::atomic<bool> heard { false };
     std::vector<kf::String> programNames;
@@ -907,6 +965,10 @@ private:
     Vst::ParamID programParameter = Vst::kNoParamId;
     // Controller numbers the plug-in maps to parameters, by channel (0..15) and number (0..129).
     std::array<std::array<Vst::ParamID, Vst::kCountCtrlNumber>, 16> midiMap {};
+    std::atomic<bool> takesTuning { false };   // a note's own (0208): told as VST3's note expression
+    std::atomic<Vst::NoteExpressionTypeID> pressureType { Vst::kInvalidTypeID }, slideType { Vst::kInvalidTypeID };
+    bool wasExpressive = false;
+    kf::midi::PerNote perNote;   // the audio thread's
 
     IPtr<Changes> inChanges = owned (new Changes()), outChanges = owned (new Changes());
     IPtr<Events> inEvents = owned (new Events()), outEvents = owned (new Events());
@@ -919,6 +981,7 @@ private:
         : description (d), host (std::move (h)), component (std::move (c)),
           controller (std::move (e)), processor (std::move (p)), single (isSingle)
     {
+        ++modules().open;
         busLayout = layoutOf (component, processor);
         for (const bool in : { true, false })
         {
@@ -972,6 +1035,7 @@ private:
         mapBuses();
         setRateAndBlockSize (44100.0, 1024);
         mapMidi();
+        mapExpression();
         setLatencySamples (kf::largest (0, (int) processor->getLatencySamples()));
     }
 
@@ -980,6 +1044,7 @@ private:
     {
         Layout l;
         l.inputs = l.outputs = 0;
+        const bool noneOn = noOutputOn (*c);
         for (const bool in : { true, false })
         {
             const auto dir = in ? Vst::kInput : Vst::kOutput;
@@ -993,7 +1058,7 @@ private:
                 if (p != nullptr && p->getBusArrangement (dir, i, a) == kResultOk)
                     if (auto set = channelSetOf (a)) channels = set->size();
                 const auto name = text (info.name);
-                const bool on = (info.flags & Vst::BusInfo::kDefaultActive) != 0;
+                const bool on = (info.flags & Vst::BusInfo::kDefaultActive) != 0 || (i == 0 && noneOn);
                 if (first)
                 {
                     (in ? l.inputs : l.outputs) = channels;
@@ -1111,6 +1176,84 @@ private:
                 Vst::ParamID id = Vst::kNoParamId;
                 if (midiMapping->getMidiControllerAssignment (0, ch, c, id) == kResultTrue) midiMap[(size_t) ch][(size_t) c] = id;
             }
+    }
+
+    // What of a note's own it takes (0208): its tuning, without which it's given MPE as it is; and
+    // which of its kinds pressing a key and sliding along it are, as it says itself, or by VST3's own.
+    void mapExpression()
+    {
+        bool tuning = false, brightness = false;
+        Vst::NoteExpressionTypeID pressure = Vst::kInvalidTypeID, slide = Vst::kInvalidTypeID;
+        const auto kinds = query<Vst::INoteExpressionController> (controller.get(), Vst::INoteExpressionController_iid);
+        const auto ways = query<Vst::INoteExpressionPhysicalUIMapping> (controller.get(), Vst::INoteExpressionPhysicalUIMapping_iid);
+        // Asked of a note's own channel; some answer only for the first.
+        for (const int16 channel : { (int16) 1, (int16) 0 })
+        {
+            const int32 count = kinds != nullptr ? kinds->getNoteExpressionCount (0, channel) : 0;
+            if (count <= 0) continue;
+            for (int32 i = 0; i < count; ++i)
+            {
+                Vst::NoteExpressionTypeInfo info {};
+                if (kinds->getNoteExpressionInfo (0, channel, i, info) != kResultOk) continue;
+                tuning = tuning || info.typeId == Vst::kTuningTypeID;
+                brightness = brightness || info.typeId == Vst::kBrightnessTypeID;
+            }
+            Vst::PhysicalUIMap map[] { { Vst::kPUIYMovement, Vst::kInvalidTypeID }, { Vst::kPUIPressure, Vst::kInvalidTypeID } };
+            Vst::PhysicalUIMapList list { 2, map };
+            if (ways != nullptr && ways->getPhysicalUIMapping (0, channel, list) == kResultTrue)
+            {
+                slide = map[0].noteExpressionTypeID;
+                pressure = map[1].noteExpressionTypeID;
+            }
+            break;
+        }
+        if (slide == Vst::kInvalidTypeID && brightness) slide = Vst::kBrightnessTypeID;
+        pressureType.store (pressure, std::memory_order_relaxed);
+        slideType.store (slide, std::memory_order_relaxed);
+        takesTuning.store (tuning, std::memory_order_relaxed);
+    }
+
+    // A note, or a move of one note, as VST3's own event.
+    void express (const kf::midi::PerNote::Event& e, int sample)
+    {
+        using What = kf::midi::PerNote::What;
+        Vst::Event out {};
+        out.sampleOffset = sample;
+        const auto move = [&out, &e] (Vst::NoteExpressionTypeID type, double value)
+        {
+            out.type = Vst::Event::kNoteExpressionValueEvent;
+            out.noteExpressionValue.typeId = type;
+            out.noteExpressionValue.noteId = e.note;
+            out.noteExpressionValue.value = kf::limit (0.0, 1.0, value);
+        };
+        switch (e.what)
+        {
+            case What::noteOn:
+                out.type = Vst::Event::kNoteOnEvent;
+                out.noteOn.channel = (int16) e.channel;
+                out.noteOn.pitch = (int16) e.key;
+                out.noteOn.velocity = (float) e.value;
+                out.noteOn.noteId = e.note;
+                break;
+            case What::noteOff:
+                out.type = Vst::Event::kNoteOffEvent;
+                out.noteOff.channel = (int16) e.channel;
+                out.noteOff.pitch = (int16) e.key;
+                out.noteOff.velocity = (float) e.value;
+                out.noteOff.noteId = e.note;
+                break;
+            case What::bend: move (Vst::kTuningTypeID, 0.5 + e.value / 240.0); break;   // ten octaves each way
+            case What::slide: move (slideType.load (std::memory_order_relaxed), e.value); break;
+            case What::pressure:
+                if (const auto type = pressureType.load (std::memory_order_relaxed); type != Vst::kInvalidTypeID) { move (type, e.value); break; }
+                out.type = Vst::Event::kPolyPressureEvent;   // no kind of its own for it: the key's pressure
+                out.polyPressure.channel = (int16) e.channel;
+                out.polyPressure.pitch = (int16) e.key;
+                out.polyPressure.pressure = (float) e.value;
+                out.polyPressure.noteId = e.note;
+                break;
+        }
+        inEvents->addEvent (out);
     }
 
     void eventBuses (bool on)
@@ -1488,7 +1631,12 @@ public:
     void resize (int width, int height) override
     {
         if (inResize) return;
-        if (! canResize) { fitToPlugin (false); return; }
+        if (! canResize)   // it keeps its own: whoever asked for another is told
+        {
+            fitToPlugin (false);
+            if (w != width || h != height) tell();
+            return;
+        }
         w = width;
         h = height;
         const auto wanted = toPlugin (w, h);
@@ -1516,6 +1664,9 @@ public:
     tresult PLUGIN_API resizeView (IPlugView* from, ViewRect* size) override
     {
         if (from == nullptr || size == nullptr || from != view.get()) return kInvalidArgument;
+        int askedW = 0, askedH = 0;
+        toPoints (*size, askedW, askedH);
+        if (onlyForBeingShrunk (askedW, askedH)) return kResultFalse;
         const kf::ScopedValueSetter<bool> resizing (inResize, true);
         const auto before = toPlugin (w, h);
         toPoints (*size, w, h);
@@ -1554,7 +1705,7 @@ private:
     void fitToPlugin (bool tellIt)
     {
         ViewRect v {};
-        view->getSize (&v);
+        if (view->getSize (&v) != kResultOk || v.right <= v.left || v.bottom <= v.top) return;   // not known yet (Kontakt 8, till it's attached): the size it had
         const int was = w, wasH = h;
         toPoints (v, w, h);
         if (tellIt && (w != was || h != wasH)) tell();
@@ -1586,8 +1737,10 @@ private:
 
 std::unique_ptr<kf::plugins::PluginView> Instance::openView()
 {
-    if (auto v = makeView()) return std::make_unique<OwnView> (std::move (v));
-    return nullptr;
+    auto v = makeView();
+    if (v == nullptr) return nullptr;
+    windowSeen = true;
+    return std::make_unique<OwnView> (std::move (v));
 }
 
 tresult PLUGIN_API Handler::beginEdit (Vst::ParamID id) { return owner.beginGesture (id); }
@@ -1834,11 +1987,12 @@ std::vector<kf::plugins::Description> fromModuleInfo (const kf::File& file, cons
 int channelsAtFirst (Vst::IComponent& c, Vst::BusDirection direction)
 {
     int n = 0;
+    const bool noneOn = noOutputOn (c);
     for (int32 i = c.getBusCount (Vst::kAudio, direction); --i >= 0;)
     {
         Vst::BusInfo info {};
         c.getBusInfo (Vst::kAudio, direction, i, info);
-        if ((info.flags & Vst::BusInfo::kDefaultActive) != 0) n += (int) info.channelCount;
+        if ((info.flags & Vst::BusInfo::kDefaultActive) != 0 || (i == 0 && noneOn)) n += (int) info.channelCount;
     }
     return n;
 }
@@ -1992,6 +2146,82 @@ bool needsRescanning (const kf::plugins::Description& d)
 
 bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
 
+kf::String classId (const kf::plugins::Description& d)
+{
+    if (! mightBe (d.fileOrIdentifier)) return {};
+    // The one of its number, else the first of its name.
+    kf::String named;
+    const auto isIt = [&] (const VST3::UID& id, const kf::String& name)
+    {
+        const auto text = kf::String (id.toString());
+        if (named.isEmpty() && name == d.name) named = text;
+        return idHash (fourWords (id.data())) == d.uniqueId ? text : kf::String();
+    };
+    const auto contents = kf::File (d.fileOrIdentifier).getChildFile ("Contents");
+    for (auto& info : { contents.getChildFile ("Resources").getChildFile ("moduleinfo.json"), contents.getChildFile ("moduleinfo.json") })
+    {
+        std::string bytes;
+        if (! info.existsAsFile() || ! info.loadFileAsData (bytes)) continue;
+        const auto module = ModuleInfoLib::parseJson (std::string_view (bytes), nullptr);
+        if (! module) continue;
+        for (auto& c : module->classes)
+            if (c.category == audioEffectClass)
+                if (const auto id = VST3::UID::fromString (c.cid))
+                    if (const auto it = isIt (*id, fromUtf8 (c.name.c_str())); it.isNotEmpty()) return it;
+    }
+    if (named.isNotEmpty()) return named;
+    auto& module = moduleFor (d.fileOrIdentifier);
+    if (module.factory == nullptr) return {};
+    for (int32 i = 0, n = module.factory->countClasses(); i < n; ++i)
+    {
+        PClassInfo info {};
+        if (module.factory->getClassInfo (i, &info) != kResultOk || std::strcmp (info.category, audioEffectClass) != 0) continue;
+        if (const auto it = isIt (VST3::UID (info.cid), fromUtf8 (info.name).trim()); it.isNotEmpty()) return it;
+    }
+    return named;
+}
+
+// "VST3", a version, the class id, where the list is; the parts; then the list: each part's
+// name, place and size. Numbers little end first.
+std::string presetFromState (const std::string& state, const kf::String& classId)
+{
+    const auto head = kf::xml::fromBinary (state.data(), state.size());
+    if (head == nullptr || classId.length() != 32) return {};
+    const auto number = [] (std::uint64_t v, int size) { std::string s; for (int i = 0; i < size; ++i) s += (char) (v >> (8 * i) & 255); return s; };
+    std::string parts, list;
+    int count = 0;
+    for (const auto& [name, id] : { std::pair { "IComponent", "Comp" }, std::pair { "IEditController", "Cont" } })
+    {
+        std::string bytes;
+        if (auto* e = head->getChildByName (name); e == nullptr || ! kf::base64::blockFromText (e->getAllSubText(), bytes)) continue;
+        list += id + number (48 + parts.size(), 8) + number (bytes.size(), 8);
+        parts += bytes;
+        ++count;
+    }
+    if (count == 0) return {};
+    return "VST3" + number (1, 4) + classId.toStdString() + number (48 + parts.size(), 8) + parts + "List" + number ((std::uint64_t) count, 4) + list;
+}
+
+std::string stateFromPreset (const std::string& preset)
+{
+    const auto size = (std::uint64_t) preset.size();
+    if (size < 56 || preset.compare (0, 4, "VST3") != 0) return {};
+    const auto number = [&preset] (std::uint64_t at, int bytes) { std::uint64_t v = 0; for (int i = bytes; --i >= 0;) v = v << 8 | (std::uint8_t) preset[(size_t) at + (size_t) i]; return v; };
+    const auto list = number (40, 8);
+    if (list > size - 8 || preset.compare ((size_t) list, 4, "List") != 0) return {};
+    kf::XmlElement state ("VST3PluginState");
+    const auto count = number (list + 4, 4);
+    for (const auto& [name, id] : { std::pair { "IComponent", "Comp" }, std::pair { "IEditController", "Cont" } })
+        for (std::uint64_t i = 0, at = list + 8; i < count && at + 20 <= size; ++i, at += 20)
+        {
+            const auto from = number (at + 4, 8), length = number (at + 12, 8);
+            if (preset.compare ((size_t) at, 4, id) != 0 || from > size || length > size - from) continue;
+            state.createNewChildElement (name)->addTextElement (kf::base64::blockToText (preset.data() + from, (size_t) length));
+            break;
+        }
+    return state.getNumChildElements() > 0 ? kf::xml::toBinary (state) : std::string();
+}
+
 std::vector<kf::String> findFiles()
 {
     // VST3_PATH first (split at each ':' or ';'), then each system's usual folders; each
@@ -2019,5 +2249,22 @@ std::vector<kf::String> findFiles()
     std::vector<kf::String> out;
     for (auto& folder : folders) gather (out, kf::File (folder));
     return out;
+}
+
+bool endFiles()
+{
+    auto& all = modules();
+    if (all.open > 0) return false;
+    std::map<kf::String, Module> ending;
+    {
+        std::lock_guard<std::mutex> l (all.lock);
+        ending.swap (all.loaded);
+    }
+    for (auto& [path, m] : ending)
+    {
+        m.factory = nullptr;   // before its file's told, as the standard asks
+        if (m.end) m.end();
+    }
+    return true;
 }
 } // namespace kal::vst3

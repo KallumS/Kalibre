@@ -17,6 +17,7 @@
 #include "Controller.h"
 #include "Menu.h"
 #include "Theme.h"
+#include "Lively.h"
 #include "Ui.h"
 
 namespace kal
@@ -38,6 +39,10 @@ public:
     std::vector<int> shown() const;
     // How tall the lanes want to be, given at most `room`.
     int heightFor (int room) const;
+    // Told of a change by the editor it's in: a lane added opens, one removed shuts (0207), and
+    // `onHeight` is called as heightFor changes.
+    void follow();
+    std::function<void()> onHeight;
 
     void paint (kf::draw::Canvas&) override;
     void mouseDown (const kf::ui::Mouse&) override;
@@ -54,6 +59,10 @@ private:
     Tick lastTick = -1;
     Project before;
 
+    // The lanes drawn: those shown, then any still shutting; each with how much of it there is.
+    std::vector<std::pair<int, float>> drawn() const;
+    theme::Comings<int, char> come { *this, [this] { if (onHeight) onHeight(); repaint(); } };
+    Id followed = 0;           // the clip whose lanes they are
     kf::draw::IntRect laneArea (int index) const;
     int laneAt (int y) const;
     void drawAt (const kf::ui::Mouse&);

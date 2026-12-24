@@ -1,5 +1,7 @@
 # 0136. Version 1, and a version for every change
 
+> The numbers here are the **early** 1.0.0 to 1.9.0 of November 2026, not the ones since 24 December ([0234](0234-version-1.md)).
+
 ## Context
 
 25 November: the musician will use Kalibre as their main DAW. They asked

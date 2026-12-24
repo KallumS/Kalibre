@@ -1,4 +1,5 @@
 #include "Clock.h"
+#include "JsonText.h"
 #include "Maths.h"
 #include "McpServer.h"
 #include "Url.h"
@@ -72,7 +73,7 @@ bool localOrigin (const kf::String& origin)
 } // namespace
 
 //==============================================================================
-McpServer::McpServer (Controller& ctrl) : Thread ("Kalibre MCP"), c (ctrl), server (makeAgentServer (ctrl)) {}
+McpServer::McpServer (Controller& ctrl) : Thread ("Kalibre MCP"), server (makeAgentServer (ctrl)) {}
 
 McpServer::~McpServer() { configure (false, 0); }
 
@@ -172,7 +173,7 @@ kf::String McpServer::desktopSetup()
 {
     const auto exe = kf::File::getSpecialLocation (kf::File::currentExecutableFile).getFullPathName();
     mcp::json j = { { "mcpServers", { { "kalibre", { { "command", exe.toStdString() }, { "args", { bridgeFlag } } } } } } };
-    return kf::String (j.dump (2));
+    return kf::String (jsonText (j, 2));
 }
 
 kf::String McpServer::claudeCodeSetup()
@@ -187,7 +188,7 @@ bool postToKalibre (int port, const std::string& body, std::string& reply, std::
     kf::StreamingSocket s;
     if (port <= 0 || ! s.connect ("127.0.0.1", port, 2000))
     {
-        error = "Kalibre isn't open, or doesn't let AI agents in yet: open Kalibre, and switch on AI Agents in File > Studio > AI Agents.";
+        error = "Kalibre isn't open, or AI Agents is off. Open Kalibre and turn on AI Agents in File > Studio > AI Agents.";
         return false;
     }
     const std::string request = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string (port)

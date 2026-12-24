@@ -76,9 +76,12 @@ public:
     float modulationBase (Id track, Id device, int param, float fallback = 0.5f) const;
     // Load (decision 0038): each track's plug-ins' share of real time, and blocks that came late.
     double trackCpu (Id track) const;
+    double secondsIn (Id device) const;   // a device's time on the audio threads, all told since it was made (KalibreBench)
+    bool isResting (Id device) const;       // left out of the blocks now, having nothing to play (0202)
     // What Match Loudness is doing to a device's output now, in dB (decision 0056).
     float matchingDb (Id device) const;
-    double cpu() { return deviceManager.getCpuUsage(); }
+    // The share of the time there is that's used: the block's, and what's played ahead of it (0204).
+    double cpu();
     // Every performance core (decision 0078), or the audio thread alone.
     void setParallel (bool on) { graph.setParallel (on); }
     bool isParallel() const { return graph.isParallel(); }
@@ -103,6 +106,15 @@ public:
     // track the recorder hearing the master (decision 0052).
     TrackSource* recordSource (Id track) const;
     int latencySamples();
+    // How long after its place in the song what plays is heard, in seconds: the graph's delay (its
+    // plug-ins') and the interface's own out (0228).
+    double heardLateSeconds() const;
+    // Audio thread, once this block's been played (a player beside the engine's): how long from the
+    // block's start until a beat of the song's heard, its plug-ins' delay counted; 0 when it isn't playing.
+    double secondsToNextBeat();
+    // How long after the moment it was heard a note played with it is put in the song: that, and
+    // the block it waits for (0228).
+    double playedLateSeconds() const;
     double sampleRate() const { return rate; }
 
     // A device's saved state, as the project keeps it (base64); `version`
@@ -110,13 +122,17 @@ public:
     std::string stateOf (Id device) const;
     // Its plug-in made afresh at the next sync, from the song's state (Load Again, 0192).
     void remake (Id device);
+    std::vector<Id> brokenDevices();   // those that put out what isn't a number since last asked (0220); quick when none has
     Id deviceOf (const kf::audio::Processor* p) const;   // the song's device playing it, or 0
+    Id deviceIdOf (const DeviceInstance*) const;
     std::string stateOf (Id device, Id version) const;
+    // Whether a plug-in's settings may be other than when stateOf last gave them (0220); false if it isn't loaded.
+    bool settingsMayDiffer (Id device) const;
+    bool settingsMayDiffer (Id device, Id version) const;
     std::string araStateOf (Id device) const;
     // How many channels a plug-in's sidechain input has (0: none).
     int sidechainChannels (Id device) const;
     static bool enableSidechain (DeviceInstance&);
-    bool playedByAra (Id track) const;
 
     //==========================================================================
     // Transport.
@@ -139,8 +155,6 @@ public:
     // Playing a note to hear it (clicking in the piano roll).
     // A message as if played on a keyboard (the tests play notes in with it).
     void playIn (const kf::midi::Message& m) { handleIncomingMidiMessage (m); }
-    // MIDI from a port that isn't a system one (Kalibre's own network session, 0129), as if from a device of that id.
-    void playInFrom (const kf::String& from, const kf::midi::Message& m) { incoming (from, m); }
     std::atomic<std::uint32_t> notesPlayedIn { 0 };   // notes from MIDI keyboards, for the top bar's timer (0091)
     void audition (Id track, int pitch, int velocity = 100, double seconds = 0.3);
 
@@ -183,6 +197,10 @@ public:
     std::function<void (const kf::String&)> onMessage;
     std::function<void()> onAudioReady;
     std::function<void()> onDevicePluginChanged;   // a plug-in's own state changed
+    // A plug-in just loaded often says it's changed as it finishes loading: not believed until
+    // it's been quiet this long (or a hand turns something in it), so a song isn't Edited
+    // merely by opening it (UAT 23 December).
+    std::uint32_t settleMs = 5000;
 
     //==========================================================================
     struct RenderOptions
@@ -193,6 +211,9 @@ public:
         // (releases, reverbs, delays) rings until it's silent, at most ringOutMax seconds.
         bool ringOut = false;
         double ringOutMax = 30.0;
+        // Freeze and bounce (0221): the song played on past `tail` till a second's gone by silent,
+        // at most ringOutMax more: its lanes and modulators go on, as the song would.
+        bool tillSilent = false;
         // The Second Pass (0097): the range played once unheard, then exported the second
         // time through, so what rings past its end is heard at its start (a loop that loops).
         bool secondPass = false;
@@ -204,6 +225,7 @@ public:
         bool dither = true;
         kf::String format = "wav";        // wav, aiff, flac, mp3
         int mp3Kbps = 320;
+        bool playEverything = false;        // tests: with tracks soloed, every other track's plug-ins played too, though not heard
         Metadata metadata;                  // the song's details, written into the file (decision 0041)
     };
     // Renders the project as it would play (not in real time) into a file.
@@ -214,7 +236,7 @@ public:
     // One track, through its own plug-ins, into a 32-bit float WAV (freeze and bounce,
     // decision 0080). The others' plug-ins stay loaded but aren't played.
     bool renderTrack (const Project&, Id track, const kf::File& folder, const kf::File& out,
-                      double start, double end, double tail, kf::String& error);
+                      double start, double end, double tail, kf::String& error, bool tillSilent = false);
 
     // Offline effects on one audio clip: its audio through a chain, into a new file.
     bool renderOfflineFx (const Clip&, const kf::File& source, const kf::File& out, kf::String& error);
@@ -229,7 +251,14 @@ public:
     Shared shared;
     AudioCache cache;
     SyncDevices syncDevices;   // MIDI clock, timecode, Link (decision 0034)
+    // The depth a file of this kind is written with, asked for `bits`: AIFF and FLAC hold whole
+    // numbers of 24 bits at most (0221).
+    static int depthFor (const kf::String& format, int bits) { return format == "aiff" || format == "flac" ? kf::limit (16, 24, bits) : bits; }
+    bool lastExportFolded = false;                   // a surround mix, folded down to two channels (0228)
     double lastExportLoudness = loudness::silence;   // what the last export measured, after its gain
+    bool lastExportSilent = false;                   // nothing over -120 dBFS in it, before any dither
+    double lastExportRate = 0;                       // the rate it was written at
+    bool keepFrozenLoaded = false;                   // a frozen track's plug-ins stay loaded, unplayed: frozen only for an export (0221)
     float lastExportPeak = 0;                        // its loudest sample, as written (1 is full scale, 0133)
     bool lastExportWhole = false;                    // written in whole numbers (16 or 24 bits, MP3): over 1 clips
 
@@ -262,10 +291,16 @@ private:
     // Every version's devices, by (version, device): a device keeps its id in
     // each version it's copied to, with an instance of its own (decision 0050).
     using VersionedId = std::pair<Id, Id>;
+    // ARA documents whose plug-ins are on their way out, each let go of once its plug-in is
+    // (AraSession::leavePlugin). Before everything that holds a plug-in, so it's gone after it.
+    std::vector<std::pair<DeviceInstance*, std::unique_ptr<AraSession>>> araLeaving;
+    void endAra (Id device, bool pluginGoes);
     std::map<VersionedId, Node::Ptr> allDevices;
     std::map<VersionedId, std::string> allKeys;   // what each node was made from, to notice a swap
+    std::uint32_t brokenSeen = 0;
     std::map<Id, Node::Ptr> deviceNodes;          // the playing versions' devices, by device id
     std::map<Id, Id> trackOf;                     // each playing device's track
+    Id tailRead = 0;                              // the device whose tail was last read (measureLoad)
     void lineUpAutomation();                      // each fader, send and plug-in told how late it hears (0096)
     std::map<std::pair<Id, int>, Node::Ptr> splitNodes;
     std::map<Id, Node::Ptr> heldDelays;   // switched-off effects' delays, by device (decision 0086)
@@ -275,8 +310,17 @@ private:
         return d.offLatencyRate > 0 ? kf::roundToInt (d.offLatency * rate / d.offLatencyRate) : d.offLatency;
     }   // the Note Splitters' outputs, by (device, output) (decision 0083)
     std::map<Id, DeviceInstance*> araOwner;   // the device each ARA session was started on
+    struct Settling { std::uint32_t made = 0, last = 0; };
+    std::map<const DeviceInstance*, Settling> settling;   // plug-ins just loaded (message thread)
+    bool stillSettling (const DeviceInstance*);
+    std::atomic<int> cardLatency { 0 };   // how late the card plays, in samples
+    int cardInLatency = 0;                // and how late what comes in is (message thread)
+    void tellRecorders();                 // how late what each track records comes to it (0228)
+    double afterMaster = 0;               // the Cue track's own delay, after the master, in samples
+    int latencyCountdown = 0;
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
+    bool renderHeardOnly = false;   // rendering: a track not heard for another's solo isn't played (UAT 23 December)
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)
     std::map<Id, std::unique_ptr<AraSession>> araSessions;
     // Kalibre's own MIDI inputs, when its own devices are asked for (0193, layer 6).
@@ -294,6 +338,32 @@ private:
         std::vector<const void*> uses;   // the nodes its data points at, by address: not held
     };
     std::map<Id, Synced> syncedTracks;
+    void levelExport (kf::audio::Buffer<float>&, const RenderOptions&, double rate);
+    // sync's steps, in EngineSync.cpp, and what they share.
+    struct Syncing;
+    void syncNodes (Syncing&);
+    std::vector<std::int64_t> wiringOf (Syncing&);
+    void rewire (Syncing&);
+    void wireEffects (Syncing&);
+    void wireInto (Syncing&, const Track&);
+    void wireSidechains (Syncing&, const Track&);
+    void wireOut (Syncing&, const Track&);
+    void wireFurtherOutputs (Syncing&, const Track&);
+    void wireSends (Syncing&, const Track&);
+    void wireSplitters (Syncing&);
+    void syncPlaces (Syncing&);
+    void syncAra (Syncing&);
+    void syncTracks (Syncing&);
+    void setMixer (Syncing&, const Track&);
+    bool syncPlaying (Syncing&, const Track&, bool sameAround);
+    std::unique_ptr<TrackSource::Data> playingData (Syncing&, const Track&);
+    std::unique_ptr<TrackSource::Mix> lanesOf (Syncing&, const Track&, TrackSource::Data&);
+    void modulatorsOf (const Track&, const TrackSource::Data* before, TrackSource::Data&);
+    void letGoOfModulated (const TrackSource::Data* old, const TrackSource::Data& now);
+    int midiRoomFor (const TrackSource::Data&) const;
+    void setUpSource (TrackSource&, const Track&);
+    std::vector<const void*> usesOf (const Track&, const TrackNodes&) const;
+    std::vector<std::shared_ptr<const CachedAudio>> regionAudioOf (const Syncing&, const Track&, const TrackSource::Data& had);
     TempoMap syncedTempo;
     std::vector<ArticulationMap> syncedMaps;
     kf::File syncedFolder;
@@ -303,6 +373,7 @@ private:
     int blockSize = 512;
 
     std::atomic<bool> playing { false }, recording { false };
+    double aheadShare = 0, aheadSeconds = 0, aheadAsked = 0;   // cpu()'s: the last half-second's
     static constexpr double noJump = -1.0e9;
     std::atomic<double> pos { 0 }, seekTo { noJump };
     // Where a recording begins: after a count-in, where playing was asked
@@ -350,7 +421,6 @@ private:
     int dropoutBase = 0;
     void measureLoad();
     std::shared_ptr<bool> aliveToken = std::make_shared<bool> (true);   // for messages sent to the message thread
-    Id deviceIdOf (const DeviceInstance*) const;
     void bury (Node::Ptr);
 };
 

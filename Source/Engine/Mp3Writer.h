@@ -17,6 +17,6 @@ namespace kal
 {
 
 bool writeMp3 (const kf::File&, const kf::audio::Buffer<float>&, double sampleRate, const Metadata&,
-               int kbps, kf::String& error);
+               int kbps, kf::String& error, bool asShine = false);   // asShine: for the tests (Mp3Encoder.h)
 
 } // namespace kal

@@ -42,10 +42,14 @@ std::unique_ptr<kf::audio::Writer> floatWav (const kf::File&, double sampleRate,
 // is replaced. Null if that kind can't hold it (AIFF at 32 bits, FLAC at
 // other than 16 or 24) or it can't be written.
 std::unique_ptr<kf::audio::Writer> writer (const kf::String& format, const kf::File&, double sampleRate, int channels, int bits,
-                                           const kf::audio::Metadata& tags = {}, bool asFloat = false);
+                                           const kf::audio::Metadata& tags = {}, bool asFloat = false,
+                                           const std::vector<std::uint8_t>& id3 = {});   // AIFF's own ID3 tag
 
 // As JUCE's AudioFormatWriter::writeFromAudioSampleBuffer.
 bool write (kf::audio::Writer&, const kf::audio::Buffer<float>&, int startSample, int numSamples);
+// The same, and the file finished: false if any of it wouldn't go (the disk full, or gone; 0220).
+bool writeWhole (kf::audio::Writer&, const kf::audio::Buffer<float>&, int startSample, int numSamples);
+inline constexpr const char* noRoom = "The file couldn't be written whole. Check the disk has room for it.";
 
 // Whether the file is a 32-bit float WAV already.
 bool isFloatWav (const kf::File&);

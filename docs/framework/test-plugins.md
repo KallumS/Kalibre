@@ -95,6 +95,14 @@ renderer only tries for its lock (one for readers and writers, reentrant): if
 the document is being edited, that block is silent. Its timer and its
 "analysis finished" news run on the message thread (`Later.cpp`).
 
+Note 124 makes the VST3's window stay wide however short it's asked to be, as
+HALion 7's does. `KALIBRE_TEST_NO_BUS_ON` in the environment has it mark none
+of its buses as on by default, as IHNY-2 does. The ARA plug-in's file counts
+the documents ended before the plug-in joined to them
+(`kalibreAraDocumentsEndedFirst`). Note 125 makes the VST3's window say its size only once it's attached, and
+ask for it then, as Kontakt 8's does. The VST3's file counts how often it's
+been started and not ended (`kalibreTestStarted`).
+
 ## Each system
 
 - The Mac: the message thread is the main thread (Grand Central

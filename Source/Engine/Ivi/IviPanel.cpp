@@ -226,39 +226,6 @@ float textWidth (const kf::String& s) { return kf::draw::measurer().layOut (s, f
 
 int buttonWidth (const kf::String& s) { return std::max (controlHeight, (int) std::ceil (textWidth (s)) + 28); }
 
-kf::String lines (const kf::String& s, int max)
-{
-    kf::String out;
-    bool firstPara = true;
-    std::string all = s.toStdString(), para;
-    size_t start = 0;
-    while (start <= all.size())
-    {
-        auto end = all.find ('\n', start);
-        if (end == std::string::npos) end = all.size();
-        para = all.substr (start, end - start);
-        if (! para.empty() && para.back() == '\r') para.pop_back();
-        kf::String line;
-        if (! firstPara) out = out + "\n";
-        firstPara = false;
-        bool firstLine = true;
-        for (auto& word : wordsOf (kf::String (para)))
-        {
-            if (line.isNotEmpty() && line.length() + 1 + word.length() > max)
-            {
-                out = out + (firstLine ? "" : "\n") + line;
-                firstLine = false;
-                line = {};
-            }
-            line = line + (line.isEmpty() ? "" : " ") + word;
-        }
-        out = out + (firstLine ? "" : "\n") + line;
-        if (end >= all.size()) break;
-        start = end + 1;
-    }
-    return out;
-}
-
 Colour withAlpha (Colour c, float a)
 {
     const uint32_t byte = a <= 0.0f ? 0u : a >= 1.0f ? 255u : (uint32_t) (int) std::lround (a * 255.0f);
@@ -316,8 +283,22 @@ void IviLook::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool hig
     if (! b.isEnabled())   fill = withAlpha (fill, 0.4f);
     else if (down)         fill = on ? shade (accent, -0.18f) : controlHeld;
     else if (highlighted)  fill = on ? shade (accent, 0.18f) : controlHover;
-    g.setColour (fill);
-    g.fillRoundedRect (r, 3.0f);
+    if (b.isLively() && b.isEnabled())
+    {
+        // One colour passing into the next, lit from its middle, as the rest of Kalibre's (0207).
+        const auto s = b.shown();
+        const auto mix = [&s] (Colour is, Colour over, Colour held) { return interpolated (interpolated (is, over, s.over), held, s.down); };
+        g.setColour (mix (control, controlHover, controlHeld));
+        g.fillRoundedRect (r, 3.0f);
+        fill = withAlpha (mix (accent, shade (accent, 0.18f), shade (accent, -0.18f)), s.on);
+        const float in = r.w * 0.5f * (1.0f - s.on);
+        if (s.on > 0.0f) { g.setColour (fill); g.fillRoundedRect ({ r.x + in, r.y, r.w - in * 2.0f, r.h }, 3.0f); }
+    }
+    else
+    {
+        g.setColour (fill);
+        g.fillRoundedRect (r, 3.0f);
+    }
     g.setColour (ink);
     g.drawRoundedRect (r, 3.0f, 1.0f);
 
@@ -328,14 +309,6 @@ void IviLook::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool hig
     g.setColour (b.isEnabled() ? ink : withAlpha (ink, 0.55f));
     const Rect area { 4, 2, std::floor (local.w) - 8, std::floor (local.h) - 4 };
     g.drawFittedText (b.getButtonText(), area, kf::draw::centred, 1, 1.0f);
-
-    // a chosen button is not told by colour alone: an ink bar under its label
-    if (on)
-    {
-        const float w = std::min (area.w, textWidth (b.getButtonText()));
-        const float y = (float) ((int) area.y + (int) area.h / 2) + textPt * 0.5f + 2.0f;
-        g.fillRect ({ (float) ((int) area.x + (int) area.w / 2) - w * 0.5f, y, w, 2.0f });
-    }
 }
 
 float IviLook::buttonWidth (const kf::ui::Button& b, float) { return (float) theme::buttonWidth (b.getButtonText()) * scale; }
@@ -836,13 +809,13 @@ void ZoneMapView::paintScaled (kf::draw::Canvas& g)
 
         if (es.keyswitchesEnabled && k >= es.keyswitchBase && k < es.keyswitchBase + kNumArticulations)
         {
-            // keyswitches are buttons: the controls' grey, the chosen one yellow with an ink bar
+            // keyswitches are buttons: the controls' grey, the chosen one the accent
             const bool cur = (k - es.keyswitchBase) == currentArt;
             const auto cell = reduced (col, 0.5f, 0.0f);
             g.setColour (cur ? accent : control);
             g.fillRect (cell);
             g.setColour (ink);
-            g.fillRect (trimmedTop (cell, cell.h - (cur ? 6.0f : 1.0f)));
+            g.fillRect (trimmedTop (cell, cell.h - 1.0f));
             continue;
         }
         if (k < bs.lowKey || k > bs.highKey)
@@ -1545,15 +1518,6 @@ IviContent::IviContent (IviDevice& p, const float& s)
 IviContent::~IviContent()
 {
     ties.clear();
-}
-
-kf::ui::View* IviContent::controlNamed (const kf::String& name) const
-{
-    for (auto* g : { &mapping, &timbre, &dynamics, &shape, &output })
-        for (auto& cell : g->cells)
-            if (cell.name == name)
-                return cell.comp;
-    return nullptr;
 }
 
 void IviContent::paint (kf::draw::Canvas& c)

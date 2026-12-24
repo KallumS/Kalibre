@@ -27,6 +27,8 @@
 #include "NoteOptions.h"
 #include "Roll.h"
 #include "Theme.h"
+#include "Lively.h"
+#include "Motion.h"
 #include "Timeline.h"
 #include "Messages.h"
 #include "Uikf.h"
@@ -68,6 +70,9 @@ public:
     // Where the notes are drawn, under the ruler and over the lanes.
     kf::draw::IntRect notesShown() const { return noteArea(); }
 
+    // The notes suggested now, in the clip's own ticks (Predictive MIDI, 0224).
+    const std::vector<Note>& suggested() const { return idea; }
+
     // Shows a lane under the notes, as its menu does (the renders).
     void showLane (int kind) { laneKind = kind; repaint(); }
     // Takes every value from the lane shown (a controller, pitch bend, pressure
@@ -102,9 +107,54 @@ private:
     bool pastThreshold = false;
     // Where each note was when last seen, so notes moved or added out of view
     // can be scrolled to (the UAT, decision 0169).
-    std::map<Id, std::pair<Tick, int>> seen;
+    std::map<Id, Note> seen;
     Id seenClip = 0;
     void followChanges();
+    // Notes that have just come grow into their places, and those taken away fade where they were
+    // (0207). Captured ones come in the order they were played.
+    std::map<Id, float> arriving;       // when in the movement each begins, 0 to 1
+    bool inTurn = false;                // one after another, not all at once
+    std::vector<Note> leaving;
+    kf::ui::Motion come { *this, 1.0f, [this] { repaint (noteArea().toFloat()); } };
+    kf::ui::Motion go { *this, 1.0f, [this] { repaint (noteArea().toFloat()); } };
+    enum class Added { grow, underWay, there };
+    Added nextAdded = Added::grow;      // a note drawn by hand is on its way since the press; copies dragged are there
+    int capturesSeen = 0;
+    theme::Playing playing { *this };   // the notes under the playhead, lighter (0207)
+    // The articulation lane opening and shutting, and each note's own articulation coming and going.
+    kf::ui::Motion articulationLane { *this, 0.0f, [this] { resized(); repaint(); } };
+    theme::Comings<Id, std::pair<Note, int>> articulationsCome { *this };
+    // Predictive MIDI (0224): how the notes being put in might go on, drawn darker after them.
+    // Not in the song until Tab keeps it; Option-Tab (or Shift-Tab: Windows keeps Alt+Tab for
+    // itself) has another; Escape lets it go until the next note.
+    std::vector<Note> idea;
+    Id entering = 0;                    // the clip notes are being put into
+    int ideaNumber = 1;                 // which idea, by Good Idea's number
+    std::vector<Note> ideaFor;          // the notes it was made from
+    kf::ui::Motion ideaComes { *this, 1.0f, [this] { repaint (noteArea().toFloat()); } };
+    void predict();
+    void anotherIdea();
+    bool ideaKey (const kf::ui::Key&);
+    void drawIdea (Pen&, kf::draw::Colour track);
+    bool hasArticulations() const;
+    void followArticulations (bool atOnce);
+    float arrived (Id) const;           // how much of a note has come, 0 to 1
+    kf::draw::Rect arrivedIn (kf::draw::Rect whole, float arrived) const;
+    kf::draw::Colour noteFill (const Note&, kf::draw::Colour track) const;
+    // draw's parts, back to front.
+    void drawRows (Pen&, const Track*);
+    void drawGrid (Pen&);
+    void drawClip (Pen&, const Clip&, const Track*);
+    float litNow (const Clip&, const Note&, Tick pass) const;
+    void drawNote (Pen&, const Clip&, const Note&, kf::draw::Colour track);
+    void drawLeaving (Pen&, kf::draw::Colour track);
+    void drawRepeats (Pen&, const Clip&, kf::draw::Colour track);
+    void drawOnTheWay (Pen&, const Clip&);
+    void drawExpressionLane (Pen&, const Clip&, kf::draw::Colour track);
+    void drawControllerLane (Pen&, const Clip&, kf::draw::Colour track);
+    void drawNoteValueLane (Pen&, const Clip&, kf::draw::Colour track);
+    void drawArticulationLane (Pen&, const Clip&, const Track&);
+    void drawKeys (Pen&, const Track*);
 
     int keyboardWidth() const { return theme::px (56); }
     int rulerHeight() const { return theme::px (20); }

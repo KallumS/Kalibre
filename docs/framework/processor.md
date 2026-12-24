@@ -81,6 +81,16 @@ graph.addNode (std::make_unique<kal::OwnProcessor> (std::make_unique<HeldDelay> 
 if (auto* d = kal::kfOf<HeldDelay> (node->getProcessor())) { /* it's ours */ }
 ```
 
+## Resting
+
+A plug-in with nothing to play is left out of blocks (0202, `Source/Engine/Resting.h`,
+asked by `TimedPlugin`). A processor takes part through four calls: `mayRest()`
+(false unless it says so: only Kalibre's VST3, Audio Unit and CLAP hosting and a plug-in
+apart do), `getTailLengthSeconds()`, `tailNeverEnds()` (given half a minute of exact
+silence) and `saysItSleeps()` (a CLAP's own word). Whatever changes it from
+outside must call `wake()`, which counts, so the audio thread sees it at the next block:
+setting a parameter, settings or a program does.
+
 ## Threads
 
 `processBlock` on the audio thread: it mustn't allocate, lock or wait.
@@ -94,10 +104,16 @@ The same on the Mac, Windows and Linux.
 
 ## Switches and settings
 
+`KALIBRE_RESTING=off` in the environment plays every plug-in in every block, as before 0202.
+
 None: the devices moved are Kalibre's own on every system, played by
 Kalibre's own graph (its switch back to JUCE's gone, 0199 layer 7, piece 5c).
 
 ## When it goes wrong
+
+A plug-in silent when it should sound, or late to: try `KALIBRE_RESTING=off`. If that mends
+it, something reaches it without `wake()` being called, or its tail is longer than it says and
+has more than ten seconds of exact silence in it.
 
 | What you see | Why it happens | What to do |
 | --- | --- | --- |
@@ -134,6 +150,8 @@ It writes nothing to the log.
 None yet: KalibreBench's graph measures once more devices have moved.
 
 ## History
+
+- 22 December 2026 (0202): resting (`mayRest`, `tailNeverEnds`, `saysItSleeps`, `wake`).
 
 - 17 December 2026: JUCE's view of a device out of the app (0199 layer 7,
   piece 5c, step 5, part 4d): `DeviceInstance::juceFace` gone, `OwnProcessor`
@@ -307,3 +325,4 @@ None yet: KalibreBench's graph measures once more devices have moved.
   again: the nearest layout it can play found by tries in a stated order,
   each kept by one small check; its notes in its own words. All 2,316 kept
   answers the same.
+- 23 December 2026 (0202): a silence is a sound standing still below -300 dB, not only zero; what rests hands on the value it stood at.

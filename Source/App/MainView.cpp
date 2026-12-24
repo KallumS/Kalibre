@@ -3,9 +3,11 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "MainView.h"
+#include "PluginWindow.h"
 #include "GpuView.h"
 #include "OwnTypes.h"
 #include "Json.h"
+#include "Url.h"
 #include "Folders.h"
 #include "Properties.h"
 #include "FilePanels.h"
@@ -36,6 +38,7 @@ static kf::PropertiesFile* settings()
 
 MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), arrange (ctrl), lower (ctrl), browser (ctrl), surfaces (ctrl)
 {
+    setLively (true);   // every panel in the new style, with its movement (0207)
     ui::placeFilePanelsAtTop();   // Open and Save near the top, over plug-ins' windows
     // The graphics card made ready once the window is up, not on the first heavy
     // frame (its shaders compiled: 30 ms or so, 0196 layer 6).
@@ -99,6 +102,7 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
     c.onShowPluginManager = [this] { showPluginManager(); };
     c.onShowArticulationManager = [this] { showArticulationManager(); };
     browser.library().onEditFolders = [this] { showLibraryFolders(); };
+    browser.onNewWindow = [this] (SettingsWindow& w) { centre (w); };
     c.addChangeListener (this);
     setSize (1440, 900);
 }
@@ -116,6 +120,7 @@ MainView::~MainView()
     pluginWindow.reset();
     articulationWindow.reset();
     libraryWindow.reset();
+    browser.closeMaps();
     c.removeChangeListener (this);
     if (auto* s = settings())
     {
@@ -151,6 +156,15 @@ void MainView::changeListenerCallback (kf::ChangeBroadcaster*)
     {
         shownZoneTab = c.zoneTab;
         if (! lowerShown) showLowerZone();
+    }
+    if (c.file != songFile)
+    {
+        songFile = c.file;
+        if (songFile.existsAsFile())
+        {
+            if (auto* s = settings()) s->setValue ("recentProjects", recent::written (recent::with (recent::read (s->getValue ("recentProjects")), songFile.getFullPathName())));
+            hideStartScreen();   // a project opened some other way
+        }
     }
     if (onTitle) onTitle (own ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : kf::String())));
     resized();
@@ -209,6 +223,64 @@ void MainView::firstRun()
     browser.library().askOnFirstRun ([this] { showBrowser (Browser::Tab::Files); });
 }
 
+bool MainView::startScreenWanted()
+{
+    auto* s = settings();
+    return s == nullptr || s->getBoolValue ("startScreen", true);
+}
+
+std::vector<kf::File> MainView::recentProjects()
+{
+    std::vector<kf::File> out;
+    if (auto* s = settings())
+        for (auto& p : recent::read (s->getValue ("recentProjects")))
+            if (const kf::File f (p); f.existsAsFile()) out.push_back (f);
+    return out;
+}
+
+// A new project, begun once it's known where it's saved.
+void MainView::newProjectSaved (std::function<bool()> begin)
+{
+    checkSaved ([this, begin]
+    {
+        chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the new project", own (kf::folders::music().getChildFile ("Untitled.kalibre")), "*.kalibre" },
+                      [this, begin] (const kf::ui::FilePanel::Chosen& fc)
+        {
+            if (fc.getResult() == kf::File()) return;
+            if (begin() && c.saveAs (fc.getResult())) hideStartScreen();
+        });
+    });
+}
+
+void MainView::showStartScreen (const updates::Ask& askForUpdates)
+{
+    if (start) { start->grabKeyboardFocus(); return; }
+    StartScreen::Does does;
+    does.create = [this] { newProjectSaved ([this] { c.newProject(); return true; }); };
+    does.choose = [this] { openFile(); };
+    does.close = [this] { hideStartScreen(); };
+    does.open = [this] (kf::File f) { checkSaved ([this, f] { if (c.open (f)) hideStartScreen(); }); };
+    does.fromTemplate = [this] (kf::File f) { newProjectSaved ([this, f] { return c.newFromTemplate (f); }); };
+    does.showAtStart = [] (bool on) { if (auto* s = settings()) s->setValue ("startScreen", on); };
+    does.openPage = [] (kf::String page) { kf::URL (page).launchInDefaultBrowser(); };
+    start = std::make_unique<StartScreen> (std::move (does), recentProjects(), c.templates(),
+                                           startScreenWanted(), KALIBRE_VERSION, askForUpdates);
+    add (*start);
+    pluginsBack = ui::pluginsAside();
+    resized();
+    start->grabKeyboardFocus();
+}
+
+void MainView::hideStartScreen()
+{
+    if (! start) return;
+    start.reset();
+    if (pluginsBack) pluginsBack();
+    pluginsBack = nullptr;
+    grabKeyboardFocus();
+    repaint();
+}
+
 void MainView::showArticulationManager()
 {
     if (! articulationWindow)
@@ -254,6 +326,9 @@ void MainView::settingsChanged()
     for (SettingsWindow* w : { (SettingsWindow*) pluginWindow.get(), (SettingsWindow*) articulationWindow.get(), (SettingsWindow*) libraryWindow.get(),
                                (SettingsWindow*) studioWindow.get(), (SettingsWindow*) keysWindow.get() })
         if (w != nullptr) w->themeChanged();
+    browser.mapsThemeChanged();
+    // And the devices in windows of their own (0205).
+    for (auto* w : PluginWindow::all()) w->themeChanged();
 }
 
 kf::draw::IntRect MainView::dividerArea() const
@@ -337,6 +412,8 @@ void MainView::resized()
     }
     r.removeFromBottom (theme::px (6));   // the divider, or shut, the bar
     uikf::place (arrange, r);
+    // Over everything but the message line, which stays in sight.
+    if (start) uikf::place (*start, uikf::area (*this).withTop (uikf::boundsOf (top).getBottom()));
 }
 
 kf::draw::IntRect MainView::browserHandle() const
@@ -455,6 +532,8 @@ void MainView::mouseDrag (const kf::ui::Mouse& m)
 bool MainView::keyPressed (const kf::ui::Key& k)
 {
     c.noteActivity();   // a key is someone there (0091)
+    // The song under the start screen isn't played or changed by a key.
+    if (start && ! k.modifiers().isCommandDown()) return start->keyPressed (k) || true;
     // Step input takes the numbers while it's on (decision 0076).
     const auto mods = k.modifiers();
     if (c.stepInput && ! mods.isCommandDown() && ! mods.isCtrlDown() && ! mods.isAltDown())
@@ -467,6 +546,8 @@ bool MainView::keyPressed (const kf::ui::Key& k)
         if (digit >= 0 && c.stepDigit (digit)) return true;
         // The - key (or the keypad's): a rest.
         if ((ch == '-' || k.code() == '-' || k.code() == kf::ui::Key::numberPadSubtract) && c.stepRest()) return true;
+        // Notes played in from anywhere: the idea after them is Tab's too (0224).
+        if (k.code() == kf::ui::Key::tab && ! lower.pianoRoll().suggested().empty()) return lower.pianoRoll().keyPressed (k);
     }
     // Every key is the user's to change (decision 0045), in Help > Keys...
     return c.keys.handle (k.withoutCharacter());
@@ -511,7 +592,7 @@ bool MainView::saveWorkspace (const kf::String& name)
     o["zoom"] = arrange.timeline.pixelsPerTick;
     const auto f = workspacesFolder().getChildFile (kf::File::createLegalFileName (name) + ".json");
     if (! f.replaceWithText (kf::json::toString (o))) { c.say ("The workspace couldn't be saved.", true); return false; }
-    c.say ("Saved the workspace " + name.quoted() + ": View > Workspaces brings it back.");
+    c.say ("Saved the workspace " + name.quoted() + ". Open it from View > Workspaces.");
     return true;
 }
 
@@ -631,7 +712,7 @@ void MainView::registerKeys()
 void MainView::checkSaved (std::function<void()> then)
 {
     if (! c.dirty) { then(); return; }
-    kf::ui::Question w ("Save the changes to this project?", "If you don't, they're lost.");
+    kf::ui::Question w ("Save project?", "Unsaved changes will be lost.");
     w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Don't Save", 2);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -642,8 +723,13 @@ void MainView::checkSaved (std::function<void()> then)
     });
 }
 
+// What an export's called to start with: the song's file's name.
+kf::String MainView::songName() const { return c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song"); }
+
 void MainView::openFile()
 {
+    // Asked for again with a panel open already: that one, brought forward (UAT 23 December).
+    if (uikf::systemFilePanelOpen()) { uikf::frontFilePanel(); return; }
     checkSaved ([this]
     {
         chooser.open ({ kf::ui::FilePanel::Kind::open, "Open a project", own (c.projectFolder()), "*.kalibre" }, [this] (const kf::ui::FilePanel::Chosen& fc)
@@ -687,6 +773,9 @@ void MainView::exportAudio (bool stems, double loudnessTarget)
     const bool passWas = s ? s->getBoolValue ("exportSecondPass", false) : false;
     kf::ui::Question w (stems ? "Export Every Track" : "Export the Mix",
                         kf::String (c.project.loop.on ? "The loop range." : "The whole song.") + "\n\n" + tailHelp + "\n\n" + passHelp);
+    const int bitsWere = s ? s->getIntValue ("exportBits", 24) : 24;
+    w.addChoice ("bits", { "16-bit", "24-bit", ui::u8 ("32-bit Float (WAV; AIFF and FLAC are 24-bit)") }, "Bit Depth");
+    w.choose ("bits", bitsWere == 16 ? 0 : bitsWere == 32 ? 2 : 1);
     exportTick (w, "Record the Tail", tailWas);
     exportTick (w, "Export the Second Pass", passWas);
     w.addButton (ui::u8 ("Choose Where\xe2\x80\xa6"), 1, kf::ui::Question::Key::returnKey);
@@ -694,16 +783,17 @@ void MainView::exportAudio (bool stems, double loudnessTarget)
     uikf::ask (w, [this, stems, loudnessTarget] (int r, const kf::ui::Question& asked)
     {
         const bool ringOut = asked.ticked ("Record the Tail"), secondPass = asked.ticked ("Export the Second Pass");
+        const int depths[] { 16, 24, 32 }, bits = depths[kf::limit (0, 2, asked.chosen ("bits"))];
         if (r != 1) return;
-        if (auto* st = settings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); }
-        exportAudioTo (stems, loudnessTarget, ringOut, secondPass);
+        if (auto* st = settings()) { st->setValue ("exportTail", ringOut); st->setValue ("exportSecondPass", secondPass); st->setValue ("exportBits", bits); }
+        exportAudioTo (stems, loudnessTarget, ringOut, secondPass, bits);
     });
 }
 
-void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass)
+void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass, int bits)
 {
     chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
-                          [this, stems, loudnessTarget, ringOut, secondPass] (const kf::ui::FilePanel::Chosen& fc)
+                          [this, stems, loudnessTarget, ringOut, secondPass, bits] (const kf::ui::FilePanel::Chosen& fc)
     {
         auto f = fc.getResult();
         if (f == kf::File()) return;
@@ -717,7 +807,8 @@ void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, b
         o.end = p.loop.on ? p.tempo.secondsAt (p.loop.end) : p.tempo.secondsAt (p.songEnd());
         o.format = f.getFileExtension().trimCharactersAtStart (".").toLowerCase();
         if (o.format != "aiff" && o.format != "flac" && o.format != "mp3") o.format = "wav";
-        if (o.format == "flac") o.bitDepth = 24;
+        o.bitDepth = Engine::depthFor (o.format, bits);
+        o.dither = o.bitDepth < 32;
         o.loudnessTarget = loudnessTarget;
         c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
         // After the save panel has gone and the message shows, not inside its callback.
@@ -774,7 +865,7 @@ void MainView::randomSong (bool addTo)
 
 void MainView::exportMidi()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export MIDI", own (c.projectFolder().getChildFile ("Song.mid")), "*.mid" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export MIDI", own (c.projectFolder().getChildFile (songName() + ".mid")), "*.mid" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != kf::File()) c.exportMidi (fc.getResult().withFileExtension (".mid"));
     });
@@ -783,7 +874,7 @@ void MainView::exportMidi()
 // Several exports in one go (decision 0041): chosen with ticks, into a folder.
 void MainView::exportBatch()
 {
-    kf::ui::Question w ("Export Several at Once", "Into one folder, named after the song. The loop range when it's on, otherwise the whole song.");
+    kf::ui::Question w ("Export Several at Once", "Exports the loop range if the loop is on, otherwise the whole song. Files are named after the song.");
     w.addTick ("The Mix as WAV", true, 300);
     w.addTick ("The Mix as MP3 (320 kb/s)", true, 300);
     w.addTick ("Every Track as WAV", false, 300);
@@ -897,12 +988,12 @@ struct Choices : kf::ui::View
 
 void MainView::exportChoices()
 {
-    kf::ui::Question w ("Export", "Choose what to export: each asks where it goes.");
+    kf::ui::Question w ("Export", "Choose a format.");
     std::vector<Choices::Group> groups {
         { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
                                   { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
         { "Tracks and Notes",   { { "Every Track\xe2\x80\xa6", 5 }, { "MIDI\xe2\x80\xa6", 6 }, { "MusicXML\xe2\x80\xa6", 7 } } },
-        { "For Other Programs", { { "A DAWproject\xe2\x80\xa6", 8 }, { "Final Cut XML\xe2\x80\xa6", 9 } } },
+        { "For Other Programs", { { "A DAWproject\xe2\x80\xa6", 8 }, { "A DAWproject for Cubase\xe2\x80\xa6", 12 }, { "Final Cut XML\xe2\x80\xa6", 9 } } },
         { "In One Go",          { { "Several at Once\xe2\x80\xa6", 10 }, { "The Export Queue\xe2\x80\xa6", 11 } } } };
     Choices::Tick clean { 7, "Clean Up MusicXML's Timing",
                           "Clean Up MusicXML's Timing: written beat by beat, straight or triplets as played nearer, with the CC1 line's dynamics. Off: as played, squared to 1/32s.",
@@ -920,10 +1011,11 @@ void MainView::exportChoices()
             case 5:  exportAudio (true); break;
             case 6:  exportMidi(); break;
             case 7:  exportMusicXml(); break;
-            case 8:  exportDawProject(); break;
+            case 8:  exportDawProject (dawproject::Program::others); break;
             case 9:  exportFinalCut(); break;
             case 10: exportBatch(); break;
             case 11: orchestra::exportQueue (c, chooser); break;   // 0165
+            case 12: exportDawProject (dawproject::Program::cubase); break;
             default: break;
         }
     });
@@ -931,7 +1023,7 @@ void MainView::exportChoices()
 
 void MainView::importChoices()
 {
-    kf::ui::Question w ("Import", "Choose what to bring in: each asks for its files.");
+    kf::ui::Question w ("Import", "Choose a format.");
     std::vector<Choices::Group> groups {
         { "Audio and Notes",      { { "Audio or MIDI\xe2\x80\xa6", 1 }, { "MusicXML\xe2\x80\xa6", 2 } } },
         { "From Other Programs",  { { "A DAWproject as a New Song\xe2\x80\xa6", 3 }, { "Final Cut XML\xe2\x80\xa6", 4 },
@@ -1006,23 +1098,25 @@ void MainView::importVideo()
 
 void MainView::exportMusicXml()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the notes as MusicXML, for Dorico, MuseScore, Sibelius or Finale", own (c.projectFolder().getChildFile (songName() + ".musicxml")), "*.musicxml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != kf::File()) c.exportMusicXml (fc.getResult().withFileExtension (".musicxml"));
     });
 }
 
-void MainView::exportDawProject()
+void MainView::exportDawProject (dawproject::Program program)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the song as a DAWproject, for Bitwig, Studio One, Cubase and others", own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song")) + ".dawproject")), "*.dawproject" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    // Each with a name of its own, so one doesn't replace the other.
+    const bool cubase = program == dawproject::Program::cubase;
+    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (cubase ? "Export the song as a DAWproject for Cubase" : "Export the song as a DAWproject, for Bitwig, Studio One and others but Cubase"), own (c.projectFolder().getChildFile (songName() + (cubase ? " for Cubase.dawproject" : ".dawproject"))), "*.dawproject" }, [this, program] (const kf::ui::FilePanel::Chosen& fc)
     {
-        if (fc.getResult() != kf::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"));
+        if (fc.getResult() != kf::File()) c.exportDawProject (fc.getResult().withFileExtension (".dawproject"), program);
     });
 }
 
 void MainView::exportFinalCut()
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the audio clips as Final Cut XML", own (c.projectFolder().getChildFile ("Song.xml")), "*.xml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Export the audio clips as Final Cut XML", own (c.projectFolder().getChildFile (songName() + ".xml")), "*.xml" }, [this] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() != kf::File()) c.exportXml (fc.getResult().withFileExtension (".xml"));
     });
@@ -1032,7 +1126,7 @@ void MainView::exportFinalCut()
 void MainView::songDetails()
 {
     const auto& m = c.project.metadata;
-    kf::ui::Question w ("Song Details", "Written into exported WAV and MP3 files.");
+    kf::ui::Question w ("Song Details", "Added to exported audio files.");
     w.addText ("title", own (kf::String (m.title)), "Title");
     w.addText ("artist", own (kf::String (m.artist)), "Artist");
     w.addText ("album", own (kf::String (m.album)), "Album");
@@ -1057,13 +1151,6 @@ void MainView::songDetails()
         m.comment = asked.text ("comment").trim().toStdString();
         c.apply ("Song Details", [m] (Project& p) { p.metadata = m; });
     });
-}
-
-void MainView::showShortcuts()
-{
-    c.say ("Space play/stop " + ui::u8 ("\xc2\xb7") + " R record " + ui::u8 ("\xc2\xb7") + " L loop " + ui::u8 ("\xc2\xb7")
-           + " " + ui::words().returnKey + " to start " + ui::u8 ("\xc2\xb7") + " Q quantise " + ui::u8 ("\xc2\xb7") + " D/E/X devices, editor, mixer "
-           + ui::u8 ("\xc2\xb7") + " F fit " + ui::u8 ("\xc2\xb7") + " M/S mute, solo " + ui::u8 ("\xc2\xb7") + " " + (! platform::macOs ? kf::String ("Ctrl+Shift+R") : kf::String ("Shift-Command-R")) + " capture MIDI");
 }
 
 } // namespace kal

@@ -100,6 +100,8 @@ slider56:0<0,1,1{Off,On}>-Mono Choke
 // Written by midular_import.lua (TrackFX_SetParam) to address a phrase waiting
 // in the gmem mailbox to this instance.  Not a control; no panel cell.
 slider57:0<0,1000000,1>-Import Ticket
+slider58:0<0,10,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Porcelain,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold}>-Theme
+slider59:0<0,1,1{On,Off}>-Fades
 
 import midular_core.jsfx-inc
 import midular_engine.jsfx-inc
@@ -476,7 +478,9 @@ md_ser_avail >= 3 ? (
 );
 
 @gfx 920 600
+kt_begin();
 
 gfx_getchar();
 md_ui_mouse();
 md_ui_draw();
+kt_end();

@@ -72,7 +72,6 @@ function b_freq(b) ( slider(BSL + 4 * b + 1); );
 function b_gain(b) ( slider(BSL + 4 * b + 2); );
 function b_q(b) ( slider(BSL + 4 * b + 3); );
 
-function is_cut(t) ( t >= 4; );
 function has_gain(t) ( t >= 1 && t <= 3; );
 function has_q(t) ( t >= 1 && t <= 4 || t == 7; );
 

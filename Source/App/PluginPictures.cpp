@@ -350,7 +350,7 @@ void Taker::next()
     if (kf::contains (skipped(), desc.createIdentifierString()))
     {
         ++summary.skipped;
-        summary.problems.push_back (desc.name + ": left out, as it closed Kalibre the last time its picture was taken");
+        summary.problems.push_back (desc.name + ": skipped, as it caused a crash last time");
         startTimer (10);
         return;
     }
@@ -407,7 +407,7 @@ void Taker::shoot()
         else
         {
             ++summary.failed;
-            summary.problems.push_back (current->desc.name + ": its window showed nothing Kalibre could read");
+            summary.problems.push_back (current->desc.name + ": its window was blank");
         }
     }
     // The plug-in's window closes now, in a message of its own (0056); the window

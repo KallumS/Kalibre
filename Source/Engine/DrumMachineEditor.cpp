@@ -16,6 +16,7 @@
 #include "Ideas.h"
 #include "PluginManager.h"
 #include "PluginMenu.h"
+#include "Lively.h"
 #include "Theme.h"
 
 #include <cmath>
@@ -139,6 +140,7 @@ public:
             g.fillRoundedRectangle (cell, 3.0f);
             if (s == lit) { g.setColour (theme::playhead.withAlpha (0.5f)); g.drawRoundedRectangle (cell, 3.0f, 1.5f); }
         }
+        passing.paint (canvas);
     }
 
     void resized() override
@@ -181,7 +183,9 @@ public:
         if (e.mods.isAltDown()) v = v == 0 ? 127 : v >= 120 ? 60 : v <= 70 ? 100 : 127;
         else v = v > 0 ? 0 : 100;
         painting = v;
+        passing.take();
         proc.setKit (k);
+        passing.go();
     }
 
     void mouseDrag (const kf::ui::Mouse& mouse) override
@@ -194,7 +198,9 @@ public:
         auto& v = k.pattern.lanes[(size_t) i].velocity[(size_t) s];
         if (v == painting) return;
         v = painting;
+        passing.take();
         proc.setKit (k);
+        passing.go();
     }
 
     void mouseUp (const kf::ui::Mouse&) override
@@ -326,6 +332,7 @@ public:
     theme::Slider volume, pan;
     drumkit::Kit before;
     int painting = -1;
+    theme::Passing passing { *this, &theme::sunken };   // a step switched on or off (0207)
     bool dropping = false;
     uikf::FilePanels chooser;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
@@ -436,9 +443,9 @@ public:
         editors::close (std::exchange (inner, nullptr));
         shown = i;
         shownPlugin = proc.padPlugin (i);
-        if (shownPlugin && shownPlugin->hasEditor())
+        if (shownPlugin)
         {
-            inner = editors::open (*shownPlugin);
+            inner = editors::openOwn (*shownPlugin);
             if (inner) addAndMakeVisible (*inner);
         }
         resized();
@@ -466,7 +473,7 @@ public:
         const int bars = kf::limit (1, 16, (int) (drumkit::patternLength (k) / (PPQ * 4)));
         const int seed = kf::Random::system().nextInt (ideas::maxSeed) + 1;
         const auto idea = ideas::drums (bars, 4, 4, seed);
-        if (! idea.error.empty()) { if (DrumMachine::say) DrumMachine::say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
+        if (! idea.error.empty()) { if (DrumMachine::say) DrumMachine::say ("Good Idea couldn't make a pattern: " + kf::String (idea.error), true); return; }
         drumkit::patternFrom (k, idea.notes);
         proc.perform ("Random Beat", [this, k] { proc.setKit (k); });
         if (DrumMachine::say) DrumMachine::say (kf::String (idea.name) + ". " + kf::String (idea.summary), false);
@@ -478,7 +485,7 @@ public:
         const auto* index = DrumMachine::sounds ? DrumMachine::sounds() : nullptr;
         if (! index || index->items.empty())
         {
-            if (DrumMachine::say) DrumMachine::say ("Random Samples chooses from your sounds: choose their folders in the browser's Sounds tab first.", true);
+            if (DrumMachine::say) DrumMachine::say ("Random Samples needs sample folders. Add them in the browser's Sounds tab.", true);
             return;
         }
         auto k = proc.kit();
@@ -493,12 +500,12 @@ public:
         }
         if (filled == 0)
         {
-            if (DrumMachine::say) DrumMachine::say ("No one-shot sounds were found in your folders for these pads.", true);
+            if (DrumMachine::say) DrumMachine::say ("No one-shot sounds found for these pads.", true);
             return;
         }
         proc.perform ("Random Samples", [this, k] { proc.setKit (k); });
         if (DrumMachine::say)
-            DrumMachine::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " given a sound from your folders"
+            DrumMachine::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " filled"
                               + (synths > 0 ? ", " + kf::String (synths) + " with plug-ins kept" : kf::String()) + ". Click again for others; Undo for the last.", false);
     }
 
@@ -535,7 +542,9 @@ public:
         place (dragOut, dragOut.idealWidth (theme::smallControl));
         r.removeFromTop (8);
         const int stepsWidth = proc.kit().pattern.steps * theme::px (22);
-        auto list = r.removeFromLeft (kf::smallest (r.getWidth(), theme::px (nameWidth + sourceWidth + 3 * smallWidth) + 16 + stepsWidth));
+        // The steps go across the whole panel; while a pad's plug-in is shown, they make room for it.
+        auto list = r.removeFromLeft (inner == nullptr ? r.getWidth()
+                                                       : kf::smallest (r.getWidth(), theme::px (nameWidth + sourceWidth + 3 * smallWidth) + 16 + stepsWidth));
         // The pads in a list that scrolls when the panel is shorter than they are (the UAT found the 8th hidden).
         uikf::place (rowView, list);
         const int needed = rows.size() * theme::px (rowHeight);
@@ -556,7 +565,7 @@ public:
                                                      "Switch it off when the beat is in clips on the timeline.", true };
     theme::HouseButton steps { "16 Steps", "How many steps the pattern has, and how long each is." };
     theme::HouseButton randomBeat { "Random Beat", "A new groove from Good Idea on these pads, every click (Undo puts the last one back)." };
-    theme::HouseButton randomSamples { "Random Samples", "A sound for every pad from your Sounds folders: a kick for the kick, a snare for the snare, "
+    theme::HouseButton randomSamples { "Random Samples", "Fills every pad from the Sounds folders: a kick for the kick, a snare for the snare, "
                                                          "one-shots only. Pads playing plug-ins keep them. Click again for others." };
     theme::HouseButton clear { "Clear", "Take every hit out of the pattern." };
     theme::HouseButton addPad { "+ Pad", "Another pad, on the next drum's note." };

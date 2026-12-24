@@ -3,6 +3,7 @@
 #include "Theme.h"
 #include "Pen.h"
 
+#include <atomic>
 #include <optional>
 #include <unordered_map>
 #include "OwnTypes.h"
@@ -24,7 +25,6 @@ namespace kal::theme
 namespace
 {
 float textScale = 1.0f;
-void (*paletteWatcher)() = nullptr;
 }
 
 float scale() { return textScale; }
@@ -163,7 +163,7 @@ Colour fade (Colour c, float depth)
 namespace
 {
 // A device's colour in the theme now, worked out once (deviceColour keeps them).
-Colour themedForDevice (Colour c)
+Colour themedForDevice (Colour c, bool keepGolds)
 {
     const auto& house = palettes().front();
     const auto& now = palettes()[(size_t) paletteNow];
@@ -199,7 +199,7 @@ Colour themedForDevice (Colour c)
     const auto& hi = ramp[i];
     const double t = hi.y > lo.y ? kf::limit (0.0, 1.0, (y - lo.y) / (hi.y - lo.y)) : 0.0;
     const Colour grey = lo.now.interpolatedWith (hi.now, (float) t);
-    const double target = luminance (lo.now) + t * (luminance (hi.now) - luminance (lo.now));
+    double target = luminance (lo.now) + t * (luminance (hi.now) - luminance (lo.now));
 
     // A colour: its hue, the house accent's yellow turned to the theme's accent, as bright as the ramp says.
     float h, sat, l;
@@ -211,7 +211,20 @@ Colour themedForDevice (Colour c)
     // All the way or not at all: part of the way round the wheel is a hue neither
     // chose (Reverberator's orange came out olive in Porcelain, on its way to blue).
     // The family's highlights run from Kalibre's yellow to Reverberator's orange.
-    if (dh < 0.08f && sat >= 0.3f) h = now.accent.getHue();
+    // And no brighter than the theme's accent is: yellow is nearly as bright as white, so at its
+    // brightness another accent was washed out to nothing (Crimson Night's coral came out a pale
+    // pink, 0205). In a light theme, where a script's words on it come out light, no darker than
+    // a clear blue is: as dark as yellow is bright, it was nearly black.
+    if (dh < (keepGolds ? 0.01f : 0.08f) && sat >= 0.3f)
+    {
+        float ah, asat, al;
+        now.accent.getHSL (ah, asat, al);
+        h = ah;
+        sat *= asat;
+        target = now.light ? std::max (target, 0.13) : std::min (target, luminance (now.accent));
+    }
+    // A gold kept gold, in a light theme: as dark as it was bright, it was nearly black.
+    else if (keepGolds && now.light && dh < 0.06f && sat >= 0.3f) target = 0.13 + target * 0.5;
     float a = 0, b = 1;
     for (int k = 0; k < 20; ++k)
     {
@@ -226,6 +239,7 @@ Colour themedForDevice (Colour c)
 
 struct DeviceColours
 {
+    bool keepGolds = false;
     int palette = -1;
     std::unordered_map<std::uint32_t, std::uint32_t> made;
     // In front of it, a table of the last colour met at each of 64K places (a frame
@@ -246,7 +260,7 @@ struct DeviceColours
         if (made.size() > 65536) made.clear();
         std::uint32_t out;
         if (auto it = made.find (argb); it != made.end()) out = it->second;
-        else made.emplace (argb, out = themedForDevice (Colour (argb)).getARGB());
+        else made.emplace (argb, out = themedForDevice (Colour (argb), keepGolds).getARGB());
         quick[slot] = ((std::uint64_t) argb << 32) | out;
         return out;
     }
@@ -260,25 +274,30 @@ DeviceColours& deviceColourCache()
 }
 } // namespace
 
-uint32_t deviceColourOpaque (uint32_t argb)
-{
-    auto& cache = deviceColourCache();
-    cache.fresh();
-    return cache.get (argb);
-}
+namespace { std::atomic<bool> theirOwn { false }; }
+bool scriptsOwnLook() { return theirOwn.load(); }
+void setScriptsOwnLook (bool on) { theirOwn = on; }
 
 Colour deviceColour (Colour c)
 {
-    if (c.getAlpha() == 0) return c;
+    if (c.getAlpha() == 0 || scriptsOwnLook()) return c;
     // Kept without their alpha, which stays as it was.
     auto& cache = deviceColourCache();
     cache.fresh();
     return Colour (cache.get (c.getARGB() | 0xff000000u)).withAlpha (c.getAlpha());
 }
 
+Colour deviceColourKeepingGolds (Colour c)
+{
+    if (c.getAlpha() == 0 || scriptsOwnLook()) return c;
+    thread_local DeviceColours cache { true };
+    cache.fresh();
+    return Colour (cache.get (c.getARGB() | 0xff000000u)).withAlpha (c.getAlpha());
+}
+
 void deviceColours (kf::draw::Image& image)
 {
-    if (! image.isValid()) return;
+    if (! image.isValid() || scriptsOwnLook()) return;
     auto& cache = deviceColourCache();
     cache.fresh();
     std::uint32_t lastIn = 0, lastOut = 0;
@@ -310,6 +329,91 @@ Colour underWords (Colour c, float depth, Colour words)
     return reach (fade (c, depth), words, 7.1);
 }
 
+static const Colour black (0xff000000), white (0xffffffff);
+static bool light() { return palettes()[(size_t) paletteNow].light; }
+bool whiteMarks() { return light(); }
+Colour marks() { return light() ? white : black; }
+
+Colour trackColour (Colour kept)
+{
+    if (! light()) return reach (kept, black, 4.5);   // those offered are as they are; one from elsewhere stays nearer its own
+    // The same sixteen, deeper.
+    static constexpr std::uint32_t deep[] { 0xff4E5562, 0xff0050C0, 0xff00605C, 0xff386000, 0xff7A4C00, 0xff983600, 0xffB00040, 0xff8A00AC,
+                                            0xff4030E0, 0xff005A86, 0xff00663A, 0xff5A5600, 0xffA80078, 0xffB00808, 0xff7000D0, 0xff6A4030 };
+    const auto& all = trackColours();
+    for (size_t i = 0; i < std::size (deep); ++i) if (all[i].getARGB() == kept.getARGB()) return Colour (deep[i]);
+    return reach (contrast (kept, white) < 1.1 ? Colour (0xfff0f0f0) : kept, white, 4.5);   // white itself has no way down
+}
+
+// Toward the grey that's as light as it is, so what's written on it reads as well.
+static Colour greyer (Colour c, float howMuch)
+{
+    const double y = luminance (c);
+    const auto v = (std::uint8_t) kf::roundToInt (255.0 * (y <= 0.0031308 ? 12.92 * y : 1.055 * std::pow (y, 1.0 / 2.4) - 0.055));
+    return c.interpolatedWith (Colour (0xff000000u | ((std::uint32_t) v << 16) | ((std::uint32_t) v << 8) | v), howMuch);
+}
+
+Colour noteBody (Colour c, float shade) { return shade >= 1.0f ? c : reach (greyer (fade (c, shade), 1.2f * (1.0f - shade)), marks(), std::min (7.0, contrast (c, marks()))); }
+Colour clipBody (Colour c, bool muted) { return muted ? greyer (c, 0.75f) : c; }
+
+Colour clearOf (Colour c, Colour behind, double ratio) { return reach (c, behind, ratio); }
+
+Colour galaxyColour (int which)
+{
+    static constexpr float along[] { 0.0f, 0.8f, 0.4f, 0.2f, 0.6f }, light[] { 0.62f, 0.76f, 0.54f };
+    const float from = roll.getHue(), to = accent.getHue();
+    float turn = to - from;
+    turn -= std::round (turn);                                            // the short way round
+    if (std::abs (turn) < 0.28f) turn = turn < 0.0f ? -0.28f : 0.28f;     // the ground and the accent much alike: further, to tell them apart
+    const float start = to - turn;
+    const float hue = start + turn * along[which % 5] + 0.05f * turn * (float) ((which / 5) % 3);
+    return clearOf (Colour::fromHSL (hue - std::floor (hue), 0.78f, light[(which / 5) % 3], 1.0f), roll);
+}
+
+std::uint32_t savedTrackColour (std::uint32_t colour)
+{
+    static constexpr std::uint32_t before[] { 0xffA9AFBA, 0xff6FA8DC, 0xff7FC8B6, 0xff9DCB7A, 0xffE3C26F, 0xffE89A6B, 0xffE07A86, 0xffB892D9,
+                                              0xff7387F2, 0xff45C4E0, 0xff55C96B, 0xffA9B545, 0xffF285C6, 0xffF0605A, 0xffA07DF0, 0xffB5835A };
+    for (size_t i = 0; i < std::size (before); ++i) if (before[i] == colour) return trackColours()[i].getARGB();
+    return colour;
+}
+
+// Four across: stretched, a picture one across fades out at its sides.
+static kf::draw::PictureRef shade (Colour c, float top, float foot)
+{
+    auto p = kf::draw::Picture::make (4, 64);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 4; ++x)
+            p->pixels[(size_t) (y * 4 + x)] = kf::draw::premultiplied ((std::uint8_t) kf::roundToInt (255.0f * (top + (foot - top) * (float) y / 63.0f)), c.getRed(), c.getGreen(), c.getBlue());
+    return p;
+}
+
+const kf::draw::PictureRef& clipShade (bool words)
+{
+    static const auto darker = shade (black, 0.0f, 0.2f), lighter = shade (white, 0.26f, 0.0f), paler = shade (white, 0.0f, 0.45f);
+    if (words) return light() ? paler : darker;
+    return light() ? darker : lighter;
+}
+
+const kf::draw::PictureRef& noteShade()
+{
+    static const auto darker = shade (black, 0.0f, 0.2f), lighter = shade (white, 0.3f, 0.0f);
+    return light() ? darker : lighter;
+}
+
+kf::draw::PictureRef waveShade (Colour ground)
+{
+    static Colour of;
+    static kf::draw::PictureRef made;
+    if (made == nullptr || of != ground) { of = ground; made = shade (ground, 0.0f, 0.2f); }
+    return made;
+}
+
+Colour lit (Colour c, float howMuch)
+{
+    return howMuch <= 0.0f ? c : c.interpolatedWith (Colour (0xffffffff).withAlpha (c.getFloatAlpha()), 0.5f * howMuch);
+}
+
 void usePalette (int index)
 {
     const auto& all = palettes();
@@ -324,10 +428,8 @@ void usePalette (int index)
     text = p.text; textSecondary = p.textSecondary; textOnRaised = p.textOnRaised; warnText = p.warnText; focusRing = p.focusRing;
     warn = p.warn; meterGreen = p.meterGreen; meterAmber = p.meterAmber;
     rowWhite = p.rowWhite; rowBlack = p.rowBlack; rowInScale = p.rowInScale; rowRoot = p.rowRoot;
-    if (paletteWatcher != nullptr) paletteWatcher();
 }
 
-void setPaletteWatcher (void (*watcher)()) { paletteWatcher = watcher; }
 void setScale (float s) { textScale = kf::limit (textSizes().front() / 100.0f, textSizes().back() / 100.0f, s); }
 
 double luminance (Colour c)
@@ -358,6 +460,10 @@ void drawFocusRing (Pen& g, kf::draw::Rect area, float radius)
 
 kf::String wrapTip (const kf::String& text)
 {
+    // The same few tips over and over (a thousand strips, a dozen buttons each): kept once wrapped.
+    static thread_local std::unordered_map<std::string, kf::String> kept;
+    const auto key = text.toStdString();
+    if (const auto it = kept.find (key); it != kept.end()) return it->second;
     std::vector<kf::String> lines;
     for (auto& paragraph : kf::fromLines (text))
     {
@@ -373,7 +479,8 @@ kf::String wrapTip (const kf::String& text)
         }
         lines.push_back (line);
     }
-    return kf::join (lines, "\n");
+    if (kept.size() >= 512) kept.clear();
+    return kept[key] = kf::join (lines, "\n");
 }
 
 //==============================================================================
@@ -393,10 +500,136 @@ LookAndFeel::~LookAndFeel()
 // A button (0197 layer 4): rounded, its fill the theme's control (the accent, or its own
 // colour, when on; a second "on" colour in its right half), lighter under the pointer and
 // darker held; its words centred, smaller in a short button.
+void drawTabGround (Pen& g, kf::draw::Rect r, float corner, bool onSunken)
+{
+    g.setColour (onSunken ? roll : sunken);
+    g.fillRoundedRectangle (r, corner);
+}
+
+void drawTabPill (Pen& g, kf::draw::Rect r, const std::vector<const kf::ui::Button*>& tabs, float corner)
+{
+    // A soft shadow under it, so it sits on the ground it slides along.
+    for (int k = 3; k >= 1; --k)
+    {
+        g.setColour (Colour (0xff000000u).withAlpha (palettes()[(size_t) paletteNow].light ? 0.04f : 0.10f));
+        g.fillRoundedRectangle (r.translated (0.0f, 1.0f).expanded ((float) k * 0.7f), corner + (float) k * 0.7f);
+    }
+    g.setColour (accent);
+    g.fillRoundedRectangle (r, corner);
+    // The names it's over, in the ink, cut at its edges: readable all the way along.
+    g.saveState();
+    g.reduceClipRegion (r.toNearestInt());
+    g.setColour (ink);
+    for (auto* b : tabs)
+    {
+        const auto at = b->bounds();
+        if (at.right() <= r.x || at.x >= r.right() || at.bottom() <= r.y || at.y >= r.bottom()) continue;
+        g.setFont (font (b->getHeight() < px (24) ? smallPoints : bodyPoints));
+        g.setColour (ink);
+        g.drawText (b->getButtonText(), at.toNearestInt().reduced (2, 0), kf::draw::centred, true);
+        if (b->hasKeyboardFocus()) drawFocusRing (g, at.reduced (1.0f), cornerRadius);
+    }
+    g.restoreState();
+}
+
+void drawRowWash (Pen& g, int w, int h, float over, float chosen)
+{
+    const auto r = kf::draw::Rect (0.0f, 0.0f, (float) w, (float) h).reduced ((float) style::tight, 1.0f);
+    if (over > 0.0f && chosen < 1.0f) { g.setColour (frameHover.interpolatedWith (rule, 0.35f).withAlpha (over)); g.fillRoundedRectangle (r, style::cornerSmall); }
+    if (chosen > 0.0f) { g.setColour (rule.withAlpha (chosen)); g.fillRoundedRectangle (r, style::cornerSmall); }
+}
+
+void drawFavouriteStar (Pen& g, kf::draw::Rect r, float on)
+{
+    const auto star = [&] (float size)
+    {
+        kf::draw::Shape p;   // a star's points, as JUCE's addStar
+        p.addStar (r.getCentre(), 5, size * 0.45f, size, 0);
+        return p;
+    };
+    const float size = kf::smallest (r.getWidth(), r.getHeight()) * 0.42f;
+    // Halfway there it's a fifth larger, and back to its size as it arrives.
+    const float swell = 1.0f + 0.2f * 4.0f * on * (1.0f - on);
+    if (on < 1.0f) { g.setColour (edge); g.strokePath (star (size * swell), kf::draw::Stroke (1.2f)); }
+    if (on > 0.0f) { g.setColour (accent); g.fillPath (star (size * swell * on)); }
+}
+
+void drawFold (Pen& g, kf::draw::Point c, float size, float open, Colour colour)
+{
+    // Pointing right, turned a quarter to point down. A chevron: a triangle this near to even sides
+    // looks to point backwards halfway round.
+    const float turn = open * 1.5707963f, cs = std::cos (turn), sn = std::sin (turn);
+    const auto at = [&] (float x, float y) { return kf::draw::Point { c.x + (x * cs - y * sn) * size, c.y + (x * sn + y * cs) * size }; };
+    kf::draw::Shape chevron;
+    chevron.startNewSubPath (at (-0.22f, -0.45f));
+    chevron.lineTo (at (0.23f, 0.0f));
+    chevron.lineTo (at (-0.22f, 0.45f));
+    g.setColour (colour);
+    g.strokePath (chevron, kf::draw::Stroke (kf::largest (1.5f, size * 0.2f)));
+}
+
+// A button's words in its middle: squeezed a little when there isn't the room, then cut short.
+static void drawButtonWords (Pen& g, const kf::ui::Button& b)
+{
+    const auto area = kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0);
+    if (kf::draw::textWidthInt (b.getButtonText(), g.getCurrentFont()) > area.getWidth()) g.drawFittedText (b.getButtonText(), area, kf::draw::centred, 1, 0.75f);
+    else g.drawText (b.getButtonText(), area, kf::draw::centred, true);
+}
+
+namespace
+{
+// A button in a lively panel (0207): the same colours, one passing into the next, and pressed in
+// by a hair as it's held.
+void drawLivelyButton (Pen& g, const kf::ui::Button& b)
+{
+    const auto s = b.shown();
+    const bool enabled = b.isEnabled();
+    const auto onIs = b.onFill.has_value() ? Colour (b.onFill->argb) : accent;
+    const auto onOver = b.onFill.has_value() ? onIs.brighter (0.08f) : accentHover, onHeld = b.onFill.has_value() ? onIs.darker (0.2f) : accentHeld;
+    const auto area = kf::draw::Rect (0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight()).reduced (1.0f + s.down * 0.75f);
+    const auto radius = kf::smallest (cornerRadius, area.getHeight() * 0.3f);
+    auto words = ink;
+    if (b.flat)
+    {
+        // One of a set of tabs: a wash under the pointer where it isn't on. What says which is
+        // on goes over it, with the words under it in the ink (drawTabPill).
+        if (enabled && s.over > 0.0f && s.on < 1.0f) { g.setColour (rule.withAlpha (s.over * (1.0f - s.on) * 0.8f)); g.fillRoundedRectangle (area, radius); }
+        words = text;
+    }
+    else
+    {
+        g.setColour (enabled ? control.interpolatedWith (controlHover, s.over).interpolatedWith (controlHeld, s.down) : rule);
+        g.fillRoundedRectangle (area, radius);
+        // Lit from its middle outwards.
+        if (enabled && s.on > 0.0f)
+        {
+            const auto light = [&] (Colour is, Colour over, Colour held) { g.setColour (is.interpolatedWith (over, s.over).interpolatedWith (held, s.down).withAlpha (s.on)); };
+            const auto lit = area.reduced (area.getWidth() * 0.5f * (1.0f - s.on), 0.0f);
+            light (onIs, onOver, onHeld);
+            g.fillRoundedRectangle (lit, radius);
+            if (b.onFill.has_value() && b.onFillRight.has_value())
+            {
+                const Colour two (b.onFillRight->argb);
+                g.saveState();
+                g.reduceClipRegion (area.withLeft (area.getCentreX()).toNearestInt());
+                light (two, two.brighter (0.08f), two.darker (0.2f));
+                g.fillRoundedRectangle (lit, radius);
+                g.restoreState();
+            }
+        }
+    }
+    if (b.hasKeyboardFocus()) drawFocusRing (g, area, radius);
+    g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
+    g.setColour (enabled ? words : edge);
+    drawButtonWords (g, b);
+}
+} // namespace
+
 void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool highlighted, bool down)
 {
     Pen g (c);
     const auto on = b.getToggleState();
+    if (b.isLively()) { drawLivelyButton (g, b); return; }
     const bool ownOn = on && b.onFill.has_value();
     const auto onFill = ownOn ? Colour (b.onFill->argb) : accent;
     auto fill = on ? onFill : control;
@@ -422,7 +655,7 @@ void LookAndFeel::drawButton (kf::draw::Canvas& c, const kf::ui::Button& b, bool
 
     g.setFont (font (b.getHeight() < px (24) ? smallPoints : bodyPoints));
     g.setColour (b.isEnabled() ? ink : edge);
-    g.drawText (b.getButtonText(), kf::draw::IntRect (0, 0, b.getWidth(), b.getHeight()).reduced (2, 0), kf::draw::centred, true);
+    drawButtonWords (g, b);
 }
 
 float LookAndFeel::buttonWidth (const kf::ui::Button& b, float height)
@@ -848,14 +1081,14 @@ kf::ui::Look::TreeColours LookAndFeel::treeColours()
 void LookAndFeel::drawTextBoxBackground (kf::draw::Canvas& c, const kf::ui::TextBox& b)
 {
     c.setColour (kf::draw::Colour (sunken.getARGB()));
-    c.fillRoundedRect ({ 0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight() }, 4.0f);
+    c.fillRoundedRect ({ 0.0f, 0.0f, (float) b.getWidth(), (float) b.getHeight() }, b.isLively() ? cornerRadius : 4.0f);
 }
 
 void LookAndFeel::drawTextBoxOutline (kf::draw::Canvas& c, const kf::ui::TextBox& b)
 {
     const bool focused = b.hasKeyboardFocus();
     c.setColour (kf::draw::Colour ((focused ? focusRing : edge).getARGB()));
-    c.drawRoundedRect (kf::draw::Rect { 0.5f, 0.5f, (float) b.getWidth() - 1.0f, (float) b.getHeight() - 1.0f }, 4.0f, focused ? 2.0f : 1.0f);
+    c.drawRoundedRect (kf::draw::Rect { 0.5f, 0.5f, (float) b.getWidth() - 1.0f, (float) b.getHeight() - 1.0f }, b.isLively() ? cornerRadius : 4.0f, focused ? 2.0f : 1.0f);
 }
 
 // A text box's own font: 14 high (not 14 points).
@@ -886,13 +1119,12 @@ void ListBoxModel::listBoxItemClicked (int row, const kf::ui::Mouse& m) { listBo
 void ListBoxModel::listBoxItemDoubleClicked (int row, const kf::ui::Mouse& m) { listBoxItemDoubleClicked (row, uikf::Event (m)); }
 
 // A scroll bar: a sunken track, its thumb rounded, 2 in, lighter under the pointer.
-void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar&, kf::draw::Rect a, bool vertical,
+void LookAndFeel::drawScrollbar (kf::draw::Canvas& c, const kf::ui::ScrollBar& bar, kf::draw::Rect a, bool vertical,
                                  int thumbStart, int thumbSize, bool over, bool down)
 {
     Pen g (c);
     const int x = (int) a.x, y = (int) a.y, w = (int) a.w, h = (int) a.h;
-    g.setColour (sunken);
-    g.fillRect (kf::draw::IntRect (x, y, w, h));
+    if (! bar.isLively()) { g.setColour (sunken); g.fillRect (kf::draw::IntRect (x, y, w, h)); }
     const auto thumb = vertical ? kf::draw::IntRect (x, thumbStart, w, thumbSize) : kf::draw::IntRect (thumbStart, y, thumbSize, h);
     g.setColour (down ? control : (over ? edge : scrollGrab));
     g.fillRoundedRectangle (thumb.toFloat().reduced (2.0f), 3.0f);
@@ -1010,7 +1242,6 @@ static kf::ui::View* hostOwn = nullptr;
 static kf::ui::View* aboveOwn = nullptr;
 void setHostView (kf::ui::View* host, kf::ui::View* below) { hostOwn = host; aboveOwn = below; }
 kf::ui::View* hostView() { return hostOwn; }
-kf::ui::View* questionsBelowView() { return aboveOwn; }
 
 kf::draw::IntRect questionBounds (kf::draw::IntRect host, kf::draw::IntRect above, kf::draw::IntRect question)
 {

@@ -1,4 +1,5 @@
 #include "LibraryDb.h"
+#include "JsonText.h"
 
 #include "ProjectFile.h"
 
@@ -61,7 +62,7 @@ std::string save (const Database& db)
         list.push_back (x);
     }
     j["libraries"] = list;
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 Database load (const std::string& text)

@@ -114,9 +114,9 @@ void askTransients (Controller& c, const kf::String& title, std::vector<Transien
         if (! Controller::readAudio (file, buf, rate) || rate <= 0) continue;
         looked.push_back ({ s.clip, audiotools::hitCandidates (buf.getArrayOfReadPointers(), buf.getNumChannels(), buf.getNumSamples(), rate), rate });
     }
-    if (looked.empty()) { c.say ("Kalibre can't read that audio to find its hits.", true); return; }
+    if (looked.empty()) { c.say ("The audio couldn't be read.", true); return; }
     auto panel = std::make_shared<SensitivityPanel> (c, std::move (looked));
-    kf::ui::Question w (title, "How readily a hit is found: higher finds more, the quiet ones too.");
+    kf::ui::Question w (title, "Higher finds more transients, including quiet ones.");
     w.addView (panel);
     w.addButton ("Split", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);

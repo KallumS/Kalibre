@@ -499,7 +499,7 @@ TEST ("stage 6 (0199, layer 7, piece 6): pictures: made smaller or bigger as JUC
 
 using namespace kal;
 
-TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turned to the theme's device colours is JUCE's picture turned, pixel for pixel, in every theme")
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turned to the theme's device colours is as kept, pixel for pixel, in every theme")
 {
     std::mt19937 dice (909);
     const int w = 97, h = 61;
@@ -513,6 +513,8 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turn
             mine.setPixel (x, y, kf::draw::premultiplied (a, (uint8_t) (c >> 16), (uint8_t) (c >> 8), (uint8_t) c));
         }
     // A line a theme: the picture turned, by its fingerprint; the first the picture itself.
+    // Kept from JUCE's pictures at first; Kalibre's own since 0205 made a script's yellow the
+    // theme's accent (22 December 2026, the musician's yes).
     std::vector<std::string> ours { "made " + fingerprintOf (mine) }, juces;
     const int before = theme::currentPalette();
     const auto first = mine.pixel (0, 0);

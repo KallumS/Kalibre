@@ -6,6 +6,9 @@
 #include "Clock.h"
 #include "Maths.h"
 #include "ParallelGraph.h"
+#include "GraphParts.h"
+#include "AheadTrack.h"
+#include "TrackProcessors.h"
 #include "Messages.h"
 #include "Graph.h"
 #include "Apart.h"
@@ -65,57 +68,33 @@ inline void pause()
 //==============================================================================
 struct ParallelGraph::Plan
 {
-    enum Kind { Processor, AudioIn, AudioOut, MidiIn, MidiOut };
+    using Item = graph::Part;
+    using Input = graph::Input;
+    using Line = graph::Line;
+    static constexpr auto Processor = Item::Processor, AudioIn = Item::AudioIn, AudioOut = Item::AudioOut,
+                          MidiIn = Item::MidiIn, MidiOut = Item::MidiOut, Ahead = Item::Ahead;
 
-    struct Input { int src = 0, srcChannel = 0, channel = 0, line = -1; };
-
-    struct Item
+    // A track that was played ahead and isn't now (it's the one being played, or watched): what
+    // was made for it is played out first, then its parts go on from there (0204). Decided by
+    // its source, which plays before the rest of them.
+    struct Leaving
     {
-        Node::Ptr node;
-        DeviceInstance* proc = nullptr;         // played straight on Kalibre's buffers (0199)
-        Kind kind = Processor;
-        int ins = 0, outs = 0, chans = 0;
-        bool producesMidi = false;
-        std::vector<Input> audio;               // sorted by the channel they arrive on
-        std::vector<int> channelEnd;            // per channel: where its inputs end in `audio`
-        std::vector<double> sum;                // where several meet on a channel: added at 64 bits
-        std::vector<int> midiFrom, next;
-        int indegree = 0;
-        // Kalibre's own buffers (0199, layer 3): its sound, and its MIDI as timed bytes.
-        kf::audio::Buffer<float> buffer, view;  // `view`: the block's length of `buffer`, handed to it
-        kf::midi::Buffer midi;
-        int midiRoom = 0;                       // the bytes `midi` was made with
+        std::shared_ptr<AheadTrack> from;
+        int source = -1;                              // its source, an item
+        std::vector<std::pair<int, int>> sounds;      // where what's in the ring is heard from: (item, channel)
+        kf::audio::Buffer<float> out;
         std::vector<float*> ptrs;
+        kf::midi::Buffer held;                        // MIDI that came in meanwhile, for its first block
+        bool now = false, done = false;
     };
-
-    // A connection made later by plug-in delay compensation: a ring as long as the delay.
-    struct Line
-    {
-        std::vector<float> ring, out;
-        size_t pos = 0;
-        // The connection it's on: a newer plan takes on what a line on the same one holds.
-        uint32 src = 0, dst = 0;
-        int srcChannel = 0, dstChannel = 0;
-        bool same (const Line& o) const { return src == o.src && dst == o.dst && srcChannel == o.srcChannel && dstChannel == o.dstChannel && ring.size() == o.ring.size(); }
-        const float* run (const float* in, int n)
-        {
-            const size_t d = ring.size();
-            for (int i = 0; i < n; ++i)
-            {
-                out[(size_t) i] = ring[pos];
-                ring[pos] = in[i];
-                if (++pos == d) pos = 0;
-            }
-            return out.data();
-        }
-    };
+    std::vector<Leaving> leaving;
 
     double rate = 0;
     int block = 0, version = 0, latency = -1;
     std::vector<Item> items;
     std::vector<Line> lines;
     std::vector<int> roots;
-    std::unique_ptr<std::atomic<int>[]> pending, slots;
+    std::unique_ptr<std::atomic<int>[]> pending, slots;   // slots: twice the items, as one may be put back once a block
     std::atomic<int> head { 0 }, tail { 0 }, remaining { 0 };
     // Helpers with nothing to do sleep here rather than spin (0142): `signal` moves on
     // when a node is ready and when the block is done; `parked` says whether anyone's asleep.
@@ -132,6 +111,9 @@ struct ParallelGraph::Plan
     // first block (pairs: this plan's line, that plan's), and whether it has played yet.
     Plan* previous = nullptr;
     std::vector<std::pair<int, int>> carry;
+    struct CarryAhead { int part, mine, theirs; };
+    std::vector<CarryAhead> carryAhead;                  // the same, into a track's played ahead
+    const Clock* clock = nullptr;                        // where the song is (0204)
     std::atomic<bool> played { false };
 
     // The audio thread, at this plan's first block: what the lines before held, carried on.
@@ -139,13 +121,11 @@ struct ParallelGraph::Plan
     {
         if (played.load (std::memory_order_acquire)) return;
         if (previous != nullptr)
-            for (auto [mine, theirs] : carry)
-            {
-                auto& to = lines[(size_t) mine];
-                const auto& from = previous->lines[(size_t) theirs];
-                std::copy (from.ring.begin(), from.ring.end(), to.ring.begin());
-                to.pos = from.pos;
-            }
+            for (auto [mine, theirs] : carry) lines[(size_t) mine].takeOn (previous->lines[(size_t) theirs]);
+        // A track's own lines, now that it's played ahead (0204).
+        if (previous != nullptr)
+            for (auto [part, mine, theirs] : carryAhead)
+                items[(size_t) part].ahead->lines[(size_t) mine].takeOn (previous->lines[(size_t) theirs]);
         played.store (true, std::memory_order_release);
     }
 
@@ -196,33 +176,55 @@ struct ParallelGraph::Plan
         for (size_t i = 0; i < items.size(); ++i)
         {
             pending[i].store (items[i].indegree, std::memory_order_relaxed);
-            slots[i].store (-1, std::memory_order_relaxed);
+            items[i].putBack = false;
         }
+        for (size_t i = 0; i < items.size() * 2; ++i) slots[i].store (-1, std::memory_order_relaxed);
         head.store (0, std::memory_order_relaxed);
         tail.store (0, std::memory_order_relaxed);
         remaining.store ((int) items.size(), std::memory_order_relaxed);
+        audioWaits.store (false, std::memory_order_relaxed);
         for (int r : roots) push (r);
     }
 
-    // MIDI added only within the room the buffer was made with (layer 5): what doesn't
-    // fit is left out and counted, never made room for here, on the audio thread.
     std::atomic<int>* dropped = nullptr;
-    template <typename From>
-    void addWithin (kf::midi::Buffer& to, int room, const From& from)
+    void addWithin (kf::midi::Buffer& to, int room, const kf::midi::Buffer& from) { graph::addWithin (to, room, from, dropped); }
+
+    // A node, then the one it makes ready, and so on: a track from its source to its fader
+    // on one thread, its sound still in that core's memory (0203). A helper hands the rest to
+    // the audio thread when that has nothing to do: it waits awake, so a helper going on
+    // alone would keep two cores busy for one's work (0142).
+    void runChain (int index, bool helper)
     {
-        for (const auto m : from)
+        int played = 0;
+        while (index >= 0)
         {
-            if ((int) to.bytes().size() + (int) kf::events::bytesPerMessage ((size_t) m.numBytes) > room)
+            // A thread ahead is at this track, which has nothing in hand: others first, once (0204).
+            if (auto& it = items[(size_t) index]; it.kind == Ahead && ! it.putBack && it.ahead->wouldWait (numSamples)
+                && head.load (std::memory_order_relaxed) < tail.load (std::memory_order_relaxed))
             {
-                if (dropped != nullptr) dropped->fetch_add (1, std::memory_order_relaxed);
-                continue;
+                it.putBack = true;
+                push (index);
+                break;
             }
-            to.addEvent (m.data, m.numBytes, m.samplePosition);
+            index = run (index);
+            ++played;
+            if (index >= 0 && helper && audioWaits.load (std::memory_order_relaxed)) { push (index); break; }
         }
+        if (played > 0) finished (played);
     }
 
-    // One node, its inputs gathered first. Whoever runs it hands on what it feeds.
-    void run (int index)
+    // So many parts played, told once for a whole track: every thread counts on the same number,
+    // and each telling makes the others wait for it.
+    void finished (int parts)
+    {
+        // The last of the block: every helper asleep wakes, to go back to waiting for the next.
+        if (remaining.fetch_sub (parts, std::memory_order_seq_cst) == parts) wake (true);
+    }
+    std::atomic<bool> audioWaits { false };   // the audio thread found nothing ready
+
+    // One node, its inputs gathered first. Of what it makes ready, the first is given back for
+    // the same thread to play next; the rest go in the queue for whoever's free.
+    int run (int index)
     {
         auto& it = items[(size_t) index];
         const int n = numSamples;
@@ -234,34 +236,7 @@ struct ParallelGraph::Plan
                 else kf::audio::vec::clear (it.ptrs[(size_t) ch], n);
             }
         }
-        else
-        {
-            // Every point where signals meet sums them at 64 bits (the audio engine's
-            // document), so mixing at any one point is neutral: one signal arrives
-            // unchanged, and a signal and its inverse cancel exactly however many meet.
-            size_t k = 0;
-            for (int ch = 0; ch < it.chans; ++ch)
-            {
-                auto* dest = it.ptrs[(size_t) ch];
-                const size_t end = (size_t) it.channelEnd[(size_t) ch];
-                if (k == end) { kf::audio::vec::clear (dest, n); continue; }
-                auto source = [&] (const Input& in)
-                {
-                    const float* from = items[(size_t) in.src].buffer.getReadPointer (in.srcChannel);
-                    return in.line >= 0 ? lines[(size_t) in.line].run (from, n) : from;
-                };
-                if (end - k == 1) { kf::audio::vec::copy (dest, source (it.audio[k++]), n); continue; }
-                double* acc = it.sum.data();
-                const float* a = source (it.audio[k++]);
-                for (int i = 0; i < n; ++i) acc[i] = (double) a[i];
-                while (k < end)
-                {
-                    const float* b = source (it.audio[k++]);
-                    for (int i = 0; i < n; ++i) acc[i] += (double) b[i];
-                }
-                for (int i = 0; i < n; ++i) dest[i] = (float) acc[i];
-            }
-        }
+        else if (it.kind != Ahead) graph::gather (it, items, lines, n);
         it.midi.clear();
         for (int src : it.midiFrom) addWithin (it.midi, it.midiRoom, items[(size_t) src].midi);
 
@@ -273,36 +248,67 @@ struct ParallelGraph::Plan
                     kf::audio::vec::add (out.getWritePointer (ch), it.ptrs[(size_t) ch], n);
                 break;
             case Processor:
-            {
-                auto& p = *it.proc;
-                p.setPlayHead (playHead);
-                // A MIDI-only plug-in gets a buffer of no channels.
-                static float* const none[1] {};
-                const int chans = it.ins == 0 && it.outs == 0 ? 0 : it.chans;
-                // Kalibre's own device (0199, layer 3; the only kind since layer 7, piece 5c):
-                // its buffers handed straight on.
-                it.view.setDataToReferTo (chans > 0 ? it.ptrs.data() : none, chans, n);
-                if (p.isSuspended()) it.view.clear();
-                else
-                {
-                    const int roomWas = midiRoomHere;
-                    midiRoomHere = it.midiRoom;   // what it may add to its MIDI (layer 5)
-                    if (it.node->isBypassed() && p.getBypassParameter() == nullptr) p.processBlockBypassed (it.view, it.midi);
-                    else p.processBlock (it.view, it.midi);
-                    midiRoomHere = roomWas;
-                }
-                if (! it.producesMidi) it.midi.clear();
+                if (it.leaving >= 0 && playedOut (index)) break;
+                graph::playDevice (it, n, playHead);
                 break;
-            }
+            case Ahead: it.ahead->play (*clock, playHead, n, it.ptrs.data()); break;
             case AudioIn: case MidiOut: break;
         }
         if (it.kind == AudioIn || it.kind == AudioOut || it.kind == MidiOut) it.midi.clear();
 
+        graph::listen (it, n);
+
+        int mine = -1;
         for (int next : it.next)
-            if (pending[(size_t) next].fetch_sub (1, std::memory_order_acq_rel) == 1) push (next);
-        // The last node of the block: every helper asleep wakes, to go back to waiting for the next.
-        if (remaining.fetch_sub (1, std::memory_order_seq_cst) == 1) wake (true);
+            if (items[(size_t) next].indegree == 1 || pending[(size_t) next].fetch_sub (1, std::memory_order_acq_rel) == 1)
+            {
+                if (mine < 0) mine = next;
+                else push (next);
+            }
+        return mine;
     }
+
+    // A part of a track that was played ahead, while what was made then is played out: its
+    // sound from there, its plug-in not played (it's done this already). False once it's over.
+    bool playedOut (int index)
+    {
+        auto& it = items[(size_t) index];
+        auto& l = leaving[(size_t) it.leaving];
+        const int n = numSamples;
+        if (index == l.source && ! l.done)
+        {
+            auto* was = AheadTrack::lastPlayed (l.from.get());
+            l.now = was != nullptr && was->leave (*clock, n, l.ptrs.data(), (int) l.ptrs.size());
+            if (l.now)
+            {
+                // Its fader's and sends' lanes, which its source would have played.
+                if (clock->playing) l.from->trackSource().playMix (*clock, n);
+                for (const auto m : it.midi)
+                    if ((int) l.held.bytes().size() + (int) kf::events::bytesPerMessage ((size_t) m.numBytes) <= midiHeld) l.held.addEvent (m.data, m.numBytes, 0);
+            }
+            else
+            {
+                l.done = true;
+                if (was != nullptr)
+                    for (auto& mine : lines) for (const auto& theirs : was->lines) if (mine.same (theirs)) mine.takeOn (theirs);
+                // What was played meanwhile, now: then what's come in this block.
+                if (! l.held.isEmpty())
+                {
+                    for (const auto m : it.midi) if ((int) l.held.bytes().size() + (int) kf::events::bytesPerMessage ((size_t) m.numBytes) <= midiHeld) l.held.addEvent (m.data, m.numBytes, m.samplePosition);
+                    it.midi.clear();
+                    addWithin (it.midi, it.midiRoom, l.held);
+                    l.held.clear();
+                }
+            }
+        }
+        if (! l.now) return false;
+        for (int ch = 0; ch < it.chans; ++ch) kf::audio::vec::clear (it.ptrs[(size_t) ch], n);
+        for (size_t s = 0; s < l.sounds.size(); ++s)
+            if (l.sounds[s].first == index) kf::audio::vec::copy (it.ptrs[(size_t) l.sounds[s].second], l.ptrs[s], n);
+        it.midi.clear();
+        return true;
+    }
+    static constexpr int midiHeld = 8192;
 };
 
 //==============================================================================
@@ -378,6 +384,189 @@ private:
 };
 
 //==============================================================================
+// The threads that play tracks ahead of the block (0204), as many as help with it. Real-time
+// ones, but with a piece's length to do each piece in: macOS runs whoever's due first, so the
+// block's own threads, due in a millisecond or two, always go before them.
+class ParallelGraph::Ahead
+{
+public:
+    explicit Ahead (const std::atomic<int>& block) : blockPlaying (block) {}
+    ~Ahead() { stop(); delete list.load(); }
+
+    void start (int count, double pieceMs)
+    {
+        if ((int) threads.size() == count && pieceMs == startedFor) return;
+        stop();
+        startedFor = pieceMs;
+        quitting = false;
+        for (int i = 0; i < count; ++i)
+        {
+            auto t = std::make_unique<Thread> (*this, i);
+            if (! t->startRealtimeThread (kf::Thread::RealtimeOptions().withPriority (4).withPeriodMs (pieceMs)
+                                              .withProcessingTimeMs (kf::smallest (50.0, pieceMs * 0.5)).withMaximumProcessingTimeMs (pieceMs)))
+                t->startThread (kf::Thread::Priority::high);
+            threads.push_back (std::move (t));
+        }
+        count_ = count;
+    }
+    void stop()
+    {
+        quitting = true;
+        wake();
+        for (auto& t : threads) t->stopThread (4000);
+        threads.clear();
+        count_ = 0;
+    }
+    int count() const { return count_.load(); }
+
+    // `going`: those that aren't any more, and are played out by the block.
+    void set (std::vector<std::shared_ptr<AheadTrack>> next, std::vector<std::weak_ptr<AheadTrack>> going)
+    {
+        {
+            const std::lock_guard<std::mutex> l (lock);
+            leaving.swap (going);
+            swapIn (std::move (next));
+        }
+        wake();
+    }
+    int size() { const std::lock_guard<std::mutex> l (lock); return (int) list.load()->size(); }
+    int waits() { const std::lock_guard<std::mutex> l (lock); int n = 0; for (auto& t : *list.load()) n += t->waits.load(); return n; }
+    int blocks() { const std::lock_guard<std::mutex> l (lock); int n = 0; for (auto& t : *list.load()) n += t->fromRing.load(); return n; }
+
+    // Held off, and what they were at finished; `resume` as many times as `pause`.
+    void pause()
+    {
+        paused.fetch_add (1);
+        while (playing.load() > 0) kf::Thread::yield();
+    }
+    void resume() { paused.fetch_sub (1); wake(); }
+    // Every track's ring dropped for good: their parts are about to be made ready again.
+    void retireAll()
+    {
+        const std::lock_guard<std::mutex> l (lock);
+        for (auto& t : *list.load()) t->retire();
+        for (auto& w : leaving) if (auto t = w.lock()) t->retire();
+        leaving.clear();
+        swapIn ({});
+    }
+    void forgetAll() { const std::lock_guard<std::mutex> l (lock); for (auto& t : *list.load()) t->forget (true); }
+
+    // The audio thread: something's to be done (told once a block at most).
+    std::atomic<bool> wanted { false };
+    void wakeIfWanted() { if (wanted.load (std::memory_order_relaxed) && wanted.exchange (false)) wake(); }
+    std::atomic<std::int64_t> busyTicks { 0 };
+
+private:
+    class Thread : public kf::Thread
+    {
+    public:
+        Thread (Ahead& a, int i) : kf::Thread ("Kalibre ahead " + kf::String (i + 1)), owner (a), index (i) {}
+        ~Thread() override { stopThread (-1); }
+        void run() override
+        {
+            const kf::audio::ScopedNoDenormals noDenormals;
+            for (;;)
+            {
+                // Read before asking whether to stop, so a stop said between the two is heard.
+                const int seen = owner.signal.load();
+                if (owner.quitting.load() || threadShouldExit()) return;
+                if (! owner.playOne (index)) owner.signal.wait (seen);
+            }
+        }
+    private:
+        Ahead& owner;
+        const int index;
+    };
+
+    // One piece of the track that's least ahead. False when there's none to play.
+    //
+    // One with nothing in hand is begun only between blocks: during one, the block is about to
+    // play it itself, and would have to wait. During one they add only to those it won't come to
+    // the end of. So with no time between blocks nothing goes ahead, and it's as if there were
+    // no such threads; with some, each block that finds a track ready leaves more.
+    bool playOne (int who)
+    {
+        playing.fetch_add (1);
+        AheadTrack* next = nullptr;
+        bool taken = false;
+        if (paused.load() == 0)
+        {
+            // No lock: the list is let go of once nobody's looking through it, and a track in it
+            // once nobody has claimed it (its destructor waits).
+            looking.fetch_add (1);
+            const auto& tracks = *list.load();
+            const int count = (int) tracks.size(), first = count * who / kf::largest (1, count_.load (std::memory_order_relaxed));
+            int least = std::numeric_limits<int>::max();
+            for (int i = 0; i < count; ++i)
+            {
+                auto& t = *tracks[(size_t) ((first + i) % count)];
+                const int ready = t.ready();
+                if (ready >= least || t.isBusy() || t.nextPiece() <= 0) continue;
+                if (ready < 2 * t.blockLength() && blockPlaying.load (std::memory_order_relaxed) != 0) continue;
+                least = ready;
+                next = &t;
+            }
+            if (next != nullptr && ! next->claim()) { next = nullptr; taken = true; }   // someone was quicker: look again
+            looking.fetch_sub (1);
+        }
+        if (next != nullptr)
+        {
+            const auto began = kf::time::ticks();
+            next->workAhead();
+            busyTicks.fetch_add (kf::time::ticks() - began, std::memory_order_relaxed);
+        }
+        playing.fetch_sub (1);
+        return next != nullptr || taken;
+    }
+    void wake() { signal.fetch_add (1); signal.notify_all(); }
+
+    using List = std::vector<std::shared_ptr<AheadTrack>>;
+    void swapIn (List next)   // with the lock
+    {
+        const std::unique_ptr<const List> was (list.exchange (new List (std::move (next))));
+        while (looking.load() > 0) kf::Thread::yield();
+    }
+    const std::atomic<int>& blockPlaying;
+    std::mutex lock;                               // between those that change the list: never the threads
+    std::atomic<const List*> list { new List };
+    std::atomic<int> looking { 0 };
+    std::vector<std::weak_ptr<AheadTrack>> leaving;
+    std::vector<std::unique_ptr<Thread>> threads;
+    std::atomic<int> signal { 0 }, paused { 0 }, playing { 0 }, count_ { 0 };
+    std::atomic<bool> quitting { false };
+    double startedFor = 0;
+};
+
+void ParallelGraph::setSong (const AheadSong& a) { song = std::make_unique<AheadSong> (a); }
+int ParallelGraph::aheadTracks() const { return ahead->size(); }
+int ParallelGraph::aheadThreads() const { return ahead->count(); }
+int ParallelGraph::aheadWaits() const { return ahead->waits(); }
+int ParallelGraph::aheadBlocks() const { return ahead->blocks(); }
+double ParallelGraph::aheadBusySeconds() const { return kf::time::ticksToSeconds (ahead->busyTicks.load()); }
+int ParallelGraph::preparedBlockFor (int block)
+{
+    return AheadTrack::allowed.load() ? kf::largest (block, AheadTrack::pieceFor (block)) : block;
+}
+bool ParallelGraph::playsAhead() const
+{
+    return AheadTrack::allowed.load() && song != nullptr && aheadSource && mayPlayAhead && parallel.load() && ! isNonRealtime()
+        && AheadTrack::pieceFor (getBlockSize()) > 0 && coresToUse() > 1;
+}
+void ParallelGraph::stopAhead()
+{
+    ahead->pause();
+    ahead->retireAll();
+    ahead->resume();
+}
+
+//==============================================================================
+int ParallelGraph::quietInLastBlock() const
+{
+    int out = 0;
+    if (const auto* p = current.load()) for (auto& it : p->items) out += it.leftOut;
+    return out;
+}
+
 int ParallelGraph::coresToUse()
 {
     int cores = 0;
@@ -391,7 +580,7 @@ int ParallelGraph::coresToUse()
     return kf::limit (1, 12, cores);
 }
 
-ParallelGraph::ParallelGraph()
+ParallelGraph::ParallelGraph() : ahead (std::make_unique<Ahead> (busy))
 {
     startTimerHz (10);
 }
@@ -525,14 +714,25 @@ bool ParallelGraph::isAnInputTo (NodeID source, NodeID destination) const
 
 void ParallelGraph::setNonRealtime (bool off) noexcept
 {
+    if (off != offline.load())
+    {
+        stopAhead();          // rendering plays every part in its turn (0204)
+        needsPlan = true;
+    }
     offline = off;
     for (auto& [uid, n] : parts) n->getProcessor()->setNonRealtime (off);
 }
 
 void ParallelGraph::suspendProcessing (bool s)
 {
-    const kf::ScopedLock sl (callbackLock);
-    suspended = s;
+    // The threads ahead stop too (0204): what's held still isn't to be played anywhere.
+    if (s && ! suspended.load()) ahead->pause();
+    const bool was = suspended.load();
+    {
+        const kf::ScopedLock sl (callbackLock);
+        suspended = s;
+    }
+    if (! s && was) ahead->resume();
 }
 
 void ParallelGraph::setPlayConfigDetails (int ins, int outs, double r, int block)
@@ -564,7 +764,8 @@ void ParallelGraph::prepareNodes()
     for (auto it = preparedParts.begin(); it != preparedParts.end();)
         it = there.count (*it) ? std::next (it) : preparedParts.erase (it);
     if (! settings) return;
-    const auto [r, block] = *settings;
+    const auto [r, given] = *settings;
+    const int block = preparedBlockFor (given);
     for (auto* n : nodes)
     {
         if (! preparedParts.insert (n->nodeID.uid).second) continue;
@@ -578,6 +779,8 @@ ParallelGraph::~ParallelGraph()
 {
     stopTimer();
     stopWorkers();
+    stopAhead();
+    ahead->stop();
     install (nullptr);
 }
 
@@ -614,6 +817,7 @@ void ParallelGraph::setParallel (bool on)
     parallel = on;
     if (on) startWorkers();
     else stopWorkers();
+    needsPlan = true;   // tracks are played ahead only with other cores to do it (0204)
 }
 
 void ParallelGraph::setWorkgroup (void* retained)
@@ -652,10 +856,13 @@ void ParallelGraph::refresh()
 
 void ParallelGraph::reset()
 {
+    ahead->pause();
+    ahead->forgetAll();
     for (auto& [uid, n] : parts) n->getProcessor()->reset();
+    ahead->resume();
     if (auto* p = current.load())
     {
-        for (auto& line : p->lines) { std::fill (line.ring.begin(), line.ring.end(), 0.0f); line.pos = 0; }
+        for (auto& line : p->lines) { std::fill (line.ring.begin(), line.ring.end(), 0.0f); line.pos = 0; line.zeros = line.ring.size(); }
         p->played = true;   // emptied: nothing to take on from before
     }
 }
@@ -699,6 +906,7 @@ void ParallelGraph::prepareToPlay (double r, int block)
         // From the device's thread, when no block is being played: just stop using it.
         current.store (nullptr);
     }
+    stopAhead();   // their parts are about to be prepared again
     settingsVersion.fetch_add (1);
     {
         // New settings release every node, then each is prepared with them.
@@ -725,6 +933,7 @@ void ParallelGraph::releaseResources()
     prepared = false;
     if (kf::messages::isThisTheMessageThread()) install (nullptr);
     else current.store (nullptr);
+    stopAhead();
     const std::lock_guard<std::mutex> hold (partsLock);
     if (settings)
         for (auto* n : getNodes()) n->getProcessor()->releaseResources();
@@ -736,6 +945,11 @@ void ParallelGraph::timerCallback()
 {
     // Plans whose lines have been taken on are let go of.
     if (! retired.empty() && (owned == nullptr || owned->played.load())) retired.clear();
+    for (auto it = newestAhead.begin(); it != newestAhead.end();)
+    {
+        it->second->trim();
+        it = it->second->isFinished() && ! it->second->isBusy() ? newestAhead.erase (it) : std::next (it);
+    }
     if (! prepared.load()) return;
     if (needsPlan.load() || currentSignature() != signature) refresh();
 }
@@ -749,10 +963,14 @@ std::vector<int64> ParallelGraph::currentSignature()
     s.reserve (nodes.size() * 3 + 4);
     s.push_back ((int64) std::llround (getSampleRate() * 1000.0));
     s.push_back (getBlockSize());
+    const bool any = playsAhead();
+    s.push_back (any ? 1 : 0);
     for (auto* n : nodes)
     {
         s.push_back ((int64) n->nodeID.uid);
         s.push_back ((int64) n->getProcessor()->getLatencySamples() * 2 + (n->isBypassed() ? 1 : 0));
+        // Whether it may be played ahead now (0204): its window opened, and it isn't.
+        if (any) s.push_back (aheadSource (*n->getProcessor()) != nullptr || mayPlayAhead (*n->getProcessor()) ? 1 : 0);
         if (midiRoomOf) s.push_back (midiRoomOf (*n->getProcessor()));   // a song needing more MIDI room: a new plan (layer 5)
     }
     s.push_back ((int64) connections.size());
@@ -783,6 +1001,14 @@ void ParallelGraph::install (std::unique_ptr<Plan> next)
             if (auto it = had.find ({ l.src, l.dst, l.srcChannel, l.dstChannel }); it != had.end() && l.same (source->lines[(size_t) it->second]))
                 raw->carry.push_back ({ (int) i, it->second });
         }
+        for (size_t k = 0; k < raw->items.size(); ++k)
+            if (auto& track = raw->items[k].ahead; track != nullptr && ! track->hasStarted())
+                for (size_t i = 0; i < track->lines.size(); ++i)
+                {
+                    const auto& l = track->lines[i];
+                    if (auto it = had.find ({ l.src, l.dst, l.srcChannel, l.dstChannel }); it != had.end() && l.same (source->lines[(size_t) it->second]))
+                        raw->carryAhead.push_back ({ (int) k, (int) i, it->second });
+                }
         raw->previous = source;
     }
     current.store (raw);
@@ -796,6 +1022,7 @@ void ParallelGraph::install (std::unique_ptr<Plan> next)
         // Kept until taken on, but only its lines: nothing plays its parts now, so they're
         // let go of at once (a part taken out isn't held for a block).
         for (auto& it : owned->items) { it.node = nullptr; it.proc = nullptr; }
+        owned->leaving.clear();
         retired.push_back (std::move (owned));
     }
     owned = std::move (next);
@@ -843,15 +1070,94 @@ void ParallelGraph::buildPlan (int version)
     const auto& to = shape.feeds;
     const auto& inLatency = shape.inLatency;
     const auto& total = shape.outLatency;
-    std::vector<int> position (count, -1);
-    for (size_t k = 0; k < order.size(); ++k) position[(size_t) order[k]] = (int) k;
-
-    plan->items.resize (order.size());
-    for (size_t k = 0; k < order.size(); ++k)
+    // Tracks played ahead (0204): a source, and every device after it fed by nothing else. Of
+    // the rest, those that were till now play out what's been made first.
+    struct Together
     {
-        const int i = order[k];
+        TrackSource* source = nullptr;
+        std::vector<int> members;                    // in order, the source first
+        std::vector<std::pair<int, int>> sounds;     // what's heard outside: (node, channel)
+        bool midiOut = false, plays = false;         // its MIDI goes elsewhere; has a device at all
+        std::shared_ptr<AheadTrack> track, before;   // played ahead by; and the one played out first
+    };
+    std::vector<Together> togethers;
+    std::vector<int> memberOf (count, -1);
+    if (const bool any = playsAhead(); any || ! newestAhead.empty())
+    {
+        std::vector<int> place (count, -1);
+        for (size_t k = 0; k < order.size(); ++k) place[(size_t) order[k]] = (int) k;
+        for (const int i : order)
+        {
+            auto* source = kfOf<TrackSource> (all[(size_t) i]->getProcessor());
+            if (source == nullptr || memberOf[(size_t) i] >= 0) continue;
+            const auto last = newestAhead.find (all[(size_t) i]->nodeID.uid);
+            auto was = last != newestAhead.end() && ! last->second->isFinished() ? last->second : nullptr;
+            bool goes = any && from[(size_t) i].empty() && aheadSource (*all[(size_t) i]->getProcessor()) != nullptr;
+            if (! goes && was == nullptr) continue;
+            const auto gatherUp = [&] (bool strict)
+            {
+                Together t;
+                t.source = source;
+                t.members.push_back (i);
+                std::set<int> in { i };
+                for (size_t m = 0; m < t.members.size(); ++m)
+                    for (int nx : to[(size_t) t.members[m]])
+                    {
+                        if (in.count (nx) || memberOf[(size_t) nx] >= 0) continue;
+                        auto& p = *all[(size_t) nx]->getProcessor();
+                        if (all[(size_t) nx]->end() != nullptr || (strict ? ! mayPlayAhead (p) : kfOf<TimedPlugin> (&p) == nullptr && kfOf<HeldDelay> (&p) == nullptr)) continue;
+                        bool whole = true;
+                        for (int f : from[(size_t) nx]) whole = whole && in.count (f) > 0;
+                        // Fed by another of them not looked at yet: that one comes back to it.
+                        if (whole) { t.members.push_back (nx); in.insert (nx); t.plays = true; }
+                    }
+                std::sort (t.members.begin(), t.members.end(), [&] (int a, int b) { return place[(size_t) a] < place[(size_t) b]; });
+                return t;
+            };
+            auto t = gatherUp (goes);
+            if (goes && ! t.plays) { if (was == nullptr) continue; goes = false; }
+            t.before = was;
+            const int g = (int) togethers.size();
+            for (int m : t.members) memberOf[(size_t) m] = g;
+            if (! goes) t.plays = false;
+            togethers.push_back (std::move (t));
+        }
+        for (auto& c : connections)
+        {
+            const auto s = indexOf.find (c.source.nodeID.uid), d = indexOf.find (c.destination.nodeID.uid);
+            if (s == indexOf.end() || d == indexOf.end() || memberOf[(size_t) s->second] < 0) continue;
+            if (memberOf[(size_t) d->second] == memberOf[(size_t) s->second]) continue;
+            auto& t = togethers[(size_t) memberOf[(size_t) s->second]];
+            if (c.source.isMIDI()) { t.midiOut = true; continue; }
+            const std::pair<int, int> sound { s->second, c.source.channelIndex };
+            if (std::find (t.sounds.begin(), t.sounds.end(), sound) == t.sounds.end()) t.sounds.push_back (sound);
+        }
+        for (size_t g = 0; g < togethers.size(); ++g)
+        {
+            auto& t = togethers[g];
+            std::sort (t.sounds.begin(), t.sounds.end(), [&] (auto& a, auto& b) { return std::pair (place[(size_t) a.first], a.second) < std::pair (place[(size_t) b.first], b.second); });
+            // Its notes go to another track, or no sound of it goes anywhere: played in the block.
+            if (t.midiOut || t.sounds.empty()) t.plays = false;
+            if (! t.plays && t.before == nullptr) for (int m : t.members) memberOf[(size_t) m] = -1;
+        }
+    }
+    const auto playedAhead = [&] (int i) { const int g = memberOf[(size_t) i]; return g >= 0 && togethers[(size_t) g].plays ? g : -1; };
+
+    // Each node's item: its own, or its track's.
+    std::vector<int> position (count, -1);
+    std::vector<int> itemOf;                         // each item's node (a track's: its source)
+    for (const int i : order)
+        if (const int g = playedAhead (i); g < 0 || togethers[(size_t) g].members.front() == i)
+        {
+            position[(size_t) i] = (int) itemOf.size();
+            itemOf.push_back (i);
+        }
+    for (const int i : order) if (const int g = playedAhead (i); g >= 0) position[(size_t) i] = position[(size_t) togethers[(size_t) g].members.front()];
+
+    plan->items.resize (itemOf.size());
+    const auto describe = [&] (Plan::Item& it, int i, int most)
+    {
         auto* node = all[(size_t) i];
-        auto& it = plan->items[k];
         it.node = node->shared_from_this();
         it.proc = node->getProcessor();
         it.ins = insOf (*node);
@@ -869,42 +1175,148 @@ void ParallelGraph::buildPlan (int version)
                 default: break;
             }
         }
-        it.buffer.setSize (kf::largest (1, it.chans), block);
-        it.buffer.clear();
-        it.view.setSize (kf::largest (1, it.chans), 1);   // its list of channels made now, not while playing
-        for (int ch = 0; ch < it.chans; ++ch) it.ptrs.push_back (it.buffer.getWritePointer (ch));
-        for (int nx : to[(size_t) i]) it.next.push_back (position[(size_t) nx]);
-        it.indegree = (int) from[(size_t) i].size();
+        it.makeBuffers (most);
+    };
+    const auto lineFor = [&] (const Connection& c, int delay, int most)
+    {
+        Plan::Line line;
+        line.ring.assign ((size_t) delay, 0.0f);
+        line.zeros = line.ring.size();
+        line.out.assign ((size_t) most, 0.0f);
+        line.src = c.source.nodeID.uid;
+        line.dst = c.destination.nodeID.uid;
+        line.srcChannel = c.source.channelIndex;
+        line.dstChannel = c.destination.channelIndex;
+        return line;
+    };
+    for (auto& t : togethers)
+    {
+        if (! t.plays) continue;
+        const int most = AheadTrack::pieceFor (block);
+        const auto uid = all[(size_t) t.members.front()]->nodeID.uid;
+        auto track = std::make_shared<AheadTrack> (*t.source, *song, rate, block, ahead->wanted);
+        track->midiDropped = &midiDropped;
+        std::map<int, int> partOf;
+        for (int m : t.members)
+        {
+            partOf[m] = (int) track->parts.size();
+            track->parts.emplace_back();
+            describe (track->parts.back(), m, 0);   // its buffers are its track's (madeReady)
+            track->signature.push_back (all[(size_t) m]->nodeID.uid);
+        }
+        for (auto& c : connections)
+        {
+            const auto s = indexOf.find (c.source.nodeID.uid), d = indexOf.find (c.destination.nodeID.uid);
+            if (s == indexOf.end() || d == indexOf.end() || ! partOf.count (s->second) || ! partOf.count (d->second)) continue;
+            auto& dst = track->parts[(size_t) partOf[d->second]];
+            const int src = partOf[s->second];
+            const int delay = inLatency[(size_t) d->second] - total[(size_t) s->second];
+            track->signature.insert (track->signature.end(), { -1, src, partOf[d->second], c.source.channelIndex, c.destination.channelIndex, delay });
+            if (c.destination.isMIDI()) { if (track->parts[(size_t) src].producesMidi) dst.midiFrom.push_back (src); continue; }
+            if (c.destination.channelIndex >= dst.chans || c.source.channelIndex >= track->parts[(size_t) src].chans) continue;
+            Plan::Input in;
+            in.src = src;
+            in.srcChannel = c.source.channelIndex;
+            in.channel = c.destination.channelIndex;
+            if (delay > 0) { in.line = (int) track->lines.size(); track->lines.push_back (lineFor (c, delay, most)); }
+            dst.audio.push_back (in);
+        }
+        for (auto& part : track->parts) part.sortInputs (most);
+        for (auto& [node, channel] : t.sounds)
+        {
+            track->sounds.push_back ({ partOf[node], channel });
+            track->signature.insert (track->signature.end(), { -2, partOf[node], channel });
+        }
+        // Room for its MIDI, as the plan's own nodes are given (below).
+        for (auto& part : track->parts)
+        {
+            size_t room = kf::events::room (0), handed = 0;
+            if (midiRoomOf) room = std::max (room, (size_t) std::max (0, midiRoomOf (*part.proc)));
+            for (int src : part.midiFrom) handed += (size_t) track->parts[(size_t) src].midiRoom;
+            part.midiRoom = (int) std::max (room, handed);
+            part.midi.ensureSize ((size_t) part.midiRoom);
+            track->signature.insert (track->signature.end(), { -3, part.midiRoom });
+        }
+        // The same as before: that one goes on, what it's made with it.
+        if (t.before != nullptr && ! t.before->isLeaving() && ! t.before->isFinished() && t.before->signature == track->signature)
+            track = t.before;
+        else
+        {
+            for (auto& part : track->parts) if (madeMidiRoom) madeMidiRoom (*part.proc, part.midiRoom);
+            track->previous = t.before;
+            track->madeReady();
+        }
+        newestAhead[uid] = t.track = track;
+    }
+    for (size_t k = 0; k < itemOf.size(); ++k)
+    {
+        const int i = itemOf[k];
+        auto& it = plan->items[k];
+        std::set<int> after, before;
+        if (const int g = playedAhead (i); g >= 0)
+        {
+            const auto& t = togethers[(size_t) g];
+            it.kind = Plan::Ahead;
+            it.node = all[(size_t) i]->shared_from_this();
+            it.proc = it.node->getProcessor();
+            it.ahead = t.track;
+            it.outs = it.chans = (int) t.sounds.size();
+            it.makeBuffers (block);
+            for (int m : t.members) for (int nx : to[(size_t) m]) after.insert (position[(size_t) nx]);
+        }
+        else
+        {
+            describe (it, i, block);
+            for (int nx : to[(size_t) i]) after.insert (position[(size_t) nx]);
+            for (int f : from[(size_t) i]) before.insert (position[(size_t) f]);
+        }
+        after.erase ((int) k);
+        it.next.assign (after.begin(), after.end());
+        it.indegree = (int) before.size();
+    }
+    // Tracks that were played ahead and aren't now: played out first.
+    for (auto& t : togethers)
+    {
+        if (t.plays || t.before == nullptr || t.sounds.empty()) continue;
+        Plan::Leaving l;
+        l.from = t.before;
+        l.source = position[(size_t) t.members.front()];
+        for (auto& [node, channel] : t.sounds) l.sounds.push_back ({ position[(size_t) node], channel });
+        l.out.setSize ((int) l.sounds.size(), block);
+        for (int s = 0; s < (int) l.sounds.size(); ++s) l.ptrs.push_back (l.out.getWritePointer (s));
+        l.held.ensureSize ((size_t) Plan::midiHeld);
+        for (int m : t.members) plan->items[(size_t) position[(size_t) m]].leaving = (int) plan->leaving.size();
+        plan->leaving.push_back (std::move (l));
     }
     // Connections: audio summed in, through a delay line where the paths' latencies differ.
     for (auto& c : connections)
     {
         auto s = indexOf.find (c.source.nodeID.uid), d = indexOf.find (c.destination.nodeID.uid);
         if (s == indexOf.end() || d == indexOf.end() || ! keep[(size_t) s->second] || ! keep[(size_t) d->second]) continue;
+        if (playedAhead (d->second) >= 0) continue;   // its track's own
         auto& dst = plan->items[(size_t) position[(size_t) d->second]];
         const int src = position[(size_t) s->second];
+        const int g = playedAhead (s->second);
         if (c.destination.isMIDI())
         {
-            if (plan->items[(size_t) src].producesMidi || plan->items[(size_t) src].kind == Plan::MidiIn) dst.midiFrom.push_back (src);
+            if (g < 0 && (plan->items[(size_t) src].producesMidi || plan->items[(size_t) src].kind == Plan::MidiIn)) dst.midiFrom.push_back (src);
             continue;
         }
-        if (c.destination.channelIndex >= dst.chans || c.source.channelIndex >= plan->items[(size_t) src].chans) continue;
         Plan::Input in;
         in.src = src;
         in.srcChannel = c.source.channelIndex;
+        if (g >= 0)   // a track's: which of the sounds in its ring
+        {
+            const auto& sounds = togethers[(size_t) g].sounds;
+            in.srcChannel = (int) (std::find (sounds.begin(), sounds.end(), std::pair<int, int> { s->second, c.source.channelIndex }) - sounds.begin());
+        }
+        if (c.destination.channelIndex >= dst.chans || in.srcChannel >= plan->items[(size_t) src].chans) continue;
         in.channel = c.destination.channelIndex;
         const int delay = inLatency[(size_t) d->second] - total[(size_t) s->second];
         if (delay > 0)
         {
-            Plan::Line line;
-            line.ring.assign ((size_t) delay, 0.0f);
-            line.out.assign ((size_t) block, 0.0f);
-            line.src = c.source.nodeID.uid;
-            line.dst = c.destination.nodeID.uid;
-            line.srcChannel = c.source.channelIndex;
-            line.dstChannel = c.destination.channelIndex;
             in.line = (int) plan->lines.size();
-            plan->lines.push_back (std::move (line));
+            plan->lines.push_back (lineFor (c, delay, block));
         }
         dst.audio.push_back (in);
     }
@@ -914,7 +1326,7 @@ void ParallelGraph::buildPlan (int version)
     {
         std::vector<size_t> room (plan->items.size(), kf::events::room (0));
         for (size_t k = 0; k < plan->items.size(); ++k)
-            if (midiRoomOf && plan->items[k].proc != nullptr)
+            if (midiRoomOf && plan->items[k].proc != nullptr && plan->items[k].kind != Plan::Ahead)
                 room[k] = std::max (room[k], (size_t) std::max (0, midiRoomOf (*plan->items[k].proc)));
         const auto own = room;
         for (size_t pass = 0; pass < plan->items.size(); ++pass)
@@ -933,25 +1345,11 @@ void ParallelGraph::buildPlan (int version)
         {
             plan->items[k].midi.ensureSize ((size_t) room[k]);
             plan->items[k].midiRoom = (int) room[k];
-            if (madeMidiRoom && plan->items[k].proc != nullptr) madeMidiRoom (*plan->items[k].proc, (int) room[k]);
+            if (madeMidiRoom && plan->items[k].proc != nullptr && plan->items[k].kind != Plan::Ahead) madeMidiRoom (*plan->items[k].proc, (int) room[k]);
         }
     }
     // Each node's inputs by channel, and room to add them at 64 bits where several meet.
-    for (auto& it : plan->items)
-    {
-        std::stable_sort (it.audio.begin(), it.audio.end(), [] (const Plan::Input& a, const Plan::Input& b) { return a.channel < b.channel; });
-        it.channelEnd.assign ((size_t) it.chans, 0);
-        bool meet = false;
-        size_t k = 0;
-        for (int ch = 0; ch < it.chans; ++ch)
-        {
-            const size_t from = k;
-            while (k < it.audio.size() && it.audio[k].channel == ch) ++k;
-            it.channelEnd[(size_t) ch] = (int) k;
-            meet = meet || k - from > 1;
-        }
-        if (meet) it.sum.assign ((size_t) block, 0.0);
-    }
+    for (auto& it : plan->items) it.sortInputs (block);
     // Some must take turns: one after another, in order.
     if (runsAlone)
     {
@@ -970,14 +1368,24 @@ void ParallelGraph::buildPlan (int version)
     }
     for (size_t k = 0; k < plan->items.size(); ++k) if (plan->items[k].indegree == 0) plan->roots.push_back ((int) k);
     plan->pending = std::make_unique<std::atomic<int>[]> (plan->items.size());
-    plan->slots = std::make_unique<std::atomic<int>[]> (plan->items.size() + 1);
+    plan->slots = std::make_unique<std::atomic<int>[]> (plan->items.size() * 2 + 1);
     for (size_t k = 0; k < plan->items.size(); ++k)
-        if (plan->items[k].kind == Plan::AudioOut) plan->latency = inLatency[(size_t) order[k]];
+        if (plan->items[k].kind == Plan::AudioOut) plan->latency = inLatency[(size_t) itemOf[k]];
     plan->out.setSize (kf::largest (1, getTotalNumOutputChannels()), block);
     // It says how late its output is, from its own plan.
     this->latency = kf::largest (0, plan->latency);
+    std::vector<std::shared_ptr<AheadTrack>> tracks;
+    for (auto& t : togethers) if (t.track != nullptr) tracks.push_back (t.track);
     install (std::move (plan));
     if (parallel.load()) startWorkers();
+    if (! tracks.empty()) ahead->start (coresToUse() - 1, 1000.0 * AheadTrack::pieceFor (block) / rate);
+    std::vector<std::weak_ptr<AheadTrack>> going;
+    for (auto& t : togethers) if (t.before != nullptr && t.before != t.track) going.push_back (t.before);
+    ahead->set (std::move (tracks), std::move (going));
+    // A track that's gone, or heard nowhere now: what was made for it isn't wanted.
+    for (auto& [uid, track] : newestAhead)
+        if (std::none_of (togethers.begin(), togethers.end(), [&, id = uid] (auto& t) { return all[(size_t) t.members.front()]->nodeID.uid == id && (t.plays || ! t.sounds.empty()); }))
+            track->retire();
 }
 
 int ParallelGraph::outputLatency() const
@@ -1016,7 +1424,9 @@ void ParallelGraph::work (Plan& p, int, int who)
             auto& q = *static_cast<Plan*> (c);
             const int i = q.pop();
             if (i < 0) return false;
-            q.run (i);
+            // One only: the answer waited for may be there by the time it's done.
+            if (const int next = q.run (i); next >= 0) q.push (next);
+            q.finished (1);
             return true;
         }, &plan }; }
         ~Lend() { kf::apart::whileWaiting = {}; }
@@ -1029,8 +1439,14 @@ void ParallelGraph::work (Plan& p, int, int who)
     while (p.remaining.load (std::memory_order_acquire) > 0)
     {
         const int i = p.pop();
-        if (i >= 0) { idleSince = 0; p.run (i); continue; }
-        if (who == 0) { pause(); continue; }
+        if (i >= 0)
+        {
+            if (who == 0) p.audioWaits.store (false, std::memory_order_relaxed);
+            idleSince = 0;
+            p.runChain (i, who != 0);
+            continue;
+        }
+        if (who == 0) { p.audioWaits.store (true, std::memory_order_relaxed); pause(); continue; }
         const auto now = kf::time::ticks();
         if (idleSince == 0) idleSince = now;
         if (now - idleSince < spinTicks) { pause(); continue; }
@@ -1076,6 +1492,7 @@ void ParallelGraph::playPlan (Plan& plan, kf::audio::Buffer<float>& buffer, cons
     p->graphMidi = &midi;
     p->dropped = &midiDropped;
     p->playHead = getPlayHead();
+    p->clock = song != nullptr ? song->live : nullptr;
     p->numSamples = n;
     for (int ch = 0; ch < p->out.getNumChannels(); ++ch) kf::audio::vec::clear (p->out.getWritePointer (ch), n);
     p->takeOnLines();
@@ -1101,8 +1518,11 @@ void ParallelGraph::playPlan (Plan& plan, kf::audio::Buffer<float>& buffer, cons
         else buffer.clear (ch, 0, n);
     }
     threadsInLastBlock.store (std::popcount ((std::uint32_t) threadMask.exchange (0)));   // std:: for every compiler (0129)
+    handedOut.store (p->tail.load (std::memory_order_relaxed), std::memory_order_relaxed);
+    playedInLastBlock.store ((int) p->items.size(), std::memory_order_relaxed);
     blocksByPlan.fetch_add (1);
     busy.store (0);
+    ahead->wakeIfWanted();
 }
 
 } // namespace kal

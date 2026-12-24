@@ -85,7 +85,7 @@ kf::String PluginManager::describe (Reason r)
         case Reason::Crashed:      return "Crashed while being scanned";
         case Reason::TookTooLong:  return "Took too long to open";
         case Reason::WouldNotOpen: return "Wouldn't open";
-        case Reason::TurnedOff:    return "Turned off by you";
+        case Reason::TurnedOff:    return "Turned off manually";
     }
     return {};
 }
@@ -255,14 +255,6 @@ void PluginManager::turnOn (const kf::String& f)
     auto it = reasons.find (f);
     if (it != reasons.end())
         for (auto& d : it->second.types) list.addType (d);
-    reasons.erase (f);
-    list.removeFromBlacklist (f);
-    save();
-}
-
-void PluginManager::forget (const kf::String& f)
-{
-    removeTypesOf (list, f);
     reasons.erase (f);
     list.removeFromBlacklist (f);
     save();
@@ -885,8 +877,6 @@ PluginManager::Traits PluginManager::traitsOf (const Description& d) const
     auto it = traits.find (d.createIdentifierString());
     return it == traits.end() ? Traits {} : it->second;
 }
-
-void PluginManager::setTraits (const Description& d, Traits t) { traits[d.createIdentifierString()] = t; }
 
 bool PluginManager::filedByHand (const Description& d) const { return filed.count (d.createIdentifierString()) > 0; }
 

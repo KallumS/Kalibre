@@ -356,11 +356,14 @@ public:
         });
     }
 
-    ~Session() override
+    ~Session() override { leavePlugin(); }
+
+    bool leavePlugin() override
     {
         stopTimer();
         token.reset();
-        clearRegions();
+        clearRegions();   // none left the second time, so nothing's asked of a plug-in that's gone
+        return true;
     }
 
     bool ready() const override { return document != nullptr; }

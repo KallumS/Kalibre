@@ -1,5 +1,5 @@
 #include "Maths.h"
-#include "Dsp.h"
+#include "Resampler.h"
 #include "MidiFile.h"
 #include "AudioBuffer.h"
 #include "DeviceInstance.h"
@@ -31,15 +31,6 @@ double PreviewPlayer::progress() const
 {
     const int n = length.load();
     return n > 0 && position.load() < n ? kf::limit (0.0, 1.0, (double) position.load() / n) : -1.0;
-}
-
-double PreviewPlayer::secondsToNextBeat (const Engine& e, const TempoMap& tempo)
-{
-    if (! e.isPlaying()) return 0;
-    const double now = e.position();
-    const Tick at = tempo.tickAt (now);
-    const Tick next = ((at + PPQ - 1) / PPQ) * PPQ;
-    return kf::largest (0.0, tempo.secondsAt (next) - now);
 }
 
 std::unique_ptr<kf::audio::Buffer<float>> PreviewPlayer::render (const library::Item& item, bool sync, double songBpm, double rate)
@@ -102,15 +93,10 @@ std::unique_ptr<kf::audio::Buffer<float>> PreviewPlayer::render (const library::
     // To the device's rate.
     CachedAudio source;
     source.sampleRate = rate;
-    const double ratio = r->sampleRate / rate;
-    const int frames = kf::largest (1, (int) std::floor (fileFrames / ratio));
+    const kf::dsp::Resampler convert (r->sampleRate, rate);
+    const int frames = kf::largest (1, (int) convert.outputFor (fileFrames));
     source.buffer.setSize (2, frames);
-    for (int c = 0; c < 2; ++c)
-    {
-        if (std::abs (ratio - 1.0) < 1e-9) { source.buffer.copyFrom (c, 0, raw, c, 0, frames); continue; }
-        kf::dsp::LagrangeInterpolator li;
-        li.process (ratio, raw.getReadPointer (c), source.buffer.getWritePointer (c), frames, fileFrames, 0);
-    }
+    for (int c = 0; c < 2; ++c) convert.process (raw.getReadPointer (c), fileFrames, source.buffer.getWritePointer (c), frames);
 
     // Stretched to the song's tempo, as a warped clip is, when Sync is on and its tempo is known.
     const double seconds = frames / rate;
@@ -147,13 +133,13 @@ void PreviewPlayer::play (const library::Item& item, bool sync, double songBpm)
     pool.addJob ([this, item, sync, songBpm, rate, id, alivePtr]
     {
         auto buffer = render (item, sync, songBpm, rate);
-        kf::messages::post ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, sync, rate, alivePtr]
+        kf::messages::post ([this, buffer = std::shared_ptr<kf::audio::Buffer<float>> (std::move (buffer)), id, sync, alivePtr]
         {
             if (! *alivePtr || id != requested.load()) return;   // gone, or another was asked for since
             auto s = std::make_unique<Sound>();
             s->id = id;
             if (buffer) s->buffer = std::move (*buffer);
-            s->delay = sync && nextBeat ? (int) std::llround (nextBeat() * rate) : 0;
+            s->onBeat = sync;
             length = s->buffer.getNumSamples();
             position = 0;
             swap.post (std::move (s));
@@ -208,16 +194,39 @@ void PreviewPlayer::audioDeviceIOCallback (const float* const*, int, float* cons
     for (int c = 0; c < numOuts; ++c) if (outs[c]) kf::audio::vec::clear (outs[c], n);
     auto* s = swap.take();
     if (! s) return;
-    if (s->id != playingId) { playingId = s->id; pos = s->startAt >= 0 ? s->startAt : -s->delay; }
     const int total = s->buffer.getNumSamples();
-    if (pos >= total) return;
     const float gain = 0.8f;
+    const int fade = kf::limit (1, mostFade, (int) (deviceRate.load() * 0.005));
+    if (s->id != playingId)
+    {
+        playingId = s->id;
+        // What was playing goes on under it, faded out: cut in one sample, it clicked (0228).
+        for (int k = 0; k < fade; ++k)
+            for (size_t c = 0; c < 2; ++c)
+                leaving[c][(size_t) k] = (leavingAt + k < leavingCount ? leaving[c][(size_t) (leavingAt + k)] : 0.0f)
+                                       + (k < nextCount ? next[c][(size_t) k] * (1.0f - (float) (k + 1) / (float) fade) : 0.0f);
+        leavingAt = 0;
+        leavingCount = fade;
+        nextCount = 0;
+        comingIn = s->startAt > 0 ? fade : 0;
+        pos = s->startAt >= 0 ? s->startAt : s->onBeat && nextBeat ? -(int) std::llround (nextBeat() * deviceRate.load()) : 0;
+    }
+    for (int i = 0; i < n && leavingAt < leavingCount; ++i, ++leavingAt)
+        for (int c = 0; c < numOuts && c < 2; ++c)
+            if (outs[c]) outs[c][i] = leaving[(size_t) c][(size_t) leavingAt];
+    if (pos >= total) { nextCount = 0; return; }
+    const auto in = [&] { return gain * (1.0f - (float) comingIn / (float) fade); };
     for (int i = 0; i < n; ++i, ++pos)
     {
         if (pos < 0 || pos >= total) continue;
         for (int c = 0; c < numOuts && c < 2; ++c)
-            if (outs[c]) outs[c][i] = s->buffer.getSample (c, pos) * gain;
+            if (outs[c]) outs[c][i] += s->buffer.getSample (c, pos) * in();
+        if (comingIn > 0) --comingIn;
     }
+    // Kept, as the sound itself may be gone when the next block starts.
+    nextCount = pos >= 0 ? kf::limit (0, fade, total - pos) : 0;
+    for (int k = 0; k < nextCount; ++k)
+        for (size_t c = 0; c < 2; ++c) next[c][(size_t) k] = s->buffer.getSample ((int) c, pos + k) * in();
     position = kf::largest (0, pos);
 }
 

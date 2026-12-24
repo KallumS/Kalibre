@@ -212,6 +212,13 @@ void readyDrawnMenus()
     kf::ui::DrawnMenu::setSystem (drawnMenuSystem());
 }
 
+// Where a menu was asked for.
+struct MenuPlace
+{
+    std::optional<kf::draw::IntRect> area;      // on the screen; none: at the pointer
+    const kf::ui::MenuShape* list = nullptr;     // a list's (a combo box's)
+};
+
 kf::ui::DrawnMenu::Options drawnOptions (const MenuPlace& place)
 {
     kf::ui::DrawnMenu::Options o;
@@ -229,9 +236,6 @@ kf::ui::DrawnMenu::Options drawnOptions (const MenuPlace& place)
         if (shape->oneColumn) o.maximumColumns = 1;
         if (shape->itemHeight > 0) o.itemHeight = shape->itemHeight;
     }
-    o.targetGone = place.targetGone;
-    o.overTarget = place.overTarget;
-    o.targetKey = place.targetKey;
     return o;
 }
 
@@ -304,12 +308,9 @@ bool shownOwnList (const kf::ui::Menu& menu, kf::draw::IntRect box, const kf::ui
 }
 } // namespace
 
-void showPlaced (const kf::ui::Menu& menu, const MenuPlace& place, Answer answer)
+double menuTopFor (double wanted, double high, double screenBottom, double screenTop)
 {
-    if (shownDrawn (menu, place, answer)) return;
-    if (! (place.list != nullptr && place.list->oneColumn && place.area ? shownOwnList (menu, *place.area, *place.list, answer)
-                                                                         : shownOwn (menu, place.atPointer ? std::nullopt : place.area, answer)))
-        notShown (answer);
+    return wanted - high >= screenBottom ? wanted : std::min (screenBottom + high, screenTop);
 }
 
 void show (const kf::ui::Menu& menu, Answer answer)
@@ -398,6 +399,8 @@ struct OwnQuestion
             t->grabKeyboardFocus();
             t->selectAll();
         }
+        else if (auto* b = view.readyButton())
+            b->grabKeyboardFocus();   // ringed, so it's seen what Return does; other keys go on to the view
         else
         {
             view.setWantsKeyboardFocus (true);
@@ -710,6 +713,15 @@ SliderAttachment::~SliderAttachment()
 }
 
 void SliderAttachment::sendInitialUpdate() { attachment.sendInitialUpdate(); }
+void frontFilePanel()
+{
+   #if KF_MAC
+    frontMacPanel();
+   #elif KF_WINDOWS
+    frontWinPanel();
+   #endif
+}
+
 void setUpSystem()
 {
     static bool done = false;
@@ -721,11 +733,7 @@ void setUpSystem()
         [] { return systemFilePanelOpen(); },
         []
         {
-           #if KF_MAC
-            if (systemFilePanelOpen()) { frontMacPanel(); return; }   // the Mac's own Open or Save panel (0199 layer 5)
-           #elif KF_WINDOWS
-            if (systemFilePanelOpen()) { frontWinPanel(); return; }   // Windows' own (0199 layer 5)
-           #endif
+            if (systemFilePanelOpen()) frontFilePanel();   // the Mac's own, or Windows' (0199 layer 5)
         },
         [] (const kf::ui::Key&)
         {

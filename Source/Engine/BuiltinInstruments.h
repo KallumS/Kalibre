@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include "Resampler.h"
 #include "AudioBuffer.h"
 #include "Locks.h"
 #include "DeviceInstance.h"
@@ -91,7 +92,7 @@ public:
     double getTailLengthSeconds() const override { return 4.0; }
     // Factory presets (the UAT found none): Init and a sound for each job, in the Presets menu.
     int getNumPrograms() const override;
-    int getCurrentProgram() const override { return program; }
+    int getCurrentProgram() const override;   // -1 once a knob's been turned from it
     void setCurrentProgram (int) override;
     kf::String getProgramName (int) const override;
 
@@ -107,12 +108,15 @@ private:
         kf::audio::ADSR amp, filter;
         float ic1 = 0, ic2 = 0, ic1r = 0, ic2r = 0;   // the filter's state, left and right
         std::uint32_t age = 0;
+        bool sustained = false;   // its key's up, the pedal holding it (0220)
         kf::Random noise;
     };
     std::array<Voice, 16> voices;
     double rate = 48000;
     std::uint32_t counter = 0;
     float bend = 0, wheel = 0;
+    bool pedal = false;
+    void setPedal (bool down);
     double vibrato = 0;
     int lastNote = -1;
     int program = 0;
@@ -218,6 +222,8 @@ private:
         double sliceEnd = -1;                  // Slices: where this one's slice ends
         double head = 0, untilGrain = 0;       // Granular: where it's reading, the next grain
         bool released = false;
+        bool sustained = false;                // its key's up, the pedal holding it (0220)
+        bool round = false;                    // it's been round its loop
         std::array<Grain, 24> grains;
         kf::Random random;
         kf::audio::ADSR env;
@@ -232,6 +238,7 @@ private:
     int auditionSeen = 0;
     void renderPreview (kf::audio::Buffer<float>&, float gain);
     kf::audio::Buffer<float> data;
+    kf::dsp::LiveReader reader;              // reads `data`, at any key's speed (0221)
     std::vector<audiotools::HitCandidate> candidates;   // every hit at the highest sensitivity, made on load
     // The slice `index` at the sensitivity chosen: [from, to). False when there's no such slice. No allocation.
     bool sliceBounds (int index, double start, double end, double& from, double& to) const;
@@ -239,6 +246,8 @@ private:
     kf::File sampleFile;
     kf::SpinLock swapLock;
     float bend = 0;
+    bool pedal = false;
+    void setPedal (bool down);
     void seedGrains();
 
     void writeExtra (kf::XmlElement&) const override;

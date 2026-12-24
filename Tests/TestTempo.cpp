@@ -2,6 +2,8 @@
 #include "TempoMap.h"
 
 #include <cmath>
+#include <random>
+#include <vector>
 
 using namespace kal;
 
@@ -92,4 +94,27 @@ TEST ("tempo: a length in words, as a musician says it")
     CHECK_EQ (t.describeLength (0, 7), std::string ("7 ticks"));
     t.setMeterAt (0, 6, 8);
     CHECK_EQ (t.describeLength (0, PPQ * 3 + PPQ / 2), std::string ("1 bar 1 beat"));
+}
+
+TEST ("tempo: the ticks of a run of samples, worked out together, are each sample's own to the bit: one tempo, changes, ramps, before the start")
+{
+    std::mt19937 dice (2022);
+    std::vector<double> all (512);
+    int wrong = 0, runs = 0;
+    for (int map = 0; map < 60; ++map)
+    {
+        TempoMap t;
+        const int points = map % 6;
+        for (int i = 0; i < points; ++i)
+            t.setTempoAt ((Tick) (dice() % 40) * PPQ / 2, 40.0 + (double) (dice() % 2000) / 10.0, dice() % 3 == 0);
+        for (int run = 0; run < 200; ++run, ++runs)
+        {
+            const double rate = run % 2 ? 48000.0 : 44100.0, start = (double) (dice() % 24000) / 1000.0 - 1.0, first = run % 3 ? 0.0 : (double) (dice() % 90000);
+            const int n = 1 + (int) (dice() % 512);
+            t.ticksAlong (start, first, rate, n, all.data());
+            for (int i = 0; i < n; ++i) wrong += all[(size_t) i] != std::round (t.ticksAt (start + (first + i) / rate) * 1.0e6) / 1.0e6;
+        }
+    }
+    CHECK_EQ (wrong, 0);
+    CHECK_EQ (runs, 12000);
 }

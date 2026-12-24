@@ -1,4 +1,5 @@
 #include "ProjectFile.h"
+#include "JsonText.h"
 
 #include <nlohmann/json.hpp>
 
@@ -14,7 +15,8 @@ NLOHMANN_JSON_SERIALIZE_ENUM (EventType, { { EventType::Controller, "cc" }, { Ev
                                            { EventType::ChannelPressure, "pressure" }, { EventType::PolyPressure, "polyPressure" },
                                            { EventType::ProgramChange, "program" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (WarpMode, { { WarpMode::Off, "off" }, { WarpMode::Repitch, "repitch" },
-                                          { WarpMode::Granular, "granular" }, { WarpMode::Spectral, "spectral" } })
+                                          { WarpMode::Granular, "granular" }, { WarpMode::Spectral, "spectral" },
+                                          { WarpMode::Beats, "beats" }, { WarpMode::Voice, "voice" }, { WarpMode::Texture, "texture" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (DeviceRole, { { DeviceRole::MidiFx, "midiFx" }, { DeviceRole::Instrument, "instrument" },
                                             { DeviceRole::AudioFx, "audioFx" } })
 NLOHMANN_JSON_SERIALIZE_ENUM (Clip::Kind, { { Clip::Kind::Midi, "midi" }, { Clip::Kind::Audio, "audio" } })
@@ -48,7 +50,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (MidiData, notes, events, runs)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (WarpMarker, sourceSeconds, tick)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (AudioData, file, sourceStart, sourceLength, fileSampleRate, fileChannels, gainDb,
                                                  fadeIn, fadeOut, reversed, transpose, warp, sourceBpm, markers, renderedFile,
-                                                 startFine, endFine, inverted)
+                                                 startFine, endFine, inverted, grainMs, grainRandom)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (PluginRef, format, identifier, name, manufacturer, uid, isInstrument, description)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT (Device, id, role, plugin, state, bypassed, active, useAra, araState, sidechainFrom, editorScale,
                                                  stateB, onB, matchLoudness, midiTo, offLatency, offLatencyRate, windowOff)
@@ -143,7 +145,7 @@ std::string save (const Project& p)
         j["songVersion"] = p.songVersion;
         j["otherVersion"] = nlohmann::json::parse (*p.otherVersion.json);
     }
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 std::string saveMaps (const std::vector<ArticulationMap>& maps)
@@ -151,7 +153,7 @@ std::string saveMaps (const std::vector<ArticulationMap>& maps)
     nlohmann::json j;
     j["kalibreArticulationMaps"] = formatVersion;
     j["maps"] = maps;
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 std::vector<ArticulationMap> loadMaps (const std::string& text)
@@ -171,7 +173,7 @@ std::string saveTrackPreset (const std::vector<Track>& tracks, const std::vector
     j["kalibreTrackPreset"] = formatVersion;
     j["tracks"] = tracks;
     j["maps"] = maps;
-    return j.dump (1, '\t');
+    return jsonText (j, 1, '\t');
 }
 
 bool loadTrackPreset (const std::string& text, std::vector<Track>& tracks, std::vector<ArticulationMap>& maps)
@@ -190,7 +192,7 @@ bool loadTrackPreset (const std::string& text, std::vector<Track>& tracks, std::
 std::string mapToJson (const ArticulationMap& m)
 {
     nlohmann::json j = m;
-    return j.dump();
+    return jsonText (j);
 }
 
 std::optional<ArticulationMap> mapFromJson (const std::string& text)
@@ -277,7 +279,11 @@ std::optional<Project> load (const std::string& text, std::string* error)
     }
     catch (const std::exception& e)
     {
-        if (error) *error = std::string ("The project couldn't be read: ") + e.what();
+        // In plain words (0221); what the reader said is for whoever looks into it.
+        (void) e;
+        if (error)
+            *error = text.find_first_not_of (" \t\r\n") == std::string::npos ? "The song couldn't be opened: the file is empty."
+                                                                             : "The song couldn't be opened: the file is damaged, or isn't a Kalibre song.";
         return std::nullopt;
     }
 }

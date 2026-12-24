@@ -65,13 +65,13 @@ void Surfaces::configure()
         // Each message on the message thread, as a click (a bundle's are left, as they were).
         oscIn = std::make_unique<kf::osc::Receiver>();
         oscIn->onMessage = [this] (const kf::osc::Message& m) { osc (m); };
-        if (! oscIn->connect (s.oscPort)) c.say ("OSC couldn't listen on port " + kf::String (s.oscPort) + ": something else is using it.", true);
+        if (! oscIn->connect (s.oscPort)) c.say ("OSC couldn't listen on port " + kf::String (s.oscPort) + ": the port is in use.", true);
         oscConnected = oscOut.connect (kf::String (s.oscReplyHost), s.oscReplyPort);
     }
 
     // AI agents (decision 0099).
     mcp.configure (s.mcpOn, s.mcpPort);
-    if (s.mcpOn && ! mcp.listening()) c.say ("AI agents can't reach Kalibre: " + kf::String (mcp.lastError), true);
+    if (s.mcpOn && ! mcp.listening()) c.say ("AI agents can't connect: " + kf::String (mcp.lastError), true);
     c.agentsListening = mcp.listening() ? mcp.listeningPort() : 0;
 }
 

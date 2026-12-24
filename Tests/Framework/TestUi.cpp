@@ -8,6 +8,7 @@
 #include "Question.h"
 #include "TextBox.h"
 #include "Ui.h"
+#include "Motion.h"
 
 #include <chrono>
 #include <limits>
@@ -207,6 +208,147 @@ TEST ("ui (0197, layer 2): a view is showing when it and its parents are visible
     told.screen = false;          // its window hidden
     CHECK (! root.isShowing());
     CHECK (! child.isShowing());
+}
+
+TEST ("motion (0207): a number goes to where it's told over its time, frame by frame, and asks for frames only while it does")
+{
+    double clock = 1000;
+    setMotionClock ([&] { return clock; });
+    Told told;
+    Sized v;
+    v.setPeer (&told);
+    {
+        Motion m (v);
+        const bool reduced = systemReducesMotion();   // this computer's own setting: then it's there at once
+        m.to (1.0f, { 100, Timing::Curve::even });
+        CHECK (m.isMoving() == ! reduced && v.wantsFrames() == ! reduced);
+        if (! reduced)
+        {
+            CHECK (m.now() == 0.0f);
+            clock += 500;                 // a slow start: its time begins with its first frame
+            v.frameNow();
+            CHECK (m.now() == 0.0f);
+            clock += 25;
+            v.frameNow();
+            CHECK (std::abs (m.now() - 0.25f) < 1.0e-5f);
+            m.to (1.0f, { 100, Timing::Curve::even });   // told the same: on as it was
+            clock += 25;
+            v.frameNow();
+            CHECK (std::abs (m.now() - 0.5f) < 1.0e-5f);
+            m.to (0.0f, { 100, Timing::Curve::even });   // turned back: from where it is, no jump
+            v.frameNow();
+            CHECK (std::abs (m.now() - 0.5f) < 1.0e-5f);
+            clock += 100;
+            v.frameNow();
+            CHECK (m.now() == 0.0f && ! m.isMoving() && ! v.wantsFrames());   // exactly there, and no more frames
+            const auto before = told.log.size();
+            v.frameNow();
+            CHECK (told.log.size() == before);   // nothing drawn when nothing moves
+        }
+    }
+    CHECK (! v.wantsFrames());
+    v.setPeer (nullptr);
+    setMotionClock ({});
+}
+
+TEST ("motion (0207): there at once where nobody would see it move, or it's turned off; one taken away while it moves leaves nothing behind")
+{
+    Told told;
+    Sized v;
+    Motion hidden (v);
+    hidden.to (1.0f);              // carried by nothing
+    CHECK (hidden.now() == 1.0f && ! hidden.isMoving());
+    v.setPeer (&told);
+    told.screen = false;           // its window hidden
+    hidden.to (0.0f);
+    CHECK (hidden.now() == 0.0f && ! hidden.isMoving());
+    told.screen = true;
+    setMotionOn (false);
+    hidden.to (1.0f);
+    CHECK (hidden.now() == 1.0f && ! v.wantsFrames());
+    setMotionOn (true);
+    {
+        Motion short1 (v), other (v);
+        other.to (1.0f);
+        short1.to (1.0f);
+    }
+    CHECK (! v.wantsFrames());
+    // One that takes another away as it steps.
+    auto second = std::make_unique<Motion> (v);
+    Motion first (v, 0.0f, [&] { second.reset(); });
+    first.to (1.0f);
+    if (second != nullptr) second->to (1.0f);   // gone already where the system has movement turned off
+    if (first.isMoving()) { v.frameNow(); CHECK (second == nullptr); }
+    first.jump (0.0f);
+    CHECK (! v.wantsFrames());
+    v.setPeer (nullptr);
+    // How each curve goes: from 0 to 1, never back.
+    for (auto c : { Timing::Curve::settle, Timing::Curve::both, Timing::Curve::even })
+    {
+        CHECK (eased (c, 0) == 0.0f && eased (c, 1) == 1.0f && eased (c, 2) == 1.0f && eased (c, -1) == 0.0f);
+        float last = 0;
+        for (int i = 1; i <= 50; ++i) { const float now = eased (c, i / 50.0); CHECK (now >= last); last = now; }
+    }
+}
+
+TEST ("motion (0207): a list's rows, known by their keys, slide to their new places and a new one fades in; told the ordinary way they're there at once")
+{
+    struct Names : ListBoxModel
+    {
+        std::vector<int> all { 1, 2, 3, 4 };
+        int getNumRows() override { return (int) all.size(); }
+        void paintListBoxItem (int, draw::Canvas&, int, int, bool) override {}
+        std::uint64_t rowKey (int row) override { return (std::uint64_t) all[(size_t) row]; }
+    } names;
+    double clock = 1000;
+    setMotionClock ([&] { return clock; });
+    Told told;
+    View root;
+    root.setPeer (&told);
+    root.setLively (true);
+    ListBox list ({}, &names);
+    list.setRowHeight (20);
+    root.add (list);
+    list.setVisible (true);
+    root.setBounds (0, 0, 100, 200);
+    list.setBounds (0, 0, 100, 200);
+    list.updateContent();
+    const auto y = [&] (int row) { return (int) list.listRowView (row)->bounds().y; };
+    const auto frame = [&] { root.frameNow(); list.frameNow(); };
+    names.all = { 9, 1, 2, 3, 4 };
+    list.rowsChanged();
+    if (! systemReducesMotion())
+    {
+        frame();
+        CHECK (y (0) == 0 && y (1) == 0 && y (4) == 60);   // the new one in its place; the rest where they were
+        clock += 90;
+        frame();
+        CHECK (y (1) > 0 && y (1) < 20 && y (4) > 60 && y (4) < 80);
+        clock += 500;
+        frame();
+    }
+    CHECK (y (1) == 20 && y (4) == 80);
+    CHECK (! list.wantsFrames());
+    // One taken away: those after it close up.
+    names.all = { 9, 1, 3, 4 };
+    list.rowsChanged();
+    if (! systemReducesMotion()) { frame(); CHECK (y (1) == 20 && y (2) == 60); clock += 500; frame(); }
+    CHECK (y (2) == 40 && ! list.wantsFrames());
+    // The same again, and another list altogether.
+    list.rowsChanged();
+    CHECK (! list.wantsFrames());
+    names.all = { 4, 3, 9 };
+    list.updateContent();
+    CHECK (! list.wantsFrames() && y (0) == 0 && y (2) == 40);
+    // With movement turned off, there at once.
+    setMotionOn (false);
+    names.all = { 7, 4, 3, 9 };
+    list.rowsChanged();
+    CHECK (! list.wantsFrames() && y (0) == 0 && y (3) == 60);
+    setMotionOn (true);
+    list.setModel (nullptr);
+    root.setPeer (nullptr);
+    setMotionClock ({});
 }
 
 TEST ("ui (0197, layer 3): a menu keeps JUCE's rules: no separator first or twice running, an empty submenu greyed, separators not counted")
@@ -729,6 +871,46 @@ TEST ("ui (0197, layer 6): a question's window of Kalibre's own answers once, wi
     v.onAnswer = [&] (int r) { got = r; };
     q.closer() (7);
     CHECK_EQ (got, 7);
+}
+
+// Found in the UAT of 21 December: a question's narrowest letter was sought a byte at a
+// time, so "Licences\xe2\x80\xa6" in About Kalibre asked for the width of a third of a letter,
+// which Core Text has none of, and Kalibre crashed. Every letter is measured whole.
+TEST ("ui (UAT 21 December): a question whose words have letters of more than a byte (an ellipsis, an accent, an emoji) is measured in whole letters")
+{
+    struct Spy : kf::draw::Measurer
+    {
+        kf::draw::Measurer& plain;
+        std::vector<std::string> broken;
+        int asked = 0;
+        Spy (kf::draw::Measurer& m) : plain (m) {}
+        static bool whole (const std::string& t)
+        {
+            for (size_t i = 0; i < t.size();)
+            {
+                const auto c = (unsigned char) t[i];
+                const size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 0;
+                if (n == 0 || i + n > t.size()) return false;
+                for (size_t k = 1; k < n; ++k) if (((unsigned char) t[i + k] >> 6) != 2) return false;
+                i += n;
+            }
+            return true;
+        }
+        kf::draw::LineLayout layOut (const kf::String& t, kf::draw::Font f) override
+        {
+            ++asked;
+            if (! whole (t.toStdString())) broken.push_back (t.toStdString());
+            return plain.layOut (t, f);
+        }
+    };
+    Spy spy (kf::draw::measurer());
+    kf::draw::setMeasurer (&spy);
+    kf::ui::Question q ("Caf\xc3\xa9", "Its own licence: Licences\xe2\x80\xa6 shows them all, \xf0\x9f\x8e\xb9 included, whatever the song\xe2\x80\x99s name is.");
+    q.addText ("name", "Cor anglais \xe2\x80\x93 t\xc3\xaante", "Nom\xc2\xa0:").addButton ("Licences\xe2\x80\xa6", 2).addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+    { kf::ui::QuestionView w (q, 1440, 900); CHECK_EQ (w.buttonCount(), 2); }
+    kf::draw::setMeasurer (nullptr);
+    CHECK (spy.asked > 0);
+    CHECK_EQ ((int) spy.broken.size(), 0);
 }
 
 // A knob's angles as JUCE's Slider has them (pi * 1.2f in floats): worked out in

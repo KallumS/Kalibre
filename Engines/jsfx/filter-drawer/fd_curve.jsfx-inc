@@ -78,7 +78,7 @@ function hash01(n) local(x)
 );
 
 // The whole curve changed: the filter has to be made again.
-function curve_touch() ( design_req = 1; thumbs_cur = 1; );
+function curve_touch() ( design_req = 1; );
 
 // --------------------------------------------------------------------------
 // Edits: on points [a, b). Each calls curve_touch().

@@ -314,6 +314,59 @@ the GNU GPL v3, as all the family's devices are, with JUCE thanked
 libraries' own licences checked: the MP3 encoder follows shine's LGPL code,
 Link is GPL, and so are the family's devices.)
 
+## After JUCE: what comes next (the musician's order, 21 December)
+
+One at a time, each finished before the next. Kalibre stays in C++: moving
+to another language was talked over and set aside.
+
+1. **The UAT finished** (Build 934 or later, row for row with 16
+   December's), and what the musician picks from it mended.
+2. **Hundreds of tracks at a low buffer** (added the same night, before
+   styling: it changes the deepest part of the engine). In this order:
+   - *Speed tests with real plug-ins*, at 64 samples and hundreds of
+     tracks, beside KalibreBench's own songs (all Kalibre Synth), kept to
+     compare every step with. Built round what the musician uses most:
+     SINE Player and Kontakt as the instruments, and a mix of FabFilter's,
+     Baby Audio's and Minimal Audio's effects on tracks, folders and the
+     master (the musician's choice, 21 December, in place of Softube's,
+     which aren't on this Mac). 64 samples, unless they name another; their
+     usual buffer size: asked, not said yet.
+   - *Silent tracks rest*: a plug-in with nothing to play, its tail over,
+     isn't run until something comes to it (a quick search found nothing
+     that does this today: check first).
+   - *Working ahead*: tracks not played live or recorded are worked out a
+     little early, in bigger blocks, and only the live ones at the
+     device's buffer. To settle in its decision record: fader and knob
+     moves, edits and jumps while playing, sidechains and sends between
+     the two kinds, plug-ins' own latency, MIDI out, meters.
+   - *Cheaper automation*: about twice a plain song's work still
+     (31% against 15.5%, 128 tracks at 128 samples, 12 December).
+   Each proved by cancellation: the same sound as before.
+3. **Styling and animations, together, on one panel first.** Styling: the
+   colours already come from one place (`Theme.h`, 0132); spacing, corners,
+   shadows and text sizes to come from there too. Animations: one shared
+   way to fade, slide and time things, on the frames a window can already
+   ask for (`framesWanted`). The musician sees the one panel before any
+   other is changed.
+4. **Per-note expression in CLAP and VST3**: each format's own way to bend
+   or shape one note of a chord, and modulating voices apart where a format
+   has it. First, what the hosts and the piano roll's MPE (`Core/Mpe`) do
+   today, checked properly: a quick search found neither format's own in
+   the hosts.
+5. **The declarative way of making views**: a view says what it shows, the
+   framework brings the screen up to date. On top of `kf::ui`, a panel at a
+   time (a settings window first, then the browser, the mixer, the device
+   panels), each drawn as it was before it's changed. The arrangement and
+   the piano roll are likely to stay drawn directly, for speed: to measure
+   and put to the musician when it comes to them. A WebView in its place
+   was talked over and turned down (21 December).
+
+Not now (the musician, 21 December): a Run Apart choice for each plug-in in
+the Plug-in Manager (0192; plug-ins still run in Kalibre by default).
+
+Each gets its decision record and its page here when it's begun; the aims
+above still hold (nothing lost, a window that answers within a frame).
+
 ## What it costs, and the risks
 
 - **Time**: stages 1 and 2 are where the musician gains most (no crashes

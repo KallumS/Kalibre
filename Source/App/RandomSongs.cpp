@@ -12,6 +12,7 @@
 #include "DrumKit.h"
 #include "RandomSong.h"
 #include "Theme.h"
+#include "Version.h"
 
 namespace kal
 {
@@ -111,7 +112,7 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
     // Not the master: effects by chance on the whole mix are too much of a gamble.
     if (t->kind == TrackKind::Master || trackId == project.master.id)
     {
-        say ("Random adds devices to tracks, not to the master.");
+        say ("Random devices can't be added to the master.");
         return false;
     }
     static const library::Index none;
@@ -126,7 +127,7 @@ bool Controller::randomDevices (Id trackId, unsigned seed, bool replace)
     const bool drums = kf::String (t->name).containsIgnoreCase ("drum") || kf::String (t->name).containsIgnoreCase ("beat")
                     || kf::String (t->name).containsIgnoreCase ("perc");
     const auto picks = randomsong::devices (randomCatalogue (sounds ? *sounds : none), seed, instrument, drums, notes && (instrument || hasInstrument));
-    if (picks.empty()) { say ("There's nothing to add: scan for plug-ins in " + kf::String (platform::inSettings ("Plug-in Manager")) + "."); return false; }
+    if (picks.empty()) { say ("No plug-ins to add. Scan for them in " + kf::String (platform::inSettings ("Plug-in Manager")) + "."); return false; }
     // Each Sampler's sound loaded before it goes in.
     std::vector<std::string> states;
     for (auto& pk : picks)
@@ -198,7 +199,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     }
     auto made = randomsong::make (randomCatalogue (sounds), o);
     auto& p = made.project;
-    if (p.tracks.empty()) { say ("A random song couldn't be made: the music engines didn't answer.", true); return false; }
+    if (p.tracks.empty()) { say ("A random song couldn't be made.", true); return false; }
 
     // Audio Kalibre keeps is 32-bit float WAV (decision 0079): loops that aren't are copied as one.
     for (auto& t : p.tracks)
@@ -237,7 +238,8 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     // The house colours, a track each.
     auto& colours = theme::trackColours();
     const size_t had = addTo ? project.tracks.size() : 0;
-    for (size_t i = 0; i < p.tracks.size(); ++i) p.tracks[i].colour = colours[(int) (had + i + 1) % colours.size()].getARGB();
+    if (edit::newTrackColour() == nullptr)   // else each has one already (0212)
+        for (size_t i = 0; i < p.tracks.size(); ++i) p.tracks[i].colour = colours[(int) (had + i + 1) % colours.size()].getARGB();
 
     // Shift-click: its tracks join this song, after the ones there are, one undo step.
     if (addTo)
@@ -280,7 +282,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     history.clear();
     // The activity log says it began by chance, with what was made (0135).
     activityLog.clear();
-    logActivity (activity::Kind::New, "A new random song (the Random button), in Kalibre " + kf::String (KALIBRE_VERSION) + ": " + kf::String (made.summary));
+    logActivity (activity::Kind::New, "A new random song (the Random button), in Kalibre " + kf::String (KALIBRE_VERSION_AND_BUILD) + ": " + kf::String (made.summary));
     file = kf::File();
     dirty = true;
     focusTrack = project.tracks.front().id;
@@ -288,13 +290,14 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     selectedClip = 0;
     selectedNotes.clear();
     cursor = 0;
+    anotherSong();
     syncEngine();
     std::set<Id> every;
     for (auto& t : project.tracks) for (auto& d : t.devices) every.insert (d.id);
     const int gone = dropUnloaded (project, engine, every);
     if (gone > 0) syncEngine();
     sendChangeMessage();
-    say ("A random song: " + kf::String (made.summary) + ". Press Space to hear it; click Random again for another."
+    say ("New random song: " + kf::String (made.summary) + ". Press Space to hear it; click Random again for another."
          + (gone > 0 ? " (" + kf::String (gone) + (gone == 1 ? " plug-in couldn't be loaded and was left out.)" : " plug-ins couldn't be loaded and were left out.)") : kf::String()));
     lastRandomParts = made.parts;
     return true;

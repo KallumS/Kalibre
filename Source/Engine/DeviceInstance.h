@@ -75,6 +75,7 @@ public:
     bool producesMidi() const { return own->producesMidi(); }
     bool isMidiEffect() const { return own->isMidiEffect(); }
     double getTailLengthSeconds() const { return own->getTailLengthSeconds(); }
+    bool tailNeverEnds() const { return own->tailNeverEnds(); }
 
     //==========================================================================
     // Its sets of channels: each with its name, the channels it was made
@@ -115,11 +116,6 @@ public:
     bool checkBusesLayoutSupported (const Layout&) const;
     // Set, if the device takes them now (canApplyBuses); its holder told.
     bool setBusesLayout (const Layout&);
-    // Set as its holder settled them: not asked again.
-    void takeLayout (const Layout& l)
-    {
-        if (l.inputs.size() == ins.size() && l.outputs.size() == outs.size()) applyLayout (l);
-    }
     int getTotalNumInputChannels() const noexcept;
     int getTotalNumOutputChannels() const noexcept;
     int getMainBusNumInputChannels() const noexcept { return ins.empty() ? 0 : ins[0].channels; }
@@ -171,6 +167,7 @@ public:
     void processBlockBypassed (kf::audio::Buffer<float>&, kf::midi::Buffer&);
     void setNonRealtime (bool offline) noexcept;
     bool isNonRealtime() const noexcept { return offline.load(); }
+    void setPerNote (bool on) noexcept { own->setPerNote (on); }   // its track is MPE (0208)
     void suspendProcessing (bool shouldBeSuspended);
     bool isSuspended() const noexcept { return suspended.load(); }
     const kf::CriticalSection& getCallbackLock() const noexcept { return callbackLock; }
@@ -180,17 +177,27 @@ public:
     //==========================================================================
     int getNumPrograms() const { return own->getNumPrograms(); }
     int getCurrentProgram() const { return own->getCurrentProgram(); }
-    void setCurrentProgram (int i) { own->setCurrentProgram (i); }
+    void setCurrentProgram (int i) { own->setCurrentProgram (i); own->wake(); ++stirred; }
     kf::String getProgramName (int i) const { return own->getProgramName (i); }
     std::vector<std::uint8_t> getStateInformation() const { return own->getState(); }
     void setStateInformation (const void* data, int size)
     {
         own->setState (static_cast<const std::uint8_t*> (data), (std::size_t) (size > 0 ? size : 0));
+        own->wake();
+        ++stirred;
     }
+
+    // Whether its settings may be other than when they were last known (0220): a plug-in's can
+    // take long to give (a SINE Player's 23 ms), so an edit asks only those of which something's
+    // been turned, given or told since, or whose window is open. What a plug-in changes by
+    // itself, telling nobody, isn't seen: whoever must have it all asks anyway. A device of
+    // Kalibre's own is always asked. Message thread.
+    bool settingsMayDiffer() const noexcept { return plugin == nullptr || activePanel.load() != nullptr || stirred.load() != knownAt; }
+    void settingsKnown() noexcept { knownAt = stirred.load(); }   // before they're asked for, or once they're given
 
 private:
     std::unique_ptr<kf::audio::Processor> own;
-    DevicePanel* activePanel = nullptr;
+    std::atomic<DevicePanel*> activePanel { nullptr };   // read on the audio thread too: whether one is open (0202)
     static std::map<std::type_index, std::function<DevicePanel* (DeviceInstance&)>>& panels();
     kf::plugins::Plugin* plugin = nullptr;
     std::vector<Bus> ins, outs;
@@ -200,6 +207,8 @@ private:
     std::atomic<double> rate { 0.0 };
     std::atomic<int> block { 0 };
     std::atomic<bool> offline { false }, suspended { false };
+    std::atomic<std::uint32_t> stirred { 1 };   // counts what may have changed its settings
+    std::uint32_t knownAt = 0;
 
     void parameterValueChanged (int index, float newValue) override;
     void parameterGestureChanged (int index, bool gestureIsStarting) override;

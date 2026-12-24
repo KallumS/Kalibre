@@ -141,7 +141,9 @@ public:
     static constexpr int maxChangesPerCall = 4096;   // wire::maxChanges
     void setNonRealtime (bool offline) noexcept override;
     bool supportsBuses (const std::vector<int>& inputs, const std::vector<int>& outputs) const override;   // the plug-in's own answer
-    double getTailLengthSeconds() const override { return tail; }
+    double getTailLengthSeconds() const override { return tail > 0 ? tail : 0; }
+    bool tailNeverEnds() const override { return tail < 0 || ! std::isfinite (tail); }   // its helper writes -1 (writeInfo)
+    bool mayRest() const override { return true; }
     bool acceptsMidi() const override { return midiIn; }
     bool producesMidi() const override { return midiOut; }
     bool isMidiEffect() const override { return midiEffect; }

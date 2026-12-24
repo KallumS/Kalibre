@@ -38,4 +38,9 @@ Tested: a song written and read back; Bitwig's layout; in the app, a song
 exported with audio and Kalibre Synth's state and opened again. The written
 XML validates against the format's own schema (Project.xsd, MetaData.xsd),
 checked with xmllint while building this; not yet on CI. Not yet tried with
-Bitwig, Studio One or Cubase themselves.
+Bitwig or Studio One themselves.
+
+**Tried with Cubase 15 (24 December)**: it opens empty there, though it's valid by the schema. Nine faults, and what Cubase
+takes in place of each, are in [the report](../uat/2026-12-24-cubase/README.md#whats-wrong-in-kalibres-dawproject): among them,
+`contentType="audio notes"`, a `deviceID` that's a path, no `.vstpreset` states, and a trimmed clip not written as a clip inside a clip. All nine mended the same day, and tried there again
+([0225](0225-a-dawproject-other-programs-can-read.md)).

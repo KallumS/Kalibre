@@ -170,7 +170,8 @@ public:
     bool isPlaying() override { return stream.isPlaying() && callback.load() != nullptr; }
     String getLastError() override { return lastError; }
     int getCurrentBufferSizeSamples() override { return stream.bufferSize(); }
-    double getCurrentSampleRate() override { return stream.rate(); }
+    // Not opened yet, the rate it's at: the one it's opened at when none was ever chosen (0229).
+    double getCurrentSampleRate() override { return stream.isOpen() ? stream.rate() : info.rate; }
     int getCurrentBitDepth() override { return 32; }
     Channels getActiveOutputChannels() const override { return activeOuts; }
     Channels getActiveInputChannels() const override { return activeIns; }
@@ -638,7 +639,8 @@ public:
     bool isPlaying() override { return stream.isOpen() && callback.load() != nullptr; }
     String getLastError() override { return lastError; }
     int getCurrentBufferSizeSamples() override { return stream.bufferSize(); }
-    double getCurrentSampleRate() override { return stream.rate(); }
+    // Not opened yet, the rate Windows has it at (0229).
+    double getCurrentSampleRate() override { return stream.isOpen() ? stream.rate() : info.outRate > 0 ? info.outRate : info.inRate; }
     int getCurrentBitDepth() override { return 32; }
     int getOutputLatencyInSamples() override { return stream.outputLatency(); }
     int getInputLatencyInSamples() override { return stream.inputLatency(); }

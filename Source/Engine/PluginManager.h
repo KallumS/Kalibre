@@ -69,8 +69,6 @@ public:
     // Turning off by hand keeps what the file held, so turning it on needs no scan.
     void turnOff (const kf::String& format, const kf::String& file);
     void turnOn (const kf::String& file);       // a crashed one is scanned again instead (rescan)
-    // Forgets a file: it's looked at again by the next scan.
-    void forget (const kf::String& file);
     // Forgets the plug-ins uninstalled since they were scanned (0186), listed or turned
     // off, and returns their names. One on a drive that isn't connected is kept.
     // Kalibre does this as it opens and as every scan starts.
@@ -103,7 +101,6 @@ public:
     bool filedByHand (const kf::plugins::Description&) const;
     // Plug-ins scanned before Kalibre learned their traits: Scan looks at them again.
     int needingAnotherLook() const;
-    void setTraits (const kf::plugins::Description&, Traits);   // tests
 
     void save();
     kf::File listFile() const { return file; }

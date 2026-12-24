@@ -11,6 +11,7 @@
 #include "Editors.h"
 #include "PluginManager.h"
 #include "PluginMenu.h"
+#include "Lively.h"
 #include "Theme.h"
 #include "Uikf.h"
 #include "OwnTypes.h"
@@ -72,6 +73,7 @@ public:
     theme::HouseButton mute { "M", "Mute this pad.", true };
     theme::HouseButton solo { "S", "Solo this pad: only soloed pads are heard.", true };
     int lit = 0;          // frames left of its light after a hit
+    theme::Passing passing { *this, &theme::sunken };   // chosen, or another (0207)
     bool dropping = false;
     uikf::Children controls { *this };   // last: lets go of M and S first
 };
@@ -161,8 +163,10 @@ public:
     // What every pad's controls do, here and in its tile.
     void select (int pad)
     {
+        for (auto* t : tiles) t->passing.take();
         proc.selected = kf::limit (0, drumpads::padCount - 1, pad);
         update();
+        for (auto* t : tiles) t->passing.go();
         showPlugin();
     }
 
@@ -312,7 +316,7 @@ public:
         const auto* index = DrumPadsProcessor::sounds ? DrumPadsProcessor::sounds() : nullptr;
         if (! index || index->items.empty())
         {
-            if (DrumPadsProcessor::say) DrumPadsProcessor::say ("Random Samples chooses from your sounds: choose their folders in the browser's Sounds tab first.", true);
+            if (DrumPadsProcessor::say) DrumPadsProcessor::say ("Random Samples needs sample folders. Add them in the browser's Sounds tab.", true);
             return;
         }
         auto k = proc.kit();
@@ -330,12 +334,12 @@ public:
         }
         if (filled == 0)
         {
-            if (DrumPadsProcessor::say) DrumPadsProcessor::say ("No drum sounds were found in your folders for these pads.", true);
+            if (DrumPadsProcessor::say) DrumPadsProcessor::say ("No drum sounds found for these pads.", true);
             return;
         }
         apply ("Random Samples", k);
         if (DrumPadsProcessor::say)
-            DrumPadsProcessor::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " given a sound from your folders"
+            DrumPadsProcessor::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " filled"
                                     + (synths > 0 ? ", " + kf::String (synths) + " with plug-ins kept" : kf::String()) + ". Click again for others; Undo for the last.", false);
     }
 
@@ -380,9 +384,9 @@ public:
     {
         editors::close (std::exchange (inner, nullptr));
         shownPlugin = proc.padPlugin (proc.selected);
-        if (shownPlugin && shownPlugin->hasEditor())
+        if (shownPlugin)
         {
-            inner = editors::open (*shownPlugin);
+            inner = editors::openOwn (*shownPlugin);
             if (inner) addAndMakeVisible (*inner);
         }
         resized();
@@ -536,7 +540,7 @@ public:
     DrumPadsProcessor& proc;
     Overview overview;   // Kalibre's own view (0197)
     kf::OwnedArray<Tile> tiles;   // Kalibre's own views (0197)
-    theme::HouseButton randomSamples { "Random Samples", "A drum sound for each of the sixteen pads shown, from your Sounds folders: a kick for the kick, "
+    theme::HouseButton randomSamples { "Random Samples", "Fills the sixteen pads shown from the Sounds folders: a kick for the kick, "
                                                          "a snare for the snare. Pads playing plug-ins keep them. Click again for others." };
     theme::HouseButton unsolo { "Unsolo All", "Every pad heard again." };
     theme::HouseButton rename { "Rename...", "Give the chosen pad a name of its own." };
@@ -624,6 +628,7 @@ void Tile::paint (kf::draw::Canvas& canvas)
         g.setColour (theme::textSecondary);
         g.drawText ("Choke " + kf::String (p.choke), r.removeFromBottom (theme::px (16)).withTrimmedRight (2 * theme::px (22)), kf::draw::centredLeft, false);
     }
+    passing.paint (canvas);
 }
 
 void Tile::resized()

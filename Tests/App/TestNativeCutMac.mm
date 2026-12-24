@@ -6,10 +6,13 @@
 // at the edge of what holds it, clicked where it shows, never stretched.
 
 #include "Check.h"
+#include "Messages.h"
 #include "NativeChild.h"
 #include "WindowMac.h"
 
 #import <AppKit/AppKit.h>
+#import <OpenGL/OpenGL.h>
+#import <OpenGL/gl.h>
 
 #include <cmath>
 #include <cstdio>
@@ -146,5 +149,153 @@ TEST ("stage 6 (0199, layer 7, piece 6): a plug-in's view on the Mac in a view t
     // Scrolled right out: not shown at all.
     panel.setTransform (kf::draw::Transform::scaled (0.5f).translated (-400, 0));
     CHECK ([plugin isHiddenOrHasHiddenAncestor] || NSIsEmptyRect ([plugin visibleRect]));
+    [plugin removeFromSuperview];
+}
+
+// XO 1.8 (UAT 22 December) draws its window with OpenGL, sized by its window's view, which
+// is shrunk in the rack, into a surface as big as the view unshrunk: a tiny picture in the
+// corner of a black box. Two stand-ins: one that draws so, one that draws as big as its surface.
+@interface KFTestGLView : NSOpenGLView
+@end
+@implementation KFTestGLView
+@end
+
+TEST ("UAT 22 December: a plug-in drawn with OpenGL at its shrunk size (XO, tiny in the corner of a black box) has its surface made that size, so it fills its place, and followed as that changes; one drawn at its full size is left alone")
+{
+    const NSOpenGLPixelFormatAttribute wanted[] { NSOpenGLPFADoubleBuffer, NSOpenGLPFAColorSize, 24, 0 };
+    NSOpenGLPixelFormat* format = [[NSOpenGLPixelFormat alloc] initWithAttributes: wanted];
+    if (format == nil) { std::printf ("  no OpenGL here\n"); return; }
+    Plain root, panel;
+    kf::ui::NativeChild child;
+    root.add (panel);
+    panel.add (child);
+    panel.setBounds ({ 0, 0, 300, 200 });
+    child.setBounds ({ 0, 0, 300, 200 });
+    kf::ui::MacWindow::Options o;
+    o.title = "OpenGL";
+    o.frame = { 200, 200, 400, 300 };
+    kf::ui::MacWindow mac (root, o);
+
+    NSView* plugin = [[NSView alloc] initWithFrame: NSMakeRect (0, 0, 300, 200)];
+    KFTestGLView* gl = [[KFTestGLView alloc] initWithFrame: NSMakeRect (0, 0, 300, 200) pixelFormat: format];
+    [gl setWantsBestResolutionOpenGLSurface: YES];
+    [plugin addSubview: gl];
+    [(__bridge NSView*) child.handle() addSubview: plugin];
+    CGLContextObj ctx = [[gl openGLContext] CGLContextObj];
+
+    struct Size { int w = 0, h = 0; };
+    auto backing = [] (NSView* v) { const NSSize z = [v convertSizeToBacking: NSMakeSize (300, 200)]; return Size { (int) std::lround (std::abs (z.width)), (int) std::lround (std::abs (z.height)) }; };
+    auto draws = [&] (Size z)
+    {
+        CGLLockContext (ctx);
+        CGLContextObj was = CGLGetCurrentContext();
+        CGLSetCurrentContext (ctx);
+        glViewport (0, 0, z.w, z.h);
+        glClearColor (0, 0, 1, 1);
+        glClear (GL_COLOR_BUFFER_BIT);
+        CGLSetCurrentContext (was);
+        CGLUnlockContext (ctx);
+    };
+    // Its surface's own size, or none said (as big as its view).
+    auto surface = [&] { GLint on = 0, z[2] {}; CGLIsEnabled (ctx, kCGLCESurfaceBackingSize, &on); CGLGetParameter (ctx, kCGLCPSurfaceBackingSize, z); return on ? Size { z[0], z[1] } : Size {}; };
+    // Drawn again and again, as a plug-in's own thread does, at its shrunk size or its full one.
+    bool byShrunk = false;
+    auto until = [&] (bool own)
+    {
+        for (int i = 0; i < 200; ++i)
+        {
+            const auto z = backing (byShrunk ? plugin : gl);
+            draws (z);
+            kf::messages::runDispatchLoopUntil (15);
+            const auto s = surface();
+            if (own ? s.w == 0 : (std::abs (s.w - z.w) <= 1 && std::abs (s.h - z.h) <= 1)) return true;
+        }
+        return false;
+    };
+
+    const auto full = backing (gl);
+    draws (full);
+    kf::messages::runDispatchLoopUntil (200);
+    CHECK_EQ (surface().w, 0);   // not shrunk: left alone
+    byShrunk = true;
+    for (float scale : { 0.5f, 0.75f, 0.4f })
+    {
+        panel.setTransform (kf::draw::Transform::scaled (scale));
+        const auto shrunk = backing (plugin);
+        CHECK (shrunk.w < full.w);
+        // Known to be one, its surface follows at once, before it draws again (it does only then).
+        if (scale != 0.5f) CHECK ((std::abs (surface().w - shrunk.w) <= 1 && std::abs (surface().h - shrunk.h) <= 1));
+        const bool made = until (false);   // as XO
+        if (! made) std::printf ("  at %.2f: drawn %dx%d, surface %dx%d, its view %dx%d\n", scale, shrunk.w, shrunk.h, surface().w, surface().h, full.w, full.h);
+        CHECK (made);
+    }
+    // One drawn as big as its view (most): its surface left as it is.
+    byShrunk = false;
+    CHECK (until (true));
+    // Shrunk no more.
+    byShrunk = true;
+    panel.setTransform (kf::draw::Transform::scaled (0.5f));
+    CHECK (until (false));
+    panel.setTransform ({});
+    CHECK (until (true));
+    [plugin removeFromSuperview];
+}
+
+// ShaperBox 3 and MidiShaper (every plug-in opened, the same day) draw as XO does, but once, and
+// again only when how much they're shrunk changes: their surface was made the right size after
+// that one drawing, and the tiny picture stayed until the rack was next made taller.
+TEST ("UAT 22 December: a plug-in drawn with OpenGL that draws again only when it's shrunk differently is drawn again once its surface is made its size (ShaperBox 3, tiny in the corner)")
+{
+    const NSOpenGLPixelFormatAttribute wanted[] { NSOpenGLPFADoubleBuffer, NSOpenGLPFAColorSize, 24, 0 };
+    NSOpenGLPixelFormat* format = [[NSOpenGLPixelFormat alloc] initWithAttributes: wanted];
+    if (format == nil) { std::printf ("  no OpenGL here\n"); return; }
+    Plain root, panel;
+    kf::ui::NativeChild child;
+    root.add (panel);
+    panel.add (child);
+    panel.setBounds ({ 0, 0, 300, 200 });
+    child.setBounds ({ 0, 0, 300, 200 });
+    panel.setTransform (kf::draw::Transform::scaled (0.5f));
+    kf::ui::MacWindow::Options o;
+    o.title = "OpenGL once";
+    o.frame = { 200, 200, 400, 300 };
+    kf::ui::MacWindow mac (root, o);
+    NSView* plugin = [[NSView alloc] initWithFrame: NSMakeRect (0, 0, 300, 200)];
+    KFTestGLView* gl = [[KFTestGLView alloc] initWithFrame: NSMakeRect (0, 0, 300, 200) pixelFormat: format];
+    [gl setWantsBestResolutionOpenGLSurface: YES];
+    [plugin addSubview: gl];
+    [(__bridge NSView*) child.handle() addSubview: plugin];
+    CGLContextObj ctx = [[gl openGLContext] CGLContextObj];
+
+    int drawnW = 0, onSurface = 0, times = 0;
+    const auto look = [&]
+    {
+        const NSSize z = [plugin convertSizeToBacking: NSMakeSize (300, 200)];
+        const int w = (int) std::lround (std::abs (z.width)), h = (int) std::lround (std::abs (z.height));
+        if (w == drawnW) return;
+        CGLLockContext (ctx);
+        CGLContextObj was = CGLGetCurrentContext();
+        CGLSetCurrentContext (ctx);
+        glViewport (0, 0, w, h);
+        glClear (GL_COLOR_BUFFER_BIT);
+        GLint on = 0, is[2] {};
+        CGLIsEnabled (ctx, kCGLCESurfaceBackingSize, &on);
+        CGLGetParameter (ctx, kCGLCPSurfaceBackingSize, is);
+        CGLSetCurrentContext (was);
+        CGLUnlockContext (ctx);
+        drawnW = w;
+        onSurface = on ? is[0] : 0;
+        ++times;
+    };
+    kf::messages::runDispatchLoopUntil (60);   // the Mac puts its surface in place first
+    [[gl openGLContext] update];
+    for (int i = 0; i < 80; ++i) { look(); kf::messages::runDispatchLoopUntil (15); }
+    const int shrunk = (int) std::lround ([plugin convertSizeToBacking: NSMakeSize (300, 200)].width);
+    std::printf ("  drawn %d times, last %d wide on a surface %d wide; its view shows %d\n", times, drawnW, onSurface, shrunk);
+    CHECK (std::abs (drawnW - shrunk) <= 1);
+    CHECK (std::abs (onSurface - shrunk) <= 1);   // the last drawing was on a surface its size
+    CHECK (times <= 4);                            // and it's left in peace after
+    const NSRect at = [plugin convertRect: [plugin bounds] toView: (__bridge NSView*) mac.nsView()];
+    CHECK_EQ (text (at), text (NSMakeRect (0, 0, 150, 100)));   // where it was
     [plugin removeFromSuperview];
 }

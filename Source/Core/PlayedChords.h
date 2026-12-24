@@ -20,6 +20,9 @@
       root; it can't change major to minor;
     - the played chord is written on the harmony lane over the slot.
 
+    A chord typed over the one there does the same from its name (decision 0233),
+    and moves single notes inside a recording, so audio can go from major to minor.
+
     No JUCE in here.
 */
 
@@ -27,6 +30,8 @@
 
 #include "Model.h"
 
+#include <array>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -56,5 +61,24 @@ struct Result
 // `played`: the MIDI notes held, any order. Nothing for no notes; MIDI needs two
 // pitch classes at least (audio follows a single note as a root).
 Result apply (Project&, const std::set<Id>& clips, const Slot&, const std::vector<int>& played);
+
+//==============================================================================
+// A chord typed over the one there, the notes under it following (decision 0233).
+
+// How far each pitch class goes from one chord to another (0 C): a part of the old chord
+// to the same part of the new one, anything else as the root goes. None when either isn't a chord.
+std::optional<std::array<int, 12>> movesBetween (const std::string& from, const std::string& to);
+
+struct Changed
+{
+    int midiNotes = 0;             // moved or added
+    struct Piece { Id clip; std::array<int, 12> by; };
+    std::vector<Piece> audio;      // pieces whose recordings have notes to move (NoteMoving), whoever asked does it
+    int transposed = 0;            // pieces of audio that only had to be transposed
+};
+// The clips' part in [slot) changed from the chord `from` to `to`: MIDI's notes moved, a
+// seventh added to a chord that gets one; audio cut at the slot's edges, and transposed when
+// every note goes as far. `to` is written on the harmony lane.
+Changed change (Project&, const std::set<Id>& clips, const Slot&, const std::string& from, const std::string& to);
 
 } // namespace kal::playchords

@@ -60,6 +60,23 @@ On Linux: download **Kalibre-Linux.tar.gz**, unpack it, and run
 `./install.sh` in the Kalibre folder to put it in your applications menu
 ([On Linux](#on-linux)).
 
+### The Start Screen
+
+![The Start Screen](guide/start-screen.png)
+
+What Kalibre opens with:
+
+- **New Project…** asks where to save the project, then opens it, empty.
+- **Open…** opens a project from any folder.
+- **Recent Projects**: the ten last worked on. Click one to open it.
+- **Templates**: click one to start from it; it asks where to save first.
+- **Close** (or Esc) leaves an empty project, not saved anywhere yet.
+- A newer Kalibre on the Releases page is said at the top right, with **View
+  Release…** to open its page. Nothing is downloaded by itself.
+
+Untick **Show at Start** to open straight into an empty project. **File > Start
+Screen** shows it at any time. A song opened from the Finder skips it.
+
 ### The first few minutes
 
 1. **Choose your audio interface.** Kalibre > Audio and MIDI Settings… (⌘,)
@@ -257,7 +274,9 @@ ticked and kept for next time. Track colours stay as they are, and every word
 stays easy to read in all of them. Kalibre's own devices follow it too, the
 family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
 Orchestration Helper...): their grounds and words take the theme's, light in
-a light theme, and their highlights the theme's colour (0198).
+a light theme, and what's chosen in them the theme's accent (0198, 0205). A
+device in a window of its own changes at once too, and so does DAW Battle
+Pass, whose coins stay gold.
 
 ![Every theme: the arrangement and the piano roll in each](guide/themes.png)
 
@@ -307,13 +326,13 @@ From left to right:
 | **Tap** | Tap it in time to set the tempo. |
 | **Time** | The time signature. Double-click to change it from the bar the cursor is in. |
 | **Grid** | The arrangement's grid (1/1 to 1/64, with triplets): what clips, the cursor and the loop snap to. Click to choose, or turn **Snap to the Grid** off. The editors have their own grid, in the lower zone. |
-| **Scale** | The song's key and scale. Its notes are shaded in the piano roll (View > Shade the Scale in the Piano Roll) and chords are spelt for it. Click for **Root** and **Scale**, **Find the Scale from the Notes**, or **Random Scale** (any root and any scale but the one it is; one undo step). |
+| **Scale** | The song's key and scale. Its notes are shaded in the piano roll (View > Shade the Scale in the Piano Roll) and chords are spelt for it. Click for **Root** and **Scale**, **Find the Scale** (from the song's MIDI and audio clips), or **Random Scale** (any root and any scale but the one it is; one undo step). |
 | **Chord** | The chord you're playing on a MIDI keyboard, named as you play. |
 | **Making Music** | How long you've worked on this song. It counts while you edit, play, record, play a MIDI keyboard, press a key or move the mouse in Kalibre, and pauses after 3 minutes with nothing happening (8 minutes while the song plays); it then says **Paused**, and starts again with the next thing you do. The mouse counts only while Kalibre is the app in front: moving it in Safari doesn't. Right-click > **Pause the Timer After** chooses 1, 2, 3, 5, 10 or 15 minutes. Saved with the song. |
 | **Play Chords** | Click (it lights), then play chords on a MIDI keyboard: each chord you play and let go replaces the chord at the cursor in the chosen clips, or the Range tool's range, and the cursor moves on to the next. [Playing chords in](#playing-chords-in). Click again to stop. |
 | **Follow** | Click: the view scrolls to keep the playhead in sight. **Shift**-click: it turns the page instead, when the playhead reaches the right edge ("Follow: Page"). |
-| **CPU** | How busy the audio is: the highest in the last 2 seconds. Right-click > **Change the CPU Reading** for every 1 or 5 seconds. The mixer shows each track's share. |
-| **Delay** | How much the plug-ins delay the sound in all. Kalibre lines every track up by this much (plug-in delay compensation). |
+| **CPU** | How busy the audio is: the highest in the last 2 seconds. Right-click > **Change the CPU Reading** for every 1 or 5 seconds. The mixer shows each track's share. Plug-ins with nothing to play rest, so it falls about ten seconds after the sound stops (half a minute for some), and they wake in the same instant a note, a sound or a knob reaches them. One with its window open doesn't rest. |
+| **Delay** | The plug-ins' total latency. Every track is lined up by this much (plug-in delay compensation). |
 | **1 2** | Song versions: the whole song twice. The lit one plays. [Below](#song-versions). |
 | **Random** | At the very right: a whole new song by chance, ready to play; **Shift-click** adds random tracks to this song instead. [Below](#the-random-button). |
 
@@ -464,10 +483,12 @@ One menu for everything going in and out, each choice ticked:
 - **MIDI In**: Every Keyboard, None, or one port.
 - **MIDI Channel**: Every, or one of 1 to 16; **MPE (a Channel for Each
   Note)** for MPE controllers, each note with its own bend, pressure and
-  slide.
+  slide. A CLAP or VST3 with note expression of its own is told note by note,
+  with nothing to switch on in it; one that takes MPE instead may need MPE
+  switched on in its own settings.
 - **Monitor Input**: Auto (while armed), On or Off.
 - **Out**: Its Folder, The Master, or a hardware output.
-- **Send To**: a send to a return (add a return first).
+- **Send To**: a send to a return (add a return first), from every chosen track.
 
 ### The track menu (right-click a header)
 
@@ -478,12 +499,12 @@ One menu for everything going in and out, each choice ticked:
 | **Add Track, Folder, Return, Summing Track, Clip Launcher Track, FX Track, Cue Track** | A new track under this one. |
 | **Put in a Folder / Take Out of Its Folder** | |
 | **Rename…** | |
-| **Colour** | The track's colour. |
+| **Colour** | The track's colour: sixteen to choose from. |
 | **Track Delay…** | In milliseconds; negative plays the track early, for sounds that are slow to start (-125 ms for a slow string library). |
 | **Automation** | The track's mode: Off, Read, Touch, Latch, Write or Trim ([Section 12](#12-automation-and-modulation)). |
 | **Articulation Map** | Which articulation map the track's notes use ([Section 15](#16-orchestral-tools)). |
 | **Group** | Tracks in a group move together: volume, pan, mute, solo and arm. |
-| **Freeze / Unfreeze** | Freeze renders the track quietly, without reloading anything else, and unloads its plug-ins, keeping their settings. Unfreeze deletes the render and loads them back as they were. A frozen track says **Frozen** under its name. |
+| **Freeze / Unfreeze** | Freeze renders the track quietly, without reloading anything else, and unloads its plug-ins, keeping their settings. What rings on after the last clip is in it whole (30 seconds at most). Unfreeze deletes the render and loads them back as they were. A frozen track says **Frozen** under its name. |
 | **Lock** | Its clips can't be moved or edited. |
 | **Duplicate**, **Delete** | |
 
@@ -518,7 +539,13 @@ inside folders. A folded folder shows where its tracks have clips.
 | **F** | Zoom to fit the whole song. |
 | The Hand and Zoom tools | [Section 6](#6-the-toolbox). |
 
-Clips are see-through a little (85%), so the grid shows through them (0198).
+Clips are solid, and wear their track's colour. The ones you've selected are a
+little see-through (20%), so the bar lines show through them, as while you drag one. A new track is given one of fifteen at random; to
+change it, right-click the track > **Colour** (sixteen, with the grey). Its notes
+in the lower zone wear it too, hits in Drums, Steps and the Euclidean sequencer among them.
+In a dark theme the colours are lighter, and notes, waveforms and note names on them
+are black; in the light theme they're deeper, and what's on them is white. A track
+keeps its colour's place in the sixteen when you change theme.
 
 ### Making clips
 
@@ -606,21 +633,23 @@ For every clip:
 
 Reverse and Invert work on every chosen clip at once.
 
+For MIDI and audio clips alike, **Detect Chords** writes their chords in the
+[Chord lane](#the-chord-lane-the-harmony-lane) (several clips at once).
+
 For MIDI clips, also:
 
 | Item | Does |
 | --- | --- |
 | **Explode Chords to Tracks** | A track for each voice of the chords, each with the track's plug-ins. |
 | **Fix Note Timings and Volume…** | [Section 15](#fix-note-timings-and-volume). |
-| **Bounce in Place** | Renders the clip through the track's plug-ins onto a new audio track under it; the clip is muted, not deleted. 32-bit float. |
-| **Detect Chords** | Their chords appear in the Chord lane (several clips at once). |
+| **Bounce in Place** | Renders the clip through the track's plug-ins onto a new audio track under it; the clip is muted, not deleted. The new track has the old one's volume, pan, mute and send automation, and what rings on is kept until it's silent (30 seconds at most). 32-bit float. |
 | **Transpose** | Up or down a semitone, a fifth or an octave. |
 
 For audio clips, also:
 
 | Item | Does |
 | --- | --- |
-| **Warp** | Granular, spectral or repitch; **The File's Tempo…**; **Add a Warp Marker at the Cursor**. |
+| **Warp** | How it follows the tempo ([Warping](#warping)); **Texture…**; **The File's Tempo…**; **Add a Warp Marker at the Cursor**. |
 | **Transpose** | Pitch-shift. |
 | **Normalise** | The clip's gain so its loudest peak is at -0.3 dB. The file isn't changed. |
 | **Strip Silence** | One clip for each stretch with sound in it. |
@@ -633,9 +662,22 @@ For audio clips, also:
 
 ### Warping
 
-Audio follows the song's tempo when it's warped. Choose the way in **Warp**:
-**granular**, **spectral** or **repitch** (faster is higher, like tape). Kalibre
-works from the file's own tempo (**The File's Tempo…**) or from warp markers:
+Audio follows the song's tempo when it's warped. Right-click the clip and choose the way in **Warp**:
+
+| Way | For | What it does |
+| --- | --- | --- |
+| **Repitch** | A tape's sound | Faster is higher, slower is lower. |
+| **Beats** | Drums and loops | Moves each hit and leaves its sound alone, so it stays punchy. Much slower, there's a gap after each. |
+| **Granular** | Drums and textures | Short grains of the sound, closer together or further apart. |
+| **Texture** | Pads and sound design | Grains you shape: **Warp > Texture…** sets **Grain Size** (short is grainy, long is smooth) and **Randomness**. |
+| **Spectral** | Tonal sounds and whole mixes | Smooth at any tempo. |
+| **Voice** | Singers and solo instruments | As Spectral, and **Transpose** keeps the singer's or player's character. |
+
+At its own tempo, a clip that isn't transposed plays exactly as it is, whichever you choose.
+
+![Texture's Grain Size and Randomness](guide/texture-question.png)
+
+Kalibre works from the file's own tempo (**The File's Tempo…**) or from warp markers:
 right-click > Warp > **Add a Warp Marker at the Cursor**, then drag a marker
 along the clip to move that moment.
 
@@ -669,13 +711,27 @@ changes move with them.
 
 ### The Chord lane (the harmony lane)
 
-View > Chord Lane. Right-click clips > **Detect Chords** and their chords are
-written along the lane, spelt for the song's scale.
+View > Chord Lane. Right-click clips, MIDI, audio or both, > **Detect Chords**
+and their chords are written along the lane, spelt for the song's scale. Audio
+is listened to in the background, so its chords come a moment later.
 
-You can type your own chords over it. **Double-click** a chord (or an empty
-bar) and type one: **Cm7**, **F#dim**, **Bbsus4**, **G7b9**, **C/E**. A chord
-you typed has an outline, and Kalibre never changes it; type nothing to give
-the stretch back to the chords Kalibre hears. Drag the line between two of
+**Change a chord, and the music with it.** **Double-click** a chord (or
+right-click it > **Change Chord…**), type another (**Cm7**, **F#dim**,
+**Bbsus4**, **G7b9**, **C/E**) and click **Change**. The chosen clips under it
+follow, or with none chosen every clip playing there:
+
+- MIDI notes move to the new chord's notes, keeping their lengths and velocities.
+- In audio, only the notes that differ move: from C to Cm, the E goes down and
+  the rest of the sound stays as it was. The changed bar is a file of its own;
+  the recording itself isn't touched. Clean chords (piano, guitar, pads) change
+  best; a full mix can keep a trace of the old note.
+
+**Name Only** writes the name and leaves the music as it is. Either way it's one
+undo step.
+
+Double-click an empty bar to type a chord there. A chord you typed has an
+outline, and detection never changes it; type nothing to give the stretch back
+to the detected chords. Drag the line between two of
 your chords to move the change.
 
 ![Double-click the chord lane and type a chord](guide/typing-a-chord.png)
@@ -695,9 +751,9 @@ melody's single notes are left as they are):
 
 Each is one undo step.
 
-![A chord's menu on the harmony lane; under it, the violas' piano roll with the keys below their range dimmed](guide/harmony-lane-menu.png)
+![A chord's menu on the harmony lane; under it, the violas' chords](guide/harmony-lane-menu.png)
 
-![Smooth the Voice Leading over the loop range: every chord revoiced, none left below the range](guide/smooth-voice-leading.png)
+![Smooth the Voice Leading over the loop range: the two chords that jumped brought near the ones before](guide/smooth-voice-leading.png)
 
 ### The Tempo lane
 
@@ -846,6 +902,25 @@ Chance, random velocity and random timing are chosen afresh every time a note
 plays, in exports too.
 
 ![Each note's own delay in the lane under the notes](guide/note-delay-lane.png)
+
+### Predictive MIDI
+
+**Track > Predictive MIDI** (off until you turn it on) suggests the rest of what
+you're writing. Put a note or two in a clip, and how they might go on
+appears after them, **darker**, to the clip's end or four bars on.
+
+| Key | Does |
+| --- | --- |
+| **Tab** | Keeps it: the notes go into the clip, chosen, in one undo step. |
+| **⌥ Option-Tab** | Has another idea. On Windows, **Shift+Tab** (Windows keeps Alt+Tab for itself). |
+| **Esc** | Lets it go, until you put in another note. |
+
+It goes on in your rhythm, near the notes you wrote, in the song's key (or the
+key your notes are in, if that's another). Chords go on as chords, and drums
+as a beat. The more you put in, the closer it follows. It isn't heard, saved or exported until you
+keep it, and the mouse works as if it weren't there.
+
+![Three notes, and how they might go on](guide/predictive-midi.png)
 
 ### Note colours, chord tones, ranges and doubling
 
@@ -1137,7 +1212,7 @@ deleted since its scan) is left out, and the message line says so.
 | --- | --- |
 | **⏻** | Switch it off: unloaded from memory, its settings kept. Switch it on to load it again. Its delay is kept in its place, so the tracks stay lined up. |
 | **B** | Bypass: the sound passes untouched, the plug-in still loaded. |
-| **Random** | Its controls set by chance, for a new sound. [Below](#a-plug-ins-random). |
+| **Random** | Randomises its controls, for a new sound. [Below](#a-plug-ins-random). |
 | **Set A / Set B** | Two settings to compare: click to switch. Copy one to the other in Presets. |
 | **Presets** | **Save Preset…**, your saved presets, and **The Plug-in's Own** programs (Kalibre's own: **Factory Presets**, eleven for Kalibre Synth). |
 | **Match** | Match Loudness: keeps what comes out as loud as what goes in (short-term loudness, LUFS-S). The amount is shown beside it. |
@@ -1151,8 +1226,8 @@ resizable ones take the size, others are shown smaller, never stretched or
 bigger than they are. **Swipe sideways with two fingers** to move along the
 rack. Every action on a plug-in is one undo step.
 
-**Questions and plug-ins.** When Kalibre asks something ("Save the changes
-to this project?"), the question appears near the top of the window, just
+**Questions and plug-ins.** When Kalibre asks something ("Save project?"),
+the question appears near the top of the window, just
 under the top bar, and every plug-in's window steps aside until you answer,
 those in the rack and those in windows of their own. The Mac's **Open** and
 **Save** panels appear near the top of the screen, in front of plug-ins'
@@ -1219,6 +1294,13 @@ sound is exactly the same either way. When there's nothing to share out (one
 track's plug-ins play one after another), the other cores rest rather than
 wait busily, so a fanless Mac stays cool and its plug-ins at full speed.
 
+While a song plays with a buffer of 256 samples or less, Kalibre also plays
+the tracks you aren't touching a moment early, so a small buffer has much less
+to do in time. The track you've chosen, any that's armed or monitored, and any
+with a plug-in's window open are played at once, and so are every fader, pan
+and send. The sound is the same; only a change to a track you haven't chosen
+(a note moved, a curve drawn) is heard up to a twentieth of a second later.
+
 ### Using less of the processor and memory
 
 - **Turn off the windows you aren't using** (the eye on each plug-in): a
@@ -1281,6 +1363,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **Kalibre Sampler** | Instrument | Plays a sample three ways (**Mode**): **Keys**, across the keyboard; **Slices**, cut at its hits, a key each from the root note up; **Granular**, as many short grains, so **Speed** changes how fast it plays without changing its pitch (0 holds it still). [Below](#kalibre-sampler). |
 | **Trombolese** | Instrument | A physical model of a trombone crossed with an oboe: one note at a time, sliding between held notes; Bore and Reed morph, the mod wheel on the bore. In tune from note 34 to 84. |
 | **Hardware Insert** | Effect | Outboard gear in the chain: out to the interface and back, its round trip measured. |
+| **Notepad** | Effect | A page to type notes into, saved with the project. The sound passes untouched. [In detail](DEVICES.md#notepad) |
 | **X/Y Morph** | Instrument or effect | Four corners, each a plug-in or a sample, mixed by where the dot is on a pad. A corner's plug-in opens in a window of its own when it's loaded; click its letter (**A** to **D**) to open it again, right-click to change it. Sample corners play the track's notes. X and Y can be automated and modulated. |
 | **Container** | Effect | Up to eight plug-ins in a row, each on a band, the mid or the sides. |
 | **Multiband** | Effect | The spectrum in 2, 3 or 4 bands, the crossovers dragged on a picture of the sound (never past one another), up to four plug-ins on each band, each band with On, Solo and Volume. [Below](#the-multiband). |
@@ -1596,7 +1679,16 @@ starts measuring again.
 ### Surround
 
 **Track > Mix Format**: Stereo, Quad, 5.1 or 7.1. Pan places a track left to
-right; **Front to Back** from front to back. Exports have every channel.
+right; **Front to Back** from front to back. A mono sound comes from one place;
+a stereo one keeps its left and right, either side of it. With **Mono** on, any
+sound comes from one place.
+
+WAV, AIFF and FLAC exports have every channel. An MP3 has two, so the mix is
+folded down to stereo in it, and Kalibre says so. Loudness, on the master and in
+an export, is measured over every speaker but the LFE, as broadcasters do.
+
+Plug-ins on the master and on folders work on the front left and right only: to
+have one on everything, put it on each track.
 
 ---
 
@@ -1624,7 +1716,16 @@ after them. While it records, the take grows on each armed track, from where
 recording started to the playhead (red for audio, blue for MIDI). The **Metronome** (**Click**) has an accent and
 subdivisions (Transport > Metronome Clicks: beats, or beats in 2, 3 or 4).
 
+A take lands where you played it: the sound card's delay, and that of any
+plug-in that makes the song come late, are taken off, for audio and for MIDI.
+
 Everything Kalibre records is 32-bit float WAV.
+
+If a take's file can't be made, nothing starts recording and the message line
+says where Kalibre tried. If the disk fills while you record, you're told
+while there's still time to stop; what was recorded before that is kept. If
+the disk can't keep up for a moment, that moment is silent and the rest of the
+take stays in time.
 
 **Transport > Record at Half Speed** plays the song at half its tempo while
 you record (MIDI only): play a fast run slowly, and it plays back at full
@@ -1696,7 +1797,7 @@ Automation > **Mode** (or the track menu > Automation):
 | --- | --- |
 | **Off** | The lanes are ignored. |
 | **Read** | The lanes play. |
-| **Touch** | While playing, moving a control writes; letting go returns to the lane. |
+| **Touch** | While playing, moving a control writes; letting go returns to the lane, from there. |
 | **Latch** | Like Touch, but keeps writing the last value after you let go. |
 | **Write** | Writes everything while playing. |
 | **Trim** | Moves the lane's shape up and down by your hand, keeping the shape. |
@@ -1751,6 +1852,9 @@ Right-click an audio clip > **Edit Samples**, or choose it and press **E**.
 
 ![The sample editor](guide/sample-editor.png)
 
+The waveform is in its track's colour, and as tall as the clip's gain makes it,
+as in the arrangement. A clip that's Reversed is shown backwards, as it plays.
+
 Drag across the waveform to choose a range, then:
 
 | Button | Does |
@@ -1803,14 +1907,23 @@ On the left of the window.
   the bar, and it opens as wide as it was.
 - ⌘B (or View > Browser) shows and hides it too.
 
-Four tabs, in two rows:
+Five tabs, on one strip (on two when the browser's narrow). The accent
+slides to the one you click. If you'd rather nothing moved, turn on **Reduce
+Motion** in the Mac's System Settings > Accessibility > Display (on Windows,
+turn off **Animation effects**): Kalibre follows it.
+
+While the song plays, a note is a little lighter as the playhead passes over it,
+in the piano roll, the drum, step and Euclidean sequencers and the
+arrangement; a sample is lighter for as long as it plays, and its waveform
+lights up where the playhead has just been. A muted track's aren't, nor those
+a Solo leaves out.
 
 | Tab | What's in it |
 | --- | --- |
-| **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (▸) and again to open it (▾); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |
+| **Plug-ins** | Every plug-in found, under **MIDI Effects**, **Instruments** and **Audio Effects**: click a heading to fold its plug-ins away (its arrow points right) and again to open it (down); Kalibre remembers which are folded. A plug-in with a picture shows it under its name ([below](#plug-in-pictures)); **Pictures** hides them all, names only, and shows them again. Search (what's found always shows, folded or not); drag one onto a track or into the rack; double-click to add it to the chosen track. Right-click: **Add to a New Track** (one undo step), **Add to the Chosen Track**, **Add to Favourites**, **Show in Finder**, **Show Picture in Finder**. **Scan** looks for new ones. The row under the search orders the list ([below](#ordering-plug-ins-and-patches)). |
 | **Sounds** | Your samples and MIDI files, to hear and bring into the song ([below](#the-sounds-tab)). |
 | **Audio** | The audio interface (**Output**, with **Test** to hear a second of tone, and **Input**, with its level meter), the channels in use in pairs, the sample rate (as high as the interface goes: 44.1 to 192 kHz) and buffer size; Kalibre remembers what you choose and opens it again next time. **Active MIDI Inputs**: every MIDI keyboard plugged in is listened to; untick one to stop listening to it until you quit Kalibre. **Bluetooth MIDI** (on the Mac) opens the Mac's own window for pairing a Bluetooth MIDI keyboard. **Use Every Core** (on unless you switch it off). |
-| **Presets** | Saved presets for the chosen track's plug-ins: double-click to load one. Right-click: **Load**, **Load on a New Track** (its plug-in on a new track with it loaded, one undo step), **Show in Finder**, **Delete…**. |
+| **Presets** | Saved presets for the chosen track's plug-ins, and under them your [track presets](#track-presets-and-tidy-by-name), there whatever's chosen: double-click to load one. Right-click: **Load**, **Load on a New Track** (its plug-in on a new track with it loaded, one undo step), **Show in Finder**, **Delete…**. |
 
 The keys and the studio have windows of their own: **Help > Keys…**
 ([Section 20](#20-every-key-command)) and **File > Studio**
@@ -1842,6 +1955,32 @@ library is in at the top of a drive (a library in "Music/Spitfire" is
 Spitfire's). Searching finds patches by their developer too.
 
 ![Plug-ins by developer, two of them favourites](guide/browser-plugins-by-developer.png)
+
+### The maps
+
+**Map**, at the end of the search row in Plug-ins, Presets, Patches and
+Sounds, opens what the tab holds as a map in a window of its own: plug-ins
+with their pictures, presets and patches by name, sounds with their
+waveforms. Things that belong together are close together: a maker's
+plug-ins in a cluster, and the instruments' clusters in a galaxy; a
+library's patches, and a player's; a folder's sounds, and the folder that's
+in. From far off each is a star; closer, you can read them.
+
+| To | Do this |
+| --- | --- |
+| Move | Drag, or scroll with two fingers. |
+| Zoom | Pinch, or ⌘-scroll, or turn a mouse's wheel, or **−** and **+**. |
+| See all of it | **Fit**, or 0. |
+| Go somewhere from far off | Click it: the map flies there. Point at a star to read its name. |
+| Choose one | Click it. A sound plays, if Auto-Play is on in the Sounds tab. |
+| Use it | Double-click, or Return, as in the list: a plug-in goes on the chosen track, a patch on a new one, a preset is loaded, a sound goes on the chosen track at the cursor. Right-click for the list's own menu. |
+| Find one | Type in **Search**: what's found stands out and the rest dims. Return goes to each in turn. |
+| Go to the next one along | The arrow keys. |
+
+The map's in the theme's colours (View > Themes), and follows the tab: with **By Developer** on, a galaxy for each maker;
+with **★ Only**, just your favourites (they're the bigger stars). Esc or ⌘W
+shuts it. To drag something onto a track, use the list: nothing can be
+dragged from one window to another.
 
 ### Plug-in pictures
 
@@ -1900,7 +2039,10 @@ changes…" while it only looks at the ones it knows), or how many sounds there
 are. A big first scan is saved every 50,000 sounds, so quitting part-way
 loses at most those: the next time, it carries on from there. With tens of
 thousands of sounds the list is opened in the background as Kalibre starts
-("Opening the list of your sounds…").
+("Opening the sound list…").
+A card or drive that isn't connected keeps its place: its sounds are hidden,
+and back again without being read anew once it's connected and looked
+through.
 
 | Control | Does |
 | --- | --- |
@@ -1909,7 +2051,7 @@ thousands of sounds the list is opened in the background as Kalibre starts
 | **★ Only** | Only favourites: sounds and folders with a star, and everything inside a favourite folder. |
 | **Drums ▾** | Only drum sounds (**All Drums**), or one kind: **Kicks**, **Snares**, **Claps**, **Hats**, **Toms**, **Cymbals**, **Rims**, **Shakers**, **Percussion**. **All Sounds** shows everything again. [How a drum is told](#how-a-drum-is-told). |
 | **A to Z ▾** | The order: **A to Z**, **Z to A**, **Longest to Shortest**, **Shortest to Longest**, **Slowest to Fastest**, **Fastest to Slowest** (sounds whose tempo isn't known last), or **Shuffle** (within each folder, or the whole list in All Items). It stays shuffled the same way until you choose **Shuffle Again**. |
-| **Sync** | Previews play at the song's tempo. MIDI always; a sample when its tempo is known: written in its name ("Drums 96bpm", "BPM120"), in the file (an ACID WAV), or heard in a loop (below). While the song plays, a preview starts on the next beat. Off: everything as it was made. Switched while a sound plays, it changes at once, carrying on from where it was. |
+| **Sync** | Previews play at the song's tempo. MIDI always; a sample when its tempo is known: written in its name ("Drums 96bpm", "BPM120"), in the file (an ACID WAV), or heard in a loop (below). While the song plays, a preview starts exactly on the next beat. Off: everything as it was made. Switched while a sound plays, it changes at once, carrying on from where it was. |
 | **Auto-Play** | On: choosing a sound plays it. Off: choosing (a click, ↑ or ↓) is silent; click the chosen sound's picture at the top to hear it, and again to stop it. Right-click > **Play** works too. Remembered. |
 | **Folders…** | The Library Folders window. |
 | **Search** | At the top of the browser: only sounds whose names hold what you type. |
@@ -2207,6 +2349,14 @@ tracks as they're set up (instruments, effects, sends and their returns,
 routing, delays, ranges), without their music; a folder brings everything in
 it. Each preset in the menu adds its tracks after the chosen one.
 
+Or **right-click a track > Save as a Track Preset…** (with several tracks
+chosen, all of them). In any project, new or old, the browser's **Presets**
+tab lists every one, marked **Track Preset**: double-click it to add its
+tracks after the chosen one; right-click for **Load**, **Show in Finder** and
+**Delete…**. Saving with a name you've used asks before it replaces the old one.
+
+![A track preset in the browser's Presets tab](guide/track-presets-in-the-browser.png)
+
 **Track > Tidy by Name** puts tracks named for orchestral instruments in
 score order, each family (Woodwinds, Brass, Percussion, Keyboards & Harp,
 Voices, Strings) in a folder of its own, which is the section's bus. Others
@@ -2214,6 +2364,9 @@ stay where they are. **Rename the Chosen Tracks…** names several at once,
 numbered (Horn 1 to Horn 4); **Duplicate Several Times…** copies each chosen
 track as often as you say, numbered on (Horn becomes Horn 1, its copies Horn
 2, Horn 3).
+
+**Track > Random Names for New Tracks** (off until you turn it on) calls each track you
+add by two words, "Velvet Harbour" or "Quiet Comet", instead of "Track 5".
 
 **Fill a folder by family**: name a folder for a family (**Strings**,
 **Woodwinds**, **Brass**, **Percussion**, **Keyboards & Harp**, **Voices** or
@@ -2245,8 +2398,11 @@ abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
   the Last Autosave**.
 - A **backup** every 15 minutes while it has changed, the newest 48 kept:
   **File > Open a Backup** (and **Show Backups in Finder**).
+- If either can't be written (the disk is full, say), the message line tells
+  you: save the song somewhere with room.
 - **Templates**: **File > Save as Template…** (**Tracks and Plug-ins**, or
-  **With the Music Too**); **File > New from Template** starts from one.
+  **With the Music Too**); **File > New from Template**, or a click on one in
+  the [Start Screen](#the-start-screen), starts from one.
 
 ### The activity log
 
@@ -2289,8 +2445,8 @@ autosave or a backup doesn't write it either; only a save does.
 - **Relink Missing Files…**: choose the folder they're in now (folders inside
   it are searched too).
 - **Archive the Project…**: the song and all its files in one `.zip`.
-- **Song Details…**: title, artist and the rest, written into WAV and MP3
-  exports.
+- **Song Details…**: title, artist and the rest, written into WAV, AIFF, FLAC
+  and MP3 exports.
 
 ### Import
 
@@ -2321,25 +2477,29 @@ exports the mix straight away.
 
 | Group | Button | Makes |
 | --- | --- | --- |
-| The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. 16, 24 or 32-bit, with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
+| The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. It asks the bit depth: 16, 24, or 32-bit float (WAV; AIFF and FLAC are 24 at most), with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
 | | **For Streaming (-14 LUFS)…**, **For Apple Music (-16 LUFS)…**, **For Broadcast (-23 LUFS)…** | The mix, made as loud as that. |
-| Tracks and Notes | **Every Track…** | A file per track (stems). |
-| | **MIDI…** | A MIDI file. |
+| Tracks and Notes | **Every Track…** | A file per track (stems); none for a track with nothing to play. |
+| | **MIDI…** | A MIDI file: every track's notes as they're played, with controllers, pitch bend, pressure and programs, and the tracks' names. Muted notes stay out. |
 | | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
-| For Other Programs | **A DAWproject…** | For Bitwig, Studio One, Cubase and others. |
+| For Other Programs | **A DAWproject…** | For Bitwig, Studio One and others but Cubase: tracks, the mix, clips, plug-ins with their settings (VST3), automation, tempo and markers. Only the versions playing go, of the song and of each track; to take another across, choose it and export again. The message line says what couldn't go, and the sample rate to set in the other program: the file can't, and Studio Pro always opens one at 44.1 kHz (Session > Session Setup). Kalibre opens it again just as it was, without the versions left out. In Bitwig, check your fades if the song's tempo changes: it takes their length at the song's first tempo. |
+| | **A DAWproject for Cubase…** | The same, written the way Cubase reads it: a loop arrives as a clip each time round, and a master with a level, plug-ins or automation as a folder, **Master**, round all the tracks. |
 | | **Final Cut XML…** | The audio clips, for Final Cut, Resolve, Premiere or Logic. |
-| In One Go | **Several at Once…** | Tick what you want (The Mix as WAV, The Mix as MP3, Every Track as WAV, The MIDI, The Mix at -14 LUFS, and the two below) and choose a folder. |
+| In One Go | **Several at Once…** | Tick what you want (The Mix as WAV, The Mix as MP3, Every Track as WAV, The MIDI, The Mix at -14 LUFS, and the two below) and choose a folder. The Mix at -14 LUFS is a file of its own, "(-14 LUFS)" after the song's name; if its peaks would go over -1 dBTP first it stays quieter, and the message says how loud it is. |
 | | **The Export Queue…** | The exports you make each time, kept with the song (below). |
 
 **Cancel** (or Esc) closes it with nothing exported.
 
-While a file is written, the message line counts up ("Exporting… 42%").
+While a file is written, the message line counts up ("Exporting… 42%"). If
+the disk runs out of room, you're told, and no half-written file is left.
 
 An export in 16 or 24 bits, or MP3, whose mix goes past full scale is cut
 off there: the message line says so, and by how much. Turn the master down,
 or export at 32-bit float, which keeps it.
 
-Exporting the mix or every track first asks two things, ticked as you left
+The file has the audio device's sample rate. When that isn't the song's, the message line says both.
+
+Exporting the mix or every track first asks the bit depth and two more things, as you left
 them last time:
 
 | Tick | Does |
@@ -2349,7 +2509,7 @@ them last time:
 
 Both together: the second pass, then its tail.
 
-![Export the Mix asks first: Record the Tail and Export the Second Pass](guide/export-question.png)
+![Export the Mix asks first: the bit depth, Record the Tail and Export the Second Pass](guide/export-question.png)
 
 ---
 
@@ -2361,8 +2521,8 @@ the queue: the list scrolls.
 
 ![The export queue](guide/export-queue.png)
 
-When they're done, the message line says if any of them warned (a mix that
-clips). The notation is every track with notes, whatever's chosen.
+When they're done, a window says if there's something to know about any of them: a mix that
+clips, or one its peaks kept quieter than the loudness you asked for. The notation is every track with notes, whatever's chosen.
 **Add an Export…** (a name, what, the format, bit depth, range and loudness),
 then **Export Everything…** into a folder, every time it changes. What:
 
@@ -2370,7 +2530,8 @@ then **Export Everything…** into a folder, every time it changes. What:
 - **Stems That Add Up to the Mix**: each track without the master's effects,
   and one more file, **The Rest (Master and Shared Effects)**. Played
   together, they're the mix exactly (32-bit float WAV). A track with nothing
-  in it isn't a file of its own.
+  in it isn't a file of its own. Each track with a plug-in is played once for both, so one that never plays twice the
+  same adds up too.
 - **A Seamless Loop of the Loop Range**: what rings on after the loop's end
   is folded back into its start, so the last sample runs into the first,
   with loop points in the WAV; and the range with its tail beside it, for
@@ -2393,6 +2554,9 @@ this Mac, not to a song.
   **Ableton Link**, and the Mac's **network MIDI** session.
 - **Control surfaces**: **Mackie Control** and **HUI** (choose their ports),
   and **OSC**.
+
+A port you chose that isn't plugged in now says **Not Plugged In**: it's still
+chosen, and used again once it's back (**Look Again** finds it).
 
 Everything each one does is in [CONTROL.md](CONTROL.md).
 
@@ -2433,9 +2597,9 @@ Protocol), which Claude Desktop, Claude Code and many other agents speak.
 Kalibre must be open for the agent to reach it. What you'll see:
 
 - **Every change is one undo step**, named "Agent: …", and the message
-  line says what the agent did ("An AI agent: Add 2 Notes."), with **Undo**
-  beside it. ⌘Z takes it back like anything you did. Turning a plug-in's
-  knob isn't an undo step, as when you turn it.
+  line says what the agent did ("AI agent: Add 2 Notes."), with **Undo**
+  beside it. ⌘Z takes it back like anything you did. An agent turning
+  a device's or plug-in's knob isn't an undo step.
 - **Only this Mac**: Kalibre listens on 127.0.0.1, so nothing on the network
   can reach it, and a web page in your browser is turned away. Untick the box
   and no agent can reach it at all. It's off until you tick it.
@@ -2454,7 +2618,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key | Does |
 | --- | --- | --- |
-| About Kalibre | | Which build of Kalibre this is (Build 372: the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. It says Kalibre's licence (the GNU General Public License, version 3) and where its source is; **Licences…** opens Licences.txt, every library Kalibre is built with and its licence in full (in Kalibre.app's Resources on the Mac, beside Kalibre.exe or Kalibre on Windows and Linux). |
+| About Kalibre | | Which version of Kalibre this is, and its build (Version 1.0.0 (Build 372): the build is the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. It says Kalibre's licence (the GNU General Public License, version 3) and where its source is; **Licences…** opens Licences.txt, every library Kalibre is built with and its licence in full (in Kalibre.app's Resources on the Mac, beside Kalibre.exe or Kalibre on Windows and Linux). |
 | Audio and MIDI Settings… | ⌘, | The browser's Audio tab. |
 | Plug-in Manager… | | [Section 14](#the-plug-in-manager). |
 | Library Folders… | | The folders the Sounds tab looks in ([Section 14](#the-sounds-tab)). |
@@ -2464,6 +2628,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key |
 | --- | --- |
+| Start Screen | |
 | New | ⌘N |
 | New Random Song | |
 | Open… | ⌘O |
@@ -2490,7 +2655,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key | Does |
 | --- | --- | --- |
-| Undo (what) | ⌘Z | Every gesture is one step. |
+| Undo (what) | ⌘Z | Every gesture is one step, a knob turned on one of Kalibre's own devices too. Other makers' plug-ins have their own Undo. |
 | Redo (what) | ⇧⌘Z | |
 | Delete | ⌫ | The chosen notes, clips or range; with none of those, the chosen tracks (Undo brings them back). |
 | Duplicate | ⌘D | |
@@ -2532,6 +2697,8 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Rename the Chosen Tracks… | |
 | Duplicate Several Times… | |
 | Tidy by Name | |
+| Random Names for New Tracks | |
+| Predictive MIDI | Tab and ⌥Tab in the piano roll, while it suggests something |
 | New Version | |
 | Add a Plug-in… | |
 | Duplicate | |
@@ -2593,6 +2760,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Tempo Lane | |
 | Note Colours ▸ (By Track, By Velocity, By Pitch) | |
 | Chord Tones on Notes | |
+| Taller Chosen Track | |
 | Shade the Scale in the Piano Roll | |
 | Follow Playback | |
 | Zoom to Fit | F |
@@ -2721,6 +2889,9 @@ These aren't in the Keys list: they belong to where you are.
 | Piano roll | ← / → | Earlier or later by a grid step |
 | Piano roll | ⇧← / ⇧→ | Earlier or later by a bar |
 | Piano roll | Esc | Let go of the notes; again, leave the piano roll |
+| Piano roll, with Predictive MIDI's darker notes shown | Tab | Keep them |
+| | ⌥Tab, or ⇧Tab | Another idea |
+| | Esc | Let them go |
 | Step input on | 1 to 8 | Write the held notes: 1/128, 1/64, 1/32, 1/16, 1/8, 1/4, 1/2, 1/1 |
 | Step input on | 9 / 0 | Dotted / triplet |
 | Step input on | - | A rest |
@@ -2817,6 +2988,9 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
 - **A plug-in crashed while scanning.** It's turned off, with the reason, in
   the Plug-in Manager (**Only Turned Off**). After updating it, choose it and
   click **Scan Again**.
+- **A device goes quiet and the message line says it was silenced.** It sent out
+  something that isn't sound, which would have silenced the whole song. The
+  rest plays on; click **Load Again** to start that device afresh.
 - **Kalibre crashed.** A crash report is written, naming the plug-in that was
   playing; you're told on the next start. **Help > Show Crash Reports**.
   Some plug-ins (often copy-protected ones) put their own crash handling in

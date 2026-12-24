@@ -44,6 +44,12 @@ struct JsfxSpec
     // Its window draws its own controls for its sliders (the Drawers): REAPER's slider
     // panel would only repeat them, so Kalibre folds it away to start with (0154).
     bool ownControls = false;
+    // Left out of blocks while it has nothing to play, as a plug-in is (0202, UAT 23 December): only
+    // for those the resting tests have shown to sound the same to the bit afterwards. Not Filter
+    // Drawer (0.0000000000000002 out for its first 344 samples) nor Reverberator (its silence is
+    // never still, by a hundred-thousandth of nothing): the musician's to say. Not those that can
+    // play by themselves, nor Legato Creator, told of its notes past Kalibre.
+    bool rests = false;
 };
 
 const std::vector<JsfxSpec>& jsfxDevices();
@@ -64,6 +70,12 @@ bool setJsfxSlider (kf::audio::Parameter&, double value);
 // Transient Shuffler's Print does), handed to the message thread (0094).
 using JsfxExport = std::function<void (DeviceInstance&, const kf::audio::Buffer<float>&, double sampleRate)>;
 void setJsfxExportHandler (JsfxExport);
+// A hand on a JSFX's own window, taking hold (true) and letting go (false): what it changed is
+// one undo step (UAT 23 December). The script's sliders are told of after they've moved, and
+// some move by themselves, so they don't say what a hand did.
+using JsfxHand = std::function<void (DeviceInstance&, bool down)>;
+void setJsfxHandHandler (JsfxHand);
+bool jsfxTellingSliders();   // a gesture heard now is a script's sliders being told of (message thread)
 
 // Which track a JSFX is on, and where in its chain, as REAPER's get_host_placement
 // answers (decision 0153): Legato Creator's two halves find each other by it. Set by

@@ -640,6 +640,22 @@ TEST ("drums: every pad can be reached in a short panel: the rows scroll (found 
     }
 }
 
+TEST ("drums: the steps go across the whole panel, and make room for a pad's plug-in only while it's shown (the musician, 22 December)")
+{
+    theme::LookAndFeel look;
+    PluginManager plugins;
+    DeviceInstance d (std::make_unique<DrumMachine> (plugins));
+    auto ed = testing::heldWindow (d);
+    for (const int width : { 1100, 1700, 700 })
+    {
+        ed->setSize (width, 260);
+        auto* view = findView<theme::Viewport> (**ed);
+        CHECK (view != nullptr);
+        if (! view) return;
+        CHECK_EQ ((int) view->bounds().right(), width - 8);
+    }
+}
+
 TEST ("synth: Kalibre Synth comes with factory presets, each a sound of its own that plays and doesn't clip (found in the UAT: none)")
 {
     testing::Made inst = makeInstrument (synthRef());

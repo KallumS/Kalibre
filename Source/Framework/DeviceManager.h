@@ -72,7 +72,8 @@ public:
     void closeAudioDevice();
     void restartLastAudioDevice();
 
-    void addAudioCallback (DeviceCallback*);
+    // `first`: played before the others, whenever it was added (the engine, whose place in the song they go by).
+    void addAudioCallback (DeviceCallback*, bool first = false);
     void removeAudioCallback (DeviceCallback*);
     double getCpuUsage() const { return loadMeasurer.getLoadAsProportion(); }
 

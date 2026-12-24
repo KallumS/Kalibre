@@ -27,6 +27,7 @@ Each section ends with what has been tried and what hasn't.
 | [Clip Launcher](#clip-launcher) | [Legato Creator](#legato-creator) | [Legato Creator MIDI](#legato-creator) | |
 | [Audio Drawer](#audio-drawer) | [Filter Drawer](#filter-drawer) | | |
 | | [EQ Drawer](#eq-drawer) | | |
+| | [Notepad](#notepad) | | |
 | | [Waveshape Drawer](#waveshape-drawer) | | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
@@ -67,7 +68,7 @@ resonant low-pass filter. Up to 16 notes at once.
 | Output | **Glide** | Notes slide into each other. |
 | | **Volume** | -48 to +6 dB. |
 
-The mod wheel adds vibrato. **Presets > Factory Presets**: Init, Warm Bass,
+The mod wheel adds vibrato; the sustain pedal holds notes. **Presets > Factory Presets**: Init, Warm Bass,
 Sub Bass, Acid Bass, Soft Pad, Bright Lead, Pluck, Brass, Keys, Strings,
 Noise Sweep (0109).
 
@@ -188,6 +189,8 @@ the note the scan heard in it (0108, 0109). Up to 32 notes at once.
 | | **Density** | Grains a second, 2 to 100. |
 | | **Spray** | How far each grain starts from the reading point, at random: the same chance each time the song plays from the start, so an export comes out the same every time (0097). |
 | | **Position** | Where in the sample (between Start and End) the reading starts. |
+
+The sustain pedal holds notes, in every mode.
 
 In Kalibre: Kalibre's own (decision 0039, 0095); no family README.
 
@@ -874,6 +877,22 @@ outputs and comes back from two inputs.
 
 Exports can't use hardware: in an export, the insert passes the sound
 through.
+
+### Notepad
+
+A page to type notes into: lyrics, what's left to do, how a sound was made.
+They're **saved with the project** and there when you open it again. The sound
+passes through untouched (0216).
+
+- **Click the page and type.** Return starts a new line, long lines wrap, and
+  the page scrolls when it's full. The usual keys work: choose, cut, copy,
+  paste, and undo and redo of the typing.
+- While you're typing, every key is the page's (Space is a space, not Play).
+  **Escape**, or a click elsewhere, gives the keys back to Kalibre.
+- **⧉** opens it in a window of its own; drag its corner for more room.
+- The notes go with a copy of the track, a preset and a track preset too.
+
+![Notepad in the rack](guide/notepad.png)
 
 ---
 

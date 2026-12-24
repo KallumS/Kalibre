@@ -1,6 +1,6 @@
 desc:Audio Drawer
 //author: kallums
-//version: 1.0.2
+//version: 1.1
 //tags: instrument synthesizer sampler waveform drawing
 //about:
 //  # Audio Drawer
@@ -13,6 +13,8 @@ slider1:-10<-60,12,0.1>Volume (dB)
 slider2:2<0,2000,1>Attack (ms)
 slider3:120<0,5000,1>Release (ms)
 slider4:0<0,1,1{Off,On}>Loop Sample
+slider5:0<0,10,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Porcelain,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold}>-Theme
+slider6:0<0,1,1{On,Off}>-Fades
 
 in_pin:left input
 in_pin:right input
@@ -43,7 +45,6 @@ voice_setup();
   mips_build();
   ui_welcome();
 );
-thumbs_srate = 0;
 
 @slider
 

@@ -30,9 +30,9 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
 {
     const Track* owner = nullptr;
     const auto* clip = project.clip (clipId, &owner);
-    if (! clip || ! owner || ! clip->isMidi()) { say ("Choose a MIDI clip to fix.", true); return false; }
-    if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to fix its notes: its instruments are unloaded.", true); return false; }
-    if (clip->midi.notes.empty()) { say ("There are no notes in this clip to fix.", true); return false; }
+    if (! clip || ! owner || ! clip->isMidi()) { say ("Choose a MIDI clip.", true); return false; }
+    if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to fix its notes.", true); return false; }
+    if (clip->midi.notes.empty()) { say ("The clip has no notes.", true); return false; }
     const Id trackId = owner->id;
     const auto& tempo = project.tempo;
     const auto* map = project.articulationMap (owner->articulationMap);
@@ -62,7 +62,7 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
         }
         if (clip->loopLength <= 0) break;
     }
-    if (plays.empty()) { say ("Every note in this clip plays at random (chance or random timing): there's nothing steady to fix.", true); return false; }
+    if (plays.empty()) { say ("Every note in the clip has random timing or chance, so none can be fixed.", true); return false; }
 
     auto find = [&] (Id id) -> const Note* { for (auto& n : clip->midi.notes) if (n.id == id) return &n; return nullptr; };
     // When each is sent, with the track's, its articulation's and its own delay.
@@ -203,7 +203,7 @@ bool Controller::fixNoteTimingsAndVolume (Id clipId, const NoteFixOptions& o)
     }
     if (byNote.empty())
     {
-        say ("No notes were found in the render (is there an instrument on the track, and does it make sound?). Nothing was changed.", true);
+        say ("No notes found in the render. Check that the track has an instrument that makes sound. Nothing was changed.", true);
         return false;
     }
     // dB a velocity step: only the render as written has different velocities to fit it from.

@@ -34,17 +34,44 @@ std::vector<int> CcLanes::shown() const
     return out;
 }
 
+std::vector<std::pair<int, float>> CcLanes::drawn() const
+{
+    std::vector<std::pair<int, float>> out;
+    for (int cc : shown()) out.push_back ({ cc, come.come (cc) });
+    for (auto& [cc, nothing] : come.going()) out.push_back ({ cc, come.there (cc) });
+    return out;
+}
+
+void CcLanes::follow()
+{
+    std::map<int, char> now;
+    for (int cc : shown()) now[cc] = 0;
+    const bool another = std::exchange (followed, c.selectedClip) != c.selectedClip;
+    come.now (std::move (now), another);
+}
+
 int CcLanes::heightFor (int room) const
 {
     const int n = (int) shown().size();
-    if (n == 0 || room <= 0) return 0;
-    const int each = kf::limit (theme::px (24), theme::px (44), room / n);
-    return kf::smallest (room, each * n);
+    float open = 0;
+    for (auto& [cc, there] : drawn()) open += there;
+    if (open <= 0.0f || room <= 0) return 0;
+    const int each = kf::limit (theme::px (24), theme::px (44), room / kf::largest (1, n));
+    return kf::smallest (room, come.isMoving() ? kf::roundToInt ((float) each * open) : each * n);
 }
 
 kf::draw::IntRect CcLanes::laneArea (int index) const
 {
-    const int n = kf::largest (1, (int) shown().size());
+    const auto lanes = drawn();
+    if (come.isMoving())
+    {
+        float before = 0, all = 0;
+        for (int i = 0; i < (int) lanes.size(); ++i) { if (i < index) before += lanes[(size_t) i].second; all += lanes[(size_t) i].second; }
+        if (index >= (int) lanes.size() || all <= 0.0f) return {};
+        const int y0 = kf::roundToInt ((float) getHeight() * before / all), y1 = kf::roundToInt ((float) getHeight() * (before + lanes[(size_t) index].second) / all);
+        return { 0, y0, getWidth(), y1 - y0 };
+    }
+    const int n = kf::largest (1, (int) lanes.size());
     const int h = getHeight() / n;
     return { 0, index * h, getWidth(), h };
 }
@@ -52,6 +79,7 @@ kf::draw::IntRect CcLanes::laneArea (int index) const
 int CcLanes::laneAt (int y) const
 {
     const int n = (int) shown().size();
+    for (int i = 0; i < n && come.isMoving(); ++i) if (const auto r = laneArea (i); y >= r.getY() && y < r.getBottom()) return i;
     if (n == 0) return -1;
     return kf::limit (0, n - 1, y / kf::largest (1, getHeight() / n));
 }
@@ -60,12 +88,15 @@ void CcLanes::paint (kf::draw::Canvas& canvas)
 {
     Pen g (canvas);
     const auto* clip = c.project.clip (c.selectedClip);
-    const auto lanes = shown();
+    const auto lanes = drawn();
     if (! clip || lanes.empty() || ! xOf) return;
     for (int i = 0; i < (int) lanes.size(); ++i)
     {
-        const int cc = lanes[(size_t) i];
+        const int cc = lanes[(size_t) i].first;
         const auto r = laneArea (i);
+        if (r.getHeight() < 1) continue;
+        Pen::ScopedSaveState keep (g);
+        if (come.isMoving()) g.reduceClipRegion (r);
         auto values = r.withTrimmedLeft (gutter).reduced (0, 3);
         g.setColour (theme::roll);
         g.fillRect (r.withTrimmedLeft (gutter));

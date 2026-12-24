@@ -86,13 +86,6 @@ function table_at(tab, u) local(i, t)
 // Points per octave.
 function per_oct() ( (NPTS - 1) / (log(FHI / FLO) / log(2)); );
 
-// A deterministic number in [0, 1) for n: the same every time.
-function hash01(n) local(x)
-(
-  x = sin(n * 12.9898 + 78.233) * 43758.5453;
-  x - floor(x);
-);
-
 // The whole curve changed: the filter has to be made again.
 function curve_touch() ( curve_dirty = 1; );
 

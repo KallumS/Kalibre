@@ -2,7 +2,8 @@
 // every system (decision 0191, stage 0 of docs/research/OWN-FRAMEWORK.md).
 // What each measure means and how to read it: docs/framework/benchmark.md.
 //
-//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]] | --screen [seconds] | --ui]
+//   KalibreBench out-folder [--quick | --apart | --changes | --automation [seconds [only]] | --screen [seconds] | --ui
+//                            | --song <song.kalibre> [seconds [samples]] | --mix <tracks> [seconds [samples]]]
 //
 // Writes out-folder/bench.json (every number, for comparing builds) and
 // out-folder/bench.md (a table, for people and CI's summary). --quick plays
@@ -10,9 +11,15 @@
 // --apart measures only plug-ins in Kalibre against apart (0192), for work on their speed.
 // --screen measures only the window on the real screen (stage 5, 0196).
 //
+// --song plays a song of the musician's with their own plug-ins, at a sound card's own
+// pace, stopped and then playing; --mix one made here of the plug-ins they use most.
+// Both read Kalibre's plug-in list from KALIBRE_BENCH_PLUGINS (a copy is used).
+//
 // It touches none of the musician's files: Kalibre's folders are moved to a
 // scratch folder first (kf::folders, 0191) and that folder is deleted after.
 
+#include "AheadTrack.h"
+#include "Vst3Host.h"
 #include "OwnTypes.h"
 #include "Messages.h"
 #include "App.h"
@@ -43,10 +50,12 @@
 #include "SettingsWindows.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <thread>
 
 #if KF_MAC
@@ -329,6 +338,211 @@ void audio (Results& r, int tracks, int blockSize, double seconds, bool automate
         r.add (name + ".late", late, "blocks", "blocks a helper didn't answer in time (silence from it), of " + kf::String (count + warm) + " played");
         if (mb > 0) r.add (name + ".helperMB", mb / (double) helpers.size(), "MB", "the memory each helper holds, on average (" + kf::String ((int) helpers.size()) + " helpers)");
     }
+}
+
+// How long the window waits for an edit in a song of the musician's (0220): a fader moved a
+// little, twenty times; of that, asking the plug-ins for their settings; and what each kind of
+// plug-in took to give them.
+void editsIn (Rig& rig, Results& r, const kf::String& name)
+{
+    Id track = 0;
+    for (auto& t : rig.c.project.tracks) if (t.kind == TrackKind::Track) { track = t.id; break; }
+    if (track == 0) return;
+    std::vector<double> edit, ask;
+    for (int i = 0; i < 20; ++i)
+    {
+        auto from = SteadyClock::now();
+        rig.c.storeDeviceStates();
+        ask.push_back (msSince (from));
+        from = SteadyClock::now();
+        rig.c.apply ("Volume", [track, i] (Project& p) { if (auto* t = p.track (track)) t->volumeDb = -6.0 - 0.1 * i; });
+        edit.push_back (msSince (from));
+    }
+    std::map<std::string, std::array<double, 3>> kinds;   // how many, ms, KB
+    for (auto& t : rig.c.project.tracks)
+        for (auto& d : t.devices)
+            if (auto* inst = rig.engine.deviceInstance (d.id))
+            {
+                const auto from = SteadyClock::now();
+                const auto s = rig.engine.stateOf (d.id);
+                auto& k = kinds[inst->getName().toStdString()];
+                k[0] += 1; k[1] += msSince (from); k[2] += (double) s.size() / 1024.0;
+            }
+    const auto middle = [] (std::vector<double> v) { std::sort (v.begin(), v.end()); return v[v.size() / 2]; };
+    for (auto& [kind, k] : kinds) std::printf ("    %s: %.0f of them, %.2f ms and %.0f KB each\n", kind.c_str(), k[0], k[1] / k[0], k[2] / k[0]);
+    r.add (name + ".edit", middle (edit), "ms", "the window waits this long for an edit (a fader moved a little), the middle of twenty; the longest " + kf::String (*std::max_element (edit.begin(), edit.end()), 1));
+    r.add (name + ".edit.asking", middle (ask), "ms", "asking every plug-in for its settings");
+    std::printf ("  an edit %.1f ms (the longest %.1f); asking every plug-in for its settings %.1f ms\n", middle (edit), *std::max_element (edit.begin(), edit.end()), middle (ask));
+    std::fflush (stdout);
+}
+
+// A song with the musician's own plug-ins (22 December: "the DAW work extremely well with
+// a high number of tracks and a low buffer"), played at a sound card's own pace, as
+// samplers read their sounds from the disk meanwhile: first stopped, as a song waits while
+// it's worked on, then playing. What each kind of plug-in took is in the detail.
+void realSong (Results& r, Project song, const kf::String& name, const kf::File& folder, double seconds, int blockSize)
+{
+    Rig rig;
+    if (folder.isDirectory()) rig.c.file = folder.getChildFile ("song.kalibre");   // where its files are looked for
+    const auto t0 = SteadyClock::now();
+    int devices = 0;
+    for (auto& t : song.tracks) devices += (int) t.devices.size();
+    // Loading as needed (0167), said with the numbers as it decides what's loaded at all: an
+    // instrument on a track with no clips waits unloaded. Off unless asked for
+    // (KALIBRE_BENCH_ADAPTIVE=on). Freezing when busy is always off here: it would
+    // take the plug-ins being measured away.
+    rig.c.adaptiveLoading = kf::system::environment ("KALIBRE_BENCH_ADAPTIVE", "off") == "on";
+    rig.c.adaptiveFreezing = false;
+    // An empty template given something to play: notes on its first tracks with an instrument
+    // (KALIBRE_BENCH_CLIPS: how many), four bars in sixteen each, the four turning from track to track.
+    const int toPlay = std::atoi (kf::system::environment ("KALIBRE_BENCH_CLIPS", "0").toRawUTF8());
+    int given = 0;
+    std::vector<Id> players;
+    for (auto& t : song.tracks)
+        if (t.kind == TrackKind::Track && std::any_of (t.devices.begin(), t.devices.end(), [] (const Device& d) { return d.role == DeviceRole::Instrument && d.active; })) players.push_back (t.id);
+    for (const Id id : players)
+    {
+        if (given >= toPlay) break;
+        Clip clip;
+        clip.name = "Play";
+        clip.length = PPQ * 4 * 64;
+        for (int bar = 0; bar < 64; ++bar)
+            if (bar / 4 % 4 == given % 4)
+                for (int beat = 0; beat < 4; ++beat) { Note n; n.pitch = 55 + (given * 5 + beat * 3) % 24; n.start = PPQ * (bar * 4 + beat); n.length = PPQ * 3 / 4; clip.midi.notes.push_back (n); }
+        edit::addClip (song, id, clip);
+        ++given;
+    }
+    rig.start (std::move (song), blockSize);
+    const double openMs = msSince (t0);
+    kf::messages::runDispatchLoopUntil (4000);   // samplers go on loading a while
+    std::printf ("  loading only when needed: %s; %d tracks given notes; resting %s\n", rig.c.adaptiveLoading ? "on" : "off", given, Resting::allowed() ? "on" : "off");
+    std::printf ("  %d tracks, %d of %d plug-ins loaded in %.1f s, %d threads, %.0f MB\n", (int) rig.c.project.tracks.size(),
+                 rig.engine.loadedPlugins(), devices, openMs / 1000.0, rig.engine.audioThreads(), peakMemoryMB());
+    std::fflush (stdout);
+    editsIn (rig, r, name);
+    if (seconds <= 0) return;   // the edits alone
+    const double blockUs = 1.0e6 * blockSize / 48000.0;
+    BlockRunner block (blockSize);
+    for (const bool playing : { false, true })
+    {
+        if (playing) rig.c.play();
+        std::map<std::string, std::pair<int, double>> kinds;   // how many of each plug-in, and its share of a core
+        const auto took = [&] (double sign)
+        {
+            for (auto& t : rig.c.project.tracks)
+                for (auto& d : t.devices)
+                    if (auto* inst = rig.engine.deviceInstance (d.id))
+                    {
+                        auto& k = kinds[inst->getName().toStdString()];
+                        if (sign > 0) ++k.first;
+                        k.second += sign * rig.engine.secondsIn (d.id);
+                    }
+        };
+        std::vector<double> us;
+        // Long enough for what has nothing to play to rest (0202: ten seconds and its tail).
+        const int warm = (int) (48000.0 * std::atof (kf::system::environment ("KALIBRE_BENCH_WARM", "16").toRawUTF8()) / blockSize), count = (int) (48000.0 * seconds / blockSize);
+        us.reserve ((size_t) count);
+        std::atomic<bool> done { false };
+        std::atomic<bool> warmed { false }, measured { false }, go { false };
+        std::thread sound ([&]
+        {
+            kf::apart::makeRealtime ((int64_t) blockUs);
+            auto next = SteadyClock::now();
+            const auto one = std::chrono::nanoseconds ((std::int64_t) (blockUs * 1000.0));
+            // KALIBRE_BENCH_PACE=off: blocks back to back. The Mac runs its cores slower the less
+            // there is to do, so a light song's blocks take longer at a card's pace than they need to.
+            const bool paced = kf::system::environment ("KALIBRE_BENCH_PACE", "on") != "off";
+            const auto beat = [&] { const double t = block.run (rig.engine); if (! paced) return t; next = std::max (next + one, SteadyClock::now() - 4 * one); std::this_thread::sleep_until (next); return t; };
+            for (int i = 0; i < warm; ++i) beat();
+            warmed = true;
+            while (! go) beat();
+            for (int i = 0; i < count; ++i) us.push_back (beat());
+            measured = true;
+            while (! done) beat();
+        });
+        while (! warmed) kf::messages::runDispatchLoopUntil (5);
+        took (-1);
+        auto& graph = rig.engine.audioGraph();
+        const double aheadWas = graph.aheadBusySeconds();
+        const int waitsWas = graph.aheadWaits();
+        go = true;
+        while (! measured) kf::messages::runDispatchLoopUntil (5);
+        took (1);
+        const double aheadTook = graph.aheadBusySeconds() - aheadWas;
+        const int waits = graph.aheadWaits() - waitsWas, ahead = graph.aheadTracks();
+        done = true;
+        sound.join();
+        const auto s = statsOf (us);
+        auto d = detailOf (s);
+        const int late = (int) std::count_if (us.begin(), us.end(), [&] (double t) { return t > blockUs; });
+        d["late"] = late;
+        d["blockUs"] = blockUs;
+        kf::json::Value by = kf::json::Value::object();
+        std::vector<std::pair<double, std::string>> most;
+        for (auto& [kind, k] : kinds)
+        {
+            by[kind] = k.second / seconds * 100.0;
+            most.push_back ({ k.second / seconds * 100.0, std::to_string (k.first) + " x " + kind });
+        }
+        d["percentOfACore"] = by;
+        const auto called = name + (playing ? ".playing." : ".stopped.") + kf::String (blockSize);
+        r.add (called + ".load", s.mean / blockUs * 100.0, "% of real time", kf::String (playing ? "playing" : "stopped") + ", the musician's own plug-ins, at a sound card's pace: the mean block's time over the block's length", d);
+        r.add (called + ".p99", s.p99, "us", "the slowest 1 in 100 blocks; a dropout is a block over " + kf::String (blockUs, 0) + " us");
+        r.add (called + ".late", late, "blocks", "blocks that took longer than they last, of " + kf::String (count) + ": each a click");
+        // What's played ahead of the block (0204), on the same cores between blocks.
+        const int cores = rig.engine.audioThreads();
+        r.add (called + ".ahead", ahead > 0 ? aheadTook / (seconds * cores) * 100.0 : 0.0, "% of real time", kf::String (ahead) + " tracks played ahead of the block: their time on " + kf::String (cores) + " cores, over the time there was (KALIBRE_AHEAD=off: none)");
+        if (ahead > 0) std::printf ("      %d tracks ahead; %d times a block waited for one\n", ahead, waits);
+        int rest = 0;
+        for (auto& t : rig.c.project.tracks) for (auto& x : t.devices) rest += rig.engine.isResting (x.id) ? 1 : 0;
+        std::printf ("      %d of %d plug-ins resting\n", rest, devices);
+        std::sort (most.rbegin(), most.rend());
+        for (size_t i = 0; i < std::min<size_t> (most.size(), 12); ++i) std::printf ("      %6.1f%% of a core  %s\n", most[i].first, most[i].second.c_str());
+        std::fflush (stdout);
+    }
+}
+
+// `tracks` tracks as a produced song has them: SINE Player, Kontakt and Kalibre Synth playing
+// (the first two with no sounds loaded unless a song's state is given, so Kalibre Synth is
+// what's heard), two effects each from FabFilter, Baby Audio and Minimal Audio, a folder to
+// every eight with one more, an equaliser and a limiter on the master. Each track plays
+// four bars in sixteen, a different four from its neighbours, a quarter of them all sixteen.
+Project makeMix (int tracks, PluginManager& plugins)
+{
+    const auto all = plugins.known().getTypes();
+    const auto named = [&] (const char* name) -> std::optional<PluginRef>
+    {
+        for (auto& d : all) if (d.name == name) return PluginManager::refFor (d);
+        std::printf ("  (%s isn't in the plug-in list)\n", name);
+        return {};
+    };
+    std::vector<PluginRef> effects;
+    for (const char* n : { "Pro-Q 4", "TAIP", "Fuse Compressor", "Pro-C 3", "Crystalline", "Flex Chorus", "Saturn 2", "Comeback Kid", "Morph EQ",
+                           "Pro-R 2", "Super VHS", "Cluster Delay", "Timeless 3", "Spaced Out", "Swarm Reverb" })
+        if (auto ref = named (n)) effects.push_back (*ref);
+    const auto sine = named ("SINE Player"), kontakt = named ("Kontakt 8"), eq = named ("Pro-Q 4"), limiter = named ("Pro-L 2");
+    Project p = makeSong (tracks, 128, false, 8);
+    int i = 0, at = 0;
+    std::vector<Id> ids;
+    for (auto& t : p.tracks) ids.push_back (t.id);
+    for (const Id id : ids)
+    {
+        const bool folder = p.track (id)->kind == TrackKind::Folder;
+        if (! folder)
+        {
+            const auto& instrument = i % 8 == 3 && sine ? *sine : i % 8 == 7 && kontakt ? *kontakt : synthRef();
+            edit::addDevice (p, id, instrument, DeviceRole::Instrument);
+            if (i % 4 != 0)
+                for (auto& c : p.track (id)->clips())
+                    std::erase_if (p.clip (c.id)->midi.notes, [i] (const Note& n) { return (n.start / (PPQ * 16)) % 4 != i % 4; });
+            ++i;
+        }
+        for (int k = 0; k < (folder ? 1 : 2) && ! effects.empty(); ++k)
+            edit::addDevice (p, id, effects[(size_t) at++ % effects.size()], DeviceRole::AudioFx);
+    }
+    if (eq) edit::addDevice (p, p.master.id, *eq, DeviceRole::AudioFx);
+    if (limiter) edit::addDevice (p, p.master.id, *limiter, DeviceRole::AudioFx);
+    return p;
 }
 
 // Changes while playing: a track with an instrument added while the engine
@@ -851,8 +1065,9 @@ void uiTimes (Results& r, const Project& song, int times)
     window.hide();
 }
 
-int main (int argc, char** argv)
+static int benchmark (int argc, char** argv)
 {
+    kal::AheadTrack::allowUnlessTold();   // as the app does (0204)
     // The plug-in scanner runs the program it's in again as its helper (0047).
     if (argc > 1 && std::strcmp (argv[1], PluginManager::workerFlag) == 0)
         return PluginManager::runWorker (argc, argv);
@@ -890,6 +1105,31 @@ int main (int argc, char** argv)
     if (argc > 2 && std::strcmp (argv[2], "--apart-long") == 0)   // one long measure, to profile
     {
         audio (r, 64, 64, 20.0, false, true);
+        scratch.deleteRecursively();
+        return 0;
+    }
+    if (argc > 3 && (std::strcmp (argv[2], "--song") == 0 || std::strcmp (argv[2], "--mix") == 0))   // the musician's own plug-ins
+    {
+        const kf::File list (kf::system::environment ("KALIBRE_BENCH_PLUGINS", ""));
+        kf::folders::support().createDirectory();
+        if (list.existsAsFile()) list.copyFileTo (kf::folders::support().getChildFile ("Plug-ins.xml"));
+        const double secs = argc > 4 ? std::atof (argv[4]) : 8.0;
+        const int samples = argc > 5 ? std::atoi (argv[5]) : 64;
+        if (std::strcmp (argv[2], "--mix") == 0)
+        {
+            PluginManager plugins;
+            realSong (r, makeMix (std::atoi (argv[3]), plugins), "mix." + kf::String (std::atoi (argv[3])), {}, secs, samples);
+        }
+        else
+        {
+            const auto file = kf::File::getCurrentWorkingDirectory().getChildFile (kf::String::fromUTF8 (argv[3]));
+            std::string error;
+            auto song = file::load (file.loadFileAsString().toStdString(), &error);
+            if (! song) { std::printf ("%s\n", error.c_str()); return 1; }
+            realSong (r, std::move (*song), "song", file.getParentDirectory(), secs, samples);
+        }
+        out.getChildFile ("bench.md").replaceWithText (markdown (r, "KalibreBench " + kf::String (argv[2]) + " " + kf::String::fromUTF8 (argv[3]) + ", Build " + build + " (" + config + "), "
+                                                                     + kf::system::cpuModel()));
         scratch.deleteRecursively();
         return 0;
     }
@@ -1012,4 +1252,11 @@ int main (int argc, char** argv)
     scratch.deleteRecursively();
     kf::folders::useInstead ({});
     return 0;
+}
+
+int main (int argc, char** argv)
+{
+    const int answer = benchmark (argc, argv);
+    kal::vst3::endFiles();   // as the app does: Kontakt 8 crashed as each run ended, never told it was
+    return answer;
 }
