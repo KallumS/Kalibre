@@ -8,7 +8,8 @@
     first time a scan only checks. What it learns is handed to the message
     thread in batches (`onChange`), and the index is saved, a sound a line,
     every 50,000 sounds read and when it's done, so a first scan cut short by
-    quitting carries on where it was.
+    quitting carries on where it was. A drive that isn't connected keeps its
+    place in the index, unseen, so it's only checked when it's back.
 */
 
 #pragma once
@@ -68,6 +69,7 @@ public:
 private:
     kf::File indexFile;
     library::Index live;                 // message thread
+    library::Index away;                 // the scan's: sounds in chosen folders that aren't there now (a drive not connected)
     kf::CriticalSection lock;
     library::Index shared;               // the thread's latest, handed over
     bool fresh = false;

@@ -120,3 +120,17 @@ its own speed.
   coming back to it.
 
 - Amended 29 November (0146): middle C is named C3, as the musician's keyboard names it.
+
+## Amended, 24 December (1.0.0): a drive that's away
+
+The musician's samples card failed, and they asked whether Kalibre could be to
+blame. Kalibre writes nothing to a samples drive, but it read one more than it
+had to: opened without the card, it forgot every sound on it, and read the whole
+card again when it was back. Pulled out during a scan, the sounds not yet read
+were kept as ones that can't be read, and stayed so.
+
+- A chosen folder that isn't there is **away**: its sounds aren't shown, nor
+  chosen by Random, but stay in the index. When it's back they're only checked
+  by size and date, and only what's new or changed is read.
+- A file that's gone once it's been looked at isn't recorded; it's read next time.
+- A folder no longer chosen is forgotten, as before.

@@ -2040,6 +2040,9 @@ are. A big first scan is saved every 50,000 sounds, so quitting part-way
 loses at most those: the next time, it carries on from there. With tens of
 thousands of sounds the list is opened in the background as Kalibre starts
 ("Opening the sound list…").
+A card or drive that isn't connected keeps its place: its sounds are hidden,
+and back again without being read anew once it's connected and looked
+through.
 
 | Control | Does |
 | --- | --- |
