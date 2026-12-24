@@ -141,7 +141,7 @@ kf::String Engine::startAudioWith (std::vector<std::unique_ptr<kf::audio::Device
         ownMidiInputs = std::make_unique<ownmidi::Inputs> ([this] (const kf::String& from, const kf::midi::Message& m) { incoming (from, m); });
 
     playerOwn.setGraph (&graph);
-    deviceManager.addAudioCallback (this);
+    deviceManager.addAudioCallback (this, true);
     shape.clear();   // rewire with the device's inputs known
     return error;
 }
@@ -166,6 +166,7 @@ void Engine::audioDeviceAboutToStart (kf::audio::Device* device)
     blockSize = device->getCurrentBufferSizeSamples();
     startedInputs = device->getActiveInputChannels().countNumberOfSetBits();
     cardLatency = device->getOutputLatencyInSamples();
+    cardInLatency = device->getInputLatencyInSamples();
     graph.setWorkgroup (workgroupOf (*device));   // the workers are audio threads too (decision 0078)
     apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
@@ -265,6 +266,22 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
     if (kf::time::ticksToSeconds (kf::time::ticks() - callbackStart) > n / rate) ++late;
 }
 
+double Engine::secondsToNextBeat()
+{
+    const auto& c = shared.clock;
+    const auto* map = tempo.take();
+    if (! c.playing || map == nullptr) return 0;
+    const auto beatFrom = [map] (double seconds)
+    {
+        return map->secondsAt ((Tick) std::ceil (map->ticksAt (seconds) / (double) PPQ - 1.0e-6) * PPQ);
+    };
+    const double heard = c.start - graph.getLatencySamples() / rate, beat = beatFrom (heard);
+    // The loop's end comes first: the first beat after it goes round.
+    if (const double from = loopStart.load(), to = loopEnd.load(); loopOn.load() && to > from && heard < to && beat >= to)
+        return to - heard + beatFrom (from) - from;
+    return kf::largest (0.0, beat - heard);
+}
+
 //==============================================================================
 double Engine::cpu()
 {
@@ -300,7 +317,28 @@ void Engine::stop()
     recording = false;
 }
 
-void Engine::setRecording (bool r) { recording = r; }
+void Engine::setRecording (bool r)
+{
+    if (r) tellRecorders();
+    recording = r;
+}
+
+double Engine::heardLateSeconds() const { return (graph.getLatencySamples() + cardLatency.load()) / rate; }
+double Engine::playedLateSeconds() const { return heardLateSeconds() + blockSize / rate; }
+
+// A Summing track's recorder hears the master once the graph's delay is past, less the Cue
+// track's after it. A track's own source hears what's played along with what came out of the
+// interface: that, and the interface's own way in, later (0228).
+void Engine::tellRecorders()
+{
+    const double fromMaster = kf::largest (0.0, graph.getLatencySamples() - afterMaster) / rate;
+    const double fromOutside = heardLateSeconds() + cardInLatency / rate;
+    for (auto& [id, nodes] : tracks)
+    {
+        if (auto* r = nodes.recorder ? kfOf<TrackSource> (nodes.recorder->getProcessor()) : nullptr) r->recordLatencySeconds = fromMaster;
+        if (auto* s = nodes.source ? kfOf<TrackSource> (nodes.source->getProcessor()) : nullptr) s->recordLatencySeconds = fromOutside;
+    }
+}
 
 void Engine::locate (double seconds)
 {
@@ -628,7 +666,11 @@ void Engine::timerCallback()
     if (++latencyCountdown >= 100)
     {
         latencyCountdown = 0;
-        if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr && d->isPlaying()) cardLatency = d->getOutputLatencyInSamples();
+        if (auto* d = deviceManager.getCurrentAudioDevice(); d != nullptr && d->isPlaying())
+        {
+            cardLatency = d->getOutputLatencyInSamples();
+            cardInLatency = d->getInputLatencyInSamples();
+        }
     }
     letGoOfOld (kf::time::msCounter());
     for (auto& [id, t] : tracks)
@@ -961,7 +1003,10 @@ void Engine::levelExport (kf::audio::Buffer<float>& result, const RenderOptions&
     if (o.loudnessTarget < 0)
     {
         // To a loudness, but never past the true-peak ceiling.
-        const auto found = loudness::measure (result.getReadPointer (0), result.getReadPointer (1), frames, renderRate);
+        // Every speaker of a surround mix (0228).
+        const auto weights = surround::loudnessWeights (outChannels == 4 ? SurroundFormat::Quad : outChannels == 6 ? SurroundFormat::Surround51
+                                                        : outChannels == 8 ? SurroundFormat::Surround71 : SurroundFormat::Stereo);
+        const auto found = loudness::measure (result.getArrayOfReadPointers(), weights.data(), outChannels, frames, renderRate);
         if (found.integrated > loudness::silence + 1)
         {
             double gainDb = o.loudnessTarget - found.integrated;
@@ -1039,7 +1084,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         error = "The file couldn't be written.";
         if (out.existsAsFile() && out.getSize() == 0) out.deleteFile();   // none left with nothing in it
         graph.setNonRealtime (false);
-        deviceManager.addAudioCallback (this);
+        deviceManager.addAudioCallback (this, true);
         rendering = false;
         shape.clear();
         sync (project, wasLive, folder);
@@ -1145,6 +1190,26 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     if (! cancelled)
     {
         lastExportSilent = result.getMagnitude (0, frames) < 1.0e-6f;   // an idle reverb leaves 1e-16 everywhere
+        // An MP3 has two channels: a surround mix's every speaker is folded down into them (0228).
+        lastExportFolded = mp3 && outChannels > 2;
+        if (lastExportFolded)
+        {
+            const auto fold = surround::foldDown (project.surround);
+            kf::audio::Buffer<float> two (2, frames);
+            for (int i = 0; i < frames; ++i)
+            {
+                double l = 0, r = 0;
+                for (int ch = 0; ch < outChannels; ++ch)
+                {
+                    const double x = result.getSample (ch, i);
+                    l += x * fold.left[(size_t) ch];
+                    r += x * fold.right[(size_t) ch];
+                }
+                two.setSample (0, i, (float) l);
+                two.setSample (1, i, (float) r);
+            }
+            result = std::move (two);
+        }
         levelExport (result, o, renderRate);
         lastExportPeak = result.getMagnitude (0, frames);
         lastExportWhole = mp3 || ! writer->isFloatingPoint();
@@ -1185,7 +1250,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     c.playing = false;
     c.ringsFrom = -1;
     playing = wasPlaying;
-    deviceManager.addAudioCallback (this);
+    deviceManager.addAudioCallback (this, true);
     // Wired again for the interface's channels.
     rendering = false;
     shape.clear();

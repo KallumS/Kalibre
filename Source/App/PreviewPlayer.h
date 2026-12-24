@@ -7,7 +7,9 @@
     Stretch, as a warped clip is); a MIDI file played through Kalibre Synth,
     at the song's tempo with Sync on, otherwise at its own. The finished
     sound reaches the audio thread through a Swap, so the audio thread only
-    copies. While the song plays, a synced preview starts on the next beat.
+    copies. While the song plays, a synced preview starts on the next beat as
+    it's heard, found on the audio thread as it starts (0228). Stopped, or
+    changed for another, it fades out over 5 ms.
 
     It's its own audio callback beside the engine's, so it's heard whatever
     the song is doing, and never recorded or exported.
@@ -49,9 +51,9 @@ public:
     static std::unique_ptr<kf::audio::Buffer<float>> render (const library::Item&, bool sync, double songBpm, double rate);
     static constexpr double longest = 60.0;   // seconds: a long file previews its start
 
-    // How long until the next beat when the song is playing and the preview syncs.
-    static double secondsToNextBeat (const Engine&, const TempoMap&);
-    std::function<double()> nextBeat;         // set by the window; 0 when not playing or not synced
+    // Set by the window, before anything's played: how long until the next beat's heard, from the
+    // block being played; 0 when the song isn't. Asked on the audio thread, as a synced sound starts.
+    std::function<double()> nextBeat;
 
     void audioDeviceIOCallback (const float* const*, int, float* const*, int, int) override;
     void audioDeviceAboutToStart (kf::audio::Device*) override;
@@ -61,7 +63,7 @@ private:
     struct Sound
     {
         kf::audio::Buffer<float> buffer;
-        int delay = 0;
+        bool onBeat = false;   // it waits for the next beat
         int id = 0;
         int startAt = -1;   // remade: where in it to carry on from
     };
@@ -71,6 +73,10 @@ private:
     std::atomic<int> requested { 0 };
     int playingId = -1;                        // audio thread
     int pos = 0;                               // audio thread
+    // What was playing fades out, and what's taken up in its middle fades in (audio thread).
+    static constexpr int mostFade = 960;       // samples: 5 ms at 192 kHz
+    std::array<std::array<float, mostFade>, 2> next {}, leaving {};   // what the sound goes on to; what's going, faded
+    int nextCount = 0, leavingAt = 0, leavingCount = 0, comingIn = 0;
     std::atomic<int> position { 0 }, length { 0 };
     std::atomic<double> deviceRate { 48000 };
     kf::String path;

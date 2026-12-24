@@ -366,6 +366,9 @@ public:
     struct Batch { bool mixWav = true, mixMp3 = true, stems = false, midi = false; double loudness = 0;
                    bool ringOut = true, secondPass = false; };   // Record the Tail, Export the Second Pass (0097)
     bool exportBatch (const kf::File& folder, const Batch&);
+    // What the last export has to say besides that it's done: how far over full scale it clips
+    // (0: it doesn't), that it was folded down to stereo, and its rate when that isn't the song's.
+    struct ExportSaid { double overDb = 0; kf::String folded, rate; } exportSaid;
 
     //==========================================================================
     // Tracks and clips.

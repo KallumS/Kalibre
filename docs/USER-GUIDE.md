@@ -1646,14 +1646,16 @@ starts measuring again.
 ### Surround
 
 **Track > Mix Format**: Stereo, Quad, 5.1 or 7.1. Pan places a track left to
-right; **Front to Back** from front to back. WAV, AIFF and FLAC exports have
-every channel.
+right; **Front to Back** from front to back. A mono sound comes from one place;
+a stereo one keeps its left and right, either side of it. With **Mono** on, any
+sound comes from one place.
 
-For now, in a surround song: an MP3 has the front left and right only, a
-loudness target listens to those two only, plug-ins on the master work on
-those two only, a stereo sound plays as mono, and a frozen or bounced track is
-heard only at the front left and right. Export surround as WAV, and leave
-tracks unfrozen.
+WAV, AIFF and FLAC exports have every channel. An MP3 has two, so the mix is
+folded down to stereo in it, and Kalibre says so. Loudness, on the master and in
+an export, is measured over every speaker but the LFE, as broadcasters do.
+
+Plug-ins on the master and on folders work on the front left and right only: to
+have one on everything, put it on each track.
 
 ---
 
@@ -1680,6 +1682,9 @@ plays a bar of clicks first; the take starts where you started recording,
 after them. While it records, the take grows on each armed track, from where
 recording started to the playhead (red for audio, blue for MIDI). The **Metronome** (**Click**) has an accent and
 subdivisions (Transport > Metronome Clicks: beats, or beats in 2, 3 or 4).
+
+A take lands where you played it: the sound card's delay, and that of any
+plug-in that makes the song come late, are taken off, for audio and for MIDI.
 
 Everything Kalibre records is 32-bit float WAV.
 
@@ -2010,7 +2015,7 @@ thousands of sounds the list is opened in the background as Kalibre starts
 | **★ Only** | Only favourites: sounds and folders with a star, and everything inside a favourite folder. |
 | **Drums ▾** | Only drum sounds (**All Drums**), or one kind: **Kicks**, **Snares**, **Claps**, **Hats**, **Toms**, **Cymbals**, **Rims**, **Shakers**, **Percussion**. **All Sounds** shows everything again. [How a drum is told](#how-a-drum-is-told). |
 | **A to Z ▾** | The order: **A to Z**, **Z to A**, **Longest to Shortest**, **Shortest to Longest**, **Slowest to Fastest**, **Fastest to Slowest** (sounds whose tempo isn't known last), or **Shuffle** (within each folder, or the whole list in All Items). It stays shuffled the same way until you choose **Shuffle Again**. |
-| **Sync** | Previews play at the song's tempo. MIDI always; a sample when its tempo is known: written in its name ("Drums 96bpm", "BPM120"), in the file (an ACID WAV), or heard in a loop (below). While the song plays, a preview starts on the next beat. Off: everything as it was made. Switched while a sound plays, it changes at once, carrying on from where it was. |
+| **Sync** | Previews play at the song's tempo. MIDI always; a sample when its tempo is known: written in its name ("Drums 96bpm", "BPM120"), in the file (an ACID WAV), or heard in a loop (below). While the song plays, a preview starts exactly on the next beat. Off: everything as it was made. Switched while a sound plays, it changes at once, carrying on from where it was. |
 | **Auto-Play** | On: choosing a sound plays it. Off: choosing (a click, ↑ or ↓) is silent; click the chosen sound's picture at the top to hear it, and again to stop it. Right-click > **Play** works too. Remembered. |
 | **Folders…** | The Library Folders window. |
 | **Search** | At the top of the browser: only sounds whose names hold what you type. |

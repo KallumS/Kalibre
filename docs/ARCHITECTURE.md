@@ -205,8 +205,9 @@ choices; recording, files, whole tracks and automation are in
   Source's ticks (`ticksFor`, with its delay), never once a block. Lanes
   are read on from where they were (`edit::valueAtTicks` with a hint the
   Data keeps, stage 2 layer 4); a plug-in's values only where its pieces
-  start. A modulator glides its plug-in parameters through the block in the
-  same pieces (`TrackSource::glide`), not one jump a block.
+  start. A modulator is worked out in the same pieces, after the block's
+  notes (`TrackSource::modulate`, 0228): one in time with the song from its
+  place there (`modulation::valueAt`), never from when it was last run.
 - At most 5000 tracks (`edit::maxTracks`, 0175), checked in `Controller::apply` (0088): a change that
   adds tracks some other way (a script, opening a file) checks too.
 - A gesture is one `Controller::apply` (one undo step). A tool's drag that shows its change as it goes ends in `Controller::applyLive` (0092).

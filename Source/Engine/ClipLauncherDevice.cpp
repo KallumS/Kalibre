@@ -75,6 +75,20 @@ std::shared_ptr<const kf::audio::Buffer<float>> ClipLauncherProcessor::readSound
     return out;
 }
 
+bool ClipLauncherProcessor::Loaded::meets() const
+{
+    const int len = audio->getNumSamples(), near = kf::smallest (64, len - 1);
+    for (int c = 0; c < 2; ++c)
+    {
+        const auto* x = audio->getReadPointer (c);
+        float beside = 1.0e-4f;
+        for (int k = 1; k <= near; ++k)
+            beside = kf::largest (beside, std::abs (x[k] - x[k - 1]), std::abs (x[len - k] - x[len - k - 1]));
+        if (len > 1 && std::abs (x[0] - x[len - 1]) > 2.0f * beside) return false;
+    }
+    return true;
+}
+
 void ClipLauncherProcessor::post()
 {
     auto d = std::make_unique<Data>();
@@ -105,7 +119,7 @@ void ClipLauncherProcessor::setGrid (launcher::Grid g, std::vector<kf::String>* 
             if (file.empty()) continue;
             if (auto it = cache.find (file); it != cache.end()) { sounds[i] = it->second; continue; }
             kf::String error;
-            if (auto s = readSound (kf::String (file), rate, error)) { cache[file] = s; sounds[i] = s; }
+            if (auto s = readSound (kf::String (file), rate, error)) sounds[i] = cache[file] = std::make_shared<const Loaded> (std::move (s));
             else if (problems) problems->push_back (error);
         }
     // Sounds no slot plays any more are let go (the audio thread may still hold them: shared).
@@ -144,7 +158,7 @@ void ClipLauncherProcessor::dropFile (int column, int row, const kf::String& pat
     s.file = path;
     s.beats = launcher::beatsFor (seconds, own, bpm);
     s.on = current.at (column, row).on;
-    cache[s.file] = sound;
+    cache[s.file] = std::make_shared<const Loaded> (sound);
     auto g = current;
     g.at (column, row) = s;
     perform ("Put " + kf::String (s.name) + " in the Clip Launcher", [this, g] { setGrid (g); });
@@ -171,6 +185,7 @@ void ClipLauncherProcessor::prepareToPlay (double r, int b)
 void ClipLauncherProcessor::reset()
 {
     level.fill (0.0);
+    wasPlaying = false;
 }
 
 void ClipLauncherProcessor::render (const Data& d, int from, int n, double ppq, double perSample, bool playing)
@@ -183,10 +198,12 @@ void ClipLauncherProcessor::render (const Data& d, int from, int n, double ppq, 
         const double target = playing && sound ? d.gain[i] : 0.0;
         if (target == 0.0 && level[i] == 0.0) continue;
         if (! sound) { level[i] = 0.0; continue; }
-        const int len = sound->getNumSamples();
+        const int len = sound->audio->getNumSamples();
         if (len < 2 || d.beats[i] <= 0) continue;
-        const float* a = sound->getReadPointer (0);
-        const float* b = sound->getReadPointer (1);
+        // How fast it's read: its own speed when it's as good as that (a file's length is a whole
+        // number of samples, its beats needn't be).
+        double speed = perSample / d.beats[i] * (double) len;
+        if (std::abs (speed - 1.0) < 0.001) speed = 1.0;
         double lv = level[i];
         const double step = fadeStep * kf::largest (d.gain[i], 1.0);
         for (int k = 0; k < n; ++k)
@@ -195,11 +212,10 @@ void ClipLauncherProcessor::render (const Data& d, int from, int n, double ppq, 
             else if (lv > target) lv = kf::largest (target, lv - step);
             if (lv == 0.0) continue;
             const double x = launcher::placeIn (ppq + (double) k * perSample, d.beats[i]) * (double) len;
-            const int j = kf::smallest (len - 1, (int) x);
-            const int j2 = j + 1 < len ? j + 1 : 0;   // round to the start: it's a loop
-            const double f = x - (double) j;
-            sl[from + k] += lv * ((double) a[j] + ((double) a[j2] - (double) a[j]) * f);
-            sr[from + k] += lv * ((double) b[j] + ((double) b[j2] - (double) b[j]) * f);
+            float both[2] {};
+            sound->reader.read (x, speed, both, kf::dsp::LiveReader::Quality::fine, sound->loopFrom);
+            sl[from + k] += lv * (double) both[0];
+            sr[from + k] += lv * (double) both[1];
         }
         level[i] = lv;
     }
@@ -227,7 +243,14 @@ void ClipLauncherProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::m
     }
     playingNow.store (playing);
     if (playing) ppqNow.store (ppq);
-    const double perSample = bpm / 60.0 / rate;   // quarter notes a sample
+    double perSample = bpm / 60.0 / rate;   // quarter notes a sample
+    // When the song starts, what's on is there at once: faded in, its first hit was lost (0228).
+    // Switched on or off as it plays, or stopped, a clip fades, going on from where it was.
+    if (playing && ! wasPlaying)
+        for (size_t i = 0; i < (size_t) slotCount; ++i) level[i] = d->sounds[i] ? d->gain[i] : 0.0;
+    if (playing) lastPerSample = perSample;
+    else { ppq = carryOn; perSample = lastPerSample; }
+    wasPlaying = playing;
 
     // Round the loop if it wraps in this block: the clips go with the song.
     const auto loop = pos ? pos->loop : std::optional<kf::audio::Position::Loop>();
@@ -236,9 +259,15 @@ void ClipLauncherProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::m
     {
         const int k = kf::limit (0, n, (int) std::ceil ((loop->ppqEnd - ppq) / perSample));
         render (*d, 0, k, ppq, perSample, playing);
-        render (*d, k, n - k, loop->ppqStart + ((double) k * perSample - (loop->ppqEnd - ppq)), perSample, playing);
+        const double again = loop->ppqStart + ((double) k * perSample - (loop->ppqEnd - ppq));
+        render (*d, k, n - k, again, perSample, playing);
+        carryOn = again + (n - k) * perSample;
     }
-    else render (*d, 0, n, ppq, perSample, playing);
+    else
+    {
+        render (*d, 0, n, ppq, perSample, playing);
+        carryOn = end;
+    }
 
     // Added at 64 bits, rounded once (0081).
     for (int ch = 0; ch < audio.getNumChannels(); ++ch)

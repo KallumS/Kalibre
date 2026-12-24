@@ -82,7 +82,9 @@ if (auto x = dm.createStateXml()) x->writeTo (audioXmlFile);
   kind's last setup (or its defaults).
 - Several callbacks are summed: the first writes the outputs, each other
   into a buffer of its own that is added. A block longer than the card said
-  it would give is cut into pieces no longer than that.
+  it would give is cut into pieces no longer than that. `addAudioCallback (cb,
+  true)` puts one before the rest: Kalibre's engine is, so a sound heard in the
+  browser asks it where the song is in the same block (0228).
 - `getCpuUsage()` is the load, smoothed; `getXRunCount()` the card's
   dropouts plus blocks that took longer than their time.
 - MIDI isn't here: Kalibre listens to every MIDI input itself

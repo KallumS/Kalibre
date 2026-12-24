@@ -113,7 +113,7 @@ public:
     double meteredAt = 0;   // the rate it was last made ready for
     // Fed by what's played; by an export only while there's no reading of the song's own to
     // lose, and gone once the song plays on (UAT 23 December).
-    void measure (const float* l, const float* r, int n)
+    void measure (kf::audio::Buffer<float>& b, int channels, int n)
     {
         const bool exporting = isNonRealtime();
         if (exporting && exportStarts)
@@ -125,7 +125,8 @@ public:
         const bool again = resetLoudness.exchange (false);
         if (again || (! exporting && metersExport)) loudnessMeter.reset();
         if (! exporting) metersExport = false;
-        loudnessMeter.process (l, r, n);
+        if (channels <= 2) loudnessMeter.process (b.getReadPointer (0), b.getReadPointer (1), n);
+        else loudnessMeter.process (b.getArrayOfReadPointers(), loudnessWeights.data(), channels, n);   // a surround mix's every speaker (0228)
     }
     bool metersExport = false, exportStarts = true;   // whoever plays the fader's
 
@@ -142,7 +143,7 @@ public:
         muteCurve.assign ((size_t) std::max (block, 8192), 0);
         muteCurveSamples = 0;
         smoothedGain.reset (rate, 0.02);
-        for (auto& sp : speaker) sp.reset (rate, 0.02);
+        for (auto* set : { &speaker, &speakerL, &speakerR }) for (auto& sp : *set) sp.reset (rate, 0.02);
         exportStarts = true;
         // Kept when it's made ready again at the same rate, as adding a track does (UAT 23 December).
         if (rate != meteredAt) { meteredAt = rate; loudnessMeter.prepare (rate); }
@@ -161,7 +162,17 @@ private:
     kf::audio::Smoothed<float> smoothedGain { 1.0f }, smoothedL { 1.0f }, smoothedR { 1.0f };
     double meanL = 0, meanR = 0;   // mean squares, smoothed
     double sampleRate = 0;
-    std::array<kf::audio::Smoothed<float>, 8> speaker;
+    // In a surround mix: where the sound goes when it's the same on both sides (a point), and
+    // where its left and its right do when it isn't (0228).
+    std::array<kf::audio::Smoothed<float>, 8> speaker, speakerL, speakerR;
+    void place (SurroundFormat, float pan, bool atOnce);
+    void placeSides (kf::audio::Buffer<float>&, int channels, int n);
+    int sidesWanted = 0;                                     // 1: its two sides are apart
+    float sidesNow = 0;                                      // on the way there
+    int sameFor = 0, quietFor = std::numeric_limits<int>::max() / 2;   // samples
+    int placedFormat = -1;
+    float placedPan = 0, placedFront = 0;
+    std::array<double, 8> loudnessWeights {};
     std::atomic<float> lastGain { 1.0f };
     bool fresh = true;   // the first block after preparing starts at the level set, not a fade to it
 
@@ -395,9 +406,10 @@ public:
     {
         Modulator mod;
         std::vector<kf::audio::Parameter*> params;   // one per target, the device's own
-        std::vector<TimedPlugin*> hosts;                      // each target's plug-in's wrapper: it glides there (layer 4)
+        std::vector<TimedPlugin*> hosts;                      // each target's plug-in's wrapper: it is cut where they change
         std::vector<float> bases;                             // where each sat before modulation
         std::atomic<float>* followLevel = nullptr;            // the followed track's level
+        bool changed = false;                                 // new, or its settings are: it goes there, not jumps
     };
 
     struct Data
@@ -406,6 +418,7 @@ public:
         std::vector<std::shared_ptr<const CachedAudio>> regionAudio;
         std::vector<ParamLane> params;
         std::vector<ModulatorRun> modulators;
+        bool hasEnvelopes = false;    // one of those starts on a note
         TempoMap tempo;
         bool audible = true;          // false when muted: notes still stop cleanly
         bool monitor = false;         // pass the live input on
@@ -446,7 +459,7 @@ public:
     std::atomic<bool> startOver { false };
     // One of its modulators follows a sound: that's heard only as it plays, so it can't be ahead.
     std::atomic<bool> follows { false };
-    std::atomic<bool> steps { false };   // it has modulators: they move once a block
+    std::atomic<bool> steps { false };   // it has modulators: each block of theirs starts where the song says
     bool keepsInput() const { return keeping.load() || writing.load(); }
     // The MIDI room this track's source needs in a block, in bytes, from the busiest
     // stretch of its song (stage 2, layer 5): set with its data, read by the graph.
@@ -465,11 +478,14 @@ public:
     RecordingTrouble recordingTrouble() const;
     bool isRecording() const { return writer != nullptr; }
     double recordStartSeconds() const { return recordStart; }
+    // How much of the file's start came before where recording began: what was on its way in then.
+    double recordLeadSeconds() const { return recordLead; }
     // Whether anything was written: a take can start before zero (decision 0133).
     bool recordBegan() const { return recordBegun.load(); }
     // What reaches this source arrives this late after the song position it
     // belongs to: a Summing track's recorder hears the master after the
-    // graph's delay compensation (decision 0052).
+    // graph's delay compensation (decision 0052); any other track, a player
+    // playing along with what comes out of the interface (0228).
     std::atomic<double> recordLatencySeconds { 0 };
 
     // The last minute of the live input, for Capture Audio.
@@ -495,6 +511,7 @@ public:
     kf::String getName() const override { return "Source"; }
     Layout layout() const override { return { 2, 2 }; }
     void prepareToPlay (double, int) override;
+    void reset() override;
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override { return 0; }
     bool acceptsMidi() const override { return true; }
@@ -517,15 +534,14 @@ private:
     std::vector<double> mixL, mixR;   // the clips mixed at 64 bits, a block long
     LanePlace place, mixPlace;        // its plug-ins' lanes', and its fader's and sends'
     std::uint32_t drawn = 0;
-    bool glide (TimedPlugin*, kf::audio::Parameter&, float to, int n);
-    void drawAutomation (const Data&, int samples);
+    void drawAutomation (const Data&, const kf::midi::Buffer&, int samples);
 
     std::unique_ptr<kf::audio::ThreadedWriter> writer;
     std::atomic<bool> inWriter { false };   // the audio thread is using it now
     void letGoOfWriter();                   // ...and once this returns it won't again
     double writerRate = 48000;
     RecordingTrouble lastTrouble;
-    double recordStart = 0;
+    double recordStart = 0, recordLead = 0;
     std::atomic<bool> recordBegun { false };
     kf::File recordFile;
     std::atomic<bool> writing { false };
@@ -538,6 +554,14 @@ private:
                       kf::audio::Buffer<float>&, kf::midi::Buffer&);
     void stopAll (kf::midi::Buffer&, int at);
     void applyAutomation (const Data&);
+    // Its modulators for this block (0228).
+    void startModulatorsAfresh();
+    void modulate (const Data&, const kf::midi::Buffer&, int n);
+    bool claim (TimedPlugin&, const Data&, const kf::midi::Buffer&, int n);
+    std::vector<float> modValues;                      // one's value where each piece of the block starts
+    std::vector<std::uint8_t> modCuts;                 // where one starts besides every sixteen samples
+    std::uint64_t modulatedFrom = 0;                   // the data the last block's were
+    bool modulatorsFresh = true;                       // nothing's been played since it was made ready
 
     // The big ones last (0203): what every block uses stays together above, a line or two of
     // the processor's memory; spread over half a megabyte a track, hundreds of tracks waited

@@ -25,6 +25,7 @@
 
 #include "AudioBuffer.h"
 #include "Processor.h"
+#include "Resampler.h"
 #include "ClipLauncher.h"
 #include "Model.h"
 #include "Swap.h"
@@ -89,7 +90,23 @@ public:
                                                                       double* sourceSeconds = nullptr, double maxSeconds = 180.0);
 
 private:
-    using Sound = std::shared_ptr<const kf::audio::Buffer<float>>;
+    // A clip's sound, got ready to be read at any tempo (0228: read in a straight line from one
+    // sample to the next, it was rough and dull at any but its own).
+    struct Loaded
+    {
+        explicit Loaded (std::shared_ptr<const kf::audio::Buffer<float>> s) : audio (std::move (s))
+        {
+            reader.prepare (audio->getArrayOfReadPointers(), 2, audio->getNumSamples());
+            if (! meets()) loopFrom = -1.0;
+        }
+        // Whether its end leads into its start: no bigger a step than those just beside it. If it
+        // doesn't, neither end is read into the other: its start is its own from the first sample.
+        bool meets() const;
+        std::shared_ptr<const kf::audio::Buffer<float>> audio;
+        kf::dsp::LiveReader reader;
+        double loopFrom = 0.0;
+    };
+    using Sound = std::shared_ptr<const Loaded>;
 
     // What the audio thread plays, made whole on the message thread.
     struct Data
@@ -107,6 +124,8 @@ private:
 
     // The audio thread's own.
     std::array<double, slotCount> level {};          // each clip's fade, 0..1
+    bool wasPlaying = false;
+    double lastPerSample = 0, carryOn = 0;                              // where the song would be next, for the fade when it stops
     std::array<std::vector<double>, 2> sum;
     double rate = 48000;
     double fadeStep = 1.0 / 240.0;

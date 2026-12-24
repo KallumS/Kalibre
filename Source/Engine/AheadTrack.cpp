@@ -225,7 +225,7 @@ int AheadTrack::nextPiece() const
     // more, then two, then four, to a whole piece.
     const int have = ready();
     int n = kf::limit (block, pieceSize, have / block * block);
-    // Its modulators step once a block: kept to that, so they sound as they do in the block.
+    // Its modulators are worked out a block at a time: kept to that, so they sound as they do in the block.
     if (source.steps.load (std::memory_order_relaxed)) n = block;
     // A loop shorter than the piece: a block at a time, as the block itself wraps once at most.
     if (const auto loop = song.loop(); loop.on && (loop.end - loop.start) * rate < n) n = block;

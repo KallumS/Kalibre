@@ -7,8 +7,10 @@
     played like an LFO. Each has targets: device parameters it pushes up and
     down by an amount, on top of where the parameter (or its automation) sits.
 
-    The engine runs one of these per modulator, once a block, on the audio
-    thread: nothing here allocates once prepared.
+    The engine runs one of these per modulator, a few samples at a time, on
+    the audio thread: nothing here allocates once prepared. One in time with
+    the song is read at a place in it (`valueAt`), the same there each time;
+    the rest move on as they're played (`advance`), the same from each start.
 
     No JUCE in here.
 */
@@ -60,29 +62,34 @@ struct Clock
     double bpm = 120;
 };
 
+// Whether its value is its place in the song's and nothing else's: an LFO or a wavetable, synced.
+inline bool inTime (const Modulator& m) { return m.sync && (m.kind == ModKind::Lfo || m.kind == ModKind::Wavetable); }
+
+// The value of one of those at `ppq` (quarter notes). Sample and Hold's by chance, but the same
+// each time a cycle's played, so two exports are the same (0228).
+double valueAt (const Modulator&, double ppq);
+
 class Runner
 {
 public:
     void prepare (double sampleRate);
     void reset();
 
-    // Notes that started and ended in this block (counts), and the level
-    // the envelope follower hears (peak, linear).
-    void noteOn()  { ++pendingOn; ++held; }
+    // Notes that start and end now, in order: heard by the next advance(). A note starting where
+    // the last one ends keeps the envelope going (0228).
+    void noteOn()  { ++pendingOn; ++held; pendingOff = false; }
     void noteOff() { if (held > 0) --held; if (held == 0) pendingOff = true; }
 
-    // The modulator's value for this block: 0-1 for envelopes and followers,
-    // -1..1 for bipolar LFOs and tables (0-1 when not bipolar).
+    // The modulator's value once `clock.samples` have gone by (synced to a song that's playing, its
+    // value at `clock.ppq`): 0-1 for envelopes and followers, -1..1 for bipolar LFOs and tables
+    // (0-1 when not bipolar). `inputLevel` is what the envelope follower hears (peak, linear).
     double advance (const Modulator&, const Clock&, double inputLevel);
 
     double value() const { return current; }
 
 private:
     double sampleRate = 48000;
-    double phase = 0;
-    double held_ = 0;
-    double lastCycle = -1e300;
-    std::uint32_t random = 0x9e3779b9u;
+    double phase = 0;   // in cycles since it was reset
     double current = 0;
 
     // Envelopes
@@ -96,7 +103,6 @@ private:
     // Follower
     double follow = 0;
 
-    double nextRandom();
     double runEnvelope (const Modulator&, double seconds, bool sustainStage);
 };
 

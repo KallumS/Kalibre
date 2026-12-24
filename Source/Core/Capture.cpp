@@ -109,4 +109,21 @@ Result lastPerformance (const std::vector<Event>& all, const TempoMap& tempo, Ti
     return r;
 }
 
+std::vector<Event> whereHeard (std::vector<Event> events, const TempoMap& tempo, double lateSeconds, double from)
+{
+    for (auto& e : events)
+        if (e.songTicks >= 0)
+            e.songTicks = std::max (e.songTicks >= from ? from : 0.0, tempo.ticksAt (std::max (0.0, tempo.secondsAt (static_cast<Tick> (std::llround (e.songTicks))) - lateSeconds)));
+    return events;
+}
+
+bool playersOwn (const std::vector<Event>& caught, const std::vector<Event>& playedIn)
+{
+    const auto isOn = [] (const Event& e) { return (e.bytes[0] & 0xF0) == 0x90 && e.bytes[2] > 0; };
+    return std::all_of (caught.begin(), caught.end(), [&] (const Event& e)
+    {
+        return ! isOn (e) || std::any_of (playedIn.begin(), playedIn.end(), [&] (const Event& k) { return isOn (k) && std::abs (k.songTicks - e.songTicks) < 2.0; });
+    });
+}
+
 } // namespace kal::capture

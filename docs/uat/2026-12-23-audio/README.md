@@ -151,8 +151,8 @@ Kalibre Sampler, freezing and bouncing, and one missing note.
 
 ## Part two: recording, surround, modulators, Several at Once, the Clip Launcher and the preview
 
-Measured on 24 December, once the 22 were fixed, on the code Build 952 was made from. **Nothing here has been fixed: the musician
-chooses what is.** The program that measured it is [measure/TestMeasure.cpp](measure/TestMeasure.cpp) (how to run it is at its top).
+Measured on 24 December, once the 22 were fixed, on the code Build 952 was made from. **All thirteen have been mended since**
+([0228](../../decisions/0228-what-part-two-found.md)), each from a test that failed first; what they measure now is at the end. The program that measured it is [measure/TestMeasure.cpp](measure/TestMeasure.cpp) (how to run it is at its top).
 
 **No interface was plugged in**, so recording was tried on a made-up sound card inside Kalibre: known sound in at its inputs, or its
 own output back in as through a cable, with the delays a real interface has.
@@ -198,6 +198,25 @@ rough at any other. Modulators in time with the song run a buffer behind.
 33. **A sound heard in the browser with Sync comes in up to a buffer after the beat** (10.7 ms at 512), and doesn't allow for the song itself being heard late when plug-ins delay it (that part from the code).
 34. **Stopping a sound in the browser, or choosing another while it plays, clicks**: it's cut in one sample (from 0.53 to 0).
 35. Small: a plug-in on the master of a surround song works on the front two speakers only, and the guide doesn't say so; a sound at "left, ahead" in 5.1 is a little in the left surround too (11 dB down), as the direction is taken as 45°.
+
+### Measured again, once mended
+
+| Finding | Before | Now |
+| --- | --- | --- |
+| 23. A click track recorded back, 700 samples out and 500 in, a plug-in delaying by 2,000 | 66.7 ms late | on the sample |
+| 24. A frozen or bounced track in a surround song | silent, unless at the front left or right | the same as it was, to the bit |
+| 25. An MP3 of a surround mix | the front two speakers only | every speaker's, folded down to stereo, and it says so |
+| 26. -23 LUFS asked for, all of it behind | -6.2 | -23.0 |
+| 27. A sound only on its left, in a surround song | mono, 6 dB down | on the left, 3 dB down beside one in the middle, as in stereo |
+| 28. The Clip Launcher at 126 BPM, a 10 kHz tone | added 23 dB below, 1.3 dB quieter | added 111 dB below, no quieter |
+| 29. Its first hit | 0.004 of 0.9 | 0.9 |
+| 30. A modulator in time with the song, in an export | 504 samples late | on time; live at 64 and 2,048 too |
+| 30. An envelope on a note | up to 9 ms early | on the note's sample |
+| 31. Two exports of a song with a modulator | 8 dB apart | the same to the bit, Sample and Hold too |
+| 32. Several at Once | "Exported 5 things" | says what clips, by how much, and the rate |
+| 33. A sound heard with Sync | up to a buffer late | on the sample |
+| 34. Stopping one | a jump of 0.53 | under 0.01 from one sample to the next |
+| 35. Fully left and ahead, in 5.1 | a little in the left surround | the left speaker alone |
 
 ### What's right
 

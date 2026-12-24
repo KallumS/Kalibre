@@ -584,16 +584,13 @@ void Engine::syncPlaces (Syncing& s)
     // The master reaches a Summing track's recorder this long after the song
     // position it belongs to: the graph's delay, less the Cue track's after it.
     {
-        int afterMaster = 0;
+        afterMaster = 0;
         if (cue)
             for (auto& d : cue->devices)
                 if (d.active && ! d.bypassed)
                     if (auto it = deviceNodes.find (d.id); it != deviceNodes.end())
                         afterMaster += it->second->getProcessor()->getLatencySamples();
-        const double seconds = kf::largest (0, graph.getLatencySamples() - afterMaster) / rate;
-        for (auto& [id, nodes] : tracks)
-            if (nodes.recorder)
-                if (auto* r = kfOf<TrackSource> (nodes.recorder->getProcessor())) r->recordLatencySeconds = seconds;
+        tellRecorders();
     }
 
     // Each JSFX told where it is, as REAPER's get_host_placement says (decision 0153): its
@@ -738,7 +735,7 @@ void Engine::setMixer (Syncing& s, const Track& t)
         f->mono = t.mono;
         f->format = (int) project.surround;
         f->tap = t.kind == TrackKind::Master || t.id == live;   // the analysers and the tuner (decision 0044)
-        f->bus = t.kind == TrackKind::Master || t.isFolder() || t.isCue();
+        f->bus = t.kind == TrackKind::Master || t.isFolder() || t.isCue() || t.isFx();
         f->frontBack = (float) t.frontBack;
     }
     if (auto* gate = nodes.gate ? kfOf<FxGate> (nodes.gate->getProcessor()) : nullptr)
@@ -879,6 +876,10 @@ void Engine::modulatorsOf (const Track& t, const TrackSource::Data* before, Trac
         }
         if (m.kind == ModKind::EnvelopeFollower && m.sourceTrack != 0)
             if (auto* f = fader (m.sourceTrack)) run.followLevel = &f->level;
+        run.changed = true;
+        if (before != nullptr)
+            for (const auto& om : before->modulators) if (om.mod == run.mod) run.changed = false;
+        data.hasEnvelopes = data.hasEnvelopes || m.kind == ModKind::Adsr || m.kind == ModKind::Adr;
         data.modulators.push_back (std::move (run));
     }
 }

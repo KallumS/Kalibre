@@ -158,3 +158,16 @@ automation (within a fade of about a millisecond), markers, plain clips (-193 dB
 
 On the musician's Mac, in `Kalibre Share/Cubase tests` (2.9 GB, not in git): a folder for each song with its exports from both, the
 Cubase projects built by hand, and the DAWprojects. The scripts are in [`measure/`](measure/).
+
+## The spectrum
+
+Asked for afterwards: Kalibre's 32-bit mix of each of the nine songs beside Cubase's, by DAWproject and by hand, at 44.1, 48 and 96 kHz: each averaged over the whole song in third-octave bands, 20 Hz to 20 kHz
+([the program](../2026-12-24-studio-pro/measure/spectrum.cpp)). The most any band differs by:
+
+| Song | Most apart, in any band |
+| --- | --- |
+| 2 Audio | **0.000 dB** |
+| 3 Both | 0.000 to 0.001 dB |
+| 1 MIDI | 0.050 to 0.058 dB |
+
+They're the same balance from bottom to top. By DAWproject or by hand, the figures are the same to 0.001 dB.

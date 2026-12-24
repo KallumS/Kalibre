@@ -21,7 +21,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   plug-in settings. Bitwig still gets a fade's length wrong after a tempo change; no file can mend that.
 - The Linux thread check builds again.
 - **Recording, surround, modulators, Several at Once, the Clip Launcher and the browser's preview measured**: [what was found](uat/2026-12-23-audio/README.md#part-two-recording-surround-modulators-several-at-once-the-clip-launcher-and-the-preview).
-  Thirteen findings, none fixed yet.
+  Thirteen findings, all mended the same day (0228):
+- **A recorded take lands where you played it**: the sound card's delay and your plug-ins' are allowed for, for audio and for MIDI.
+- **Surround**: a frozen or bounced track is heard where it was; an MP3 has every speaker's sound, folded down to stereo; loudness is measured over every speaker; a stereo sound keeps its left and right; and fully left, ahead,
+  is the left speaker.
+- **The Clip Launcher is clean at any tempo**, and its clips' first hit is there when the song starts. A clip whose end doesn't lead into its start keeps the two apart.
+- **Modulators are in time with the song** whatever the buffer, envelopes start on their notes, and two exports are the same. Joined-up notes no longer let an envelope go.
+- **Several at Once says when a mix clips**, and when it's at another rate than the song's.
+- **A sound heard in the browser with Sync comes in on the beat**, and one stopped or changed for another doesn't click.
 - **Every note is played on its very sample**: now and then one came a sample early (part of 0221).
 - On Linux, a background job that's stuck and has to be stopped by force is waited for until it's really gone.
 - GitHub makes the Mac app on macOS 26 now, as it had no macOS 15 machines to give.

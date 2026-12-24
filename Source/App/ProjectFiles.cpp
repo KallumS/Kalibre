@@ -252,17 +252,32 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
     o.secondPass = b.secondPass;
     bool ok = true;
     int made = 0;
-    if (b.mixWav) { o.format = "wav"; ok = exportAudio (folder.getChildFile (song + ".wav"), o, false) && ok; ++made; }
-    if (b.mixMp3) { o.format = "mp3"; ok = exportAudio (folder.getChildFile (song + ".mp3"), o, false) && ok; ++made; }
+    // What each has to say, said at the end with the rest: all that was, was how many (0228).
+    kf::String clipping, folded, rates;
+    double overDb = 0;
+    int clip = 0;
+    const auto exportOne = [&] (const kf::File& f, bool everyTrack)
+    {
+        ok = exportAudio (f, o, everyTrack) && ok;
+        ++made;
+        if (exportSaid.overDb > 0)
+        {
+            clipping += (clip++ == 0 ? "" : " and ") + f.getFileName();
+            overDb = kf::largest (overDb, exportSaid.overDb);
+        }
+        folded = folded.isEmpty() ? exportSaid.folded : folded;
+        if (! rates.contains (exportSaid.rate)) rates += exportSaid.rate;
+    };
+    if (b.mixWav) { o.format = "wav"; exportOne (folder.getChildFile (song + ".wav"), false); }
+    if (b.mixMp3) { o.format = "mp3"; exportOne (folder.getChildFile (song + ".mp3"), false); }
     // The mix at a loudness is a file of its own, the plain ones left as they are (UAT 23 December).
     kf::String loud;
     if (b.loudness < 0)
     {
         o.format = "wav";
         o.loudnessTarget = b.loudness;
-        ok = exportAudio (folder.getChildFile (song + " (" + kf::String (kf::roundToInt (b.loudness)) + " LUFS).wav"), o, false) && ok;
+        exportOne (folder.getChildFile (song + " (" + kf::String (kf::roundToInt (b.loudness)) + " LUFS).wav"), false);
         o.loudnessTarget = 0;
-        ++made;
         loud = engine.lastExportLoudness < b.loudness - 0.2
                  ? " The one at " + kf::String (kf::roundToInt (b.loudness)) + " LUFS came to " + ui::number (engine.lastExportLoudness, 1) + ": any louder, its peaks would go over " + ui::number (o.truePeakCeiling, 0) + " dBTP."
                  : " The mix for streaming is at " + ui::number (engine.lastExportLoudness, 1) + " LUFS.";
@@ -272,11 +287,12 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
         auto stemsFolder = folder.getChildFile ("Tracks");
         stemsFolder.createDirectory();
         o.format = "wav";
-        ok = exportAudio (stemsFolder.getChildFile (song + ".wav"), o, true) && ok;
-        ++made;
+        exportOne (stemsFolder.getChildFile (song + ".wav"), true);
     }
     if (b.midi) { ok = exportMidi (folder.getChildFile (song + ".mid")) && ok; ++made; }
-    if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + "." + loud);
+    if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + "." + loud
+                 + (clip == 0 ? kf::String() : " " + clipping + (clip > 1 ? " clip: their" : " clips: its") + " loudest moment is "
+                        + ui::number (overDb, 1) + " dB over full scale. Turn the master down.") + folded + rates, clip > 0);
     return ok;
 }
 

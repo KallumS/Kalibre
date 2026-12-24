@@ -762,19 +762,23 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
         return " It's at " + ui::number (at / 1000.0, at == std::floor (at / 1000.0) * 1000.0 ? 0 : 1) + " kHz, the audio device's rate; the song's own is "
              + ui::number (project.sampleRate / 1000.0, project.sampleRate == std::floor (project.sampleRate / 1000.0) * 1000.0 ? 0 : 1) + " kHz.";
     }();
+    // Two channels made of a surround mix's every speaker (0228).
+    const kf::String foldedSaid = ok && engine.lastExportFolded ? " An MP3 has two channels: the surround mix is folded down to stereo." : "";
+    // Whole numbers stop at full scale: what went past it was cut off (the UAT, decision 0133).
+    const bool clips = ok && ! stems && ! (options.loudnessTarget < 0) && engine.lastExportWhole && engine.lastExportPeak > 1.0f;
+    exportSaid = { clips ? (double) kf::audio::gainToDecibels (engine.lastExportPeak) : 0.0, foldedSaid, ok ? rateSaid : kf::String() };
     heldUnderPeaks = ok && options.loudnessTarget < 0 && ! stems && engine.lastExportLoudness < options.loudnessTarget - 0.2;
     if (ok && options.loudnessTarget < 0 && ! stems)
         say ("Exported " + f.getFileName() + " at " + kf::String (engine.lastExportLoudness, 1) + " LUFS"
              + (engine.lastExportLoudness > options.loudnessTarget + 0.2 || engine.lastExportLoudness < options.loudnessTarget - 0.2
-                    ? " (held back so its peaks stay under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : ".") + rateSaid);
-    else if (ok && ! stems && engine.lastExportWhole && engine.lastExportPeak > 1.0f)
-        // Whole numbers stop at full scale: what went past it was cut off (the UAT, decision 0133).
+                    ? " (held back so its peaks stay under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : ".") + foldedSaid + rateSaid);
+    else if (clips)
         say ("Exported " + f.getFileName() + ", but it clips: its loudest moment is "
              + ui::number (kf::audio::gainToDecibels (engine.lastExportPeak), 1)
-             + " dB over full scale. Turn the master down, or export at 32-bit float.", true);
+             + " dB over full scale. Turn the master down, or export at 32-bit float." + foldedSaid, true);
     else if (ok)
         say (kf::String (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".")
-             + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " had nothing to play: no file for it." : " had nothing to play: no files for them.") : kf::String()) + rateSaid);
+             + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " had nothing to play: no file for it." : " had nothing to play: no files for them.") : kf::String()) + foldedSaid + rateSaid);
     else say ("The export didn't finish. " + error, true);
     return ok;
 }

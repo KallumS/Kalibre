@@ -107,3 +107,16 @@ Found on the way:
 ## The files themselves
 
 On the musician's Mac, in `Kalibre Share/Bitwig tests` (not in git): a folder for each song, `dp` made from the DAWproject, `hand` by hand. The scripts: [`measure/`](measure/README.md).
+
+## The spectrum
+
+Asked for afterwards: Kalibre's 32-bit mix of each of the nine songs beside Bitwig's, by DAWproject and by hand, at 44.1, 48 and 96 kHz: each averaged over the whole song in third-octave bands, 20 Hz to 20 kHz
+([the program](../2026-12-24-studio-pro/measure/spectrum.cpp)). The most any band differs by:
+
+| Song | Most apart, in any band |
+| --- | --- |
+| 2 Audio | **0.000 dB** |
+| 3 Both | 0.006 to 0.007 dB |
+| 1 MIDI | 0.043 to 0.062 dB |
+
+They're the same balance from bottom to top. By DAWproject or by hand, the figures are the same to 0.001 dB.

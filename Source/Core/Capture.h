@@ -79,4 +79,13 @@ struct Result
 // ended at the last event. `cursor` places a performance played while stopped.
 Result lastPerformance (const std::vector<Event>&, const TempoMap&, Tick cursor, double gapSeconds = 3.0);
 
+// What was played along with the song, moved to where the song was heard: a player hears it
+// `lateSeconds` after its place (the plug-ins' delay, the interface's), so plays that late (0228).
+// Nothing played at or after `from` ends up before it.
+std::vector<Event> whereHeard (std::vector<Event>, const TempoMap&, double lateSeconds, double from = 0);
+
+// Whether what a track's instrument was played is the player's own: every note at the moment a
+// key was pressed. An arpeggiator's are in the song's time already, and aren't moved (0228).
+bool playersOwn (const std::vector<Event>& caught, const std::vector<Event>& playedIn);
+
 } // namespace kal::capture

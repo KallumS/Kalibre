@@ -121,6 +121,7 @@ TEST ("daw compare")
                 r.sampleRate = rate;
                 r.bitDepth = o.value ("bits", 32);
                 r.dither = o.value ("dither", r.bitDepth < 32);
+                r.mp3Kbps = o.value ("kbps", 320);
                 r.format = String (o.value ("format", std::string ("wav")));
                 const File f (String (o["file"].get<std::string>()));
                 f.getParentDirectory().createDirectory();

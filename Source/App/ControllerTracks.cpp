@@ -123,6 +123,9 @@ Project Controller::aloneInCopy (Id id, const std::set<Id>& onlyClips, bool inst
     // The whole song, so no other plug-in is unloaded; only this track goes out, at unity.
     Project copy = project;
     for (auto& t : copy.tracks) t.solo = false;
+    // Its own two sides, before it's placed among a surround mix's speakers, which its fader still
+    // does (0228: the front two of them were all that was heard).
+    copy.surround = SurroundFormat::Stereo;
     copy.metronome.on = false;
     auto* t = copy.track (id);
     if (! t) return copy;
@@ -489,6 +492,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
             {
                 t->volumeDb = source.volumeDb;
                 t->pan = source.pan;
+                t->frontBack = source.frontBack;
                 t->output = source.output;
                 t->sends = source.sends;
                 t->colour = source.colour;

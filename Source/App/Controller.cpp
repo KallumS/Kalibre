@@ -1532,7 +1532,8 @@ void Controller::captureMidi()
 {
     auto* t = focus();
     if (! t || ! t->holdsClips()) { say ("Choose a track to put the captured MIDI on.", true); return; }
-    const auto r = capture::lastPerformance (engine.shared.midiCapture.snapshot(), project.tempo, cursor);
+    // Each was kept with where the song was as it came, and is put where the song was heard (0228).
+    const auto r = capture::lastPerformance (capture::whereHeard (engine.shared.midiCapture.snapshot(), project.tempo, engine.heardLateSeconds()), project.tempo, cursor);
     if (r.notes.empty()) { say ("There's nothing played to capture yet."); return; }
     Clip c;
     c.kind = Clip::Kind::Midi;

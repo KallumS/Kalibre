@@ -28,6 +28,63 @@ float loudestOf (const float* x, int n, float most)
 }
 } // namespace
 
+// Where a surround mix's track is among the speakers: worked out again only when it's moved.
+void Fader::place (SurroundFormat f, float p, bool atOnce)
+{
+    const float front = frontBack.load();
+    if (! atOnce && (int) f == placedFormat && p == placedPan && front == placedFront) return;
+    placedFormat = (int) f; placedPan = p; placedFront = front;
+    loudnessWeights = surround::loudnessWeights (f);
+    const auto point = surround::gains (f, p, front);
+    const auto two = surround::sides (f, p, front);
+    const auto set = [atOnce] (auto& to, const std::array<float, 8>& from)
+    {
+        for (size_t ch = 0; ch < 8; ++ch) if (atOnce) to[ch].setCurrentAndTargetValue (from[ch]); else to[ch].setTargetValue (from[ch]);
+    };
+    set (speaker, point);
+    set (speakerL, two.left);
+    set (speakerR, two.right);
+}
+
+// A track among a surround mix's speakers (0040). What's the same on both its sides is a point;
+// a stereo sound's left and right are each put where they belong, not mixed into one (0228: one
+// only on its left came out 6 dB quieter than in a stereo song, and opposite sides vanished).
+// Each side alone is as loud, beside a sound in the middle, as in a stereo song. Which it is, is
+// heard: a sound becomes stereo the moment its sides differ, and a point again only after a
+// second of being the same, or of silence, so nothing moves about as it plays.
+void Fader::placeSides (kf::audio::Buffer<float>& b, int chans, int n)
+{
+    constexpr float half = 0.70710678f;
+    const int aSecond = (int) sampleRate;
+    const float step = (float) (1.0 / std::max (1.0, 0.01 * sampleRate));
+    const bool onePoint = mono.load();
+    for (int i = 0; i < n; ++i)
+    {
+        const float g = smoothedGain.getNextValue(), l = b.getSample (0, i), r = b.getSample (1, i);
+        const float loud = std::max (std::abs (l), std::abs (r));
+        if (onePoint) sidesWanted = 0;
+        else if (loud > 1.0e-6f)
+        {
+            const bool differ = std::abs (l - r) > loud * 0.001f;
+            if (differ) { sidesWanted = 1; sameFor = 0; }
+            else if (quietFor >= aSecond || ++sameFor > aSecond) sidesWanted = 0;
+            if (quietFor >= aSecond) sidesNow = (float) sidesWanted;   // it begins there
+            quietFor = 0;
+        }
+        else if (quietFor < aSecond) ++quietFor;
+        const auto to = (float) sidesWanted;
+        if (sidesNow < to) sidesNow = std::min (to, sidesNow + step);
+        else if (sidesNow > to) sidesNow = std::max (to, sidesNow - step);
+        const float m = (l + r) * 0.5f * g, one = 1.0f - sidesNow, two = sidesNow * half * g;
+        for (int ch = 0; ch < chans; ++ch)
+        {
+            const auto c = (size_t) ch;
+            const float at = speaker[c].getNextValue(), left = speakerL[c].getNextValue(), right = speakerR[c].getNextValue();
+            b.getWritePointer (ch)[i] = sidesNow <= 0 ? m * at : m * at * one + (l * left + r * right) * two;
+        }
+    }
+}
+
 void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
 {
     // What comes out goes to the analysers too, once the block is done.
@@ -68,27 +125,26 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
         smoothedGain.setCurrentAndTargetValue (gain);
         smoothedL.setCurrentAndTargetValue (fl);
         smoothedR.setCurrentAndTargetValue (fr);
-        const auto spk = surround::gains (fmt, p, frontBack.load());
-        for (int ch = 0; ch < 8; ++ch) speaker[(size_t) ch].setCurrentAndTargetValue (spk[(size_t) ch]);
+        if (! stereo) place (fmt, p, true);
+        sidesWanted = 0; sidesNow = 0; sameFor = 0;
+        quietFor = std::numeric_limits<int>::max() / 2;
     }
     if (fmt != SurroundFormat::Stereo && b.getNumChannels() >= surround::channels (fmt))
     {
         // Surround: a bus passes every channel at its level; a track is placed among the speakers.
         const int chans = surround::channels (fmt);
         smoothedGain.setTargetValue (gain);
-        const auto spk = surround::gains (fmt, p, frontBack.load());
-        for (int ch = 0; ch < 8; ++ch) speaker[(size_t) ch].setTargetValue (spk[(size_t) ch]);
+        place (fmt, p, false);
+        if (bus.load())
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = smoothedGain.getNextValue();
+                for (int ch = 0; ch < chans; ++ch) b.getWritePointer (ch)[i] *= g;
+            }
+        else placeSides (b, chans, n);
         float pk[2] {};
         for (int i = 0; i < n; ++i)
         {
-            const float g = smoothedGain.getNextValue();
-            if (bus.load())
-                for (int ch = 0; ch < chans; ++ch) b.getWritePointer (ch)[i] *= g;
-            else
-            {
-                const float m = (b.getSample (0, i) + b.getSample (1, i)) * 0.5f * g;
-                for (int ch = 0; ch < chans; ++ch) b.getWritePointer (ch)[i] = m * speaker[(size_t) ch].getNextValue();
-            }
             pk[0] = std::max (pk[0], std::abs (b.getSample (0, i)));
             pk[1] = std::max (pk[1], std::abs (b.getSample (1, i)));
         }
@@ -98,7 +154,7 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
         old = peakR.load();
         while (pk[1] > old && ! peakR.compare_exchange_weak (old, pk[1])) {}
         level = std::max (pk[0], pk[1]);
-        if (measureLoudness.load()) measure (b.getWritePointer (0), b.getWritePointer (1), n);
+        if (measureLoudness.load()) measure (b, chans, n);
         return;
     }
     for (int ch = 2; ch < b.getNumChannels(); ++ch) b.clear (ch, 0, n);
@@ -187,7 +243,7 @@ void Fader::processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m)
         rmsL = (float) std::sqrt (meanL);
         rmsR = (float) std::sqrt (meanR);
     }
-    if (measureLoudness.load()) measure (l, r, n);
+    if (measureLoudness.load()) measure (b, 2, n);
 }
 
 //==============================================================================
@@ -204,6 +260,16 @@ TrackSource::~TrackSource()
     writer.reset();
 }
 
+// An export starts clean (0097), its modulators too: one with Sync off went on from where it was
+// left, so no two exports were the same (0228).
+void TrackSource::reset() { startModulatorsAfresh(); }
+
+void TrackSource::startModulatorsAfresh()
+{
+    for (auto& r : runners) r.reset();
+    modulatorsFresh = true;
+}
+
 void TrackSource::prepareToPlay (double r, int block)
 {
     rate = r;
@@ -213,6 +279,9 @@ void TrackSource::prepareToPlay (double r, int block)
     mixL.assign ((size_t) kf::largest (block, 8192), 0.0);
     mixR.assign ((size_t) kf::largest (block, 8192), 0.0);
     for (auto& r : runners) r.prepare (rate);
+    modValues.assign ((size_t) kf::largest (block, 8192), 0.0f);
+    modCuts.assign ((size_t) kf::largest (block, 8192), 0);
+    modulatorsFresh = true;
     if (keeping) history.setSize (2, (int) (rate * 60));
 }
 
@@ -270,7 +339,7 @@ bool TrackSource::startRecording (std::unique_ptr<kf::audio::Writer> w, const kf
     if (! w) return false;
     recordFile = f;
     writerRate = w->getSampleRate() > 0 ? w->getSampleRate() : 48000.0;
-    recordStart = 0;
+    recordStart = recordLead = 0;
     recordBegun = false;
     writer = std::make_unique<kf::audio::ThreadedWriter> (std::move (w), 1 << 17);
     writing = true;
@@ -521,11 +590,11 @@ void TrackSource::playSegment (const Data& d, double from, double to, int offset
 
 // Every lane of its plug-ins, sample by sample (decision 0089): read at the song's ticks at each
 // sample of the block, for them to use in this block, after this one in the graph.
-void TrackSource::drawAutomation (const Data& d, int n)
+void TrackSource::drawAutomation (const Data& d, const kf::midi::Buffer& midi, int n)
 {
-    if (! d.readAutomation || ! place.fits (n) || d.params.empty()) return;
-    const auto& clock = shared.now();
+    if (! place.fits (n) || ((! d.readAutomation || d.params.empty()) && d.modulators.empty())) return;
     place.draw (d.tempo, n);
+    if (! d.readAutomation) return;
     // Plug-ins' parameters: each value at each sample, and where a point of the lane
     // falls (the plug-in's block is cut there, so the change lands on that sample).
     // (`drawn` counts blocks: processBlock moves it on.)
@@ -533,16 +602,7 @@ void TrackSource::drawAutomation (const Data& d, int n)
     {
         auto* host = pl.host;
         pl.curve = -1;
-        if (! host || ! pl.param || n > host->curveCapacity()) continue;
-        if (host->curveOwner != this || host->curveSerial != drawn)
-        {
-            host->curveOwner = this;
-            host->curveSerial = drawn;
-            host->curveCount = 0;
-            std::fill (host->breaks.begin(), host->breaks.begin() + n, (std::uint8_t) 0);
-            if (clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
-            for (int i = clock.step; i > 0 && i < n; i += clock.step) host->breaks[(size_t) i] = 1;   // as each block would start (0204)
-        }
+        if (! host || ! pl.param || ! claim (*host, d, midi, n)) continue;
         if (host->curveCount >= (int) host->curves.size()) continue;
         pl.curve = host->curveCount;
         auto& curve = host->curves[(size_t) host->curveCount++];
@@ -789,7 +849,8 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
             // starts below zero, and was started again every block (decision 0133).
             if (! recordBegun.load (std::memory_order_relaxed))
             {
-                recordStart = clock.start + from / clock.rate - recordLatencySeconds.load();
+                recordLead = recordLatencySeconds.load();
+                recordStart = clock.start + from / clock.rate - recordLead;
                 recordBegun.store (true);
             }
             const float* chans[2] { live.getReadPointer (0, from), live.getReadPointer (1, from) };
@@ -828,12 +889,11 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     }
 
     // A Summing track recording the master doesn't play into it too (decision 0052).
-    if (clock.playing && ! (d->summing && d->armed && clock.recording))
+    const bool recordingMix = d->summing && d->armed && clock.recording;
+    if (clock.playing && ! recordingMix)
     {
         place.begin (clock, n);
         applyAutomation (*d);
-        drawAutomation (*d, n);
-        place.end (n);
         if (! clock.ahead) playMix (clock, n);
         // A piece played ahead (0204) goes a block at a time here, so every note and clip falls
         // on the sample it would have; anything else is the one block.
@@ -851,61 +911,123 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
     else if (! clock.playing && clock.ringsFrom >= 0 && d->frozenEnds >= 0 && d->frozenEnds <= clock.ringsFrom + 1.0e-3)
         playSegment (*d, clock.start, clock.start + n / clock.rate, 0, n, audio, midi);
 
-    // Modulators: one value a block, pushed onto their targets.
-    modulation::Clock mc { clock.rate, n, clock.playing, clock.ppq, clock.bpm };
-    for (size_t i = 0; i < d->modulators.size() && i < runners.size(); ++i)
-    {
-        auto& run = d->modulators[i];
-        if (runnerIds[i] != run.mod.id) { runners[i].reset(); runnerIds[i] = run.mod.id; }
-        for (const auto m : midi)
-        {
-            if (m.numBytes < 3) continue;
-            const int status = m.data[0] & 0xF0;   // as JUCE's isNoteOn() and isNoteOff()
-            if (status == 0x90 && m.data[2] != 0) runners[i].noteOn();
-            else if (status == 0x80 || status == 0x90) runners[i].noteOff();
-        }
-        const double level = run.followLevel ? run.followLevel->load() : (d->fader ? d->fader->level.load() : 0.0f);
-        const double v = runners[i].advance (run.mod, mc, level);
-        for (size_t t = 0; t < run.params.size() && t < run.mod.targets.size(); ++t)
-            if (auto* p = run.params[t])
-            {
-                const auto to = (float) modulation::applied (run.bases[t], v, run.mod.targets[t].amount);
-                if (! glide (t < run.hosts.size() ? run.hosts[t] : nullptr, *p, to, n)) p->setValue (to);
-            }
-    }
+    // After its notes, as an envelope starts on one.
+    if (clock.playing && ! recordingMix) drawAutomation (*d, midi, n);
+    modulate (*d, midi, n);
+    if (clock.playing && ! recordingMix) place.end (n);
 }
 
-// A modulated parameter taken from where it is to `to` through the block, in the pieces
-// its plug-in is played in (stage 2, layer 4): each piece a step nearer, the last at
-// `to`. Set once a block, a fast modulator was heard as a jump at each block's start.
-// Not when a lane moves it in this block (the lane is played, as before).
-bool TrackSource::glide (TimedPlugin* host, kf::audio::Parameter& p, float to, int n)
+// A plug-in's curves for this block, begun by whoever draws the first: it's called afresh where
+// the loop wraps, where each block would start when it's played ahead (0204), and at a note when
+// an envelope starts on one (0228). False when the block's longer than there's room for.
+bool TrackSource::claim (TimedPlugin& host, const Data& d, const kf::midi::Buffer& midi, int n)
 {
-    if (host == nullptr || n <= 1 || n > host->curveCapacity()) return false;
-    if (host->curveOwner != this || host->curveSerial != drawn)
-    {
-        host->curveOwner = this;
-        host->curveSerial = drawn;
-        host->curveCount = 0;
-        std::fill (host->breaks.begin(), host->breaks.begin() + n, (std::uint8_t) 0);
-        const auto& clock = shared.now();
-        if (clock.playing && clock.wrapAt > 0 && clock.wrapAt < n) host->breaks[(size_t) clock.wrapAt] = 1;
-    }
-    for (int k = 0; k < host->curveCount; ++k)
-        if (host->curves[(size_t) k].param == &p) return false;
-    if (host->curveCount >= (int) host->curves.size()) return false;
-    auto& curve = host->curves[(size_t) host->curveCount++];
-    curve.param = &p;
-    const float from = p.getValue();
-    for (int start = 0; start < n;)
-    {
-        int end = kf::smallest (n, start + TimedPlugin::rampPiece);
-        for (int i = start + 1; i < end; ++i) if (host->breaks[(size_t) i] != 0) { end = i; break; }
-        curve.values[(size_t) start] = end == n ? to : from + (to - from) * (float) end / (float) n;
-        start = end;
-    }
-    host->curveSamples = n;
+    if (n > host.curveCapacity()) return false;
+    if (host.curveOwner == this && host.curveSerial == drawn) return true;
+    host.curveOwner = this;
+    host.curveSerial = drawn;
+    host.curveCount = 0;
+    std::fill (host.breaks.begin(), host.breaks.begin() + n, (std::uint8_t) 0);
+    const auto& clock = shared.now();
+    if (clock.playing && clock.wrapAt > 0 && clock.wrapAt < n) host.breaks[(size_t) clock.wrapAt] = 1;
+    for (int i = clock.step; i > 0 && i < n; i += clock.step) host.breaks[(size_t) i] = 1;
+    if (d.hasEnvelopes)
+        for (const auto m : midi) if (m.samplePosition > 0 && m.samplePosition < n) host.breaks[(size_t) m.samplePosition] = 1;
     return true;
+}
+
+// Its modulators, each worked out where every piece of the block starts and put there on its
+// targets, as their lanes are (0089). They were worked out once a block and glided to: one in
+// time with the song came a buffer late, an envelope began before its note, and an export began
+// with a glide from wherever the knob was left (0228). A parameter a lane moves is the lane's.
+void TrackSource::modulate (const Data& d, const kf::midi::Buffer& midi, int n)
+{
+    const bool fresh = std::exchange (modulatorsFresh, false), newData = std::exchange (modulatedFrom, d.made) != d.made;
+    if (d.modulators.empty() || n > (int) modValues.size()) return;
+    const auto& clock = shared.now();
+    std::fill (modCuts.begin(), modCuts.begin() + n, (std::uint8_t) 0);
+    for (int i = clock.step; i > 0 && i < n; i += clock.step) modCuts[(size_t) i] = 1;
+    if (d.hasEnvelopes)
+        for (const auto m : midi) if (m.samplePosition > 0 && m.samplePosition < n) modCuts[(size_t) m.samplePosition] = 1;
+    const auto pieceEnd = [n] (const std::vector<std::uint8_t>& cuts, int start)
+    {
+        const int end = kf::smallest (n, start + TimedPlugin::rampPiece);
+        for (int i = start + 1; i < end; ++i) if (cuts[(size_t) i] != 0) return i;
+        return end;
+    };
+    for (size_t i = 0; i < d.modulators.size() && i < runners.size(); ++i)
+    {
+        auto& run = d.modulators[i];
+        auto& runner = runners[i];
+        if (runnerIds[i] != run.mod.id) { runner.reset(); runnerIds[i] = run.mod.id; }
+        const bool envelope = run.mod.kind == ModKind::Adsr || run.mod.kind == ModKind::Adr;
+        const bool songs = clock.playing && ! (d.summing && d.armed && clock.recording) && place.fits (n) && modulation::inTime (run.mod);
+        if (songs)
+            runner.advance (run.mod, { clock.rate, n, true, d.tempo.ticksAt (clock.secondsAt (n)) / PPQ, clock.bpm }, 0);   // where it goes on from if the song stops
+        else if (run.mod.kind == ModKind::EnvelopeFollower)
+        {
+            // Heard once a block, so it goes there through it.
+            const double from = runner.value();
+            const double to = runner.advance (run.mod, { clock.rate, n, clock.playing, clock.ppq, clock.bpm },
+                                              run.followLevel ? run.followLevel->load() : (d.fader ? d.fader->level.load() : 0.0f));
+            for (int at = 0; at < n; ++at) modValues[(size_t) at] = (float) (from + (to - from) * std::min (n, at + TimedPlugin::rampPiece) / n);
+        }
+        else
+        {
+            auto note = midi.begin();
+            for (int at = 0; at < n;)
+            {
+                const int end = pieceEnd (modCuts, at);
+                for (; envelope && note != midi.end() && (*note).samplePosition < end; ++note)
+                {
+                    const auto m = *note;
+                    if (m.numBytes < 3) continue;
+                    const int status = m.data[0] & 0xF0;   // as JUCE's isNoteOn() and isNoteOff()
+                    if (status == 0x90 && m.data[2] != 0) runner.noteOn();
+                    else if (status == 0x80 || status == 0x90) runner.noteOff();
+                }
+                const auto v = (float) runner.advance (run.mod, { clock.rate, end - at, clock.playing, clock.ppq, clock.bpm }, 0);
+                std::fill (modValues.begin() + at, modValues.begin() + end, v);
+                at = end;
+            }
+        }
+        for (size_t t = 0; t < run.params.size() && t < run.mod.targets.size(); ++t)
+        {
+            auto* p = run.params[t];
+            if (p == nullptr) continue;
+            auto* host = t < run.hosts.size() ? run.hosts[t] : nullptr;
+            const int delay = host != nullptr ? host->automationDelay.load() : 0;
+            // In time with the song: read where the sound reaching the plug-in is in it (0096), in the piece's middle.
+            const auto* ticks = songs ? &place.ticksFor (d.tempo, delay, n) : nullptr;
+            const auto valueIn = [&] (int start, int end)
+            {
+                double v = 0;
+                if (ticks != nullptr)
+                {
+                    const double a = (*ticks)[(size_t) start], b = (*ticks)[(size_t) end - 1];
+                    v = modulation::valueAt (run.mod, (b >= a ? (a + b) * 0.5 : a) / PPQ);
+                }
+                else v = modValues[(size_t) start];
+                return (float) modulation::applied (run.bases[t], v, run.mod.targets[t].amount);
+            };
+            bool taken = host == nullptr || ! claim (*host, d, midi, n) || host->curveCount >= (int) host->curves.size();
+            for (int k = 0; ! taken && k < host->curveCount; ++k) taken = host->curves[(size_t) k].param == p;
+            if (taken) { p->setValue (valueIn (kf::largest (0, n - TimedPlugin::rampPiece), n)); continue; }
+            auto& curve = host->curves[(size_t) host->curveCount++];
+            curve.param = p;
+            // Just changed as it plays (its amount turned, or it's new): it goes there through this block.
+            float off = 0;
+            for (int at = 0; at < n;)
+            {
+                const int end = pieceEnd (host->breaks, at);
+                const float v = valueIn (at, end);
+                if (at == 0 && run.changed && newData && ! fresh && ! clock.jumped) off = p->getValue() - v;
+                curve.values[(size_t) at] = v + off * (1.0f - (float) end / (float) n);
+                at = end;
+            }
+            host->curveSamples = n;
+        }
+    }
 }
 
 //==============================================================================

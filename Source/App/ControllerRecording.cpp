@@ -282,11 +282,12 @@ void Controller::finishRecording()
             const auto trouble = s->recordingTrouble();
             if (const auto what = aboutTake (t.name, trouble); what.isNotEmpty()) troubles.push_back (what);
             const double startSeconds = s->recordStartSeconds();
+            const double lead = s->recordLeadSeconds();
             const bool began = s->recordBegan();
             double seconds = 0, sr = 0;
             int channels = 0;
             const bool readable = began && AudioCache::describe (f, seconds, sr, channels);
-            if (readable && seconds > 0.05)
+            if (readable && seconds > lead + 0.05)
             {
                 Clip c;
                 c.kind = Clip::Kind::Audio;
@@ -297,9 +298,10 @@ void Controller::finishRecording()
                 c.audio.sourceLength = seconds;
                 c.audio.fileSampleRate = sr;
                 c.audio.fileChannels = channels;
-                // A Summing track's first moments belong before where recording began
-                // (the master arrives after the graph's delay): they're left out (decision 0052).
-                if (const double lead = s->recordLatencySeconds.load(); lead > 0 && lead < seconds)
+                // Its first moments belong before where recording began (the master arrives
+                // after the graph's delay, 0052; a player hears the song late, and is heard later
+                // still, 0228): they're left out.
+                if (lead > 0)
                 {
                     c.audio.sourceStart = lead;
                     c.start = project.tempo.tickAt (startSeconds + lead);
@@ -323,7 +325,7 @@ void Controller::finishRecording()
                     c.length = b - a;
                     c.offset = 0;
                 }
-                made.push_back ({ t.id, looping ? comp::audioPasses (c, seconds, project.tempo, project.loop.start, project.loop.end)
+                made.push_back ({ t.id, looping ? comp::audioPasses (c, seconds - c.audio.sourceStart, project.tempo, project.loop.start, project.loop.end)
                                                 : std::vector<Clip> { c } });
             }
             else if (began && ! readable)
@@ -373,12 +375,18 @@ void Controller::finishRecording()
         // not a performance, and are taken out (the UAT: every note came back
         // doubled, decision 0133). An arpeggiator's own notes stay (0064).
         if (t.armedPlugins()) events = sentNotes ? tappedOut : withoutClipNotes (t, project.tempo, tappedIn);
+        const bool own = events.empty() || capture::playersOwn (events, playedIn);
         // Armed for MIDI input (decision 0065): what was played in, before any plug-in.
         if (events.empty() && (t.armedPlugins() || t.armedMidiIn())) events = playedIn;
         if (! (t.armedPlugins() || t.armedMidiIn()) || events.empty()) continue;
         Recorded midi { t.id, {} };
-        for (auto& pass : looping ? comp::midiPasses (events) : std::vector<std::vector<capture::Event>> { events })
+        // Played with what was heard, so put where that was in the song (0228); round a loop, a
+        // note on its first beat stays in its own pass.
+        double from = project.tempo.ticksAt (recordFromSeconds);
+        for (auto& played : looping ? comp::midiPasses (events) : std::vector<std::vector<capture::Event>> { events })
         {
+            const auto pass = own ? capture::whereHeard (std::move (played), project.tempo, engine.playedLateSeconds(), from) : played;
+            from = (double) project.loop.start;
             const auto r = capture::lastPerformance (pass, project.tempo, cursor, 1.0e9);
             if (r.notes.empty()) continue;
             Clip c;

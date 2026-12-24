@@ -35,6 +35,10 @@ public:
     void prepare (double sampleRate);
     void reset();   // starts the integrated reading and range again
     void process (const float* left, const float* right, int samples);
+    // Every channel of a surround mix, each counting `weights` times (surround::loudnessWeights);
+    // the true peak is the highest of any, the correlation the front two's (0228).
+    static constexpr int most = 8;
+    void process (const float* const* channels, const double* weights, int count, int samples);
 
     double momentary() const   { return m.load(); }
     double shortTerm() const   { return s.load(); }
@@ -53,7 +57,7 @@ private:
     };
 
     double rate = 48000;
-    std::array<Biquad, 2> shelf, highpass;   // per channel
+    std::array<Biquad, most> shelf, highpass;   // per channel
     int hopLength = 4800;                    // 100 ms
     int hopFill = 0;
     double hopEnergy = 0;
@@ -66,7 +70,7 @@ private:
     // True peak: 4x polyphase interpolation of each channel.
     static constexpr int taps = 12;
     std::array<std::array<double, taps>, 4> phases {};
-    std::array<std::array<double, taps>, 2> history {};
+    std::array<std::array<double, taps>, most> history {};
     int historyAt = 0;
     double peak = 0;
 
@@ -85,5 +89,6 @@ inline double toLufs (double meanSquareSum) { return meanSquareSum > 0 ? -0.691 
 // The integrated loudness and true peak of a whole stereo buffer, for export.
 struct Measured { double integrated = silence, truePeak = silence; };
 Measured measure (const float* left, const float* right, int samples, double sampleRate);
+Measured measure (const float* const* channels, const double* weights, int count, int samples, double sampleRate);
 
 } // namespace kal::loudness

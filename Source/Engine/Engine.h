@@ -106,6 +106,15 @@ public:
     // track the recorder hearing the master (decision 0052).
     TrackSource* recordSource (Id track) const;
     int latencySamples();
+    // How long after its place in the song what plays is heard, in seconds: the graph's delay (its
+    // plug-ins') and the interface's own out (0228).
+    double heardLateSeconds() const;
+    // Audio thread, once this block's been played (a player beside the engine's): how long from the
+    // block's start until a beat of the song's heard, its plug-ins' delay counted; 0 when it isn't playing.
+    double secondsToNextBeat();
+    // How long after the moment it was heard a note played with it is put in the song: that, and
+    // the block it waits for (0228).
+    double playedLateSeconds() const;
     double sampleRate() const { return rate; }
 
     // A device's saved state, as the project keeps it (base64); `version`
@@ -245,6 +254,7 @@ public:
     // The depth a file of this kind is written with, asked for `bits`: AIFF and FLAC hold whole
     // numbers of 24 bits at most (0221).
     static int depthFor (const kf::String& format, int bits) { return format == "aiff" || format == "flac" ? kf::limit (16, 24, bits) : bits; }
+    bool lastExportFolded = false;                   // a surround mix, folded down to two channels (0228)
     double lastExportLoudness = loudness::silence;   // what the last export measured, after its gain
     bool lastExportSilent = false;                   // nothing over -120 dBFS in it, before any dither
     double lastExportRate = 0;                       // the rate it was written at
@@ -304,6 +314,9 @@ private:
     std::map<const DeviceInstance*, Settling> settling;   // plug-ins just loaded (message thread)
     bool stillSettling (const DeviceInstance*);
     std::atomic<int> cardLatency { 0 };   // how late the card plays, in samples
+    int cardInLatency = 0;                // and how late what comes in is (message thread)
+    void tellRecorders();                 // how late what each track records comes to it (0228)
+    double afterMaster = 0;               // the Cue track's own delay, after the master, in samples
     int latencyCountdown = 0;
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started

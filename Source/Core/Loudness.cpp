@@ -79,18 +79,27 @@ double Meter::lufsOfBin (int bin) { return -70.0 + (bin + 0.5) / 10.0; }
 
 void Meter::process (const float* left, const float* right, int n)
 {
+    const float* both[] { left, right };
+    const double once[] { 1.0, 1.0 };
+    process (both, once, 2, n);
+}
+
+void Meter::process (const float* const* in, const double* weights, int count, int n)
+{
+    const auto channels = (size_t) std::clamp (count, 2, most);
     for (int k = 0; k < n; ++k)
     {
-        const double x[2] { left[k], right[k] };
+        double x[most];
+        for (size_t c = 0; c < channels; ++c) x[c] = in[c][k];
         double e = 0;
-        for (size_t c = 0; c < 2; ++c)
+        for (size_t c = 0; c < channels; ++c)
         {
             const double y = highpass[c].run (shelf[c].run (x[c]));
-            e += y * y;
+            e += weights[c] * (y * y);
             // True peak.
             history[c][(size_t) historyAt] = x[c];
         }
-        for (size_t c = 0; c < 2; ++c)
+        for (size_t c = 0; c < channels; ++c)
             for (size_t p = 0; p < 4; ++p)
             {
                 double v = 0;
@@ -188,6 +197,14 @@ Measured measure (const float* left, const float* right, int samples, double sam
     Meter meter;
     meter.prepare (sampleRate);
     meter.process (left, right, samples);
+    return { meter.integrated(), meter.truePeakDb() };
+}
+
+Measured measure (const float* const* channels, const double* weights, int count, int samples, double sampleRate)
+{
+    Meter meter;
+    meter.prepare (sampleRate);
+    meter.process (channels, weights, count, samples);
     return { meter.integrated(), meter.truePeakDb() };
 }
 

@@ -33,3 +33,26 @@ TEST ("surround: stereo keeps the -3 dB pan law; quad's front-right is between L
     CHECK (right[0] == 0.0f && right[2] == 0.0f);
     CHECK_EQ (surround::channels (SurroundFormat::Surround71), 8);
 }
+
+TEST ("surround: fully left and ahead is the left speaker alone, fully left and behind the left surround alone (0228)")
+{
+    for (const auto f : { SurroundFormat::Quad, SurroundFormat::Surround51, SurroundFormat::Surround71 })
+    {
+        const size_t behindLeft = f == SurroundFormat::Quad ? 2 : 4;   // in 7.1 the rear pair
+        CHECK (surround::gains (f, -1, 1)[0] > 0.9999f);
+        CHECK (surround::gains (f, 1, 1)[1] > 0.9999f);
+        CHECK (surround::gains (f, -1, -1)[behindLeft] > 0.9999f);
+        CHECK (surround::gains (f, 1, -1)[behindLeft + 1] > 0.9999f);
+        // Turned a little, it moves a little, all the way round.
+        auto was = surround::gains (f, 0, 1);
+        for (int i = 1; i <= 720; ++i)
+        {
+            const double a = i * 3.141592653589793 / 360.0;
+            const auto now = surround::gains (f, std::sin (a), std::cos (a));
+            double power = 0;
+            for (size_t ch = 0; ch < 8; ++ch) { CHECK (std::abs (now[ch] - was[ch]) < 0.05f); power += now[ch] * now[ch]; }
+            CHECK (std::abs (power - 1.0) < 1e-5);
+            was = now;
+        }
+    }
+}

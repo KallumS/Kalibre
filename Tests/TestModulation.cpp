@@ -48,6 +48,28 @@ TEST ("adsr: rises on a note, holds at sustain, falls after release")
     CHECK_EQ (r.advance (m, c, 0), 0.0);
 }
 
+TEST ("adsr: a note that starts as the one before it ends is held, not let go (0228)")
+{
+    Modulator m;
+    m.kind = ModKind::Adsr;
+    m.attack = 0.0001; m.decay = 0.0001; m.sustain = 0.5; m.release = 0.0001;
+    modulation::Runner r;
+    r.prepare (48000);
+    modulation::Clock c { 48000, 480, true, 0, 120 };
+    r.noteOn();
+    r.advance (m, c, 0);
+    r.noteOff();
+    r.noteOn();
+    r.advance (m, c, 0);
+    CHECK (std::abs (r.advance (m, c, 0) - 0.5) < 1e-9);
+    // Begun and ended in one block, it's let go.
+    r.noteOff();
+    r.noteOn();
+    r.noteOff();
+    r.advance (m, c, 0);
+    CHECK_EQ (r.advance (m, c, 0), 0.0);
+}
+
 TEST ("adr: falls to nothing without waiting for the note to end")
 {
     Modulator m;

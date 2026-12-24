@@ -680,7 +680,7 @@ int DeviceManager::getXRunCount() const noexcept
 //==============================================================================
 // The callbacks
 
-void DeviceManager::addAudioCallback (DeviceCallback* callback)
+void DeviceManager::addAudioCallback (DeviceCallback* callback, bool first)
 {
     {
         const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
@@ -688,7 +688,7 @@ void DeviceManager::addAudioCallback (DeviceCallback* callback)
     }
     if (currentAudioDevice != nullptr && callback != nullptr) callback->audioDeviceAboutToStart (currentAudioDevice.get());
     const std::lock_guard<std::recursive_mutex> sl (audioCallbackLock);
-    callbacks.push_back (callback);
+    callbacks.insert (first ? callbacks.begin() : callbacks.end(), callback);
 }
 
 void DeviceManager::removeAudioCallback (DeviceCallback* callback)

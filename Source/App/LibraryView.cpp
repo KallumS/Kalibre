@@ -307,7 +307,7 @@ LibraryView::LibraryView (Controller& ctrl)
 {
     describe (kf::ui::Role::group, "Sounds");
     preview = std::make_unique<PreviewPlayer> (c.engine);
-    preview->nextBeat = [this] { return PreviewPlayer::secondsToNextBeat (c.engine, c.project.tempo); };
+    preview->nextBeat = [this] { return c.engine.secondsToNextBeat(); };
     strip = std::make_unique<Strip> (*this);
     model = std::make_unique<Model> (*this);
     listBox.setModel (model.get());
