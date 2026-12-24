@@ -171,6 +171,8 @@ For each part that replaced something of JUCE's:
    the test also checked the kept ones were still JUCE's answers
    (`KALIBRE_TESTS_ASK_JUCE`, gone with it). Each was proved twice:
    passing with JUCE not asked, and failing with Kalibre's side broken.
+   An optimised build's answers are kept again for a macOS that changes
+   them, measured against the old ones first (0226, `tools/mac_answers.py`).
 
 ## The words used
 

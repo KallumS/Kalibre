@@ -12,7 +12,7 @@ Where things are:
 - The songs and exports: "/Users/kal/Documents/Kalibre Share/Cubase tests" (not in git). The scripts: docs/uat/2026-12-24-cubase/measure, and build/scripts/24-december on this Mac.
 
 What to do, in order (skip what I haven't answered, and ask):
-1. The Mac's tests on GitHub: see "Waiting for my word", first. Then a build (a push without [skip ci]), which also shows whether the two Linux mends work (`Thread::sleep` under the thread checker; the memory check's one report let go on).
+1. Build 955: the first with macOS 26's own answers (0226), so the first since 946 that can have a Mac app. Read it once it's ended; it also shows whether the two Linux mends work (`Thread::sleep` under the thread checker; the memory check's one report let go on).
 2. Once a build has a Mac app: download Kalibre-macOS (I've said yes, about 9 MB) into an empty folder, repeat the audio UAT's most exact checks on it (the nulls, the sample rate conversion, the dither), and say in both reports which app they came from.
 3. (Done, 24 December: the DAWproject's nine findings, 0225.) Small ones left there, if I ask: the MIDI export's empty tracks for audio tracks and returns; Cubase's group tracks brought in as folders, not only said to be left out.
 4. The audio UAT part two's findings, 23 to 35: ask me which to fix. The order was: takes landing late (23), frozen and bounced tracks in surround (24), surround MP3s and loudness (25, 26), the Clip Launcher at other tempos and its first hit (28, 29), modulators (30, 31), then the rest.
@@ -22,7 +22,6 @@ What to do, in order (skip what I haven't answered, and ask):
 8. Before you stop: "To try on the Mac" up to date, the chat backed up (build/scripts/24-december/chat.py), and the next prompt.
 
 Waiting for my word:
-- GitHub's Mac runs macOS 26 now, and ten app tests compare with answers kept on macOS 15, to the last bit. May they have a macOS 26 set of their own, each measured against the old one first and anything over -120 dB shown to me? Until then no build makes a Mac app.
 - The other repositories' pull requests to merge (listed in the session record's "Left, in order", under "The review's findings fixed"), Reese Basser's first: Kalibre has its 1.5 from the branch.
 - "window…" in the core tests (`Tests/Framework/TestWindow.cpp`, line 85): it lets go of its made-up screen before the window that uses it, which the memory check sees. May the two lines swap places? Until then that one kind of check is off.
 - May Reverberator and Filter Drawer rest when silent? Afterwards they'd differ by about 0.0000000000000002, far below hearing, so not the same to the bit (0202's last part).

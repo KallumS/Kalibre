@@ -3092,6 +3092,9 @@ TEST ("kept answers (0226): an optimised build's are kept for each macOS they ch
     CHECK_EQ (refs::namedForMacOS ("fft-mac.txt", 26), kf::String ("fft-mac.txt"));              // this Mac's own, not optimised
     CHECK_EQ (refs::namedForMacOS ("fft-linux-release.txt", 26), kf::String ("fft-linux-release.txt"));
     CHECK_EQ (refs::namedForMacOS ("fft-mac-release.txt", 0), kf::String ("fft-mac-release.txt"));   // no Mac
+    CHECK_EQ (refs::namedForMacOS (refs::asOptimised ("window-mac.png"), 26), kf::String ("window-mac-release-26.png"));
+    CHECK_EQ (refs::asOptimised ("engine-mac-debug-exact.txt"), kf::String ("engine-mac-debug-exact.txt"));
+    CHECK_EQ (refs::asOptimised ("window-linux.png"), kf::String ("window-linux.png"));
    #if KF_MAC
     CHECK (refs::macOSMajor() >= 12);
    #endif

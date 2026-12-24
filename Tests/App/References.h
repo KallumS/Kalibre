@@ -75,6 +75,14 @@ inline kf::String namedForMacOS (const kf::String& kept, int major)
     if (at < 0 || major <= 0) return kept;
     return kept.substring (0, at + marker.length()) + "-" + kf::String (major) + kept.substring (at + marker.length());
 }
+// The Mac's own kept name as an optimised build's: a macOS may change what was the same in both.
+inline kf::String asOptimised (const kf::String& kept)
+{
+    const kf::String mac ("-mac");
+    const int at = kept.lastIndexOf (mac);
+    if (at < 0 || kept.contains ("-release") || kept.contains ("-debug")) return kept;
+    return kept.substring (0, at + mac.length()) + "-release" + kept.substring (at + mac.length());
+}
 inline int macOSMajor()
 {
    #if KF_MAC
@@ -89,7 +97,11 @@ inline kf::File file (const kf::String& name)
     const auto f = fileOfTheBuild (name);
     if (recording()) return f;
     static const int major = macOSMajor();
+   #ifdef NDEBUG
+    const auto own = f.getSiblingFile (namedForMacOS (asOptimised (f.getFileName()), major));
+   #else
     const auto own = f.getSiblingFile (namedForMacOS (f.getFileName(), major));
+   #endif
     return own.existsAsFile() ? own : f;
 }
 

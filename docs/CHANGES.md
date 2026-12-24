@@ -20,6 +20,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **Every note is played on its very sample**: now and then one came a sample early (part of 0221).
 - On Linux, a background job that's stuck and has to be stopped by force is waited for until it's really gone.
 - GitHub makes the Mac app on macOS 26 now, as it had no macOS 15 machines to give.
+- The Mac tests have answers of their own for macOS 26, each measured against macOS 15's first (0226).
 
 ## 23 December 2026
 

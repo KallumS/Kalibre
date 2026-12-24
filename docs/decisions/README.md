@@ -227,3 +227,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0223. The chosen track, taller](0223-the-chosen-track-taller.md)
 - [0224. Predictive MIDI](0224-predictive-midi.md)
 - [0225. A DAWproject other programs can read](0225-a-dawproject-other-programs-can-read.md)
+- [0226. Each macOS its own kept answers](0226-each-macos-its-own-answers.md)
