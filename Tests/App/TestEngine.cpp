@@ -1049,6 +1049,9 @@ float largestDifference (const kf::audio::Buffer<float>& a, const kf::audio::Buf
 // JUCE's graph's render of the busy song, kept before it went (0199 layer 7, piece 5c,
 // part 4); recorded on the Mac, so the same to the last bit there, and to the last bits
 // of the sums (5 parts in a million) where the maths library differs.
+// Recorded again from Kalibre on 24 December (0221, the musician's yes): a note is played on its
+// very sample now, where one in this song came a sample early. With the old rounding put back,
+// Kalibre's was still JUCE's to the last bit, so that's all that's different.
 float leeway() { return KF_MAC ? 0.0f : 1.0e-5f; }
 } // namespace
 

@@ -12,13 +12,15 @@ test that failed (`Tests/App/TestAudioUat.cpp`, "audio UAT 23 December: …"); t
 **MP3s (1, 13).** A loud low tone's one big number filled all 32 bits in the encoder and went round to the other end, as noise. Everything's now a quarter of the size inside, and the
 decoder told so in each granule's gain. Levels within 0.002 dB, what's added at most -78.8 dB (it was -2). The file starts with the "Info" frame most encoders put first (Xing's, with LAME's part):
 how many samples to leave out at each end, so players start it on time and a loop has no gap; the end isn't cut either. To a loudness target, the MP3 is listened to once made, and made again until
-it's that loud, and under -1 dBTP, as it's played. `asShine` still gives shine's own bytes.
+it's that loud, and under -1 dBTP, as it's played. `asShine` still gives shine's own bytes. The test of what an export holds expects the frame, byte for byte (the musician's yes, 24 December).
 
 **Kalibre Sampler (2)** reads a sample as the clips' converter does (`kf::audio::LiveReader`, for a speed that changes as it plays: 90 dB of stopband, a copy of the sample an octave down for each octave up). What's
 added is at -98 dB or less; what's too high folds nothing back. At its own key each sample is the file's. Root is a whole key, Tune hundredths, so a dial's rounding doesn't put it a hair out.
 
 **A note on the very edge between two blocks (3)** belongs to one of them, whatever the rounding: each note carries which of the song's changes made it and whether it's been played. 0 of 19,995 are lost (1,230 were, at
-unlucky tempos), a song changed while it plays loses none and plays none twice, and a note taken out while it sounds is let go.
+unlucky tempos), a song changed while it plays loses none and plays none twice, and a note taken out while it sounds is let go. Each is played on
+its very sample, too: rounding put some a sample early, so a frozen track could sit a sample from the live one. The two renders kept from JUCE's graph (`Tests/App/References/graph/busy-song-*.wav`) had one of those, and were recorded
+again on 24 December with the musician's yes, once Kalibre with the old rounding was seen to match them to the last bit.
 
 **Freezing and bouncing (4, 5, 6).** Polarity is left out of a frozen file, and turned by the track as before. Bounce in Place takes the track's Volume, Pan, Mute and Send lanes to the new track. Both go on until what rings
 has died away (30 seconds at most), and an export with Record the Tail has a frozen track's tail too. An export straight after a freeze or an open waits for the frozen files: the track was silent in it.

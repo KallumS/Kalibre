@@ -2321,6 +2321,46 @@ namespace
 {
 // What Kalibre's encoder writes from samples, at a rate, bitrate and mode, a pass at a
 // time: by channel (two arrays) or interleaved (one). Not taken: a rate and bitrate it refuses.
+// The "Info" frame an export starts with (0221), byte for byte, from LAME's own description of it
+// ("Mp3 Info Tag rev 1"): a silent frame like the sound's own, and in it how many frames there are, how
+// many bytes, and the samples to leave out at each end.
+std::string mp3InfoFrame (const std::string& sound, int rate, int kbps, int samples)
+{
+    const auto crc = [] (const std::string& s)   // CRC-16, 0x8005 the other way round
+    {
+        unsigned int c = 0;
+        for (const char ch : s)
+        {
+            c ^= (unsigned char) ch;
+            for (int bit = 0; bit < 8; ++bit) c = (c & 1u) != 0 ? (c >> 1) ^ 0xa001u : c >> 1;
+        }
+        return c;
+    };
+    std::string f = sound.substr (0, 4);
+    f[2] = (char) (f[2] & ~2);   // no padding byte
+    f.append (32, '\0');         // two channels' side information
+    const auto number = [&f] (unsigned int v, int bytes) { while (--bytes >= 0) f += (char) ((v >> (8 * bytes)) & 0xffu); };
+    const int size = 144 * kbps * 1000 / rate, frames = (samples + 528 + 529 + 1151) / 1152;
+    const auto all = (unsigned int) sound.size() + (unsigned int) size;
+    f += "Info";
+    number (15, 4);
+    number ((unsigned int) frames, 4);
+    number (all, 4);
+    for (int i = 0; i < 100; ++i) number ((unsigned int) (i * 256 / 100), 1);
+    number (0, 4);
+    f += "LAME3.100";
+    number (1, 1);
+    f.append (10, '\0');
+    number ((unsigned int) std::min (kbps, 255), 1);
+    number ((528u << 12) | (unsigned int) (frames * 1152 - 528 - samples), 3);
+    number (0, 4);
+    number (all, 4);
+    number (crc (sound), 2);
+    number (crc (f), 2);
+    f.append ((size_t) size - f.size(), '\0');
+    return f;
+}
+
 struct Mp3Ours { std::string ours; bool taken = false; };
 Mp3Ours ourMp3 (const std::vector<std::vector<int16_t>>& audio, int rate, int kbps, int mode, int emphasis, bool copyright, bool original, bool interleaved, bool asShine = true)
 {
@@ -2448,6 +2488,9 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
     }
     // Kalibre's MP3 export (Mp3Writer, through Kalibre's encoder since 0200's step 2) writes
     // the song's tag, then the encoder's bytes of its samples (shine's until UAT 22 December, now at the right loudness).
+    // Between them, since 0221 (the musician's yes, 24 December), the "Info" frame players read to
+    // start on time and end where the sound does; and the encoder's given silence on past the end, as far
+    // as a decoder's behind (528 and 529 samples), so the last of the sound's in the file.
     int exports = 0, exportsSame = 0;
     for (const int rate : { 44100, 48000 })
         for (const int channels : { 1, 2 })
@@ -2459,7 +2502,7 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
                 const kal::Metadata meta { "Test", "Kalibre", "", "", "", "", 2026, 1 };
                 kf::String error;
                 CHECK (kal::writeMp3 (f, audio, rate, meta, kbps, error));
-                std::vector<std::vector<int16_t>> samples (2, std::vector<int16_t> ((size_t) audio.getNumSamples()));
+                std::vector<std::vector<int16_t>> samples (2, std::vector<int16_t> ((size_t) audio.getNumSamples() + 528 + 529));
                 for (int ch = 0; ch < 2; ++ch)
                     for (int i = 0; i < audio.getNumSamples(); ++i)
                         samples[(size_t) ch][(size_t) i] = (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, audio.getSample (std::min (ch, channels - 1), i)) * 32767.0f);
@@ -2467,7 +2510,7 @@ TEST ("audio files (0200): Kalibre's own MP3 encoder writes shine's bytes, byte 
                 const auto tag = kal::projecttools::id3v2 (meta);
                 const auto written = bytesOf (f);
                 ++exports;
-                if (written == std::string (tag.begin(), tag.end()) + byOurs) ++exportsSame;
+                if (written == std::string (tag.begin(), tag.end()) + mp3InfoFrame (byOurs, rate, kbps, audio.getNumSamples()) + byOurs) ++exportsSame;
                 f.deleteFile();
             }
     std::printf ("    %d exports, %d the tag and the encoder's bytes\n", exports, exportsSame);
