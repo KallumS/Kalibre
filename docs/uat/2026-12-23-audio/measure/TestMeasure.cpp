@@ -1,3 +1,7 @@
+// To run it again: copy it to Tests/App, add it to cmake/App.cmake beside TestTrackHelpers.cpp, build KalibreAppTests, and run
+//   KALIBRE_FOLDERS=<a scratch folder> build/KalibreAppTests_artefacts/Debug/KalibreAppTests "measure "
+// Its files are in the temporary folder's KalibreAppTests/KalibreMeasure, for ffmpeg. Take it out again after: it checks nothing.
+//
 // The second part of the audio UAT of 23 December: recording, surround, modulators, Several at Once,
 // the Clip Launcher and the browser's preview, measured. It prints; it judges nothing.
 #include "Check.h"

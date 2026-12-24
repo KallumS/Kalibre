@@ -3,7 +3,7 @@
 Asked: "do sine waves null, are the formats, volumes, sample rates and bit rates right, and is the audio side
 100% correct", with resampling, warping and dithering. The checks are
 [the plan's 41](../AUDIO-AND-EXPORT-PLAN.md); the numbers in brackets below are theirs.
-**All 22 have been fixed since** ("Fix all 22"), each from a test that failed first: [decision 0221](../../decisions/0221-what-the-audio-uat-found.md).
+**The 22 of part one have all been fixed since** ("Fix all 22"), each from a test that failed first: [decision 0221](../../decisions/0221-what-the-audio-uat-found.md).
 What's below is as it was found.
 
 **The app**: Build 951's code, built on the musician's Mac by GitHub's own recipe ("Use the one here"). GitHub gave
@@ -16,6 +16,8 @@ checkers were tried on files with known faults first. It ran on copies of the se
 keyboard. Kalibre didn't crash.
 
 ## In short
+
+(What was left out is measured in [part two](#part-two-recording-surround-modulators-several-at-once-the-clip-launcher-and-the-preview), further down.)
 
 **The heart of it is right**: everything that should cancel out is completely silent, volumes are right to a
 thousandth of a dB, sample rate conversion and dither are as good as any I could compare them with, and the
@@ -147,6 +149,71 @@ Kalibre Sampler, freezing and bouncing, and one missing note.
 | 40 | Voice | 9 |
 | 41 | Texture | Within 0.3 dB of the file on noise, 0.7 on a tone; the same every time |
 
+## Part two: recording, surround, modulators, Several at Once, the Clip Launcher and the preview
+
+Measured on 24 December, once the 22 were fixed, on the code Build 952 was made from. **Nothing here has been fixed: the musician
+chooses what is.** The program that measured it is [measure/TestMeasure.cpp](measure/TestMeasure.cpp) (how to run it is at its top).
+
+**No interface was plugged in**, so recording was tried on a made-up sound card inside Kalibre: known sound in at its inputs, or its
+own output back in as through a cable, with the delays a real interface has.
+
+### In short
+
+**What's recorded is right to the bit**, at every rate and buffer tried, and loops, punches and count-ins cut it on the sample. **But a take of sound
+lands late.** Surround places a single sound properly, but freezing, MP3s and loudness haven't caught up with it. The Clip Launcher is exact at a clip's own tempo and
+rough at any other. Modulators in time with the song run a buffer behind.
+
+### What was found, most important first
+
+23. **A recorded take lands late.** You play to what you hear, which has come out through the interface, and what you play takes time to come in; Kalibre puts the take
+    where it arrived, and doesn't take that time off. A click track played out and recorded back in:
+
+    | The sound card | The take is late by |
+    | --- | --- |
+    | No delays at all | 0 ms |
+    | 256 samples out, 256 in, at 48 kHz | 10.7 ms |
+    | 700 out, 500 in | 25 ms |
+    | The same, and a plug-in on another track that delays by 2,000 | 66.7 ms |
+
+    Every other DAW takes this off. MIDI you play in should be late too, by what comes out late, from the code (not measured). A Summing track's recording of the master is right: it allows for it.
+24. **Freezing or bouncing a track in a surround song silences it, unless it's at the front left or right.** The frozen file has all six channels, and only its first two are played.
+25. **An MP3 of a surround mix has only the front left and right in it.** A sound straight ahead is in the centre speaker, so the MP3 of it is silent. Nothing's said.
+26. **A loudness target in a surround song listens to the front left and right only.** Asked for -23 LUFS, a mix half in front and half behind came to -19.2 by ffmpeg, and one all behind to -6.2; Kalibre said -23.0 for both.
+27. **A stereo sound in a surround song becomes mono.** One that's only on its left is 6 dB quieter than in a stereo song, and one whose two sides are opposites is gone.
+28. **The Clip Launcher is rough at any tempo but the clip's own**, in the way Kalibre Sampler was: it mixes two neighbouring samples.
+
+    | Tone in the clip, a clip of 120 BPM in a song at 126 | Sound added, below the tone | Quieter by |
+    | --- | --- | --- |
+    | 1 kHz | 64 dB | 0.0 dB |
+    | 5 kHz | 36 dB | 0.3 dB |
+    | 10 kHz | 23 dB | 1.3 dB |
+    | 15 kHz | 16 dB | 2.9 dB |
+
+    Its pitch moves with the tempo too, as a tape's does; the arrangement's clips have eight ways not to.
+29. **The Clip Launcher's first hit is lost.** What's on fades in over 5 ms when the song starts, an export too, so the start of a kick on the very first beat isn't there (0.004 of its 0.9). The hits after it are whole.
+30. **A modulator in time with the song runs one buffer behind**: 0.5 ms at a buffer of 32, 10.5 at 512, 42.5 at 2,048. Exports always work in 512s, so what you hear and what's exported differ unless that's your
+    buffer. An LFO with Sync off isn't late. An envelope starts at the beginning of the buffer its note is in, up to 9 ms early at 512, and gets there up to 10 ms late.
+31. **Two exports of a song with a modulator aren't the same.** The first 11 ms glide from wherever the knob was left; and Sample and Hold draws new values each time, in time with the song or not.
+32. **Several at Once doesn't say a mix clips.** The Mix… said "it clips: its loudest moment is 1.6 dB over full scale"; the same song from Several at Once said only "Exported 5 things". The message about another sample rate is lost in the same way.
+33. **A sound heard in the browser with Sync comes in up to a buffer after the beat** (10.7 ms at 512), and doesn't allow for the song itself being heard late when plug-ins delay it (that part from the code).
+34. **Stopping a sound in the browser, or choosing another while it plays, clicks**: it's cut in one sample (from 0.53 to 0).
+35. Small: a plug-in on the master of a surround song works on the front two speakers only, and the guide doesn't say so; a sound at "left, ahead" in 5.1 is a little in the left surround too (11 dB down), as the direction is taken as 45°.
+
+### What's right
+
+| Part | Result |
+| --- | --- |
+| Recording: the file | What came in, to the bit, louder than full scale too: 44.1, 48 and 96 kHz, buffers of 32, 512 and 1,024 |
+| Recording: where it starts | From the middle of a beat at 97 BPM, after a count-in: on the sample (but 23) |
+| Recording: loops and punch | Each time round is a take of exactly the loop; the punch cut on its edges |
+| Recording: the Summing track | **Silent** beside the song, with a plug-in delaying by 1,000 too |
+| Surround: placing a sound | Quad, 5.1 and 7.1: the right speakers, the same loudness all the way round; nothing in the bass channel by itself |
+| Surround: files | WAV, AIFF and FLAC have every channel, 24-bit, read by ffmpeg; faders, folders and the master's level right; a plug-in's delay on the master keeps every speaker together |
+| Modulators | Smooth; after the first 11 ms, the same in every export but for Sample and Hold |
+| Several at Once | Every file asked for, the same as made by itself but for the dither's own noise; -14.0 LUFS. (Two MP3s differ by the dither too, and each is as close to the WAV as the other) |
+| Clip Launcher at its own tempo | Within the last bit of the same clip in the arrangement; its volume exact; files at 44.1 and 96 kHz clean (142 dB); the loop's join silent; on the beat through a tempo change |
+| The browser's preview | The file's own sound, 1.9 dB quieter on purpose; with Sync the right length at 100, 120 and 150 BPM |
+
 ## Not tried
 
-Recording and hearing an input (no interface), Several at Once, surround exports, modulators, and GitHub's own Mac app.
+A real interface, and hearing an input through one; MIDI played in; Capture Audio; the envelope follower and the drawn wavetable; and GitHub's own Mac app.

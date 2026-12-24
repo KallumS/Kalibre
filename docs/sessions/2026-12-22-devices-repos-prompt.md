@@ -1,7 +1,7 @@
 # Prompt: after the UAT, the clip colours and the maps (23 December 2026)
 
 The prompt for the next session, if the one that did 23 December's UAT, the clip
-and track colours (0212) and the browser's maps (0213) has ended. Paste everything below the line.
+and track colours (0212) and the browser's maps (0213) has ended. **The next one, [`2026-12-24-prompt.md`](2026-12-24-prompt.md), has taken its place.**
 
 ---
 

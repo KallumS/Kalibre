@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-3 messages from you, 31 replies, 170 tool calls.
+7 messages from you, 48 replies, 225 tool calls.
 
 ## You (2026-12-23 22:27)
 
@@ -353,3 +353,203 @@ The picture's good. Next, the chat backup: it only covers an earlier transcript,
 
 - *Bash*: See what each transcript covers and write the next part of the backup
 - *Bash*: Back up this chat and note the DAW null test in the records
+- *mcp__ccd_turn__wrap_up*: All 22 fixes, the three new features and their guide pages are written, and all 509 core tests pass. The app tests are running in the bac...
+
+## Claude (2026-12-23 23:46)
+
+All 22 fixes and the three new features are in and written up in the guide, but nothing is committed or pushed yet. All 509 core tests pass, and the app tests are running now, one group at a time. I'll carry on by myself when they finish.
+
+**What happens next**
+1. When the app tests pass, I'll commit, push and start the build.
+2. Then I'll measure recording, surround, modulators, Several at Once, the Clip Launcher and the browser's preview. The measuring program is written but hasn't been run.
+3. Once the build has run, I'll do your DAWproject null test.
+
+**For the null test:** the only other DAW I can find on this Mac is REAPER, and it doesn't open DAWproject files by itself. There are two ways round that:
+- **REAPER with a converter:** there's a free tool that turns a DAWproject into a REAPER song. I'd ask you before downloading it. If something doesn't null, I'd also have to check whether the converter caused it.
+- **Another DAW:** Bitwig, Studio One and Cubase open DAWproject files directly, which makes for a cleaner test. You'd need to install one.
+
+**Likely problems I've already seen in the code**, which the measuring should confirm:
+- A recorded take may land slightly late, by the delay of your audio interface and any plug-ins.
+- In a surround song, exporting to a loudness target only listens to the front left and right speakers.
+- In a surround song, an MP3 only gets the front left and right, so the centre and the back would be missing.
+- A stereo sound on a surround track is turned into mono.
+
+I won't fix any of these until you've seen the results.
+
+## You (2026-12-24 00:00)
+
+I'll do the DAWProject test in another session, once the builds finish update all the docs on the repo and write me a prompt to continue in a new session
+
+## Claude (2026-12-24 00:00)
+
+Will do. I'm checking where the app tests have got to.
+
+- *mcp__ccd_turn__update_plan*: Finishing the tests and pushing, measuring the rest while the build runs, then updating the docs and writing your prompt.
+- *Bash*: See how far the app tests have got
+- *Bash*: Compare with how long earlier full runs took
+
+## Claude (2026-12-24 00:00)
+
+The first two groups took six minutes each, because the Mac's busy and many groups repeat each other's tests. I'm working out a list that still runs every test, with far fewer repeats.
+
+- *Bash*: Work out the shortest list of groups that still runs every allowed test
+
+## Claude (2026-12-24 00:00)
+
+The repeats are only a small part of it: most tests simply wait in real time. So the full run carries on as it is, for about an hour. I'll save the work to GitHub now without starting a build.
+
+- *Bash*: Commit the features and docs, and push without starting a build
+
+## You (2026-12-24 00:00, while Claude was working)
+
+Mac is idle now
+
+## Claude (2026-12-24 00:00)
+
+- *Bash*: Let the tests run a while with the Mac idle, then see the pace
+- *Bash*: Look at the transport test that failed
+- *mcp__ccd_turn__wrap_up*: The three new features and all their notes are saved on GitHub, with no build started yet. The app tests are about a third through; the b...
+
+## Claude (2026-12-24 00:10)
+
+The app tests are still running, so the build hasn't started yet. Eight of the 137 test groups are finished, including the biggest ones, and it's going faster now the Mac's idle. The new features and all their notes are saved on GitHub.
+
+Three tests have failed so far:
+- **The settings windows test and one plug-in window test:** both are known to fail on this Mac.
+- **A test of the Go to End button:** it only waits a fiftieth of a second for the click to register, so I think the busy Mac made it miss. It gets another go later in the run, and I'll look into it properly if it fails again.
+
+I'll pick this up by myself when the run finishes, in this order:
+1. Push the last piece, which starts the build.
+2. Measure recording, surround, modulators, Several at Once, the Clip Launcher and the browser's preview while it builds.
+3. Read the build's result, update all the docs and write your prompt, with the DAWproject test in it.
+
+The app doesn't tell me when a build on GitHub ends, so send me a word when you see that it has.
+
+## You (2026-12-24 00:15)
+
+Mac build failed
+
+## Claude (2026-12-24 00:15)
+
+I'll look at which run that was: I hadn't started a new build yet.
+
+- *Bash*: List the latest builds and the test run's progress
+- *Bash*: See why the Mac part failed in the last builds
+- *Bash*: Read GitHub's own notes on its Mac machines and recent incidents
+- *mcp__ccd_turn__wrap_up*: The failed Mac build is yesterday evening's Build 951: GitHub had no free Mac for it. The new build hasn't started, as the app tests are ...
+
+## Claude (2026-12-24 00:15)
+
+That's yesterday evening's Build 951, not a new one, and nothing in Kalibre caused it. GitHub's own note on it says it was short of Macs, so it gave up before the Mac part could start. Build 950 did get one earlier the same day, so this comes and goes.
+
+**The new build hasn't started yet.** The app tests are still running here, with 15 of the 137 groups done at last look. The build starts once they've finished and I've checked anything that failed.
+
+**One more test failed since my last message:** the one that checks the found patches are remembered. It's known to fail on this Mac.
+
+If GitHub has no Mac for the new build either, only the Mac part needs running again, and the Windows and Linux results are kept. If it keeps happening, I could move the build to GitHub's newer macOS 26 machines. That also means a newer compiler, which could bring up small differences of its own, so I'd ask you first.
+
+I'll carry on by myself when the tests finish.
+
+## You (2026-12-24 00:17)
+
+MacOS 26 sounds ok. I'm going to upgrade my Mac to MacOS 27 tonight
+
+## Claude (2026-12-24 00:17)
+
+Good, I'll move the build to macOS 26. I'm also saving the test tools somewhere safe, because an upgrade clears the Mac's temporary folder, where they are now.
+
+- *Bash*: Read the Mac part of the build and see what an upgrade would touch
+- *Bash*: See what GitHub's macOS 26 machines have on them
+- *Bash*: Keep the test tools safe from a restart and move the Mac build to macOS 26
+- *Bash*: Point the saved tools at their new home and commit the build change
+- *mcp__ccd_turn__wrap_up*: The Mac part of the build now asks GitHub for macOS 26. It's saved here but not pushed, and no build has started. Your Mac is already on ...
+
+## Claude (2026-12-24 00:17)
+
+The next Mac build will use GitHub's macOS 26 machines. They have nearly the same compiler as your Mac, so their results should be closer to what I see here. Kalibre itself will still run on macOS 12 and later.
+
+**Your Mac is already on macOS 27.** It says it's on 27.2.1, and it moved to 27 in September. If it's offering you something tonight, it's probably a smaller update; System Settings > General > Software Update will show you which.
+
+**If you do update tonight, please wait until I say it's safe.** Updating restarts the Mac, which would stop the tests and the measuring part-way. Before you start:
+- **Your work:** everything so far is on GitHub, except the small macOS 26 change, which is saved on this Mac.
+- **My test tools:** a restart can clear the temporary folder they were in, so I've put copies in Kalibre's own folder.
+
+The app tests are moving faster now the Mac's idle. When they finish I'll start the build, do the measuring, and then write the docs and your prompt.
+
+- *Bash*: Read the whole app test run's results
+
+## Claude (2026-12-24 00:41)
+
+All 137 groups have run. The Go to End test passed on its second go, and four of the failures are the known ones. Two are new and come from my fixes, so I'm looking into both.
+
+- *Bash*: Read the two failing tests and the MP3 writer
+- *Bash*: Run the graph group again to see its numbers
+- *Bash*: Read the busy song the graph test plays
+- *Bash*: Find the rendered file and prepare a comparison
+- *Bash*: See where in the song the difference is, and what changed in how notes play
+- *Bash*: Check whether the difference is one note a single sample later
+
+## Claude (2026-12-24 00:41)
+
+Both come from fixes you asked for, and I can't settle either without your say, since each means updating a test. I'll start the measuring program building while I ask.
+
+- *Bash*: Build the app tests with the measuring program in them, for now
+- *AskUserQuestion*: 
+
+## Claude (2026-12-24 00:42)
+
+Thanks, both noted. The measuring program's built, so it runs now while I update the MP3 test.
+
+- *Bash*: Measure recording, surround, modulators, Several at Once, the launcher and the preview
+- *Bash*: Read what the two tests' updates touch
+- *Bash*: Put the measuring program in the right line and build it
+- *Bash*: Update the MP3 test, and prove the graph difference is only the notes' timing
+- *Bash*: Find where a track keeps its takes
+- *Bash*: Build, prove the graph difference, check the MP3 test and run the measuring
+- *Bash*: Put the exact timing back, correct my measuring program, and check surround loudness with ffmpeg
+- *Bash*: Rebuild, measure again, and render the busy song for the new recordings
+
+## Claude (2026-12-24 00:45)
+
+The results are clear now. Before writing them up I'm finishing what the build needs: the new kept recordings, my measuring program taken out of Kalibre, and everything rebuilt.
+
+- *mcp__ccd_turn__update_plan*: Tests are done; getting the build started, then writing up what the measuring found.
+- *Bash*: Keep the new recordings, take the measuring out of the tests, rebuild and check
+
+## Claude (2026-12-24 00:46)
+
+Every fix holds. The Windows and Linux checks run next, then the push that starts the build.
+
+- *Bash*: Check Kalibre's Windows and Linux parts compile, and the code checks
+- *Bash*: Read the Windows and Linux results, commit, push and see the build start
+
+## Claude (2026-12-24 00:52)
+
+Build 952 has started. While it runs I'm checking one last number, then writing up the results.
+
+- *Bash*: Compare the two MP3s, and read what the guide says about recording and the launcher
+
+## Claude (2026-12-24 00:52)
+
+Both MP3s are equally close to the WAV, so nothing's wrong there. Writing up the results now, and checking every doc for anything out of date.
+
+- *mcp__ccd_turn__update_plan*: True
+- *Bash*: Write part two of the report and search the docs for what's out of date
+
+## Claude (2026-12-24 00:53)
+
+The report's part two is written. Next I'm reading the docs that still need updating.
+
+- *mcp__ccd_turn__update_plan*: The measuring is written up; now the docs and the next session's prompt.
+- *Bash*: Read the session record, CLAUDE.md and the change list
+- *Bash*: Read the next session's prompt and the feature list
+- *Bash*: Find the lines on recording, surround and freezing in the docs
+- *Bash*: Update the session record, change list, feature list, CLAUDE.md and write the next prompt
+- *Bash*: See how the guide's export picture is made, and what each saved tool does
+- *Bash*: Draw Kalibre's window pictures afresh for the guide's export question
+- *Bash*: Read what the saved tools are, to write their note
+- *Bash*: Keep the audio tools and test songs somewhere a restart won't clear, and draw the guide's picture
+- *Read*: /private/tmp/claude-501/s/942928361819/scratchpad/ren/38-export-question.png
+- *Bash*: Draw the guide's pictures at full sharpness
+- *Bash*: Write the tools' note and back up the chat
+- *Bash*: Finish the guide, the prompt and the memory, and check the links

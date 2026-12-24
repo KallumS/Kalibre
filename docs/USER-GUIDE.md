@@ -1646,7 +1646,14 @@ starts measuring again.
 ### Surround
 
 **Track > Mix Format**: Stereo, Quad, 5.1 or 7.1. Pan places a track left to
-right; **Front to Back** from front to back. Exports have every channel.
+right; **Front to Back** from front to back. WAV, AIFF and FLAC exports have
+every channel.
+
+For now, in a surround song: an MP3 has the front left and right only, a
+loudness target listens to those two only, plug-ins on the master work on
+those two only, a stereo sound plays as mono, and a frozen or bounced track is
+heard only at the front left and right. Export surround as WAV, and leave
+tracks unfrozen.
 
 ---
 
@@ -2459,7 +2466,7 @@ them last time:
 
 Both together: the second pass, then its tail.
 
-![Export the Mix asks first: Record the Tail and Export the Second Pass](guide/export-question.png)
+![Export the Mix asks first: the bit depth, Record the Tail and Export the Second Pass](guide/export-question.png)
 
 ---
 
