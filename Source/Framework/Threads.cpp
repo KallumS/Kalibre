@@ -458,7 +458,7 @@ void Thread::sleep (int milliseconds)
     {
         int before = 0;
         pthread_setcancelstate (PTHREAD_CANCEL_DISABLE, &before);
-        std::this_thread::sleep_for (std::min<std::chrono::nanoseconds> (std::chrono::milliseconds (1), std::max<std::chrono::nanoseconds> ({}, until - std::chrono::steady_clock::now())));
+        std::this_thread::sleep_for (std::min<std::chrono::nanoseconds> (std::chrono::milliseconds (1), std::max<std::chrono::nanoseconds> (std::chrono::nanoseconds::zero(), until - std::chrono::steady_clock::now())));
         pthread_setcancelstate (before, nullptr);
         pthread_testcancel();
     }

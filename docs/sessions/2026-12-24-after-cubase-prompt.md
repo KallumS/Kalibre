@@ -4,17 +4,17 @@ The prompt for the next session. It takes over from `2026-12-24-prompt.md`. Past
 
 ---
 
-Carry on with Kalibre. Done lately: the same songs exported from Kalibre and from Cubase 15 and compared (they sound the same), which found that the DAWproject Kalibre wrote opened empty in Cubase; all nine of its faults are mended and tried in Cubase again (0225); Build 953 read and its two Linux checks mended, not yet proved by a build.
+Carry on with Kalibre. Done lately: the same songs exported from Kalibre and from Cubase 15 and compared (they sound the same), which found that the DAWproject Kalibre wrote opened empty in Cubase; all nine of its faults are mended and tried in Cubase again (0225); the same songs compared with Bitwig Studio 6 (they sound the same; four faults in the DAWproject that only Bitwig shows, waiting for my word).
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/uat-gpl-v3, draft pull request KallumS/Kalibre#66 into main (never push to main). Always cd there first.
-- Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/uat/2026-12-24-cubase/README.md; docs/uat/2026-12-23-audio/README.md, part two.
-- The songs and exports: "/Users/kal/Documents/Kalibre Share/Cubase tests" (not in git). The scripts: docs/uat/2026-12-24-cubase/measure, and build/scripts/24-december on this Mac.
+- Read first: CLAUDE.md; docs/sessions/2026-12-14-juce-gone.md ("Left, in order", its first entries, and "To try on the Mac"); docs/uat/2026-12-24-bitwig/README.md; docs/uat/2026-12-24-cubase/README.md; docs/uat/2026-12-23-audio/README.md, part two.
+- The songs and exports: "/Users/kal/Documents/Kalibre Share/Cubase tests" and "Bitwig tests" beside it (not in git). The scripts: docs/uat/2026-12-24-cubase/measure and docs/uat/2026-12-24-bitwig/measure, and build/scripts/24-december on this Mac.
 
 What to do, in order (skip what I haven't answered, and ask):
-1. Build 955: the first with macOS 26's own answers (0226), so the first since 946 that can have a Mac app. Read it once it's ended; it also shows whether the two Linux mends work (`Thread::sleep` under the thread checker; the memory check's one report let go on).
+1. Build 956, macOS 26's one answer recorded again after the cut-short mend (its macOS 15 part asked for again on 24 December, as GitHub had no machine): read it, ask me to download its "mac-answers" (about 1 MB), put the one file in (the session record says which), and start a build. That build is the first since 946 that can have a Mac app, and shows whether the thread check's mend works.
 2. Once a build has a Mac app: download Kalibre-macOS (I've said yes, about 9 MB) into an empty folder, repeat the audio UAT's most exact checks on it (the nulls, the sample rate conversion, the dither), and say in both reports which app they came from.
-3. (Done, 24 December: the DAWproject's nine findings, 0225.) Small ones left there, if I ask: the MIDI export's empty tracks for audio tracks and returns; Cubase's group tracks brought in as folders, not only said to be left out.
+3. (Done, 24 December: the DAWproject's nine findings, 0225.) The Bitwig four: mend what I choose, test first, then try it in Bitwig and Cubase again. Small ones left there, if I ask: the MIDI export's empty tracks for audio tracks and returns; Cubase's group tracks brought in as folders, not only said to be left out.
 4. The audio UAT part two's findings, 23 to 35: ask me which to fix. The order was: takes landing late (23), frozen and bounced tracks in surround (24), surround MP3s and loudness (25, 26), the Clip Launcher at other tempos and its first hit (28, 29), modulators (30, 31), then the rest.
 5. My answers to what's under "Waiting for my word".
 6. Then what I try and find: "To try on the Mac" in the session record (50 to 82).
@@ -40,6 +40,7 @@ How to run things:
 - Tests that press keys or click in windows fail while I'm using the Mac: run them again when I say it's idle before chasing them.
 - A crash: read the report in ~/Library/Logs/DiagnosticReports, or run it under lldb (lldb --batch -o run -k "thread backtrace -c 14" -k quit -- <binary> "<filter>"). If the address isn't in any loaded file, take vmmap of the running Kalibre before reproducing it and look the address up there.
 - The family's devices: their repositories are KallumS's on GitHub (Engines/engines.json); python3 tools/update_engines.py says which have new commits. Change a device's own repository only when I say so. They have Kalibre's themes and fades of their own (0210): the same block, `kt_…`, in every JSFX, and a `…_look.lua` in every Lua tool.
+- Bitwig Studio 6 is on this Mac too (docs/uat/2026-12-24-bitwig/measure/README.md says how it goes; ask again before controlling it).
 - Cubase 15 is on this Mac (I've let Claude control it and Kalibre before; ask again). How its DAWproject import, exports and preferences go: docs/uat/2026-12-24-cubase/measure/README.md.
 - A second build folder: configure it with FETCHCONTENT_FULLY_DISCONNECTED=ON and copies of build/_deps/*-src, or it downloads the libraries again.
 - GitHub: pushes and API calls need the sandbox off (cd into the repo first). Mid-way commits end their first line with [skip ci].

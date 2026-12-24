@@ -42,6 +42,8 @@ Kalibre also reads such files: Cubase's folders were taken for the master; now t
   quieter, trimmed, reversed, early, late and looped clips and for looped notes. Warped clips are in time, but each program stretches its own way.
 - In other programs, loops and bent warps are several clips, and a song with a working master has one more folder round it. It sounds right everywhere, which matters more.
 - With Cubase's own Length Adjustment (Preferences > MIDI) at -2 ticks, as the musician has it, its notes end a hair sooner than Kalibre's.
-- Not tried: Bitwig, Studio One.
+- Tried in Bitwig Studio 6 the same day ([the report](../uat/2026-12-24-bitwig/README.md)): the same songs sound the same there. Four things don't, not mended yet: presets called `id14` and so on in every song, which Bitwig
+  keeps in one folder and never replaces, so a second song gets the first's; tempo changes and time signatures in seconds (rule 4), which Bitwig reads as beats; and a gradual tempo change. Cubase needs rule 4's seconds, so one file can't serve both.
+- Not tried: Studio One.
 - Tested: `Tests/TestDawProject.cpp` ("dawproject for others (0225)", which reads the file as strictly as Cubase does), `Tests/App/TestTrackKinds.cpp`. The rules of the format are checked by
   `docs/uat/2026-12-24-cubase/measure/format.py`.

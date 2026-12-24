@@ -6,7 +6,7 @@ compacted. Your messages and Claude's replies are in full; each tool call is
 listed in one line by what it did, without its output. Private details (an email
 address) and the harness's own notices are left out. Messages you sent while Claude was working are marked so.
 
-5 messages from you, 189 replies, 679 tool calls.
+10 messages from you, 271 replies, 1032 tool calls.
 
 
 ## You (2026-12-24 01:09)
@@ -1750,3 +1750,858 @@ Everything passes. Now the reports for Windows and Linux, and the documents.
 - *Bash*: Read the session records to change
 - *Bash*: Write the decision and update every document
 - *Bash*: Correct two sentences and back up this chat
+- *Bash*: Commit the work and push it to the working branch
+- *Bash*: Make sure Cubase has closed
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 05:14)
+
+All nine DAWproject faults are mended. A song exported from Kalibre now opens in Cubase 15 with nothing to put right by hand, and sounds the same there.
+
+I made a new song with everything the nine faults touched, opened it in Cubase, exported it, and took that away from Kalibre's own export:
+
+| Part | What's left |
+|---|---|
+| Plain, quieter, trimmed, reversed, early, late and looped clips | Silence (-140 dB or less) |
+| Looped and trimmed notes, and a folder's EQ | Silence (-140 dB or less) |
+| Volume lines, knob lines, tempo changes | -84 dB or less |
+| A sudden volume step | -34 dB for an instant at the step, silent either side |
+| Warped clips | In time to about a millisecond, but each program stretches sound its own way |
+
+Yesterday's mixed song, with its instruments, effects and echo sends, cancels to -107 dB after the first two seconds. That's as good as the version I built by hand.
+
+**What the retest found:** Cubase skips more than I expected: loops, warp points in the middle of a clip, the master, and plug-ins on folders. Those are mended too, so a few things look different in Cubase:
+- **Loops and warped clips:** a loop arrives as a row of clips, and a warped clip with bends arrives cut at each bend.
+- **Master:** if yours has a level, plug-ins or automation, it arrives as a folder called "Master" around all your tracks.
+- **Folder and master plug-ins:** these sit on a small group of their own, such as "Master Plug-ins".
+
+Kalibre keeps its own copy inside the file, so it opens your song again just as you left it. When you export, it also tells you what couldn't go.
+
+**Still not carried:**
+- **Automated knobs** on folder or master plug-ins don't reach Cubase. Kalibre says so when you export.
+- **Cubase's group tracks** don't come into Kalibre, which says so when you import.
+
+I couldn't try Bitwig or Studio One, as they aren't on this Mac.
+
+**Your Cubase:** your -2 ticks setting under Preferences > MIDI > Length Adjustment makes its notes end slightly sooner than Kalibre's. I set it to 0 for one test and put it back. The test projects were closed unsaved.
+
+Once there's a new Mac app, try one of your own songs both ways; it's number 82 in your "To try on the Mac" list. That app is waiting on the question below: ten tests compare sound with answers recorded on macOS 15, and GitHub's Macs now run macOS 26.
+
+## You (2026-12-24 08:00)
+
+Yes, record them
+I record them, show you anything over -120 dB, then start a build
+
+## Claude (2026-12-24 08:00)
+
+I'll start with how the ten tests keep their answers, and which ones they are.
+
+- *mcp__ccd_turn__update_plan*: I'll record the ten tests' macOS 26 answers, measure them against the old ones, then start a build.
+- *Bash*: Read the session notes and find macOS mentions in the code
+- *Bash*: Read how kept answers work and the notes on the ten tests
+- *Bash*: Read the Mac part of the build workflow and the latest runs
+
+## Claude (2026-12-24 08:00)
+
+This Mac runs macOS 27, so whether answers recorded here would count for GitHub's macOS 26 matters. I'll check the saved file and the last Mac log.
+
+- *Bash*: Read the kept answers code
+- *Bash*: Read which tests failed in Build 953's Mac log
+- *Bash*: Find the notes on macOS 26 in the documents
+- *Bash*: Read what was found about the ten tests
+- *Bash*: Read the lines around each failure on GitHub's Mac
+- *Bash*: Read how earlier answers were recorded on GitHub
+- *Bash*: Read the hosting, LV2, FFT and Instant Virtual Instrument tests
+- *Bash*: Read the audio file and settings window tests
+- *Bash*: See how the macOS 15 machine failed, and the earlier recording step
+- *Bash*: Read the helpers that make fingerprints and compare pictures
+
+## Claude (2026-12-24 08:01)
+
+Those failures were only GitHub being short of machines, so asking for both macOS 15 and macOS 26 in one small run is worth trying. That would let me subtract one from the other directly.
+
+- *Bash*: Read the kept sound and picture helpers
+- *Bash*: List the kept answers for the ten tests and what optimised builds exist
+- *mcp__ccd_turn__update_plan*: I'll have GitHub record both macOS versions' answers, measure one against the other, then start a build.
+- *Bash*: Read the picture saving, the test macros and where switches are documented
+- *Bash*: Add the answer-writing switch to the test helpers
+- *Bash*: Label the sounds, add the comparing script and a test, then build
+- *Bash*: Run the ten tests here and compare what they write with what's kept
+- *Bash*: Add the recording run to the workflow and check the comparing script
+- *Bash*: Check the changed tests build for Windows and Linux
+
+## Claude (2026-12-24 08:07)
+
+The comparing script needs a library this Mac doesn't have. I'll write it without one, so I can test it here before trusting it there.
+
+- *Bash*: Make the comparing script stand alone and test it on a known difference
+
+## Claude (2026-12-24 08:07)
+
+It finds the planted difference and gives the right number (one sample moved by 0.001 is -60 dB). I'll commit, push without a build, and start just the recording run.
+
+- *Bash*: Commit, push without a build, and start the recording run on GitHub
+
+## Claude (2026-12-24 08:07)
+
+The recording run has started (Build 954, only the two Macs). I'll wait for it in the background and write the notes meanwhile.
+
+- *Bash*: Wait for the recording run to end and read its result
+- *Bash*: Read the framework page on kept answers and the earlier Mac logs
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 08:07)
+
+The recording is running on GitHub ([Build 954](https://github.com/KallumS/Kalibre/actions/runs/51542256218)). Nothing new is kept yet, and the full build hasn't started.
+
+**Why it has to happen on GitHub:** your Mac is on macOS 27, so answers recorded here wouldn't match GitHub's macOS 26.
+
+**How I'll measure the difference:** the old answers were mostly kept as fingerprints. Those show that a sound changed, but not by how much. So GitHub is running the ten tests on both macOS 15 and macOS 26, saving the actual sound from each, and subtracting one from the other. That gives a proper figure in dB for each sound.
+
+I tried it on your Mac first. What it wrote matched the answers already kept for your Mac exactly, and it measured a difference I'd planted correctly.
+
+**What could go wrong:** GitHub ran out of macOS 15 machines yesterday. If that happens again, I'll measure against your Mac's sound instead and tell you.
+
+**What happens next:** when the recording ends, I'll show you anything over -120 dB. Bringing the new answers into Kalibre means downloading a file from GitHub, so I'll tell you its size and ask you first. After that I'll start the full build that makes your Mac app.
+
+- *Bash*: Read the recording run's comparison
+- *Bash*: Read every difference over -120 dB
+- *Bash*: Look for unwritten sound in this Mac's readings, and read how the files are made
+- *Bash*: Read how Kalibre reads files through Apple's decoders
+- *Bash*: See who reads files this way and whether they clear first
+- *Bash*: Check the answers repeat, and measure Opus's own loss
+- *Bash*: Trace whether unwritten samples can be heard
+- *Bash*: Commit and push the small test-tool change without a build
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 08:31)
+
+The macOS 26 answers are recorded on GitHub, and comparing them turned up one small fault in Kalibre. I haven't brought them into Kalibre or started the full build, because that needs a download you haven't agreed to yet.
+
+GitHub found a macOS 15 machine this time, and all ten tests passed on it. So this is a true comparison of old against new.
+
+## Over -120 dB
+
+| What | Difference at its worst | Why |
+|---|---|---|
+| Apple's AUNewPitch | +2.6 dB (it doesn't cancel at all) | Apple's own pitch shifter gives a different result on macOS 26. |
+| Apple's AUPitch | -112 dB | Same reason, but far below hearing. |
+| 4 of about 350 Opus sounds | -39 to -63 dB | The new compiler rounds differently, so Opus makes slightly different choices. Averaged out, that's about 40 dB below what Opus itself loses. |
+| Instant Virtual Instrument's export, 4 quiet sounds | -110 dB | One step of 24-bit, at -138 dB of full scale. |
+| 3 sound files with the wrong ending on their name | +18 dB | **A fault in Kalibre**, explained below. |
+
+These are measured against each sound's own loudest point. Everything else in Instant Virtual Instrument, and the frequency analysis, is at -132 dB or lower. Apple's other 18 effects match exactly.
+
+The other two tests compare pictures of windows. The settings windows come out 11 points shorter on GitHub's macOS 26, and one plug-in window differs in under 1% of its dots. I'll look at those pictures before keeping them.
+
+## The fault
+Sometimes Apple's decoder stops before the end of a file. Kalibre then leaves the rest of that stretch as it was, instead of making it silent.
+
+- **Wrongly named files:** on macOS 26, and on your Mac's macOS 27, the last 1 or 2 milliseconds can be leftover sound.
+- **Damaged or cut-short files:** from reading the code, importing one could repeat its last third of a second or so until the end. I haven't tried that in the app. This part isn't new to macOS 26.
+
+Mending it changes a few kept answers on every Mac, so I need your word for that too.
+
+## Your choice
+- **Download and build** is what I'd do. It gets you a Mac app soonest, and I'd mend the fault straight after, starting with a test that fails.
+- **Mend the fault first** needs another recording of about 20 minutes and a second download, but the answers are then only kept once.
+- **Build without files** is badly named, sorry: it needs the same download and leaves you without a Mac app for now, so I'd skip it.
+
+## You (2026-12-24 08:58)
+
+Download and build
+I keep the answers as recorded, start the build, then mend the fault after
+
+- *mcp__ccd_turn__update_plan*: I'll download the answers, look at the pictures, keep them and start the build, then mend the fault.
+- *Bash*: Download the answers into an empty folder and check them
+
+## Claude (2026-12-24 08:58)
+
+The old answers reproduce the kept ones in every file, and the new ones match what a different GitHub Mac gave in Build 953, so they're steady. Now the pictures.
+
+- *Read*: ui-settings-Studio-own.png
+- *Read*: ui-settings-Studio-own.png
+- *Read*: ui-settings-Keys-own.png
+- *Read*: ui-settings-PluginManager-own.png
+- *Read*: ui-settings-PluginManager-juce.png
+- *Read*: lv2-window-own.png
+- *Read*: lv2-window-own.png
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Keep the macOS 26 answers and make the tests find them
+
+## Claude (2026-12-24 08:59)
+
+Before spending a 50-minute build on this, I'll test it here with an optimised build like GitHub's, on temporary copies named for this Mac's macOS 27. I'll write the notes while it builds.
+
+- *Bash*: Build the tests optimised, in the scratch folder
+- *Bash*: Write the decision and the notes
+- *Bash*: See whether the other decoders have the same fault
+
+## Claude (2026-12-24 09:00)
+
+Only Apple's decoder path has it: FLAC, Ogg, Opus, MP3 and Windows all fill the gap with silence. I'll wait for the optimised build before touching any code.
+
+- *Bash*: Wait for the optimised build to finish
+- *Bash*: Run the ten tests optimised here against the macOS 26 answers
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Update the notes, commit, and push to start the full build
+
+## Claude (2026-12-24 09:03)
+
+[Build 955](https://github.com/KallumS/Kalibre/actions/runs/51551366644) has started. Now the fault, beginning with a test that fails: a file cut short, read and imported.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Write the test for files cut short and see it fail
+- *Bash*: Correct the new test, and see it fail for the right reasons
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Mend it, then check exactly what changed in the kept answers
+- *Bash*: Find which kept lines change on each Mac set, and run the related tests
+- *Bash*: Read Build 955's state once
+
+## You (2026-12-24 09:06)
+
+I now have Bitwig installed, please do the same tests you did with Cubase but with Bitwig
+
+*(sent while Claude was working)*
+
+- *mcp__ccd_turn__update_plan*: I'll finish the cut-short file mend, then put the same songs through Bitwig and compare them with Kalibre.
+- *Bash*: Look at the CAF test's differences and the thread check's failure
+- *Bash*: See which Bitwig is installed and which test songs are there
+- *Bash*: Compare before and after the mend, and reproduce GitHub's macOS 26 lines here
+- *Bash*: Reproduce GitHub's lines with the optimised build, before and after the mend
+- *Bash*: Update this Mac's kept answers and notes, build, and run the tests
+- *Bash*: Commit and push the mend, start the recording, and review the Cubase test set-up
+- *mcp__ccd_turn__update_plan*: 
+- *ToolSearch*: computer-use
+- *mcp__computer-use__request_access*: 
+- *Bash*: Re-read how the Cubase comparison was done
+- *Bash*: List the ready songs and read what they're made of
+
+## Claude (2026-12-24 09:17)
+
+Bitwig is granted. First I need fresh DAWprojects from Kalibre as it is now, since the older ones were written before the nine mends. I'll export those while looking at Bitwig.
+
+- *Bash*: Put the comparison program back into the tests for now and build it
+- *mcp__computer-use__open_application*: 
+- *Bash*: Export every song's DAWproject and files from Kalibre for Bitwig
+- *mcp__computer-use__computer_batch*: 
+
+## You (2026-12-24 09:18)
+
+[Request interrupted by user for tool use]
+
+## You (2026-12-24 09:19)
+
+I'm signed into Bitwig now, you can take control again
+
+## Claude (2026-12-24 09:19)
+
+Thanks. I'll check what got done before the stop, then carry on.
+
+- *Bash*: Check what finished before the stop
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 09:19)
+
+Bitwig is up. It offers to install sound packages, but the tests don't need them, so I'll leave that alone. Kalibre's exports can run in the background while I look round Bitwig.
+
+- *Bash*: Export every song's DAWproject and files from Kalibre for Bitwig
+- *mcp__computer-use__computer_batch*: Closes the packages notice; Closes the usage data notice; Opens the Dashboard
+- *mcp__computer-use__computer_batch*: Closes the MIDI inputs notice; Opens Settings in the Dashboard
+- *mcp__computer-use__computer_batch*: Shows Audio settings; Shows Behavior settings; Shows Plug-ins settings
+
+## Claude (2026-12-24 09:19)
+
+Bitwig scans plug-ins by itself. Two of its defaults will matter for the by-hand songs: new tracks start at -10 dB, and audio is stretched to the project and gets 10 ms fades. Now Kalibre's exports.
+
+- *Bash*: Wait for Kalibre's exports to finish
+
+## Claude (2026-12-24 09:21)
+
+All 11 songs exported, and every DAWproject follows the format. Opening the first in Bitwig.
+
+- *Bash*: Open Kalibre's audio song in Bitwig
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 09:21)
+
+It opened first time, with every track, clip and level, and the plug-ins with their settings. Now Bitwig's export window.
+
+- *mcp__computer-use__computer_batch*: Opens the File menu
+- *mcp__computer-use__computer_batch*: Opens the Export Audio window
+
+## Claude (2026-12-24 09:21)
+
+Bitwig can write WAV, FLAC and MP3 in one go. I'll reload the control tools, then look at what each format offers.
+
+- *ToolSearch*: computer-use
+- *mcp__computer-use__computer_batch*: Opens the WAVE bit depth list; Closes the list
+- *mcp__ccd_turn__update_plan*: I'll take the same songs through Bitwig, export them and compare them with Kalibre's.
+- *mcp__computer-use__computer_batch*: Opens the WAVE bit depth list; Chooses 32-bit WAVE; Turns FLAC on; Turns MP3 on; Opens the FLAC depth list; Closes the list; Opens the MP3 quality list; Closes the list; Opens the sample rate list; Cl
+
+## Claude (2026-12-24 09:22)
+
+Kalibre's three formats all have a match here, including MP3 at 320. The sample rate list only offers 44.1 and 48, so I'll check whether that's because MP3 is on.
+
+- *mcp__computer-use__computer_batch*: Opens the FLAC depth list; Chooses 24-bit FLAC; Opens the MP3 quality list; Chooses 320 kbit/s MP3; Turns MP3 off; Opens the sample rate list; Closes the list; Turns MP3 on; Edits the end time
+- *mcp__computer-use__computer_batch*: Selects the time text; Types the end time; Enters the end time; Chooses Project Master; Chooses every track down to Tone
+- *mcp__computer-use__computer_batch*: Starts the export and asks where to put it
+- *Bash*: Read the comparison scripts
+- *Bash*: Make folders for Bitwig's exports
+- *mcp__computer-use__computer_batch*: Opens Go to Folder in the panel; Types the export folder; Goes to the folder; Chooses the folder and exports
+
+## Claude (2026-12-24 09:22)
+
+It exported in under five seconds. Here's a comparison script for Bitwig's files.
+
+- *Bash*: Compare Bitwig's first export with Kalibre's
+- *mcp__computer-use__computer_batch*: Opens Export Audio
+
+## Claude (2026-12-24 09:23)
+
+It remembers. Passes b and c for this song in one go:
+
+- *mcp__computer-use__computer_batch*: Opens the WAVE depth list; Chooses 24-bit WAVE; Opens the FLAC depth list; Chooses 16-bit FLAC; Turns MP3 off; Chooses only the master; Goes on to choose the folder; Opens Go to Folder; Types the fold
+- *Bash*: Compare the other bit depths, then open the MIDI song in Bitwig
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 09:23)
+
+In a save box I may only type a name, not steer the folder with the keyboard. So I'll name each file for its song and pass, and sort them into folders afterwards.
+
+- *mcp__computer-use__computer_batch*: Types the export's name; Saves the export; Goes back to the audio song's tab
+- *Bash*: Check where the export landed
+- *mcp__computer-use__computer_batch*: Opens Export Audio; Opens the WAVE depth list; Chooses 16-bit WAVE; Turns FLAC off; Chooses only the master; Goes on to name the file; Types the export's name; Saves the export; Goes to the MIDI song'
+- *Bash*: Sort the exports and compare each bit depth
+- *Bash*: Look inside the presets Kalibre put in the DAWproject
+- *mcp__computer-use__computer_batch*: Chooses the Keys track; Chooses the Pad track; Chooses the Pluck track; Chooses the Beat track
+
+## Claude (2026-12-24 09:25)
+
+Every other plug-in loaded with its settings; only Serum 2 refused. Is it Kalibre's file or Bitwig with Serum 2? First, does it load on a second try?
+
+- *mcp__computer-use__computer_batch*: Chooses the Bass track; Reloads Serum 2
+- *Bash*: Look for what Bitwig's log says about Serum 2
+
+## Claude (2026-12-24 09:25)
+
+It refuses every time, within 60 ms. The best comparison is Bitwig's own Serum 2 preset. I'll put a fresh Serum 2 in an empty Bitwig project, export that as a DAWproject, and compare the two files.
+
+- *mcp__computer-use__computer_batch*: Closes the audio song's tab
+- *Bash*: Read Serum 2's settings as Kalibre wrote them
+
+## Claude (2026-12-24 09:25)
+
+Now an empty Bitwig project with a Serum 2 of its own.
+
+- *mcp__computer-use__computer_batch*: Closes the test copy without saving it; Makes a new Bitwig project
+- *mcp__computer-use__computer_batch*: Turns on the new project's audio engine; Clicks the browser's search box; Searches for Serum 2
+- *mcp__computer-use__computer_batch*: Adds Serum 2 to the track
+
+## Claude (2026-12-24 09:25)
+
+Serum 2 itself works in Bitwig. Exporting this as a DAWproject:
+
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export DAWproject
+
+## Claude (2026-12-24 09:25)
+
+Serum 2's own window opened, and it belongs to a helper program I'm not allowed to control. Bitwig has its own button to hide a plug-in's window, so I'll bring Bitwig forward and use that.
+
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Hides Serum 2's window
+
+## Claude (2026-12-24 09:26)
+
+Serum 2's window covers that button. The background tools act on Bitwig's own window even when something sits over it, so I can press Bitwig's own hide button that way.
+
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 09:26)
+
+Hidden. Exporting:
+
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export DAWproject
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export DAWproject
+
+## Claude (2026-12-24 09:26)
+
+The pointer moved, so you may be using the Mac. I'll look before clicking again.
+
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Opens Export DAWproject
+- *mcp__computer-use__computer_batch*: Names the export; Saves the DAWproject
+- *Bash*: Look inside Bitwig's own Serum 2 preset
+
+## Claude (2026-12-24 09:26)
+
+The two files have the same layout, piece for piece. So does Bitwig refuse its *own* file too? That settles whose fault it is.
+
+- *Bash*: Open Bitwig's own export in Bitwig
+- *mcp__computer-use__computer_batch*: Turns on this project's audio engine
+- *Bash*: Read Bitwig's log on Serum 2
+
+## Claude (2026-12-24 09:26)
+
+Bitwig's own file loads, so something in the one Kalibre wrote is different. The controller half looks the same, so I'll compare the insides of the main half.
+
+- *Bash*: Unpack both Serum 2 settings and compare them
+- *Bash*: Swap the two presets and open one in Bitwig
+- *mcp__computer-use__computer_batch*: Turns on this project's audio engine
+- *Bash*: Open the other swapped project
+- *mcp__computer-use__computer_batch*: Turns on this project's audio engine
+- *Bash*: Read which of the two loaded
+- *Bash*: Check the shared preset folder and where audio is unpacked
+- *Bash*: Make copies of the DAWprojects with unique preset names
+- *mcp__computer-use__computer_batch*: Closes the front test project
+- *mcp__computer-use__computer_batch*: Closes a test project; Answers No to saving the test project; Closes a test project; Answers No to saving the test project
+
+## Claude (2026-12-24 09:28)
+
+Now the corrected MIDI song, with its plug-ins checked.
+
+- *mcp__computer-use__computer_batch*: Closes the New 4 test project; Answers No to saving the test project; Closes the first copy of the MIDI song
+- *Bash*: Open the MIDI song with unique preset names
+- *mcp__computer-use__computer_batch*: Turns on the song's audio engine
+
+## Claude (2026-12-24 09:28)
+
+With unique names, Serum 2 and everything else load with the right settings. (The engine had started by itself, so my click armed recording; I'll undo that.) Exporting.
+
+- *mcp__computer-use__computer_batch*: Turns recording back off; Opens the File menu; Opens Export Audio
+- *mcp__computer-use__computer_batch*: Opens the WAVE depth list; Chooses 32-bit WAVE; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the time; Types the end time; Enters it; Chooses the master; C
+- *mcp__computer-use__computer_batch*: Opens Go to Folder; Types the folder; Goes there; Exports into that folder; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 24-bit WAVE; Opens the FLAC depth list; Chooses
+
+## Claude (2026-12-24 09:29)
+
+The routine works. Now naming this one, then the 16-bit pass, and comparing straight after.
+
+- *mcp__computer-use__computer_batch*: Names the export; Saves it; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 16-bit WAVE; Turns FLAC off; Chooses only the master; Goes on to name the file; Names the export
+- *Bash*: Sort the exports and compare the MIDI song
+- *Bash*: Find where the leftovers are, and what's odd in Bitwig's 16-bit FLAC
+- *Bash*: See how the notes were written and whether they're shifted
+- *mcp__computer-use__computer_batch*: Closes the MIDI test song; Answers No to saving the test copy
+- *Bash*: Open "3 Both" in Bitwig
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio
+
+## Claude (2026-12-24 09:31)
+
+Sends and the echo came in as a proper effect track. All three passes in one go:
+
+- *mcp__computer-use__computer_batch*: Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the time; Types the end time; Enters it; Choose
+- *Bash*: Sort the exports and compare "3 Both"
+- *mcp__computer-use__computer_batch*: Closes the test song; Answers No to saving the test copy; Opens Settings; Shows Audio settings; Opens the sample rate list
+- *mcp__computer-use__computer_batch*: Sets Bitwig's rate to 44100 Hz
+- *Bash*: Open the 44.1 kHz MIDI song in Bitwig
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio
+
+## Claude (2026-12-24 09:33)
+
+The same starting point as before, so I'll chain the three 44.1 kHz songs.
+
+- *mcp__computer-use__computer_batch*: Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the time; Types the end time; Enters it; Choose
+- *Bash*: Compare the 44.1 kHz MIDI song, then open the audio one
+
+## Claude (2026-12-24 09:35)
+
+Same picture at 44.1. Chaining the next two.
+
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *Bash*: Sort the exports and open the 44.1 kHz "3 Both"
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *Bash*: Compare the 44.1 kHz songs, then open the 96 kHz one
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *mcp__computer-use__computer_batch*: Opens Go to Folder; Types the folder; Goes there; Exports into that folder; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 24-bit WAVE; Opens the FLAC depth list; Chooses
+- *Bash*: Sort the exports and open the 96 kHz audio song
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *Bash*: Compare two 96 kHz songs while the third opens
+
+## Claude (2026-12-24 09:41)
+
+At 96 kHz the Bass track is **identical to the last bit**. I'll keep each step shorter. "3 Both" at 96:
+
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 24-bit WAVE; Opens the FLAC depth list; Chooses 16-bit FLAC; Turns MP3 off; Chooses only the master; Goes on to name the fil
+- *Bash*: Compare the 96 kHz song; open the all-nine song
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name t
+- *Bash*: Compare song 8, stretch by stretch
+- *Bash*: Compare how the two programs wrote song 8's times
+
+## Claude (2026-12-24 09:43)
+
+Bitwig placed every clip on the right beat, so the trouble must be the tempo line itself. Comparing the lines and the later clips:
+
+- *Bash*: Compare the tempo, volume lines, loops and later clips
+- *Bash*: Look at the plain version and why seconds were chosen
+- *Bash*: Re-read what Cubase did with tempo and times
+- *Bash*: Make two all-in-beats versions of song 8 and open the plain one
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Turns on this song's audio engine; Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name the file; Name
+- *Bash*: Compare the plain version; open the spelled one
+- *mcp__computer-use__computer_batch*: Turns on this song's audio engine; Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name the file; Name
+- *Bash*: Compare the spelled version
+- *Bash*: Check the sample rate of each export and the Mac's output
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__app_click,mcp__computer-use__app_release,mcp__computer-use__app_screenshot,mcp__computer-use__app_list_windows,mcp__computer-use__release_full_control,mcp__computer-use__open_application
+- *mcp__ccd_turn__update_plan*: Carrying on with Bitwig: the harder test songs from Kalibre's file, then the same songs built by hand.
+
+## Claude (2026-12-24 09:45)
+
+It was my measuring: "Automatic" follows the Mac's speakers, which Bitwig had left at 96 kHz, so all three files came out at 96. I'll set 48 kHz and export them again.
+
+- *mcp__computer-use__computer_batch*: Closes the spelled test song; Answers No to saving the test copy; Closes the plain test song; Answers No to saving the test copy; Closes the all-nine test song; Answers No to saving the test copy
+- *Bash*: Set the three 96 kHz exports aside
+- *mcp__computer-use__computer_batch*: Opens the sample rate list; Sets Bitwig to 48000 Hz
+- *Bash*: Open song 8 in Bitwig again and check the rate
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name the file; Names the export; Saves it; Closes the
+- *Bash*: Compare song 8 at 48 kHz; open the plain version
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name the file; Names the export; Saves it; Closes the
+- *Bash*: Compare the plain version; open the spelled one
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name the file; Names the export; Saves it; Closes the
+- *Bash*: Compare the spelled version; open the pan and fader song
+- *Bash*: Find the exports and compare allowing whole-sample shifts
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name the file; Names the export; Saves it; Closes the
+- *Bash*: Compare song 8 and the pan song; look at the times song
+
+## Claude (2026-12-24 09:48)
+
+Panning matches Bitwig exactly in the centre, and faders match at every level. Now the tempo ramp and marker checks.
+
+- *Bash*: See how markers and time signatures are kept
+- *Bash*: See how markers and tempo points are written
+- *Bash*: Make the marker and tempo ramp tests; open the first
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export DAWproject; Names the export; Saves the DAWproject; Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Choo
+- *Bash*: Read where Bitwig put the markers and the clicks
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export DAWproject; Names the export; Saves the DAWproject; Closes the test song; Answers No to saving the test copy
+- *Bash*: Read where Bitwig put markers written in beats
+
+## Claude (2026-12-24 09:50)
+
+Bitwig reads markers right either way, but reads tempo and time signature changes written in seconds as beats. One more export for the slowing-down tempo:
+
+- *Bash*: Open the beats version again
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only the master; Goes on to name the file; Names the export; Saves it; Closes the
+- *Bash*: Check the tempo ramp, and re-read how the by-hand songs were done in Cubase
+
+## Claude (2026-12-24 09:50)
+
+The slowing-down tempo now lands exactly too (every click right, -137 dB at worst). That finishes the DAWproject side; next is building the same songs by hand in Bitwig.
+
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__computer-use__computer_batch*: Makes a new project; Shows Bitwig's browser
+- *Bash*: See what there is to build from
+- *Bash*: Look at Bitwig's library folder and the saved plug-in settings
+- *Bash*: Put the test sounds, settings and notes where Bitwig's browser finds them
+- *mcp__computer-use__computer_batch*: Edits the tempo; Selects the tempo; Types 120; Enters it; Puts the cursor in the browser's search; Searches for the drums file
+
+## Claude (2026-12-24 09:51)
+
+Bitwig's browser finds them. First the drums, dragged in, then its settings file.
+
+- *mcp__computer-use__computer_batch*: Drags the drums to the start of the audio track; Selects the search text; Searches for the drums' plug-in settings
+- *mcp__computer-use__computer_batch*: Hides the clip launcher; Chooses the drums track; Drags the first drum effect into the track
+- *mcp__computer-use__computer_batch*: Chooses the drums track; Adds the first drum effect to it; Clicks the empty part of the arranger; Zooms out
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 09:52)
+
+The saved settings load as they should (Attack 40 %, as in Kalibre). The plug-in windows would block full-screen clicks, so I'll do the building with the background tools.
+
+- *ToolSearch*: select:mcp__computer-use__app_batch,mcp__computer-use__app_drag,mcp__computer-use__app_type,mcp__computer-use__app_key,mcp__computer-use__app_scroll
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 09:52)
+
+It all works in the background, so your screen stays free. Next the volume, and zooming out so the whole song fits.
+
+- *mcp__computer-use__app_batch*: Hides the limiter's window; Edits the drums' volume; Clears the old value; Types -6 dB; Enters it; Widens the view of the song
+- *mcp__computer-use__app_batch*: Answers No: deletes nothing; Chooses the drums track; Opens the volume for typing
+- *Bash*: Check no test file was deleted
+
+## Claude (2026-12-24 09:52)
+
+Nothing was deleted, and Bitwig's help line says a triple-click types a value.
+
+- *mcp__computer-use__app_batch*: Opens the volume for typing; Types -6 dB; Enters it; Widens the view of the song
+- *mcp__computer-use__app_batch*: Widens the view a little more; Selects the search text; Searches for the drums file
+- *mcp__computer-use__app_batch*: Places the drums at bar 3; Places the drums at bar 5; Places the drums at bar 7; Selects the search text; Searches for the voice file
+- *mcp__computer-use__app_batch*: Places the voice on a new track at bar 2
+
+## Claude (2026-12-24 09:52)
+
+Bitwig guessed the voice at 60 BPM and squeezed it to half its length: its stretching default, not something Kalibre does. I'll undo that and turn guessing off for the drop.
+
+- *mcp__computer-use__app_batch*: Undoes placing the voice; Opens how Bitwig treats this sound
+- *mcp__computer-use__app_batch*: Chooses Original speed (Raw); Places the voice on a new track at bar 2; Places the voice at bar 5; Selects the search text; Searches for the drums file
+
+## Claude (2026-12-24 09:53)
+
+The choice didn't stick. I'll undo the two voices and pick it by press-and-drag instead.
+
+- *mcp__computer-use__app_batch*: Undoes the second voice; Undoes the first voice; Chooses the drums file; Chooses Original speed (Raw) from the list
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Chooses Original speed (Raw)
+
+## Claude (2026-12-24 09:53)
+
+Raw is set. Now the drums again at bars 1, 3, 5 and 7.
+
+- *mcp__computer-use__computer_batch*: Places the drums at bar 1; Places the drums at bar 3; Places the drums at bar 5; Places the drums at bar 7; Selects the search text; Searches for the voice file; Chooses the voice file
+
+## Claude (2026-12-24 09:53)
+
+The view scrolled while I was dropping. I'll undo, zoom out so all nine bars show at once, and do it again.
+
+- *mcp__computer-use__computer_batch*: Undoes one step; Undoes one step; Undoes one step; Undoes one step; Clicks the empty part of the arranger; Zooms out; Zooms by dragging the bar ruler
+- *mcp__computer-use__computer_batch*: Holds the bar ruler; Lets go of the ruler
+
+## Claude (2026-12-24 09:54)
+
+Zoomed out, and now it snaps to whole bars, which suits this song. Trying again:
+
+- *mcp__computer-use__computer_batch*: Selects the search text; Searches for the drums file; Places the drums at bar 3; Places the drums at bar 5; Places the drums at bar 7; Places the drums at bar 1
+- *mcp__computer-use__computer_batch*: Shortens the last drums to end at bar 8; Selects the search text; Searches for the voice file; Places the voice on a new track at bar 2; Places the voice at bar 5; Selects the search text; Searches fo
+- *mcp__computer-use__computer_batch*: Shortens the music to end at bar 8; Selects the search text; Searches for the tone; Places the tone on a new track at bar 3; Opens the voice's volume for typing; Types -9 dB; Opens the music's volume
+- *mcp__computer-use__computer_batch*: Closes the open field; Opens the voice's volume for typing; Selects the value; Types -9 dB; Enters it; Opens the music's volume for typing; Selects the value; Types -12 dB; Enters it; Opens the tone's
+- *mcp__computer-use__release_full_control*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_batch*: Adds the voice's EQ; Adds the voice's reverb
+- *mcp__computer-use__app_batch*: Hides the EQ's window; Hides the reverb's window; Chooses the music track; Adds the music's compressor
+
+## Claude (2026-12-24 09:55)
+
+The DAWproject songs are all measured. I'm now building the same songs by hand in Bitwig; "2 Audio" is ready, so I'm exporting it in every format.
+
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the time; Types the end time; Enters it; Chooses only
+- *mcp__computer-use__computer_batch*: Goes on to name the file; Names the export; Saves it; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 24-bit WAVE; Opens the FLAC depth list; Chooses 16-bit FLAC; Turns MP3
+- *Bash*: Compare the song built by hand
+
+## Claude (2026-12-24 09:56)
+
+By hand gives exactly the same result as by DAWproject (0.000 dB apart, -112.7 dB at worst, -148.9 on average). I'll save it, then put in the 44.1 kHz sounds and switch Bitwig's rate.
+
+- *mcp__computer-use__computer_batch*: Opens Save As; Selects the name; Names the project; Saves the project; Opens the File menu; Opens Settings
+- *mcp__computer-use__computer_batch*: Opens the sample rate list; Sets Bitwig to 44100 Hz; Closes Settings; Selects the search text; Searches for the drums at 44.1; Places the drums at bar 1; Places the drums at bar 3; Places the drums at
+- *mcp__computer-use__computer_batch*: Selects the search text; Searches for the voice at 44.1; Places the voice at bar 2; Places the voice at bar 5; Selects the search text; Searches for the music at 44.1; Places the music at bar 1; Short
+- *Bash*: Check whether the new rate has taken hold
+
+## Claude (2026-12-24 09:57)
+
+44.1 kHz has taken hold. Exporting all three passes:
+
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *Bash*: Compare 44.1 kHz by hand; check the new rate
+
+## Claude (2026-12-24 09:58)
+
+44.1 matches too. The same at 96 kHz, all in one go:
+
+- *mcp__computer-use__computer_batch*: Selects the search text; Searches for the drums at 96; Places the drums at bar 1; Places the drums at bar 3; Places the drums at bar 5; Places the drums at bar 7; Shortens the last drums to end at bar
+- *Bash*: Check the new rate has taken hold
+- *mcp__computer-use__computer_batch*: Shortens the last drums to end at bar 8; Shortens the music to end at bar 8; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC dept
+- *Bash*: Compare 96 kHz by hand
+
+## Claude (2026-12-24 10:00)
+
+Song 2 matches at all three rates. Now song 1, with the notes and instruments:
+
+- *mcp__computer-use__computer_batch*: Closes the audio song; Answers No (the 48 kHz one is saved); Makes a new project; Opens the tempo for typing; Selects the tempo; Types 120; Enters it; Selects the search text; Searches for the notes
+- *mcp__computer-use__computer_batch*: Hides the clip launcher; Holds the bar ruler; Lets go: zoomed out; Chooses the empty audio track
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Holds the bar ruler; Lets go: zoomed out; Chooses the empty audio track
+- *mcp__computer-use__computer_batch*: Chooses the empty audio track
+- *mcp__computer-use__computer_batch*: Removes the empty audio track; Moves the view back to bar 1
+
+## Claude (2026-12-24 10:01)
+
+Song 2 by hand matches Kalibre at all three rates. I'm now laying out song 1's notes and instruments in Bitwig.
+
+- *mcp__computer-use__computer_batch*: Moves the view back towards bar 1; Zooms to fit
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Moves the view back to bar 1
+- *mcp__computer-use__computer_batch*: Places the bass notes on the first track; Places the pad notes on a new track; Places the keys notes on a new track; Places the pluck notes on a new track; Places the beat's notes on a new track
+
+## Claude (2026-12-24 10:01)
+
+Bitwig added its own Organ to every track, so I'll take those out and set the volumes.
+
+- *mcp__computer-use__computer_batch*: Chooses the organ on the bass track; Removes the organ; Chooses the pad track; Chooses its organ; Removes the organ; Chooses the keys track; Chooses its organ; Removes the organ; Chooses the pluck tra
+
+## Claude (2026-12-24 10:02)
+
+Everything's laid out; now the instruments and effects, with their saved settings.
+
+- *mcp__computer-use__release_full_control*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_batch*: Adds Serum 2 to the bass; Adds the bass's distortion; Adds the bass's EQ
+- *mcp__computer-use__app_batch*: Hides Serum 2's window; Hides the distortion's window; Hides the EQ's window; Chooses the pad track; Adds the pad's instrument; Adds the pad's chorus; Adds the pad's reverb
+
+## Claude (2026-12-24 10:02)
+
+Bass and Pad are in. Keys, Pluck and Beat are next.
+
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__app_batch,mcp__computer-use__app_click,mcp__computer-use__app_screenshot,mcp__computer-use__app_release,mcp__computer-use__release_full_control
+- *mcp__computer-use__app_batch*: Hides the pad instrument's window; Hides the chorus's window; Hides the reverb's window; Chooses the keys track; Adds the keys' instrument; Adds the keys' delay
+- *mcp__ccd_turn__update_plan*: Finishing the hand-built songs in Bitwig, then the comparison and the report.
+- *mcp__computer-use__app_batch*: Hides the keys instrument's window; Hides the delay's window; Chooses the pluck track; Adds the pluck's instrument; Adds the pluck's compressor; Hides the pluck instrument's window; Hides the compress
+
+## Claude (2026-12-24 10:03)
+
+Song 1 is built. Bitwig is still at 96 kHz, so I'll export that rate first.
+
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *mcp__computer-use__computer_batch*: Goes on to name the file; Names the export; Saves it; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 24-bit WAVE; Opens the FLAC depth list; Chooses 16-bit FLAC; Turns MP3
+- *Bash*: Compare song 1 at 96 kHz by hand; check the new rate
+
+## Claude (2026-12-24 10:05)
+
+Song 1 by hand at 96 kHz gives the same figures as by DAWproject. Moving to 48 kHz.
+
+- *mcp__computer-use__computer_batch*: Restarts Bitwig's audio engine at 48000 Hz
+- *Bash*: Check the speakers' rate
+- *mcp__computer-use__computer_batch*: Closes Settings; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Chooses only the
+- *Bash*: Compare song 1 at 48 kHz by hand; check the new rate
+
+## Claude (2026-12-24 10:07)
+
+The same as by DAWproject again. Now 44.1, then a new project for song 3 at 44.1.
+
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Chooses only the master; Goes on t
+- *Bash*: Compare song 1 at 44.1 kHz by hand
+
+## Claude (2026-12-24 10:08)
+
+Song 1 matches at all three rates. Now song 3: notes, audio and a shared echo.
+
+- *mcp__computer-use__computer_batch*: Closes song 1; Answers No to saving; Makes a new project; Opens the tempo for typing; Selects the tempo; Types 120; Enters it; Holds the bar ruler; Lets go: zoomed out
+- *mcp__computer-use__computer_batch*: Lets go of the bar ruler
+- *mcp__computer-use__computer_batch*: Hides the clip launcher; Chooses the empty audio track; Removes the empty audio track; Holds the bar ruler; Lets go: zoomed out
+- *mcp__computer-use__computer_batch*: Holds the bar ruler; Lets go: zoomed out; Moves the view back to bar 1; Clicks the search field; Searches for the notes
+- *mcp__computer-use__computer_batch*: Moves the view back to bar 1
+- *mcp__computer-use__computer_batch*: Clicks the search field; Searches for the notes
+- *mcp__computer-use__computer_batch*: Clicks the search field; Searches for the notes
+
+## Claude (2026-12-24 10:09)
+
+Song 1 built by hand now matches at all three rates too. I'm on the last one, song 3 (notes, audio and a shared echo), placing its notes and sounds in Bitwig.
+
+- *mcp__computer-use__computer_batch*: Places the bass notes on the first track; Places the keys notes on a new track; Selects the search text; Searches for the drums at 44.1; Places the drums at bar 1 on a new track; Places the drums at b
+- *mcp__computer-use__computer_batch*: Shortens the last drums to end at bar 8; Chooses the bass track; Chooses its organ; Removes the organ; Chooses the keys track; Chooses its organ; Removes the organ; Opens the bass's volume for typing;
+- *mcp__computer-use__computer_batch*: Selects the value; Types -6 dB; Enters it; Chooses the voice track; Opens the voice's send for typing; Selects the value; Types -9 dB; Enters it; Selects the search text; Searches for this song's plug
+- *mcp__computer-use__computer_batch*: Chooses only the voice track; Opens the voice's send for typing
+- *mcp__computer-use__computer_batch*: Selects the value; Types -9 dB; Enters it; Shows the voice's send as a number; Leaves it as it is; Chooses the keys track; Shows the keys' send as a number; Leaves it as it is; Chooses the bass track
+- *mcp__computer-use__release_full_control*: 
+- *mcp__computer-use__app_batch*: Adds Serum 2 to the bass; Adds the bass's compressor; Hides Serum 2's window; Hides the compressor's window; Chooses the keys track; Adds the keys' instrument; Adds the keys' EQ; Hides the instrument'
+
+## Claude (2026-12-24 10:10)
+
+Both sends are right (-6 and -9). Drums, Voice and the Echo track's delay:
+
+- *mcp__computer-use__app_batch*: Chooses the drums track; Adds the drums' distortion; Hides its window; Chooses the voice track; Adds the voice's reverb; Hides its window; Chooses the echo track; Adds the echo's delay; Hides its wind
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Edits the end time; Selects the ti
+- *Bash*: Compare song 3 at 44.1 kHz by hand
+
+## Claude (2026-12-24 10:11)
+
+Song 3 matches first time, to the same figures as its DAWproject. The other two passes, then swap to 48 kHz:
+
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 24-bit WAVE; Opens the FLAC depth list; Chooses 16-bit FLAC; Turns MP3 off; Chooses only the master; Goes on to name the fil
+- *Bash*: Check the speakers' rate
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns MP3 on; Chooses only the master; Goes on t
+- *mcp__computer-use__computer_batch*: Opens the File menu; Opens Settings; Opens the sample rate list; Sets Bitwig to 96000 Hz; Restarts the audio engine at 96000 Hz; Closes Settings; Selects the search text; Searches for the drums at 96;
+- *Bash*: Compare song 3 at 44.1 and 48 kHz by hand
+
+## Claude (2026-12-24 10:15)
+
+The last drums weren't shortened this time; I'll do that, then the final three passes.
+
+- *mcp__computer-use__computer_batch*: Shortens the last drums to end at bar 8; Opens the File menu; Opens Export Audio; Opens the WAVE depth list; Chooses 32-bit WAVE; Turns FLAC on; Opens the FLAC depth list; Chooses 24-bit FLAC; Turns M
+- *Bash*: Compare song 3 at 96 kHz by hand
+
+## Claude (2026-12-24 10:16)
+
+Every song now matches by hand at every rate. Putting Bitwig's settings back as they were:
+
+- *mcp__computer-use__computer_batch*: Opens the list of ways a dropped sound is timed
+- *Bash*: Compare Bitwig's DAWproject mixes with its hand-built ones
+- *mcp__computer-use__computer_batch*: Puts dropped sounds back to Sync to Project; Opens the File menu; Opens Settings; Opens the sample rate list; Sets Bitwig to 48000 Hz; Restarts the audio engine at 48000 Hz; Opens the sample rate list
+- *Bash*: Look at the note strengths in the DAWproject and how they are written
+
+## Claude (2026-12-24 10:17)
+
+The dropped-sound setting is back. Now Bitwig's rate to Automatic, and closing the song. The leftover in song 1 may come from note strength 104, so I'm checking that too.
+
+- *mcp__computer-use__computer_batch*: Sets Bitwig's rate back to Automatic
+- *Bash*: Find where the two Bitwig mixes differ, and which note strengths round down
+- *Bash*: Find which note sits just before the beat
+- *mcp__computer-use__computer_batch*: Closes Settings; Closes song 3; Answers No to saving
+- *mcp__computer-use__computer_batch*: Closes Settings
+- *mcp__computer-use__release_full_control*: 
+- *Bash*: List the test files left in Bitwig's folders, and the repository's state
+- *Bash*: Check which preset files came from the test songs
+
+## Claude (2026-12-24 10:18)
+
+All 16 `id…` files came from my own first tests, and they'd give your next Kalibre song in Bitwig the wrong settings, so they go too. Everything goes to the Trash, not deleted outright.
+
+- *Bash*: Tidy the test files away and look at the Cubase report's shape
+- *Bash*: Read Builds 955 and 956 once
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 10:18)
+
+Both builds have ended: Build 955 passed on Linux and Windows, but its Mac app was cancelled and the thread check failed. Reading why.
+
+- *Bash*: Read why the Mac parts were cancelled and the thread check failed
+
+## Claude (2026-12-24 10:18)
+
+Neither cancellation is Kalibre's: GitHub never had a free Mac to run them on. The thread check did find something, so I'll read that.
+
+- *Bash*: Read the thread check's log and list the builds' files
+- *Bash*: Read the failed compile's error
+
+## Claude (2026-12-24 10:18)
+
+A simple slip in my own earlier fix: a line that only the thread check on Linux compiles.
+
+- *Bash*: Look at the line that doesn't compile
+
+## Claude (2026-12-24 10:18)
+
+The `{}` meant as "zero" is read as an empty list there. I'll show it failing on its own, then mend it.
+
+- *Bash*: Prove the line fails, mend it, and prove it compiles
+- *Bash*: Run the recording's missing Mac again, and find where Bitwig is mentioned in the docs
+
+## Claude (2026-12-24 10:18)
+
+Now the report. First, the pages it has to fit with:
+
+- *Bash*: Read the pages the report joins
+- *Bash*: Write the Bitwig report and keep its scripts
+
+## Claude (2026-12-24 10:19)
+
+Two corrections to the report, and my Mac paths out of the scripts since the repository is public:
+
+- *Bash*: Correct the report and take personal paths out of the scripts
+
+## Claude (2026-12-24 10:19)
+
+Now the other pages: features, 0225, changes, session record, next prompt and CLAUDE.md.
+
+- *Bash*: Update the project's pages and back up the chat
