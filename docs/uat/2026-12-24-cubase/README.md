@@ -171,3 +171,8 @@ Asked for afterwards: Kalibre's 32-bit mix of each of the nine songs beside Cuba
 | 1 MIDI | 0.050 to 0.058 dB |
 
 They're the same balance from bottom to top. By DAWproject or by hand, the figures are the same to 0.001 dB.
+
+## Back into Kalibre
+
+Cubase's own DAWprojects of the songs, opened in Kalibre at 48 kHz and taken from Kalibre's first export: 1 MIDI leaves -142.9 dB on average, 2 Audio -139.7 dB. 3 Both leaves **-36.0 dB**: Cubase writes its effect
+channel without a track, and Kalibre doesn't bring it in ([finding 1](../2026-12-24-studio-pro/README.md#found), not mended yet).

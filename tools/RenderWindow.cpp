@@ -15,6 +15,7 @@
 #include "Screens.h"
 #include "Theme.h"
 #include "Folders.h"
+#include "System.h"
 #include "AudioFiles.h"
 #include "AudioBuffer.h"
 #include "DevicePanel.h"
@@ -175,6 +176,8 @@ template <typename V, typename Pred> V* findView (kf::ui::View& in, Pred ok)
 }
 } // namespace
 
+#include "RenderSketch.h"   // the orchestral tools' pictures
+
 int main (int argc, char** argv)
 {
     // The user guide's pictures in the Mac's words, wherever they're drawn (0139).
@@ -240,6 +243,7 @@ int main (int argc, char** argv)
             }
             xml.writeTo (pluginFolder.getChildFile ("Plug-ins.xml"));
         }
+        addPainterFormat();
         PluginManager plugins (pluginFolder);
         // Pictures of three of them (0138), made-up windows drawn here: knobs on a panel, keys under an instrument's.
         pictures::setFolder (pluginFolder.getChildFile ("Plug-in Pictures"));
@@ -284,6 +288,14 @@ int main (int argc, char** argv)
             pictures::keep (mock (Colour (0xff2b3240u), Colour (0xffe0a040u), true), describe ("Kontakt 8"));
             pictures::keep (mock (Colour (0xff5a3b2au), Colour (0xfff0d8b0u), true), describe ("Pianoteq 9"));
             pictures::keep (mock (Colour (0xff1f3d4au), Colour (0xff70e0d0u), false), describe ("ValhallaFutureVerb"));
+        }
+        // KALIBRE_RENDER_SKETCHES=1: only the orchestral tools' pictures.
+        if (kf::system::environment ("KALIBRE_RENDER_SKETCHES").isNotEmpty())
+        {
+            DeviceRack::pluginsNeedAWindow = false;
+            drawSketches (plugins, out, scale);
+            scratch.deleteRecursively();
+            return 0;
         }
         Engine engine (plugins);
         Controller c (engine);
@@ -1586,6 +1598,8 @@ int main (int argc, char** argv)
         c.viewChanged();
         kf::messages::runDispatchLoopUntil (300);
         shoot ("40-random-song");
+        ui::setHostView (nullptr, nullptr);
+        drawSketches (plugins, out, scale);
     }
     scratch.deleteRecursively();
     kf::folders::useInstead ({});

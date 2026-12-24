@@ -100,7 +100,7 @@ Found on the way:
 
 ## Not done
 
-- Studio One, which isn't on this Mac; other makers' plug-ins (SINE Player, Kontakt); Windows.
+- Other makers' plug-ins (SINE Player, Kontakt); Windows.
 - Tracks panned to the side were measured at 48 kHz only, and tempo and time signature changes too.
 - Kalibre's side is its test program, not its window.
 
@@ -120,3 +120,7 @@ Asked for afterwards: Kalibre's 32-bit mix of each of the nine songs beside Bitw
 | 1 MIDI | 0.043 to 0.062 dB |
 
 They're the same balance from bottom to top. By DAWproject or by hand, the figures are the same to 0.001 dB.
+
+## Back into Kalibre
+
+Bitwig's own DAWprojects of the songs, opened in Kalibre at 48 kHz and taken from Kalibre's first export, leave -142.9 dB (1 MIDI), -139.7 dB (2 Audio) and -142.4 dB (3 Both) on average: there and back unchanged.

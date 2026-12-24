@@ -6,7 +6,7 @@ compacted. Your messages and Claude's replies are in full; each tool call is
 listed in one line by what it did, without its output. Private details (an email
 address) and the harness's own notices are left out. Messages you sent while Claude was working are marked so.
 
-12 messages from you, 305 replies, 1169 tool calls.
+21 messages from you, 403 replies, 1706 tool calls.
 
 
 ## You (2026-12-24 01:09)
@@ -2971,3 +2971,1097 @@ Download and build
 - *mcp__ccd_turn__update_plan*: 
 - *Bash*: Add the answer, update the pages, commit, push and see the build start
 - *ToolSearch*: select:mcp__ccd_pr__get_status
+
+## Claude (2026-12-24 11:22)
+
+The push is in, but GitHub hadn't listed the new build yet, so I'll look again.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: See whether the build has started
+- *mcp__ccd_pr__get_status*: 
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 11:23)
+
+Build 957 is queued on GitHub: [KallumS/Kalibre Build 957](https://github.com/KallumS/Kalibre/actions/runs/51574554514). It hasn't started running yet, so I can't say whether it will pass.
+
+**The new answer is in.** I compared what Build 956 recorded with what we had:
+- **macOS 15** still gives every kept answer exactly, so the comparison can be trusted.
+- **macOS 26** changed in 9 files of the 478 in that test. They're the same nine that changed on your own Mac: the cut-short or wrongly named sound files the recent mend was for. Everything else matches what we'd kept.
+
+**What Build 957 should tell us:**
+- **A new Mac app:** if the Mac part passes, you'll have the first one since Build 946, with the two DAWproject buttons in it.
+- **The thread check:** this is the first run that can show whether my fix to it works.
+
+When it's finished, ask me to read the result. If there's a Mac app, I'll repeat the most exact sound checks on it, as you've already agreed.
+
+The next job on the list is the 13 findings from the second part of the audio test, 23 to 35. I'd start with recorded takes landing late, because that affects everything you record.
+
+## You (2026-12-24 11:23)
+
+All thirteen
+I mend findings 23 to 35 in the report's order, a failing test first each time
+
+- *mcp__ccd_turn__update_plan*: I'll mend findings 23 to 35, each from a test that fails first, then measure them again and write it all up.
+- *Bash*: Read part two's findings
+- *Bash*: Read the program that measured them
+- *Bash*: Find the recording code and the interface's delays
+- *Bash*: Find the recording code and the interface's delays
+- *Bash*: Read the made-up studio and the recording measurements
+- *Bash*: Read the recording code
+- *Bash*: Read the engine's header and callback
+- *Bash*: Read the engine's latency and rendering
+- *Bash*: Read the track processors' header
+- *Bash*: Read the track processors
+- *Bash*: Read the fader and lanes
+- *Bash*: Read the track source
+- *Bash*: Read the engine's callback
+- *Bash*: Read the engine's rendering
+
+## Claude (2026-12-24 11:23)
+
+I've read the findings and how recording, faders and exports work. Next is how a song's tracks are wired together, which the surround and late-take fixes depend on; then I start on 23.
+
+- *Bash*: Read how the song is wired, first part
+- *Bash*: Read how the song is wired, second part
+- *Bash*: Read how the song is wired, third part
+- *Bash*: Read the surround and loudness maths
+
+## Claude (2026-12-24 11:24)
+
+Now the pieces that 23 also touches: what each system calls the interface's delay, how MIDI is timed on the way in, and Capture.
+
+- *Bash*: See what each system reports as the interface's delay
+- *Bash*: See how MIDI coming in is timed, Capture, and loop passes
+- *Bash*: Read Capture and the MIDI timing code
+- *Bash*: See the existing tests to follow their way
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Look at the engine's parts the tests and mend need
+- *Bash*: Read the Clip Launcher's playing code
+- *Bash*: Read the modulators' code
+- *Bash*: Read the browser's preview player
+
+## You (2026-12-24 11:25)
+
+Have we been checking DAWProjects bi-directionally? So checking a Kalibre project in Bitwig, and checking a Bitwig project in Kalibre, or a Cubase project in Kalibre. Just to let you know, I now have Studio Pro installed so we can run the tests in there too. Can we also save fresh photos to update the Kalibre user guide and main repo page?
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 11:25)
+
+I've added the two-way tests and the new pictures to the list. I'm carrying on with late takes (23) and starting with its failing test.
+
+- *mcp__ccd_turn__update_plan*: I'm mending the thirteen audio findings in order, then trying DAWproject songs both ways with Cubase, Bitwig and Studio Pro, then taking fresh pictures.
+- *Bash*: Read the measuring program's made-up sound card and studio
+- *Bash*: Read how a take becomes a clip
+- *Bash*: Find where recording times and the interface's delay are kept
+
+## Claude (2026-12-24 11:26)
+
+23's shape is clear. The Summing track already carries a "this late" figure and leaves out those first moments, so an ordinary track can use the same route. Next, the last few places it touches.
+
+- *Bash*: Read the remaining recording code in the engine
+- *Bash*: See how tests send MIDI in, and the build list
+- *Bash*: Read MIDI capture's place in the song and the clock
+- *Bash*: Read how the other findings were measured
+- *Bash*: Read the export code
+- *Bash*: Read the fader's surround placing and how clips are mixed
+- *Bash*: Read freezing, bouncing and the rest of the export
+- *Bash*: Read the window's side of freezing and bouncing
+- *Bash*: See which surround behaviour existing tests and pages promise
+- *Bash*: See how a track is rendered alone, and who measures loudness
+- *Bash*: See the one engine test of surround and the guide's words on it
+
+## Claude (2026-12-24 11:28)
+
+I'm writing the tests for late takes and the four surround faults first. Each one has to fail before I mend anything.
+
+- *Bash*: Write the failing tests for findings 23 to 27
+- *Bash*: Build the tests and see them fail
+
+## Claude (2026-12-24 11:29)
+
+All the tests fail as they should. One case was impossible (a cable with no delay at all), so I'm correcting that. Now the mend for 23.
+
+- *Bash*: Have takes placed by what was heard when they were played
+- *Bash*: Have recorded and captured MIDI placed where the song was heard
+- *Bash*: Build and run finding 23's tests
+
+## Claude (2026-12-24 11:32)
+
+23 is done: every click lands on its sample, and MIDI lands within a couple of milliseconds. Next I'm reading what the remaining findings touch, so I can write their failing tests together.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read how lanes move plug-ins
+- *Bash*: Read how modulators move plug-ins
+- *Bash*: See modulator tests and Several at Once
+- *Bash*: See the Sampler's clean pitch and what an export says
+- *Bash*: Read Several at Once, preview timing and modulator state code
+- *Bash*: Read the clean reader and what exports say in tests
+- *Bash*: Write the failing tests for findings 28 to 35 and build them
+- *Bash*: Build and see findings 28 to 35 fail
+
+## You (2026-12-24 11:34)
+
+Ensure these are the tests to do in Fender Studio: midi plus instruments and effects in Kalibre, bounced out and then a DAWProject file saved then brought into it, then exported with the exports from Kalibre and Studio Pro compared to see if they null and what the differences are. The same but with audio and effects. Then again but with midi, instruments, audio and effects. Then tests not using DAWProject files - the same projects built in Studio Pro and Kalibre, then exports tested against each other. Ensure tests cover different bit rates, sample rates and panning settings. Ensure all exports are the exact same volume in both Studio Pro and Kalibre. Test DAWProject imports back into Kalibre where possible
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 11:34)
+
+I've put your Studio Pro tests in the task list and am writing them down in the repo word for word, so none get lost. The build with the new failing tests is still running.
+
+- *mcp__ccd_turn__update_plan*: I'm mending the thirteen audio findings in order, then running your Fender Studio Pro tests, then songs from the other DAWs into Kalibre, then fresh pictures.
+- *Bash*: Write down the Studio Pro tests asked for, and see which pictures the main page has
+- *Bash*: See the failures, and read the fader's parts to change
+- *Bash*: Look at the last pieces before mending
+
+## You (2026-12-24 11:35)
+
+Forget about the pan settings, as Studio Pro might have different pan laws
+
+*(sent while Claude was working)*
+
+## You (2026-12-24 11:35)
+
+Did you check the panning in Bitwig? Hopefully not
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 11:35)
+
+I'm taking pan out of the written plan and the task list, and checking the Bitwig report for any panning.
+
+- *mcp__ccd_turn__update_plan*: I'm mending the thirteen audio findings in order, then running your Fender Studio Pro tests, all panned central, then songs from the other DAWs into Kalibre, then fresh pictures.
+- *Bash*: Update the plan, and look for any panning in the Bitwig tests
+- *Bash*: Mend the four surround faults
+- *Bash*: Read the exact wording of the files to change
+- *Bash*: Read the loudness meter and the export message code
+- *Bash*: Apply the four surround mends and say when a mix is folded down
+- *Bash*: Build, then run the surround tests
+
+## You (2026-12-24 11:37)
+
+Can you also check the audio spectrum for Kalibre outputs along with the same outputs from Bitwig, Cubase and Studio Pro to ensure Kalibre's results match the other DAWs
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 11:37)
+
+The spectrum check is going into the plan and the task list. I'm also looking at whether the Cubase and Bitwig exports are still on this Mac while the surround build runs.
+
+- *mcp__ccd_turn__update_plan*: I'm mending the thirteen audio findings, then running your Studio Pro tests, comparing the spectrum of Kalibre's exports with all three DAWs, bringing their songs into Kalibre, and taking fresh pictures.
+- *Bash*: Add the spectrum check to the plan and look for the kept exports
+
+## Claude (2026-12-24 11:37)
+
+The Cubase and Bitwig exports are all still here, so both spectrum checks can use them as they are. Next I'm reading the Clip Launcher's code while the build finishes.
+
+- *Bash*: Read the Clip Launcher and the clean reader
+- *Bash*: See how the build is doing
+- *Bash*: Mend the Clip Launcher, and read the modulator code
+- *Bash*: Read the modulators' core, and check the build
+- *Bash*: Read how a plug-in is played in pieces
+- *Bash*: Read the song clock and the modulator tests
+- *Bash*: Read the song clock and the pieces a plug-in is played in
+- *Bash*: Find where the controls' own values are set and read
+- *Bash*: Read how modulators are set up and where a lane's place comes from
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Correct my new test's limit, and prove the envelope fault
+
+## Claude (2026-12-24 11:39)
+
+The test fails, so the fault is real: with an envelope, joined-up notes were silently let go. Now I'll mend the modulators.
+
+- *Bash*: Mend the modulators
+- *Bash*: Build, run the core tests, then findings 27 to 31
+- *Bash*: Read the browser's preview player
+
+## Claude (2026-12-24 11:41)
+
+While that builds and runs, I'm writing the browser preview's two mends (33 and 34) and the Several at Once message (32).
+
+- *Bash*: Prepare the preview mends, and check on the build
+- *Bash*: Finish preparing the preview and Several at Once mends, and check the build
+
+## Claude (2026-12-24 11:42)
+
+The build is still running, and your rule is no second test run beside it. I'll use the time to write the pages, since they don't touch the build.
+
+- *Bash*: See how the pages are written, to add this work
+- *Bash*: Find the lines these mends change in the pages
+- *Bash*: Wait briefly for the build and its tests
+
+## Claude (2026-12-24 11:44)
+
+I'll stop waiting on it and write the decision page now. The build tells me when it's done.
+
+- *Bash*: Write the decision page
+- *Bash*: Update the guide, features and changes, and check on the build
+
+## Claude (2026-12-24 11:45)
+
+The Mac is very busy, so the build is slow. Meanwhile I'll write the spectrum tool for the comparison you asked for. It measures two exports band by band, across the whole hearing range.
+
+- *Bash*: See which exports pair up for the spectrum check
+- *Bash*: Write and build a small spectrum comparison tool
+
+## Claude (2026-12-24 11:46)
+
+The spectrum tool works. I'll run it on all nine songs, with the Cubase and Bitwig versions made both by DAWproject and by hand.
+
+- *Bash*: Compare the spectrum of Kalibre's mixes with Cubase's and Bitwig's
+- *Bash*: See what the build is doing
+
+## Claude (2026-12-24 11:49)
+
+You're playing a game on the Mac, which explains the slowness. I won't take over the screen while you play. The build is done and the tests have started, so I can make the next edits safely.
+
+- *Bash*: Make the preview and Several at Once changes, and read the test results
+- *Bash*: Tidy the message wording, and read the report's part two
+- *Bash*: Read the test results so far
+
+## You (2026-12-24 11:50)
+
+The game is closed
+
+*(sent while Claude was working)*
+
+- *Bash*: Read the test results so far, with the game closed
+
+## Claude (2026-12-24 11:50)
+
+The Mac has settled already, thanks. While the tests run, I'll ask for access to Studio Pro so it's ready when I need it.
+
+- *ToolSearch*: computer-use
+- *Bash*: Check the tests, and which Studio Pro this is
+- *mcp__computer-use__request_access*: 
+- *Bash*: Read the test results so far
+
+## Claude (2026-12-24 11:50)
+
+All 529 core tests pass, and finding 27 is right. The Clip Launcher and modulator tests are running now, so I'll take a look at Studio Pro in the background.
+
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_menu*: 
+
+## Claude (2026-12-24 11:50)
+
+Studio Pro is ready. It's offering 21.67 GB of extra sounds, which the tests don't need, so I won't install any. Back to the tests.
+
+- *Bash*: Read the launcher and modulator results
+- *Bash*: See how an export makes everything start afresh
+- *Bash*: Start modulators afresh in an export, build, and run the tests this touches
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read how the earlier test songs were made, for Studio Pro
+- *Bash*: Check the build, and find the maths library used before
+
+## Claude (2026-12-24 11:51)
+
+While it builds, I'll put the spectrum results in the Cubase and Bitwig reports and mark the thirteen findings as mended in the audio report.
+
+- *Bash*: Put the measured figures in the reports, and check the build
+- *Bash*: Find the Python the earlier comparisons used
+- *Bash*: Look up how the comparison scripts were run before
+- *Bash*: Read the test results so far
+
+## Claude (2026-12-24 11:52)
+
+Good: the comparison scripts still have the maths library they need. Next I'll write the script that exports the nine songs for Studio Pro, including several MP3 bit rates.
+
+- *Bash*: Read the program that opens and exports the songs in Kalibre
+
+## Claude (2026-12-24 11:52)
+
+Findings 31, 33 and 34 are mended: a previewed sound now lands exactly on the beat, and stopping one no longer clicks. The rest of the tests are still running.
+
+- *Bash*: Prepare the Studio Pro exports, and read the tests so far
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_screenshot*: 
+- *Bash*: Read the next test results
+
+## Claude (2026-12-24 11:53)
+
+Studio Pro can write DAWprojects itself (File > Convert To > DAWproject…), so testing in both directions will work. While the last tests run, I'll update the session record.
+
+- *Bash*: Read the session record and the next prompt
+- *Bash*: Stop my own test queue, and check every filter against the forbidden list
+
+## Claude (2026-12-24 11:53)
+
+Stopped in time: that test never ran. I'll run the allowed tests by their full names instead, with your forbidden list checked for each one.
+
+- *Bash*: Make the list of allowed tests these mends touch
+- *Bash*: Run the 286 tests these mends touch, one at a time
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+- *Bash*: Put a copy of the DAWproject in a folder for Studio Pro
+- *mcp__computer-use__computer_batch*: Closes the content installer window without installing
+- *Bash*: Open Kalibre's DAWproject in Studio Pro
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 11:53)
+
+Studio Pro's welcome tour is in the way, so I'll close it and open the file again.
+
+- *mcp__computer-use__computer_batch*: Closes the welcome tour
+- *Bash*: Open Kalibre's DAWproject in Studio Pro again
+- *mcp__computer-use__computer_batch*: 
+- *Bash*: See how the 286 tests are going
+
+## Claude (2026-12-24 11:54)
+
+Kalibre's song opened in Studio Pro on the first try, with its tracks, notes, sounds and instruments. I'll check the mixer next, then the export window.
+
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__open_application,mcp__computer-use__app_menu,mcp__computer-use__app_screenshot,mcp__computer-use__app_list_windows,mcp__computer-use__write_clipboard,mcp__computer-use__app_batch
+- *Bash*: See how the tests are going and what the Mac is busy with
+- *mcp__computer-use__computer_batch*: Shows Studio Pro's mixer
+- *mcp__computer-use__app_menu*: 
+
+## Claude (2026-12-24 11:54)
+
+Every fader matches: −3, −9, −12, −7, −10 and the master at 0. All pans are central and the effects and sends are there. Next, the export window.
+
+- *mcp__computer-use__computer_batch*: Opens Export Mixdown
+- *mcp__computer-use__computer_batch*: Cancels the export window; Edits the right loop position; Selects the position text; Types the loop's end, bar 9; Sets the loop's end; Opens Export Mixdown; Opens the resolution list
+
+## Claude (2026-12-24 11:54)
+
+The range is right at exactly 16 seconds. I'll pick 32-bit at the song's own rate, name the file and export.
+
+- *mcp__computer-use__computer_batch*: Chooses 32 Bit Float; Opens the sample rate list; Closes the list; Shows the MP3 settings
+- *Bash*: See how the tests are going and where Studio Pro keeps its songs
+- *mcp__computer-use__computer_batch*: Chooses Wave File; Opens the sample rate list; Chooses 48 kHz; Selects the file name; Selects the file name; Names the export; Leaves the name field; Starts the export
+- *Bash*: Find the exported file and read the comparing tools
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__computer_batch*: 
+- *Bash*: Compare Studio Pro's first export with Kalibre's
+- *mcp__computer-use__app_list_windows*: 
+- *ToolSearch*: select:mcp__computer-use__app_release,mcp__computer-use__request_access
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: 
+- *Bash*: See how the 286 tests are going
+- *mcp__computer-use__computer_batch*: Opens the sample rate list
+- *mcp__computer-use__computer_batch*: Chooses 48 kHz for the song; Closes the setup with OK; Opens Export Mixdown; Selects the file name; Selects the file name; Names the export; Leaves the name field; Starts the export
+- *Bash*: Compare Studio Pro's 48 kHz export with Kalibre's
+- *Bash*: Read how the hand-built songs were made in Bitwig and Cubase
+
+## Claude (2026-12-24 11:56)
+
+The comparison works end to end, so I'll start the hand-built version of the audio song while the tests carry on.
+
+- *Bash*: List the plug-in presets and sounds for the hand-built songs
+- *mcp__computer-use__computer_batch*: Saves the test song; Opens the new song window
+- *Bash*: List the test sounds
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Saves the test song; Opens the new song window
+- *mcp__computer-use__computer_batch*: Selects the song's name; Names the song; Opens the sample rate list; Chooses 48 kHz; Shows the song's settings
+- *mcp__computer-use__computer_batch*: Makes the new song; Opens the Session menu
+- *mcp__computer-use__computer_batch*: Opens Import File; Opens Go to Folder in the file panel; Types the test drum sound's path; Goes to the file; Imports the drum sound
+
+## Claude (2026-12-24 11:57)
+
+Sounds import cleanly at their own speed. I'll add the repeats and the other tracks.
+
+- *mcp__computer-use__computer_batch*: Chooses the drum clip; Repeats the drum clip three times; Edits the playhead position; Selects the position; Types bar 8; Moves the playhead to bar 8; Splits the last drum clip at bar 8
+- *Bash*: See how the 286 tests are going
+
+## Claude (2026-12-24 11:57)
+
+The split worked. One Kalibre test has failed, the Clip Launcher's fade-out when a clip is switched off, so I'll look into that alongside.
+
+- *Bash*: Read the failing Clip Launcher test and the code it checks
+- *mcp__computer-use__computer_batch*: Deletes the second half of the last drum clip; Edits the playhead position; Selects the position; Types bar 2; Moves the playhead to bar 2; Opens Import File; Opens Go to Folder; Types the test voice'
+- *Bash*: Read the clean variable-speed reader
+- *mcp__computer-use__computer_batch*: Takes back the voice import; Opens Add Tracks
+- *Bash*: Read how a loaded sound is kept, and check the tests
+- *mcp__computer-use__computer_batch*: Selects the track count; Asks for three tracks; Leaves the count; Opens the format list
+- *Bash*: Keep a loop's end out of its start when the two don't meet
+- *mcp__computer-use__computer_batch*: Chooses Stereo; Adds three stereo tracks; Makes the drum track stereo
+
+## Claude (2026-12-24 11:58)
+
+Now the voice, music and tone, each at its place.
+
+- *mcp__computer-use__computer_batch*: Opens Import File; Opens Go to Folder; Types the voice's path; Goes to the file; Imports the voice; Chooses the second track; Edits the playhead position; Selects the position; Types bar 5; Moves the
+- *mcp__computer-use__computer_batch*: Chooses the third track; Edits the playhead position; Selects the position; Types bar 1; Moves the playhead to bar 1; Opens Import File; Opens Go to Folder; Types the music's path; Goes to the file; I
+- *Bash*: See how the tests are going
+
+## Claude (2026-12-24 11:59)
+
+The tests seem to steal keyboard focus now and then, which upset the typing. They're nearly done at 231 of 286, so I'll close this window and wait for them.
+
+- *mcp__computer-use__computer_batch*: Closes the path box; Cancels the import window
+- *Bash*: Wait up to two minutes for the last tests
+
+## Claude (2026-12-24 12:00)
+
+Of the 286 tests, 285 passed. The one that failed is the Clip Launcher test I've just mended. I'll build it, rerun the Clip Launcher and core tests, and make Kalibre's files for Studio Pro.
+
+- *Bash*: Build, rerun the Clip Launcher and core tests, then export the nine songs for Studio Pro
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__computer-use__computer_batch*: Chooses the voice track; Opens Import File; Opens Go to Folder; Types the voice's path; Goes to the file; Imports the voice again; Chooses the third track; Edits the playhead position; Selects the pos
+- *mcp__computer-use__computer_batch*: Opens Import File; Opens Go to Folder; Types the music's path; Goes to the file; Imports the music; Chooses the fourth track; Edits the playhead position; Selects the position; Types bar 3; Moves the
+
+## Claude (2026-12-24 12:01)
+
+All four tracks are in place. Next I'll type the volumes and add the first effect.
+
+- *mcp__computer-use__computer_batch*: Edits the drums' volume; Selects it; Types -6 dB; Sets it; Edits the voice's volume; Selects it; Types -9 dB; Sets it; Edits the music's volume; Selects it; Types -12 dB; Sets it; Edits the tone's vol
+- *Bash*: Check the build, tests and exports
+
+## Claude (2026-12-24 12:01)
+
+The Clip Launcher is mended and all of its tests pass. Next, the effect.
+
+- *mcp__computer-use__computer_batch*: Adds kHs Transient Shaper to the drums
+
+## Claude (2026-12-24 12:01)
+
+The small page button in that window should be the preset menu.
+
+- *mcp__computer-use__computer_batch*: Opens the preset menu
+
+## Claude (2026-12-24 12:01)
+
+It has Load Preset File…, so I can load exactly the settings Kalibre used.
+
+- *mcp__computer-use__computer_batch*: Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset
+- *Bash*: Check the core tests and exports
+
+## Claude (2026-12-24 12:01)
+
+The preset loaded with Kalibre's exact settings, and all 529 core tests pass. I'll add the other four effects the same way.
+
+- *mcp__computer-use__computer_batch*: Closes the effect's window; Opens the drums' effect list; Searches for the limiter; Adds the limiter
+- *Bash*: See the exports' progress and what's to commit
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes the limiter's window; Opens the voice's effect list; Searches
+- *Bash*: Read the pages that still need the thirteen's changes
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes the EQ's window; Opens the voice's effect list; Searches for
+- *mcp__computer-use__computer_batch*: Closes the reverb's window; Opens the music's effect list; Searches for the compressor; Adds the compressor; Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's pat
+- *Bash*: Read the pages to change, and the exports' answers
+
+## Claude (2026-12-24 12:03)
+
+The hand-built audio song is ready, so I'll export it. Meanwhile I'll finish the pages for the thirteen mends.
+
+- *mcp__computer-use__computer_batch*: Selects the file name; Selects the file name; Names the export; Leaves the name field; Ticks FLAC as well
+- *Bash*: Finish the pages for the thirteen mends
+
+## Claude (2026-12-24 12:03)
+
+Shift-click ticks several formats at once, so one export can cover WAV, FLAC and MP3. I'll set the other two to 48 kHz.
+
+- *mcp__computer-use__computer_batch*: Opens FLAC's resolution list; Closes the list; Opens FLAC's sample rate list; Closes the list; Ticks MP3 as well; Opens MP3's sample rate list; Closes the list
+- *mcp__computer-use__computer_batch*: Opens MP3's sample rate list; Chooses 48 kHz for the MP3; Unticks FLAC; Ticks FLAC again to show its settings; Opens FLAC's resolution list; Chooses 24 Bit; Opens FLAC's sample rate list; Chooses 48 k
+- *Bash*: Compare Studio Pro's hand-built audio song with Kalibre's
+
+## Claude (2026-12-24 12:04)
+
+All of Kalibre's files are made. The hand-built song doesn't match yet, so I'll find where it differs. I'll also commit the thirteen mends now they're tested.
+
+- *Bash*: Find where the two differ, and check how alike Kalibre is to itself
+- *Bash*: Put the new tests' line back and compare the build plan with the one before
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Edits the playhead position; Selects the position; Types bar 8; Moves the playhead to bar 8
+- *mcp__computer-use__computer_batch*: Chooses the music clip; Splits the music at bar 8; Deletes the piece after bar 8; Saves the song; Opens Export Mixdown; Selects the file name; Selects the file name; Names the export; Leaves the name
+- *Bash*: Compare the hand-built song again, stage the mends and run the other systems' quick checks
+
+## Claude (2026-12-24 12:05)
+
+The hand-built audio song now matches at −165 dB, and the volumes are identical to a thousandth of a dB. I'll commit the thirteen mends and push them.
+
+- *Bash*: Commit the thirteen mends and push the working branch
+- *Bash*: Open the audio song's DAWproject in Studio Pro
+- *mcp__computer-use__computer_batch*: Opens Session Setup
+- *mcp__computer-use__computer_batch*: Closes the marker box; Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 48 kHz; Closes the setup with OK; Edits the right loop position; Selects it; Types bar 9; Sets t
+- *Bash*: Compare the DAWproject's export with Kalibre's
+
+## Claude (2026-12-24 12:06)
+
+The same song sent by DAWproject also matches at −165 dB, so for sound clips the DAWproject carries everything over. Next, the MIDI song.
+
+- *Bash*: Open the MIDI song's DAWproject in Studio Pro
+- *mcp__computer-use__computer_batch*: Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 48 kHz; Closes the setup with OK; Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Ex
+- *Bash*: Compare the MIDI song's export with Kalibre's
+
+## Claude (2026-12-24 12:07)
+
+The MIDI song matches at −71 dB, much closer than Cubase or Bitwig came, and the volume is within 0.001 dB. Next, the song with both.
+
+- *Bash*: Open the combined song's DAWproject in Studio Pro
+- *mcp__computer-use__computer_batch*: Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 48 kHz; Closes the setup with OK; Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Ex
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Opens Export Mixdown; Chooses Wave File alone; Opens the resolution list; Chooses 24 Bit; Ticks FLAC; Opens FLAC's resolution list; Chooses 16 Bit; Ticks MP3; Opens the bit rate list
+- *Bash*: Compare the combined song's export with Kalibre's
+
+## Claude (2026-12-24 12:08)
+
+The song with both leaves −83 dB. Next, the other bit depths and MP3 rates, a step at a time because that list slipped.
+
+- *mcp__computer-use__computer_batch*: Opens the resolution list; Chooses 24 Bit; Ticks FLAC
+- *mcp__computer-use__computer_batch*: Opens FLAC's resolution list; Chooses 16 Bit; Ticks MP3; Opens the bit rate list
+- *mcp__computer-use__computer_batch*: Chooses 192 kbps; Selects the file name; Selects the file name; Names the export; Leaves the name field; Starts the export
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Opens Export Mixdown; Opens the bit rate list; Chooses 128 kbps; Unticks Wave File; Ticks Wave File to show its settings; Opens the resolution list; Chooses 16 Bit; Selects the file name; Selects the
+- *Bash*: Compare every format from Studio Pro with Kalibre's
+- *Bash*: Open the 44.1 kHz audio song in Studio Pro
+- *mcp__computer-use__computer_batch*: Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Export Mixdown; Unticks FLAC; Ticks FLAC to show its settings; Opens FLAC's resolution list; Chooses 24 Bit; Opens FL
+- *mcp__computer-use__computer_batch*: Starts the export
+- *Bash*: Open the 44.1 kHz MIDI song
+- *mcp__computer-use__computer_batch*: Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Export Mixdown; Selects the file name; Selects the file name; Names the export; Leaves the name field; Starts the exp
+- *Bash*: Open the 44.1 kHz combined song
+- *mcp__computer-use__computer_batch*: Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Export Mixdown; Selects the file name; Selects the file name; Names the export; Leaves the name field; Starts the exp
+- *Bash*: Compare the 44.1 kHz songs
+
+## Claude (2026-12-24 12:12)
+
+44.1 kHz agrees too. In the MIDI song, one moment differs by a short spike, and I'll look into that shortly. Now 96 kHz.
+
+- *Bash*: Open the 96 kHz audio song
+- *mcp__computer-use__computer_batch*: Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 96 kHz; Closes the setup with OK; Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Ex
+- *Bash*: Find where the MIDI songs differ most
+- *Bash*: Open the 96 kHz combined song
+- *mcp__computer-use__computer_batch*: Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 96 kHz; Closes the setup with OK; Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Ex
+- *Bash*: Open the 96 kHz MIDI song
+- *mcp__computer-use__computer_batch*: Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 96 kHz; Closes the setup with OK; Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Ex
+- *Bash*: Compare the 96 kHz songs
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Shows the open songs
+
+## Claude (2026-12-24 12:16)
+
+Every song is still open, so I'll go to 1 MIDI 48 and open Export Stems.
+
+- *mcp__computer-use__computer_batch*: Switches to 1 MIDI 48 centre; Opens Export Stems
+- *mcp__computer-use__computer_batch*: Opens the resolution list; Chooses 32 Bit Float; Starts the stem export
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu
+- *Bash*: Compare the MIDI song track by track
+- *mcp__computer-use__computer_batch*: Opens Convert To
+- *mcp__computer-use__computer_batch*: Chooses DAWproject
+- *mcp__computer-use__computer_batch*: Selects the name; Names the DAWproject; Saves the DAWproject in the test song's folder; Shows the open songs
+- *Bash*: Look inside the DAWproject Studio Pro wrote
+
+## Claude (2026-12-24 12:17)
+
+Studio Pro's file has everything in it, plug-in settings included. Now the other two songs the same way.
+
+- *mcp__computer-use__computer_batch*: Switches to 2 Audio 48 by hand; Opens the File menu; Opens Convert To; Chooses DAWproject; Selects the name; Names the DAWproject; Saves the DAWproject in the test song's folder; Shows the open songs;
+- *Bash*: Find the DAWprojects written by Studio Pro, Cubase and Bitwig
+- *Bash*: Read the comparison test and find the source files
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Check the test program and how DAWprojects are opened
+- *Bash*: Let the comparison test open DAWprojects, and build it
+- *Bash*: Open the other programs' DAWprojects in Kalibre's engine and export them
+- *mcp__computer-use__list_granted_applications*: 
+- *Bash*: See how earlier comparison runs were started
+- *Bash*: Open the DAWprojects in Kalibre again, with the plug-in list
+- *Bash*: Compare what came back with Studio Pro's and Kalibre's own exports
+
+## Claude (2026-12-24 12:25)
+
+Studio Pro's MIDI and audio songs come back the same. Its combined song loses the Echo effect channel, and the test program crashed as it finished. I'll look at both.
+
+- *Bash*: See how Studio Pro writes its effect channel, and find the crash report
+- *Bash*: Prove the cause, and look for the crash report
+
+## Claude (2026-12-24 12:25)
+
+Still 2 dB quieter, so there's a second fault. I'll compare it track by track.
+
+- *Bash*: Compare tracks, read the arrangement and two crash reports
+- *Bash*: Catch the crash at the end of the run in the debugger
+- *Bash*: See how the import reads Studio Pro's clip lengths
+
+## Claude (2026-12-24 12:26)
+
+Both causes are found. I'll prove the second one by writing in the missing lengths, and check the songs that came back from Cubase and Bitwig.
+
+- *Bash*: Prove the second cause, then compare Cubase's and Bitwig's songs
+- *Bash*: Find Cubase's and Bitwig's own projects and the how-to notes
+- *ToolSearch*: computer-use
+
+## Claude (2026-12-24 12:26)
+
+Cubase has the song I built by hand, so I'll open that and have it write a DAWproject.
+
+- *Bash*: Open the hand-built song in Cubase
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Opens the File menu
+- *mcp__computer-use__computer_batch*: Opens the Export submenu
+- *mcp__computer-use__computer_batch*: Chooses DAWproject
+
+## Claude (2026-12-24 12:28)
+
+Save in "Cubase tests", then the same for the other two hand-built songs.
+
+- *mcp__computer-use__computer_batch*: Selects the name; Names the DAWproject; Saves it in the Cubase tests folder
+- *Bash*: Check the file and open the hand-built MIDI song
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Activates the MIDI project; Opens the File menu; Opens the Export submenu; Chooses DAWproject; Selects the name; Names the DAWproject
+- *mcp__computer-use__computer_batch*: Saves it in the Cubase tests folder
+- *Bash*: Open the hand-built audio song in Cubase
+- *mcp__computer-use__computer_batch*: Activates the audio project; Opens the File menu; Opens the Export submenu; Chooses DAWproject; Selects the name; Names the DAWproject
+- *mcp__computer-use__computer_batch*: Saves it in the Cubase tests folder
+- *Bash*: Open the hand-built audio song in Bitwig
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Closes the packages note; Opens Bitwig's File menu
+- *mcp__computer-use__computer_batch*: Chooses Export DAWproject
+
+## Claude (2026-12-24 12:30)
+
+Cubase has written three songs for Kalibre to open, and I'm saving Bitwig's now. Next I'll open them all in Kalibre and compare the exports.
+
+- *mcp__computer-use__computer_batch*: Saves the DAWproject in Bitwig's test folder
+- *Bash*: Check Bitwig's file, then open the combined song in Bitwig
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 12:30)
+
+Bitwig can't find its sounds because I'd tidied away the test folder I made in its library. I'll put those copies back and try again.
+
+- *Bash*: Put the test sounds back in Bitwig's library
+- *mcp__computer-use__computer_batch*: Closes the error message; Opens Bitwig's File menu; Chooses Export DAWproject
+
+## Claude (2026-12-24 12:31)
+
+Its engine is off, and the plug-in settings may only be written with it on, so I'll turn it on first.
+
+- *mcp__computer-use__computer_batch*: Cancels the save panel; Turns on Bitwig's audio engine; Opens Bitwig's File menu; Chooses Export DAWproject; Selects the name; Names the DAWproject; Saves it in Bitwig's projects folder; Switches to t
+
+## Claude (2026-12-24 12:31)
+
+The sounds are back. Now the audio song, then the MIDI one.
+
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine; Opens Bitwig's File menu; Chooses Export DAWproject; Selects the name; Names the DAWproject; Saves it beside the project
+- *Bash*: Open the MIDI song in Bitwig
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine; Opens Bitwig's File menu; Chooses Export DAWproject; Selects the name; Names the DAWproject; Saves it in Bitwig's projects folder
+- *Bash*: Open Cubase's and Bitwig's songs in Kalibre and export them
+
+## You (2026-12-24 12:33)
+
+Serum couldn't be loaded in Bitwifg
+
+*(sent while Claude was working)*
+
+- *Bash*: Look at the plug-in presets Bitwig kept
+- *Bash*: Check that Kalibre's current files name presets uniquely, and the run's progress
+- *ToolSearch*: select:Monitor
+- *Bash*: Wait for Kalibre's run to end, then open the right MIDI song in Bitwig
+- *mcp__computer-use__computer_batch*: Turns on Bitwig's audio engine
+
+## Claude (2026-12-24 12:33)
+
+Serum loads in Bitwig now, with its settings. I'm saving this one over the bad copy and then opening Bitwig's three songs in Kalibre.
+
+- *mcp__computer-use__computer_batch*: Opens Bitwig's File menu; Chooses Export DAWproject; Selects the name; Names the DAWproject; Saves it in Bitwig's projects folder
+- *Bash*: Open Bitwig's songs in Kalibre and compare everything that came back
+- *Bash*: Find which notes differ between Kalibre and Studio Pro
+- *Bash*: See why Kalibre says Bitwig's clips weren't carried, and how Cubase writes its FX channel
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Shows the open songs
+- *mcp__computer-use__computer_batch*: Switches to 1 MIDI 44 centre; Opens Export Stems; Opens the rate list
+- *mcp__computer-use__computer_batch*: Chooses 44.1 kHz; Starts the stem export
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Opens New Session
+- *Bash*: Find the louder spot at 44.1 kHz by track
+
+## Claude (2026-12-24 12:35)
+
+At 44.1 kHz the difference is one single bass note, at beat 7.5. I'll check whether it's simply a sample late.
+
+- *Bash*: Check whether that note is a sample out
+- *mcp__computer-use__computer_batch*: Selects the name; Names the new session; Creates the session; Opens Import File
+
+## Claude (2026-12-24 12:36)
+
+It is: Studio Pro plays that one note a sample late. Kalibre's lands exactly on the beat (sample 165,375), and lined up they match to −70 dB. Now to build the MIDI song by hand.
+
+- *mcp__computer-use__computer_batch*: Opens Go to Folder; Types the MIDI file's path; Goes to the file; Imports the MIDI file; Shows the mixer
+
+## Claude (2026-12-24 12:36)
+
+It took only the first track, as Bitwig did. I'll use one file per track, which my earlier script makes.
+
+- *Bash*: Find the split MIDI files
+- *Bash*: Make one MIDI file for each track
+- *mcp__computer-use__computer_batch*: Clicks the empty arrangement; Opens Import File; Opens Go to Folder; Types the MIDI file's path; Goes to the file; Imports the MIDI file
+
+## Claude (2026-12-24 12:36)
+
+It laid the parts on top of each other. Opening the MIDI file as a song of its own should give every track its own row, so I'll try that.
+
+- *Bash*: Open the MIDI file as a song in Studio Pro
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Says no to General MIDI sounds; Opens the Session menu; Opens Session Setup
+
+## Claude (2026-12-24 12:37)
+
+All five tracks are there, each on its own row. Next: 48 kHz, then the instruments.
+
+- *mcp__computer-use__computer_batch*: Opens the sample rate list; Chooses 48 kHz; Closes the setup with OK; Shows the mixer; Opens the Bass track's instrument list
+- *mcp__computer-use__computer_batch*: Closes the list; Opens the add-instrument list; Searches for Serum 2
+
+## Claude (2026-12-24 12:37)
+
+That works. I'll add all five instruments this way.
+
+- *mcp__computer-use__computer_batch*: Adds Serum 2
+- *mcp__computer-use__computer_batch*: Opens the preset menu
+- *mcp__computer-use__computer_batch*: Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes Serum's window; Opens the add-instrument list
+- *mcp__computer-use__computer_batch*: Searches for CS40; Adds CS40
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes CS40's window; Opens the add-instrument list; Searches for Ne
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes Neon's window; Opens the add-instrument list; Searches for VB
+
+## Claude (2026-12-24 12:39)
+
+I'm rebuilding the MIDI song by hand in Studio Pro, with the same instruments and settings as in Kalibre. Four instruments are in and the drums are next, then effects and faders.
+
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes VB-1's window; Opens the add-instrument list; Searches for LM
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes LM-7's window; Edits Serum's fader; Selects the value; Types
+- *mcp__computer-use__computer_batch*: Gives Bass to Serum 2; Hides the mixer; Opens Pad's instrument list; Gives Pad to CS40; Opens Keys' instrument list; Gives Keys to Neon; Opens Pluck's instrument list; Gives Pluck to VB-1; Opens Beat'
+- *mcp__computer-use__computer_batch*: Adds kHs Distortion
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes the effect's window; Opens the add-effect list for Serum 2's
+
+## Claude (2026-12-24 12:41)
+
+The positions stay the same, so I can do the rest in bigger steps.
+
+- *mcp__computer-use__computer_batch*: Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes the effect's window; Opens the add-effect list for CS40's cha
+- *mcp__computer-use__computer_batch*: Opens the add-effect list for CS40's channel; Searches for kHs Reverb; Adds kHs Reverb; Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset
+- *mcp__computer-use__computer_batch*: Opens the add-effect list for VB-1's channel; Searches for kHs Compressor; Adds kHs Compressor; Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to th
+- *mcp__computer-use__computer_batch*: Hides the mixer's instrument list
+
+## Claude (2026-12-24 12:43)
+
+Now there's room. The drums' effect goes in, then the loop length and the export (32-bit WAV, 24-bit FLAC and 320 kbps MP3 at 48 kHz).
+
+- *mcp__computer-use__computer_batch*: Opens the add-effect list for LM-7's channel; Searches for kHs Transient Shaper; Adds kHs Transient Shaper; Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path
+- *mcp__computer-use__computer_batch*: Edits the right loop position; Selects it; Types bar 9; Sets the loop's end; Opens Export Mixdown; Unticks FLAC; Ticks FLAC to show its settings; Opens FLAC's rate list; Chooses 48 kHz; Unticks Wave F
+- *Bash*: Compare the hand-built MIDI song and open the notes for the next
+- *mcp__computer-use__computer_batch*: Says no to General MIDI sounds
+
+## Claude (2026-12-24 12:44)
+
+Built by hand or brought in by DAWproject, Studio Pro gives the same sound (−173 dB apart), so the DAWproject itself loses nothing. Now the combined song by hand.
+
+- *mcp__computer-use__computer_batch*: Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 48 kHz; Closes the setup with OK; Shows the mixer; Shows the mixer's instrument list; Opens the add-instrument list; Se
+
+## Claude (2026-12-24 12:45)
+
+The mixer's instrument list was hidden this time, so my typing hit Studio Pro's shortcuts instead. It only affected this throwaway song. I'll close it without saving and start again in smaller steps.
+
+- *mcp__computer-use__computer_batch*: Closes the list; Stops playback; Closes this throwaway test song
+- *mcp__computer-use__computer_batch*: Doesn't save the throwaway song
+- *Bash*: Open the notes again
+- *mcp__computer-use__computer_batch*: Says no to General MIDI sounds
+- *mcp__computer-use__computer_batch*: Turns the metronome back off; Chooses the arrow tool; Opens the Session menu; Opens Session Setup; Opens the sample rate list; Chooses 48 kHz; Closes the setup with OK; Shows the mixer; Shows the mixe
+- *mcp__computer-use__computer_batch*: Shows the mixer's instrument list; Opens the add-instrument list
+- *mcp__computer-use__computer_batch*: Searches for Serum 2; Adds Serum 2; Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes Serum's window; Opens the
+- *mcp__computer-use__computer_batch*: Searches for Neon; Adds Neon; Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes Neon's window; Opens Bass's ins
+
+## Claude (2026-12-24 12:47)
+
+The hand-built MIDI song is done and matches. I'm now on the combined one: both instruments are in, and the effects, drums, voice and echo come next.
+
+- *mcp__computer-use__computer_batch*: Edits Serum's fader; Selects the value; Types -9 dB; Sets it; Edits Neon's fader; Selects the value; Types -12 dB; Sets it; Opens the add-effect list for Serum's channel; Searches for kHs Compressor;
+- *mcp__computer-use__computer_batch*: Adds kHs 3-Band EQ; Opens the preset menu; Chooses Load Preset File; Opens Go to Folder; Types the preset's path; Goes to the preset; Loads the preset; Closes the effect's window; Opens the Track menu
+- *mcp__computer-use__computer_batch*: Adds a stereo audio track; Opens Import File; Opens Go to Folder; Types the drums' path; Goes to the file; Imports the drums
+- *mcp__computer-use__computer_batch*: Makes the drum track stereo; Chooses the drum clip; Duplicates the drum clip; Duplicates it again; Duplicates it again; Edits the playhead's position; Selects it; Types bar 8; Moves the playhead; Spli
+- *mcp__computer-use__computer_batch*: Deletes the drum piece after bar 8; Edits the playhead's position; Selects it; Types bar 2; Moves the playhead; Opens the Track menu; Adds a stereo audio track; Opens Import File; Opens Go to Folder;
+- *mcp__computer-use__computer_batch*: Makes the voice track stereo; Edits the drums' fader; Selects the value; Types -7 dB; Sets it; Edits the voice's fader; Selects the value; Types -10 dB; Sets it; Opens the add-effect list for the drum
+
+## Claude (2026-12-24 12:50)
+
+The combined song now has its instruments, drums, voice and effects. Two faders landed on the wrong values, so I'm correcting those before adding the echo.
+
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__open_application
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__computer-use__computer_batch*: Adds an FX channel fed by the voice's send; Edits the drums' fader; Selects the value; Types -7 dB; Sets it; Edits the voice's fader; Selects the value; Types -10 dB; Sets it
+- *mcp__computer-use__computer_batch*: Edits the FX channel's fader; Selects the value; Types -3 dB; Sets it; Opens the add-effect list for the FX channel; Searches for kHs Delay; Adds kHs Delay; Opens the preset menu; Chooses Load Preset
+
+## Claude (2026-12-24 12:51)
+
+Echo's in. Next, both sends, so I'm making the mixer taller to see their levels.
+
+- *mcp__computer-use__computer_batch*: Sends Neon to the FX channel; Makes the mixer taller
+- *mcp__computer-use__computer_batch*: Makes the sends area taller
+- *mcp__computer-use__computer_batch*: Opens the voice send level's menu; Closes the menu
+
+## Claude (2026-12-24 12:51)
+
+Default is −6 dB, right for Keys already; the voice needs −9.
+
+- *mcp__computer-use__computer_batch*: Opens the voice send level's menu; Edits the send level; Selects the value; Types -9 dB; Sets it; Closes the menu; Shows Neon's send level; Closes the menu; Shows the voice's send level; Closes the me
+- *mcp__computer-use__computer_batch*: Starts the export
+- *Bash*: Compare the hand-built combined song with Kalibre's
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Look at the spectrum script and what the reports say
+- *mcp__computer-use__computer_batch*: 
+- *Bash*: Copy Studio Pro's exports into the test folders and compare spectra
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Saves the song; Quits Studio Pro
+
+## Claude (2026-12-24 12:53)
+
+Uncompressed and FLAC exports match Studio Pro's to within 0.02 dB in every band. The MP3s differ at the very top, so I'm checking each against its own original to see which program causes it.
+
+- *Bash*: Compare each MP3's spectrum with its own original
+- *mcp__computer-use__computer_batch*: Opens the Studio Pro menu
+- *mcp__computer-use__computer_batch*: Quits Studio Pro
+- *Bash*: Read MP3 differences lower down, and list Bitwig and Cubase leftovers
+- *mcp__computer-use__computer_batch*: Saves the hand-built MIDI song
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Opens the app's menu
+- *mcp__computer-use__computer_batch*: Quits Bitwig
+
+## Claude (2026-12-24 12:54)
+
+These are songs I opened from Kalibre's own files, and what Bitwig wrote is already saved, so I'm answering No.
+
+- *mcp__computer-use__computer_batch*: Doesn't save changes to 3 Both 48 centre
+- *mcp__computer-use__computer_batch*: Doesn't save changes to 1 MIDI 48 centre
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Doesn't save the scrap test song
+
+## Claude (2026-12-24 12:54)
+
+The real songs get saved as they're closed.
+
+- *mcp__computer-use__computer_batch*: Saves 1 MIDI 44 centre
+- *mcp__computer-use__computer_batch*: Saves 3 Both 48 centre
+- *mcp__computer-use__computer_batch*: Saves 1 MIDI 48 centre; Saves the next song, if it asks
+- *mcp__computer-use__computer_batch*: Saves 3 Both 96 centre
+- *Bash*: See how the guide's pictures are named and made
+- *mcp__computer-use__computer_batch*: Saves 2 Audio 96 centre
+- *Bash*: Find the program that draws the pictures and when they were last refreshed
+- *mcp__computer-use__computer_batch*: Saves 3 Both 44 centre
+- *Bash*: Take the temporary test out, rebuild, and see how pictures were made before
+
+## Claude (2026-12-24 12:56)
+
+The sound tests and spectrum checks are finished. I'm closing the other programs and starting on the fresh pictures, using a new build of Kalibre.
+
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__computer-use__computer_batch*: Saves 2 Audio 44 centre
+- *Bash*: Check the build and how the pictures were refreshed last time
+- *Bash*: Draw the pictures at double sharpness and find how they were matched last time
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Saves 2 Audio 48 centre
+- *Bash*: See how far the drawing has got
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Leaves the project's sample rate as it is; Opens Cubase's menu
+- *Bash*: Match the guide's pictures to the drawn ones
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: Leaves the project's sample rate as it is; Opens Cubase's menu
+- *Bash*: See which pictures the program draws
+- *mcp__computer-use__computer_batch*: Quits Cubase
+- *Bash*: See which guide pictures were taken by hand
+
+## Claude (2026-12-24 12:57)
+
+All three other programs are closed, with the test songs saved. Kalibre is drawing its own pictures now, and I'll use them to replace the old ones in the guide and on the main page.
+
+- *Bash*: Wait for the pictures to finish drawing
+- *Bash*: Match each guide picture to a freshly drawn one
+- *Bash*: Make small copies of the cropped pictures to look at
+- *Read*: old-browser-audio.png
+- *Read*: new-32-browser-audio.png
+- *Read*: old-patches.png
+- *Read*: new-10b-patches.png
+- *Read*: old-split-at-transients.png
+- *Read*: new-51-split-at-transients.png
+- *Read*: old-studio.png
+- *Read*: new-10-studio.png
+- *Bash*: Put the fresh pictures in place
+- *Read*: gwin.png
+- *Read*: n-window.png
+- *Read*: n-patches.png
+- *Read*: n-split-at-transients.png
+- *Read*: n-browser-audio.png
+- *Read*: n-song-versions.png
+
+## Claude (2026-12-24 13:00)
+
+Most of the pictures are in place. I'm fixing two crops, then looking at the 20-odd that were taken by hand earlier and still show the old look.
+
+- *Bash*: Fix two crops and lay out the hand-taken pictures to look at
+- *Read*: s1.png
+- *Read*: s2.png
+- *Read*: n-song-versions.png
+- *Bash*: Read how the picture program sets up its scenes
+
+## Claude (2026-12-24 13:00)
+
+The remaining 24 can be drawn by the same program if I add an orchestral demo song for them. After that, they can be retaken any time.
+
+- *Bash*: Find the functions behind each hand-taken picture
+- *Bash*: Read the demo song and how menus are drawn
+- *Bash*: Read the dialogs and menus those pictures show
+- *Bash*: Read the rest of what the scenes need
+- *Bash*: See how the tests press things and load the test plug-in
+- *Bash*: Read the stand-in plug-in and the window's parts
+- *Bash*: Look up the last names the new scenes need
+- *Bash*: Look up tick lists and scale names
+
+## Claude (2026-12-24 13:01)
+
+I'm writing the new demo scenes (an orchestral sketch, its questions and its menus), so the last 24 pictures get the current look too.
+
+- *Bash*: Write the new scenes and build the picture program
+- *Bash*: Mend the names that didn't match
+- *Bash*: Build and draw the new scenes
+
+## Claude (2026-12-24 13:03)
+
+Every scene drew first time. Now to look at them.
+
+- *Bash*: Lay the new pictures out to look at
+- *Read*: k1.png
+- *Read*: k2.png
+- *Read*: k3.png
+
+## Claude (2026-12-24 13:03)
+
+Nearly all are right. A few need fixing: one scene lost its chosen clip, one hides the track it's about, and two menus are cut off or misplaced.
+
+- *Bash*: Mend the scenes and draw them at double sharpness
+- *Read*: k4.png
+
+## Claude (2026-12-24 13:04)
+
+Those are right now. I'll put them in the guide, and keep the script that does it with the tools so the pictures can be retaken in one step.
+
+- *Bash*: Put the last pictures in place and check every link
+- *Bash*: Add a missing picture, correct two captions and lay out the main page's pictures
+- *Read*: k5.png
+- *Bash*: Read the three reports before writing the results in
+
+## Claude (2026-12-24 13:05)
+
+The pictures are all done. Before writing everything up, I'm checking Build 957.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read Build 957's result
+- *Bash*: Read the pages to be brought up to date
+- *Bash*: Download Build 957's Mac app into an empty folder
+- *Bash*: See how the exact sound checks were run, and whether Cubase's setting was put back
+- *Bash*: Read how the audio checks drove the real app
+- *Bash*: See which step ended with an error in a build that passed
+
+## Claude (2026-12-24 13:05)
+
+Build 957 counts as passed, but one of its test steps is allowed to fail without stopping the build. That step had 8 failures on the Mac. I'm checking what they are on all three systems.
+
+- *Bash*: List the failures in each system's log
+- *Bash*: See how the checks talk to Kalibre and which songs they used
+- *Bash*: Find the figures to match and the export commands used
+- *Bash*: Find the earlier export steps and the figures to match
+- *Bash*: Copy Build 957's app out of its disk image
+- *Bash*: See how to start the app on scratch settings with its agent port on
+- *Bash*: Check the test songs and the settings the app needs
+- *Bash*: Start Build 957's app on scratch settings with the first test song
+- *Bash*: Export the four test songs from Build 957's app
+
+## Claude (2026-12-24 13:07)
+
+I'm checking GitHub's own Build 957 app: it has exported the test songs, and I'm now measuring those files (nulls, sample rate conversion, dither).
+
+- *Bash*: Measure Build 957's exports against what they should be
+- *ToolSearch*: select:mcp__computer-use__app_screenshot,mcp__computer-use__app_click,mcp__computer-use__app_menu,mcp__computer-use__request_access,mcp__computer-use__app_list_windows,mcp__computer-use__release_full_control,mcp__computer-use__list_granted_applications,mcp__computer-use__app_batch
+- *Bash*: Check the sound card's rate and whether two exports hold the same sound
+- *mcp__computer-use__list_granted_applications*: 
+
+## Claude (2026-12-24 13:07)
+
+Something to check: two exports of the same song aren't the same to the bit here. I'm finding out where and by how much.
+
+- *Bash*: Measure how two exports of a song differ
+- *Bash*: Find where in the song two exports part ways, now and yesterday
+- *Bash*: Open the nulls song at 48 kHz with its exports lined up
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_list_windows*: 
+- *ToolSearch*: select:mcp__computer-use__app_key,mcp__computer-use__app_type
+- *mcp__computer-use__app_batch*: Presses Export Everything, which asks for a folder
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 13:08)
+
+It's opened at my scratch folder, so pressing Open there is safe. I'm exporting the 24 and 32-bit files from Build 957's own window now.
+
+- *mcp__computer-use__app_click*: 
+- *Bash*: Wait for the two files
+- *mcp__computer-use__app_list_windows*: 
+- *Bash*: See which sample rate the exports took and why
+- *mcp__computer-use__app_screenshot*: 
+- *Bash*: Look at how the queue's message and the rate are handled
+- *Bash*: Read the code behind the message and the saved sound card choice
+- *Bash*: Restart my copy of Build 957 at 48 kHz
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_batch*: Opens the Export Queue
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_batch*: Presses Export Everything, which asks for a folder
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_batch*: Chooses the scratch folder for the exports
+- *Bash*: Measure the nulls at 48 kHz and open the formats song
+- *mcp__computer-use__app_list_windows*: 
+
+## Claude (2026-12-24 13:09)
+
+The nulls are perfect on GitHub's app: **every one of the 57 checks is silent or at rounding level** (-156 dB, a return before the fader). Next, the dither files.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_batch*: Opens the Export Queue
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_batch*: Presses Export Everything, which asks for a folder
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_batch*: Chooses the scratch folder for the exports
+- *Bash*: Measure the dither in Build 957's 16 and 24-bit files
+
+## Claude (2026-12-24 13:10)
+
+Dither is exactly right too. Now I'm closing my copy, putting the Mac's microphone rate back to 48 kHz, tidying the test files, and running the checks for Windows and Linux.
+
+- *Bash*: Close my copy, put the sound rate back, look at the leftover test files
+- *Bash*: Run the three code checks and list the files changed
+- *Bash*: Check the changed files build for Linux and Windows
+- *Bash*: Put the test files with the others and run the remaining code checks
+
+## Claude (2026-12-24 13:10)
+
+Everything's tidied, and the checks are clean so far. Writing up the reports now.
+
+- *Bash*: Write the Studio Pro report and bring the other pages up to date
+- *Bash*: Update the project notes and next prompt, and look at the other-systems check
+
+## You (2026-12-24 13:11)
+
+Does Kalibre dither on every export? It should only be when switching between sample rates I believe
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 13:11)
+
+Everything builds for Windows and Linux. I've noted your dither question as an open choice; now the chat backup, then commit and push.
+
+- *Bash*: Finish the session record, back up the chat and stage everything

@@ -718,9 +718,9 @@ melody's single notes are left as they are):
 
 Each is one undo step.
 
-![A chord's menu on the harmony lane; under it, the violas' piano roll with the keys below their range dimmed](guide/harmony-lane-menu.png)
+![A chord's menu on the harmony lane; under it, the violas' chords](guide/harmony-lane-menu.png)
 
-![Smooth the Voice Leading over the loop range: every chord revoiced, none left below the range](guide/smooth-voice-leading.png)
+![Smooth the Voice Leading over the loop range: the two chords that jumped brought near the ones before](guide/smooth-voice-leading.png)
 
 ### The Tempo lane
 

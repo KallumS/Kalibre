@@ -70,7 +70,8 @@ TEST ("daw compare")
         Controller c { engine };
         engine.audioDeviceAboutToStart (&card);
         settle (30);
-        if (! c.open (File (String (j["song"].get<std::string>())))) { std::printf ("    couldn't open: %s\n", c.message.toRawUTF8()); continue; }
+        const File song (String (j["song"].get<std::string>()));
+        if (! (song.hasFileExtension ("dawproject") ? c.importDawProject (song) : c.open (song))) { std::printf ("    couldn't open: %s\n", c.message.toRawUTF8()); continue; }
         c.refresh(); settle (j.value ("settle", 1500)); c.refresh(); settle (200);
         std::printf ("== %s at %g: %s\n", j["song"].get<std::string>().c_str(), rate, c.message.toRawUTF8());
         for (auto& t : c.project.tracks)

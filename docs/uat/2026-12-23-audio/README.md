@@ -10,6 +10,10 @@ What's below is as it was found.
 Build 951's Mac part no machine, three times (the last given up on at 21:36). Once it makes one, the most exact
 checks (nulls, sample rate conversion, dither) are to be repeated on it. Every result here is from the app built here.
 
+**Repeated on GitHub's own app, Build 957's, on 24 December**, once there was one: the 57 nulls at 48 kHz are silent (one, a return before the fader, at -156.5 dB; clips and faders within rounding);
+sample rate conversion from 44.1, 48, 88.2, 96 and 192 kHz is right to 0.001 dB up to 20 kHz, with what's added at -134 dB or less; 16 and 24-bit dither is the right size (half a step), even across the pitches
+and apart on each side, and a -100 dB tone survives in 16 bits. Two 32-bit exports are the same to the bit; two 16 or 24-bit ones differ by their dither alone. The rest of the results are still from the app built here.
+
 **How**: songs of its own, exported by Kalibre and read by ffmpeg, LAME and numpy, never by Kalibre itself; the
 checkers were tried on files with known faults first. It ran on copies of the settings, and on a copy of
 "UAT 23 December" for the real plug-ins. The Mac's output was put back to 44.1 kHz. No audio interface or MIDI

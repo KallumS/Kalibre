@@ -35,6 +35,11 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **A sound file cut short is silent past its last sound** on the Mac, where the piece before the cut was heard over and over to the end; and an MP3 named as another kind no longer
   ends with a few stray samples (0226).
 - The Mac tests have answers of their own for macOS 26, each measured against macOS 15's first (0226).
+- **Kalibre compared with Fender Studio Pro**, the same way: [what was found](uat/2026-12-24-studio-pro/README.md). They sound the same: the volume to 0.001 dB, audio songs null to -165 dB, and the balance of
+  Kalibre's, Studio Pro's, Cubase's and Bitwig's exports is the same from bottom to top. Each program's own DAWprojects were brought back into Kalibre too. Eight findings, none mended yet.
+- The audio UAT's most exact checks repeated on GitHub's own Mac app (Build 957): the same results.
+- **Every picture in the User Guide and on the main page that KalibreRender can draw is taken again**, in Kalibre's look of today. KalibreRender draws an orchestral sketch with its questions and menus too
+  (`tools/RenderSketch.h`), and `tools/guide_pictures.py` puts them all in place.
 
 ## 23 December 2026
 
