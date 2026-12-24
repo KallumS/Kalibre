@@ -189,6 +189,8 @@ struct Writer
     }
     void sayWhatsLeft()
     {
+        // Only what's playing goes: the other version of the song, and of each track, stays in Kalibre's own file (0103).
+        if (p.songVersions() > 1) out.leftOut.push_back (p.songVersion == 0 ? "song version 2" : "song version 1");
         for (auto& [what, where] : left)
         {
             std::string s = what + " (";
@@ -199,6 +201,7 @@ struct Writer
     }
     void whatStays (const Track& t)
     {
+        if (t.versions.size() > 1) cant ("track versions that aren't playing", t.name);
         if (t.phaseInvert) cant ("Polarity", t.name);
         if (t.mono) cant ("Mono", t.name);
         if (! t.modulators.empty()) cant ("modulators", t.name);

@@ -16,6 +16,7 @@ nothing to do with the versions since.
 - **Kalibre is version 1.0.0** (0234): in About Kalibre, on the Start Screen and in the Finder. About Kalibre, crash reports and a song's activity log say the build beside it. Everything below is in it.
 - **A samples card or drive that's taken out and put back isn't read all over again**: its sounds are remembered, hidden while it's away, and only checked when it's back. One pulled out part-way through a scan no longer leaves its other sounds
   marked as unreadable for good (0094).
+- **Exporting a DAWproject says which versions stay behind**: only the song version and track versions playing go, as before, but nothing said so.
 
 ## 24 December 2026
 

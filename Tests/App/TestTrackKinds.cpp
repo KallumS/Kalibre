@@ -2501,6 +2501,28 @@ TEST ("dawproject: two songs' Strings imported into one song fill its own String
     CHECK_EQ (c.project.tracks.back().name, std::string ("Violins"));
 }
 
+TEST ("DAWproject export: the message says which song version and which tracks' versions were left out (1.0.0)")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id drums = edit::addTrack (c.project, TrackKind::Track, "Drums");
+    edit::addMidiClip (c.project, drums, 0, PPQ * 4);
+    c.refresh();
+    const auto f = folder().getChildFile ("two-ways.dawproject");
+    f.deleteFile();
+    CHECK (c.exportDawProject (f));
+    CHECK (! c.message.contains ("version"));
+    c.newVersion (drums);
+    c.chooseSongVersion (1);
+    CHECK_EQ (c.project.songVersions(), 2);
+    CHECK (c.exportDawProject (f));
+    std::printf ("    %s\n", c.message.toRawUTF8());
+    CHECK (c.message.contains ("song version 1"));
+    CHECK (c.message.contains ("track versions that aren't playing (Drums)"));
+}
+
 TEST ("dawproject: several files' tracks imported at once, one undo step, turned off when asked, nothing chosen; Activate Plug-ins on the chosen tracks (0188)")
 {
     PluginManager plugins;

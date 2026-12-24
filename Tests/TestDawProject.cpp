@@ -1383,3 +1383,28 @@ TEST ("dawproject from others (0229): only what's really lost is said: not a mas
     CHECK (says (song (eq ("0", "true", "true", "highPass"), ""), "own devices"));
     CHECK (says (song ("", R"(<Clips><Clip time="0" duration="4"><Notes/></Clip></Clips>)"), "clips on folders"));
 }
+
+TEST ("dawproject: versions that aren't playing are said to be left out, the track's by its name and the song's by its number; the ones playing go, and a song with one of each says nothing")
+{
+    Project p;
+    const Id drums = edit::addTrack (p, TrackKind::Track, "Drums"), bass = edit::addTrack (p, TrackKind::Track, "Bass");
+    const auto put = [&p] (Id track, const char* name) { Clip c; c.kind = Clip::Kind::Midi; c.name = name; c.length = PPQ * 4; edit::addClip (p, track, c); };
+    put (drums, "First Try");
+    put (bass, "Low");
+    CHECK (dawproject::write (p, "1").leftOut.empty());
+
+    CHECK (edit::newVersion (p, drums) == 1);   // a copy of the first, playing
+    p.track (drums)->clips().front().name = "Second Try";
+    auto w = dawproject::write (p, "1");
+    CHECK (says (w.leftOut, "versions that aren't playing") && says (w.leftOut, "Drums"));
+    CHECK (! says (w.leftOut, "Bass") && ! says (w.leftOut, "song version"));
+    CHECK (w.projectXml.find ("Second Try") != std::string::npos);
+    CHECK (w.projectXml.find ("First Try") == std::string::npos);
+
+    // The song's other version, whichever is playing.
+    p.otherVersion.json = std::make_shared<const std::string> ("{}");
+    CHECK (says (dawproject::write (p, "1").leftOut, "song version 2"));
+    p.songVersion = 1;
+    w = dawproject::write (p, "1");
+    CHECK (says (w.leftOut, "song version 1") && ! says (w.leftOut, "song version 2"));
+}
