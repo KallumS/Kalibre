@@ -174,8 +174,12 @@ struct Studio
     {
         const int n = card.size;
         Buffer in (2, n), out (2, n);
+        const auto began = kf::time::msCounter();
         for (int b = 0; b < (int) std::ceil (seconds * card.rate / n); ++b)
         {
+            // At most half a second ahead of the clock, as a take's sound waits for the disk in 2.7 s of
+            // room: 3.6 s of it at once lost two clicks on CI's slowest Mac (Build 959), as no card could.
+            while (b * n / card.rate > (kf::time::msCounter() - began) / 1000.0 + 0.5) kf::Thread::sleep (2);
             for (int i = 0; i < n; ++i)
                 for (int ch = 0; ch < 2; ++ch)
                 {
