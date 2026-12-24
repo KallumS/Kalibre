@@ -67,6 +67,7 @@ void WaitableEvent::reset() const
 // and the system's handle to it (to stop it by force).
 struct Thread::State
 {
+    bool gone = false;         // the thread's last word, stopped by force too (where it's unwound: glibc)
     std::mutex mutex;
     std::condition_variable finished;
     bool running = false;
@@ -285,13 +286,22 @@ void Thread::runOnNewThread (void* data)
     }
    #endif
     delete st;
+    // Said by a destructor, so that a thread stopped by force says it too, once glibc has unwound it (killThread waits for that).
+    struct Goes
+    {
+        State& s;
+        ~Goes()
+        {
+            {
+                std::lock_guard<std::mutex> l (s.mutex);
+                s.running = false;
+                s.gone = true;
+            }
+            s.finished.notify_all();
+        }
+    } goes { *keep };
     keep->go.wait();
     t->threadEntryPoint();   // may delete t: nothing of it is touched after
-    {
-        std::lock_guard<std::mutex> l (keep->mutex);
-        keep->running = false;
-    }
-    keep->finished.notify_all();
 }
 
 std::shared_ptr<Thread::State> Thread::getState() const
@@ -306,6 +316,11 @@ void Thread::setState (std::shared_ptr<State> s)
     state = std::move (s);
 }
 
+// glibc's unwinding of a thread stopped by force is caught below with no object behind it, which the
+// undefined-behaviour check takes for a null reference (Build 952).
+#if defined (__linux__)
+__attribute__ ((no_sanitize ("null")))
+#endif
 void Thread::threadEntryPoint()
 {
     currentThread = this;
@@ -381,7 +396,12 @@ void Thread::killThread()
     pthread_cancel (s->handle);
    #endif
     {
-        std::lock_guard<std::mutex> l (s->mutex);
+        std::unique_lock<std::mutex> l (s->mutex);
+       #if defined (__linux__)
+        // What run() had made is let go as the thread's unwound, and may be the caller's: not until that's done.
+        // A second at most, in case it's stuck where it can't be stopped.
+        s->finished.wait_for (l, std::chrono::seconds (1), [&] { return s->gone; });
+       #endif
         s->running = false;
     }
     s->finished.notify_all();

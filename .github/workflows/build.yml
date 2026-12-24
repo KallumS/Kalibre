@@ -97,7 +97,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libegl1 libegl-mesa0   # Mesa: the drawing tests need a graphics card, or its stand-in
           sudo sysctl vm.mmap_rnd_bits=28   # the thread checker can't start with more
       - name: Core tests, watched
         # use-after-scope off: one test lets go of its made-up screen before the window that uses it (TestWindow.cpp).

@@ -135,7 +135,7 @@ whose callback uses its class's members.
 | --- | --- | --- | --- |
 | Priorities (highest, high, normal, low, background) | the thread's quality of service: user-interactive, user-initiated, default, utility, background | `SetThreadPriority`: time-critical, highest, normal, lowest, idle | none: every thread gets the system's default, as with JUCE |
 | Names (in a debugger, a crash report, Activity Monitor) | `pthread_setname_np`, up to 63 bytes | `SetThreadDescription` (better: JUCE named threads only in a debug build) | `pthread_setname_np`, cut to 15 bytes (better: JUCE's longer names were refused, so not shown) |
-| Stopped by force | `pthread_cancel` | `TerminateThread` | `pthread_cancel` (glibc unwinds the thread) |
+| Stopped by force | `pthread_cancel` | `TerminateThread` | `pthread_cancel` (glibc unwinds the thread; waited for, a second at most, so what it held is let go before `stopThread` returns) |
 | A short sleep | `sleep_for` | under 10 ms, a wait on an event (more accurate than `Sleep`), as JUCE's | `sleep_for` |
 | A real-time thread | a time-constraint policy, its computation 10 ms unless told (50 ms at most, tried again if refused), at the default quality of service | time-critical, and the whole program raised to real-time priority (Windows gives high unless allowed more), as JUCE's | the round-robin scheduler, priority 0 to 10 spread over the system's range; refused without the right, as JUCE's |
 

@@ -7,3 +7,7 @@ race_top:kf::Thread::threadEntryPoint
 race_top:kf::Thread::runOnNewThread
 # The JSFX engine's running total of the memory every script holds. Nothing reads it.
 race_top:__NSEEL_RAMAlloc
+# Mesa's own threads, drawing on GitHub's machines, which have no graphics card: not built to be watched.
+race:libgallium
+race:libEGL_mesa
+race:swrast_dri

@@ -14,6 +14,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **Recording, surround, modulators, Several at Once, the Clip Launcher and the browser's preview measured**: [what was found](uat/2026-12-23-audio/README.md#part-two-recording-surround-modulators-several-at-once-the-clip-launcher-and-the-preview).
   Thirteen findings, none fixed yet.
 - **Every note is played on its very sample**: now and then one came a sample early (part of 0221).
+- On Linux, a background job that's stuck and has to be stopped by force is waited for until it's really gone.
 - GitHub makes the Mac app on macOS 26 now, as it had no macOS 15 machines to give.
 
 ## 23 December 2026
