@@ -12,7 +12,7 @@ Where things are:
 - The songs and exports: "/Users/kal/Documents/Kalibre Share/Cubase tests" and "Bitwig tests" beside it (not in git). The scripts: docs/uat/2026-12-24-cubase/measure and docs/uat/2026-12-24-bitwig/measure, and build/scripts/24-december on this Mac.
 
 What to do, in order (skip what I haven't answered, and ask):
-1. Build 956, macOS 26's one answer recorded again after the cut-short mend (passed on 24 December, its macOS 15 part at the second asking): ask me to download its "mac-answers" (about 1 MB), put the one file in (the session record says which), and start a build. That build is the first since 946 that can have a Mac app, and shows whether the thread check's mend works.
+1. Read the build started on 24 December once Build 956's answer for macOS 26 was in: it's the first since 946 that can have a Mac app, and shows whether the thread check's mend works.
 2. Once a build has a Mac app: download Kalibre-macOS (I've said yes, about 9 MB) into an empty folder, repeat the audio UAT's most exact checks on it (the nulls, the sample rate conversion, the dither), and say in both reports which app they came from.
 3. (Done, 24 December: the DAWproject's nine findings, 0225.) (Done too: the Bitwig four, 0227.) Small ones left there, if I ask: the MIDI export's empty tracks for audio tracks and returns; Cubase's group tracks brought in as folders, not only said to be left out.
 4. The audio UAT part two's findings, 23 to 35: ask me which to fix. The order was: takes landing late (23), frozen and bounced tracks in surround (24), surround MP3s and loudness (25, 26), the Clip Launcher at other tempos and its first hit (28, 29), modulators (30, 31), then the rest.

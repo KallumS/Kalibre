@@ -6,7 +6,7 @@ compacted. Your messages and Claude's replies are in full; each tool call is
 listed in one line by what it did, without its output. Private details (an email
 address) and the harness's own notices are left out. Messages you sent while Claude was working are marked so.
 
-11 messages from you, 302 replies, 1157 tool calls.
+12 messages from you, 305 replies, 1169 tool calls.
 
 
 ## You (2026-12-24 01:09)
@@ -2915,3 +2915,59 @@ The picture's still being drawn. Meanwhile I'll read my own code change once mor
 The code reads right. The chat's backup next, checked for anything private, since the repository is public.
 
 - *Bash*: Back up the chat and look for private details
+- *Bash*: Wait for the Export window's picture
+
+## Claude (2026-12-24 11:20)
+
+That's the one picture I needed, so I'll look at it and stop the rest of that drawing run, which I started.
+
+- *Read*: 38-export-window.png
+- *Bash*: Stop my drawing run, put the picture in the guide, rebuild and test
+
+## Claude (2026-12-24 11:21)
+
+The window is right, and the tests pass after the last rebuild. Committing and pushing, without starting a build yet: that comes once macOS 26's answers are in.
+
+- *Bash*: Commit and push, and see how big Build 956's answers are
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 11:21)
+
+All four faults are mended, and File > Export… now has two buttons:
+
+- **A DAWproject…** is for Bitwig, Studio One and others. I haven't tried it in Studio One, which isn't on this Mac.
+- **A DAWproject for Cubase…** is written the way Cubase reads it.
+
+I tried both with a new test song: tempo and time signature changes, markers, a late loop and late notes.
+
+| | Bitwig | Cubase |
+| --- | --- | --- |
+| The 35 hits through the tempo changes | within 2 samples of Kalibre's (0.04 ms) | exactly on Kalibre's |
+| Time signatures and markers | in the right places | in the right places |
+| Plug-in settings | each song keeps its own, even opened one after another | right |
+
+As before, warped clips are in time, but each program stretches sound its own way.
+
+**Also mended:**
+- **Clips after a tempo change:** in Bitwig, one that starts partway into its recording could play up to 0.2 seconds out.
+- **Loops in Kalibre's own copy:** some audio loops were lost when Kalibre opened its own DAWproject again.
+
+**Fades in Bitwig, which I can't mend:** after a tempo change, Bitwig gets their length wrong however the file is written. A 0.4 second fade came in as 0.26. If your song changes tempo, check any fades after the change.
+
+Kalibre's core tests and the export and import tests all pass. The new buttons aren't in an app you can download yet; that needs a new build.
+
+**Build 956** has now passed, including the part that was waiting for a machine. If you say yes, I'll download its test answers, put the one new macOS 26 answer in, and start a build. That should give you the first new Mac app since Build 946.
+
+Cubase is closed, with its settings as you had them. Bitwig is still open, with my test songs closed and nothing saved over.
+
+## You (2026-12-24 11:21)
+
+Download and build
+
+- *mcp__ccd_turn__update_plan*: I'll download Build 956's answers, put the one new macOS 26 answer in, and start a build.
+- *Bash*: Download the answers and look at what's in them
+- *Bash*: Compare the new answers with those kept
+- *Bash*: Check the nine files are the ones the mend changed
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Add the answer, update the pages, commit, push and see the build start
+- *ToolSearch*: select:mcp__ccd_pr__get_status

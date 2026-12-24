@@ -38,6 +38,9 @@ macOS 15.8 gave every kept answer to the bit; macOS 26.7 gave the same twice, on
 same day (`AudioSystem.cpp`), from a test that failed first ("audio files (0226)"): an uncompressed file cut short used to be imported with its last block over and over to the end. A compressed one is refused, as before. The mend
 changed the kept answers of 9 files of 478, 136 made-up CAF files of 2500 and 1 file of 62; in every one only places never written became silence, checked sample by sample.
 
+macOS 26's own answer for that test was recorded again after the mend (Build 956): the same 9 files of 478 changed as on this Mac, and nothing else; macOS 15 still gave every kept answer to the bit.
+macOS 26 still ends the three wrongly named files sooner than macOS 15 does: silent after that now, where macOS 15 reads on.
+
 ## Consequences
 
 - The next macOS or compiler: run the comparison with the new one in the list, read it, keep what differs.

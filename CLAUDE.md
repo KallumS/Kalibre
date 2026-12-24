@@ -274,7 +274,7 @@ and the devices' repositories and the dead code in `docs/sessions/2026-12-22-dev
 23 December's UAT, clip colours and maps are in `docs/sessions/2026-12-23-uat-colours-maps-chat-history.md`.
 The audio UAT and its fixes are in `docs/sessions/2026-12-23-audio-uat-chat-history.md` and `-part-2.md`.
 The comparison with Cubase is in `docs/sessions/2026-12-24-cubase-chat-history.md`.
-The next session starts from [`docs/sessions/2026-12-24-after-cubase-prompt.md`](docs/sessions/2026-12-24-after-cubase-prompt.md): Build 956, part two's findings, and the musician's rules.
+The next session starts from [`docs/sessions/2026-12-24-after-cubase-prompt.md`](docs/sessions/2026-12-24-after-cubase-prompt.md): the build after 956, part two's findings, and the musician's rules.
 
 ## Working in it
 
