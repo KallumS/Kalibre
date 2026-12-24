@@ -450,6 +450,19 @@ void Thread::sleep (int milliseconds)
     static HANDLE never = CreateEventW (nullptr, FALSE, FALSE, nullptr);
     if (milliseconds >= 10 || never == nullptr) Sleep ((DWORD) std::max (0, milliseconds));
     else WaitForSingleObject (never, (DWORD) std::max (0, milliseconds));
+   #elif defined (__linux__) && defined (__SANITIZE_THREAD__)
+    // Only while the thread checker watches (Build 953): a thread stopped by force inside a nap leaves the checker
+    // blind to that thread's locks from then on, and what it reports after is false. So it's stopped between naps.
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (milliseconds);
+    do
+    {
+        int before = 0;
+        pthread_setcancelstate (PTHREAD_CANCEL_DISABLE, &before);
+        std::this_thread::sleep_for (std::min<std::chrono::nanoseconds> (std::chrono::milliseconds (1), std::max<std::chrono::nanoseconds> ({}, until - std::chrono::steady_clock::now())));
+        pthread_setcancelstate (before, nullptr);
+        pthread_testcancel();
+    }
+    while (std::chrono::steady_clock::now() < until);
    #else
     std::this_thread::sleep_for (std::chrono::milliseconds (milliseconds));
    #endif

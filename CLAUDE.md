@@ -273,7 +273,8 @@ The work after the UAT is in `docs/sessions/2026-12-22-after-uat-chat-history.md
 and the devices' repositories and the dead code in `docs/sessions/2026-12-22-devices-repos-chat-history.md`.
 23 December's UAT, clip colours and maps are in `docs/sessions/2026-12-23-uat-colours-maps-chat-history.md`.
 The audio UAT and its fixes are in `docs/sessions/2026-12-23-audio-uat-chat-history.md` and `-part-2.md`.
-The next session starts from [`docs/sessions/2026-12-24-prompt.md`](docs/sessions/2026-12-24-prompt.md): Build 952's result, the DAWproject test, part two's findings, and the musician's rules.
+The comparison with Cubase is in `docs/sessions/2026-12-24-cubase-chat-history.md`.
+The next session starts from [`docs/sessions/2026-12-24-after-cubase-prompt.md`](docs/sessions/2026-12-24-after-cubase-prompt.md): the Mac's tests on GitHub, the DAWproject's nine findings, part two's, and the musician's rules.
 
 ## Working in it
 

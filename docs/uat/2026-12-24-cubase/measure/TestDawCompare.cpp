@@ -108,6 +108,7 @@ TEST ("daw compare")
             settle (100);
         }
         if (j.contains ("save")) std::printf ("    saved: %d\n", (int) c.saveAs (File (String (j["save"].get<std::string>()))));
+        if (j.contains ("midi")) std::printf ("    midi: %d\n", (int) c.exportMidi (File (String (j["midi"].get<std::string>()))));
         if (j.contains ("dawproject")) { std::printf ("    dawproject: %d\n", (int) c.exportDawProject (File (String (j["dawproject"].get<std::string>())))); std::printf ("    %s\n", c.message.toRawUTF8()); }
         if (j.contains ("out"))
             for (auto& o : j["out"])
