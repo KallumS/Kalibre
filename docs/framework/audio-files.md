@@ -470,3 +470,8 @@ plain-ASCII names in `kf::String` no longer copies them, [text.md](text.md)).
   `NAME`, `AUTH` and `ANNO` chunks; `WriterOptions::id3` is an ID3v2 tag put in an AIFF whole. A FLAC given none is the same bytes as before.
   `Mp3Encoder` works at a quarter of the size inside (a loud low tone filled all 32 bits and came out as noise), each granule's gain saying
   so; and gives the last frame's last bytes at `flush`. `Settings::asShine` is as it was, to the byte.
+- 24 December 2026 (0226): where Apple's decoder ends before the file says
+  it does, the rest of the stretch is silence. It was left as the memory
+  held it, so an uncompressed file cut short was imported with its last
+  block over and over. macOS 26 and 27 also end some whole MP3s, named as
+  another kind, a few samples early.

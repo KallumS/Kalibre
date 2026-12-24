@@ -1,9 +1,9 @@
 """A macOS's own kept answers (0226): written by the tests on one macOS, then set beside another's.
 
-  python3 -I tools/mac_answers.py write <KalibreAppTests> <out>        run the ten tests, their answers and sound into <out>
+  python3 -I tools/mac_answers.py write <KalibreAppTests> <out>        run the tests below, their answers and sound into <out>
   python3 -I tools/mac_answers.py compare <old> <new> <report.md>      how far <new> is from <old>, in dB, sound by sound
 
-The ten: what changes with Apple's compiler, decoders, Audio Units and windows.
+The tests: what changes with Apple's compiler, decoders, Audio Units and windows.
 """
 import array, math, os, pathlib, re, subprocess, sys
 
@@ -13,6 +13,8 @@ TESTS = {
     "fft": "stage 6 (0199, layer 3): Kalibre's own FFT gives JUCE's results",
     "opus-read": "audio files (0195, layer 5): hundreds of made-up Opus files",
     "any-file": "audio files (0195, layer 6): any file, of every kind",
+    "system-files": "audio files (0195, layer 5): every MP3, M4A",
+    "caf-files": "audio files (0195, layer 5): thousands of made-up CAF",
     "opus-written": "audio files (0199, layer 7, piece 8): Kalibre's own Ogg Vorbis and Opus writers",
     "settings-windows": "ui (0197, layer 7): the settings windows are Kalibre's own",
     "ivi-engine": "stage 6 (0199, layer 4): Instant Virtual Instrument's engine",

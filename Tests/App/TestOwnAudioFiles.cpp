@@ -1971,6 +1971,94 @@ template <typename R> std::string mp3Said (R* r)
 }
 } // namespace
 
+#if KF_MAC
+// A file cut short (a download that stopped, a card pulled out) says it's longer than the
+// sound in it: Apple's decoder ends early, and what's left is silence, never what the memory
+// held before (0226; found by macOS 26, which ends some whole files a few samples early too).
+TEST ("audio files (0226): a file cut short is silent past its last sound, read or imported, not the piece before it again")
+{
+    const auto folder = testFolder ("Cut Short");
+    folder.createDirectory();
+    const int frames = 3 * 44100;
+    kf::audio::Buffer<float> tone (2, frames);
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < frames; ++i) tone.setSample (c, i, (float) (0.5 * std::sin (2.0 * 3.14159265358979 * 441.0 * i / 44100.0)));
+    const auto wav = folder.getChildFile ("whole.wav");
+    {
+        auto w = kal::audiofile::floatWav (wav, 44100, 2);
+        CHECK (w != nullptr);
+        if (w == nullptr) return;
+        CHECK (kal::audiofile::writeWhole (*w, tone, 0, frames));
+    }
+    // An MP3 named as an AIFF goes to Apple's decoder; macOS 26 and 27 end some a few samples early.
+    for (int more = 0; more < 6; ++more)
+    {
+        kf::audio::Buffer<float> piece (1, 30000 + 1000 * more);
+        for (int i = 0; i < piece.getNumSamples(); ++i) piece.setSample (0, i, tone.getSample (0, i));
+        const auto f = folder.getChildFile ("mp3-" + kf::String (more) + ".aif");
+        kf::String error;
+        CHECK (kal::writeMp3 (f, piece, 44100, kal::Metadata {}, 128, error));
+        auto r = kf::audio::Reader::openAny (f);
+        CHECK (r != nullptr);
+        if (r == nullptr) continue;
+        std::vector<float> got ((size_t) r->lengthInSamples, 7.0f);
+        float* to[] = { got.data() };
+        CHECK (r->read (to, 1, 0, (int) got.size()));
+        CHECK_EQ (std::count (got.begin(), got.end(), 7.0f), 0);
+    }
+    struct Kind { const char* name; const char* format; const char* data; bool refused; };
+    for (const auto& kind : { Kind { "pcm.caf", "caff", "BEI16", false }, Kind { "aac.caf", "caff", "aac", true } })
+    {
+        const auto whole = folder.getChildFile (kf::String ("whole-") + kind.name), cut = folder.getChildFile (kf::String ("cut-") + kind.name);
+        kf::ChildProcess p;
+        CHECK (p.start ({ "/usr/bin/afconvert", "-f", kind.format, "-d", kind.data, wav.getFullPathName(), whole.getFullPathName() }));
+        CHECK (p.waitForProcessToFinish (60000));
+        std::string bytes;
+        CHECK (whole.loadFileAsData (bytes));
+        CHECK (cut.replaceWithData (bytes.data(), bytes.size() / 2));
+
+        // Compressed, Apple's decoder says it failed: the file is refused, and no part of one left behind.
+        const auto imported = folder.getChildFile (kf::String ("imported-") + kind.name + ".wav");
+        if (kind.refused)
+        {
+            CHECK (! kal::audiofile::convertToFloatWav (cut, imported));
+            CHECK (! imported.existsAsFile());
+            CHECK (! imported.getSiblingFile (imported.getFileName() + ".part").existsAsFile());
+            continue;
+        }
+        auto r = kf::audio::Reader::openAny (cut);
+        CHECK (r != nullptr);
+        if (r == nullptr) continue;
+        const int length = (int) r->lengthInSamples;
+        // Read whole into memory that held something: the last place that isn't silent.
+        std::vector<std::vector<float>> got (2, std::vector<float> ((size_t) length, 7.0f));
+        float* to[] = { got[0].data(), got[1].data() };
+        CHECK (r->read (to, 2, 0, length));
+        CHECK_EQ (std::count (got[0].begin(), got[0].end(), 7.0f) + std::count (got[1].begin(), got[1].end(), 7.0f), 0);
+        int last = length;
+        while (last > 0 && std::abs (got[0][(size_t) last - 1]) < 1.0e-6f) --last;
+        std::printf ("    %s: %d frames said, sound to %d\n", kind.name, length, last);
+        CHECK (length > frames - 5000);        // it says it's whole
+        CHECK (last > 16384 && last < frames * 2 / 3);   // the sound is about half
+        last = std::min (last, frames * 2 / 3);
+
+        // Imported, block by block: the same, not the last block over and over.
+        CHECK (kal::audiofile::convertToFloatWav (cut, imported));
+        auto back = kf::audio::Reader::openWav (imported);
+        CHECK (back != nullptr);
+        if (back == nullptr) continue;
+        std::vector<std::vector<float>> song (2, std::vector<float> ((size_t) length, 7.0f));
+        float* into[] = { song[0].data(), song[1].data() };
+        CHECK (back->read (into, 2, 0, length));
+        float loudest = 0;
+        for (auto& ch : song)
+            for (int i = last; i < length; ++i) loudest = std::max (loudest, std::abs (ch[(size_t) i]));
+        CHECK_EQ (loudest, 0.0f);
+    }
+    folder.deleteRecursively();
+}
+#endif
+
 TEST ("audio files (0195, layer 6): any file, of every kind and with the wrong extension too, is read by Kalibre's openAny as JUCE's AudioFormatManager reads it")
 {
     const auto folder = testFolder ("Audio File Set 6");

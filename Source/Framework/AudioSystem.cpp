@@ -555,7 +555,14 @@ struct CoreAudioCodec final : Reader::Codec
         {
             const int frames = decode (std::min (framesAtATime, numSamples));
             if (frames < 0) return false;
-            if (frames == 0) break;
+            if (frames == 0)
+            {
+                // It ended before the file said it would (cut short; or a few samples early, as macOS
+                // 26 ends some): silence, not what the memory held before (0226).
+                for (int i = 0; i < numDest; ++i)
+                    if (dest[i] != nullptr) std::memset (dest[i] + startOffset, 0, (size_t) numSamples * sizeof (int));
+                break;
+            }
             copyOut (dest, numDest, startOffset, frames);
             startOffset += frames;
             numSamples -= frames;

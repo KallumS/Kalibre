@@ -34,7 +34,9 @@ macOS 15.8 gave every kept answer to the bit; macOS 26.7 gave the same twice, on
 | Two settings windows | 11 points shorter | The screen's room there |
 | An LV2 plug-in's window | Its corners and top edge | macOS 26 draws them so |
 
-**The fault**: where Apple's decoder ends before the file says it does, Kalibre left the rest of the stretch as it was, not silent. macOS 26 and 27 end three such files early.
+**The fault**: where Apple's decoder ends before the file says it does, Kalibre left the rest of the stretch as it was, not silent. macOS 26 and 27 end three such files early. Mended the
+same day (`AudioSystem.cpp`), from a test that failed first ("audio files (0226)"): an uncompressed file cut short used to be imported with its last block over and over to the end. A compressed one is refused, as before. The mend
+changed the kept answers of 9 files of 478, 136 made-up CAF files of 2500 and 1 file of 62; in every one only places never written became silence, checked sample by sample.
 
 ## Consequences
 

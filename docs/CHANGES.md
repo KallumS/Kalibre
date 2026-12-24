@@ -20,6 +20,8 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - **Every note is played on its very sample**: now and then one came a sample early (part of 0221).
 - On Linux, a background job that's stuck and has to be stopped by force is waited for until it's really gone.
 - GitHub makes the Mac app on macOS 26 now, as it had no macOS 15 machines to give.
+- **A sound file cut short is silent past its last sound** on the Mac, where the piece before the cut was heard over and over to the end; and an MP3 named as another kind no longer
+  ends with a few stray samples (0226).
 - The Mac tests have answers of their own for macOS 26, each measured against macOS 15's first (0226).
 
 ## 23 December 2026
