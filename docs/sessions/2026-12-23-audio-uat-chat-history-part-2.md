@@ -8,7 +8,7 @@ without its output. Private details (an email address) and the harness's
 internal reminders are removed, as are the automatic "background task
 finished" notices. Messages you sent while Claude was working are marked so.
 
-7 messages from you, 48 replies, 225 tool calls.
+7 messages from you, 50 replies, 238 tool calls.
 
 ## You (2026-12-23 22:27)
 
@@ -553,3 +553,26 @@ The report's part two is written. Next I'm reading the docs that still need upda
 - *Bash*: Draw the guide's pictures at full sharpness
 - *Bash*: Write the tools' note and back up the chat
 - *Bash*: Finish the guide, the prompt and the memory, and check the links
+- *Bash*: Point the saved audio tools at their new home and try one
+- *Bash*: Check the saved tools read their songs
+
+## Claude (2026-12-24 00:58)
+
+The saved tools work from their new home. Committing the docs while the picture draws.
+
+- *mcp__ccd_turn__update_plan*: 8
+- *Bash*: Commit and push the docs, and read Build 952 once
+
+## Claude (2026-12-24 00:58)
+
+The two memory and thread checks have already failed, so I'm reading why while the rest carries on.
+
+- *Bash*: Read why the memory and thread checks failed
+- *Bash*: Read the two failed checks' logs
+- *Bash*: Look at the forced stop, its test, and what each check complained of
+- *Bash*: See if the guide's picture has been drawn
+- *Bash*: Read how a stuck thread is stopped
+- *Bash*: Make a forced stop wait until the thread has gone, and give the checks a drawing stand-in
+- *Bash*: Take in the guide's new picture, then build and test the core
+- *Bash*: Check it compiles for Linux and Windows, rebuild the app, and run the tests that lean on threads
+- *Bash*: Update the docs, back up the chat, push, and see where Build 952 stands
