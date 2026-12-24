@@ -1132,6 +1132,15 @@ std::vector<kf::plugins::Description> describe (const kf::String& path)
 
 bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
 
+kf::String idOf (const kf::plugins::Description& desc)
+{
+    const auto library = openLibrary (kf::File (desc.fileOrIdentifier));
+    auto* factory = library ? library->factory() : nullptr;
+    for (uint32_t i = 0; factory != nullptr && i < factory->get_plugin_count (factory); ++i)
+        if (auto* d = factory->get_plugin_descriptor (factory, i); d && idNumber (d->id) == desc.uniqueId) return kf::String::fromUTF8 (d->id);
+    return {};
+}
+
 std::unique_ptr<DeviceInstance> create (const kf::plugins::Description& desc, double sampleRate, int blockSize,
                                                    kf::String& error)
 {

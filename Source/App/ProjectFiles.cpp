@@ -16,6 +16,9 @@
 #include "DawProject.h"
 #include "TrackPresets.h"
 #include "AudioFiles.h"
+#include "ClapFormat.h"
+#include "Vst3Host.h"
+#include "DeviceInstance.h"
 #include "MusicXml.h"
 #include "Theme.h"
 
@@ -557,24 +560,99 @@ bool Controller::setArticulationDelay (const std::string& name, const std::set<i
 
 //==============================================================================
 // DAWproject (decision 0077).
+namespace
+{
+// A sound file as a DAWproject carries it: backwards, louder or upside down (0225).
+bool writeChanged (const kf::File& from, const kf::File& to, const dawproject::Written::Changed& how)
+{
+    auto reader = audiofile::open (from);
+    if (! reader || reader->lengthInSamples > std::numeric_limits<int>::max() - 8) return false;
+    const int frames = (int) reader->lengthInSamples;
+    kf::audio::Buffer<float> b ((int) reader->numChannels, frames);
+    if (! audiofile::read (*reader, b, 0, frames, 0, true, true)) return false;
+    if (how.reversed) b.reverse (0, frames);
+    if (how.gain != 1.0)
+        for (int c = 0; c < b.getNumChannels(); ++c)
+        {
+            auto* s = b.getWritePointer (c);
+            for (int i = 0; i < frames; ++i) s[i] = (float) (s[i] * how.gain);
+        }
+    to.deleteFile();
+    auto writer = audiofile::floatWav (to, reader->sampleRate, b.getNumChannels());
+    return writer && audiofile::writeWhole (*writer, b, 0, frames);
+}
+} // namespace
+
 bool Controller::exportDawProject (const kf::File& f)
 {
     storeDeviceStates();
-    const auto w = dawproject::write (project, KALIBRE_VERSION);
+    auto found = [this] (const std::string& audio)
+    {
+        Clip probe;
+        probe.kind = Clip::Kind::Audio;
+        probe.audio.file = audio;
+        return fileOf (probe, false);
+    };
+    // What the core can't know: how long a file is, and a plug-in as other programs know it (0225).
+    dawproject::Options options;
+    options.spelledOut = true;
+    std::map<std::string, double> lengths;
+    options.fileSeconds = [&] (const std::string& audio)
+    {
+        const auto [it, fresh] = lengths.try_emplace (audio, 0.0);
+        if (fresh)
+            if (const auto reader = audiofile::open (found (audio)); reader && reader->sampleRate > 0) it->second = (double) reader->lengthInSamples / reader->sampleRate;
+        return it->second;
+    };
+    std::map<std::pair<kf::String, int>, kf::String> ids;
+    options.plugin = [&] (const Device& d)
+    {
+        dawproject::PluginForOthers o;
+        const bool vst3 = d.plugin.format == "VST3", clap = d.plugin.format == "CLAP";
+        kf::plugins::Description desc;
+        if (! (vst3 || clap) || ! PluginManager::descriptionFor (d.plugin, desc)) return o;
+        const auto [it, fresh] = ids.try_emplace ({ desc.fileOrIdentifier, desc.uniqueId });
+        // One that crashed, or is turned off by hand, isn't loaded to be asked.
+        if (fresh && ! engine.plugins().isBlocked (desc.fileOrIdentifier)) it->second = vst3 ? vst3::classId (desc) : clap::idOf (desc);
+        o.id = it->second.toStdString();
+        if (auto* playing = engine.deviceInstance (d.id))
+        {
+            int index = 0;
+            for (auto* knob : playing->getParameters())
+            {
+                if (auto* its = dynamic_cast<kf::plugins::PluginParameter*> (knob); its && its->getParameterID().isNotEmpty()) o.parameters[index] = its->getParameterID().toStdString();
+                ++index;
+            }
+        }
+        if (std::string state; vst3 && kf::base64::blockFromText (kf::String (d.state.str()), state))
+        {
+            o.extension = "vstpreset";
+            o.preset = vst3::presetFromState (state, it->second);
+        }
+        return o;
+    };
+    const auto w = dawproject::write (project, KALIBRE_VERSION, options);
     kf::ZipFile::Builder zip;
     auto text = [&zip] (const std::string& s, const kf::String& path) { zip.addEntry (s, 9, path, kf::Time::now()); };
     text (w.projectXml, "project.xml");
     text (w.metadataXml, "metadata.xml");
     int missing = 0;
+    // Made for this, gone once the zip's written.
+    struct Made { std::vector<kf::File> files; ~Made() { for (auto& x : files) x.deleteFile(); } } made;
     for (auto& [path, file] : w.audio)
     {
-        Clip probe;
-        probe.kind = Clip::Kind::Audio;
-        probe.audio.file = file;
-        const auto src = fileOf (probe, false);
+        auto src = found (file);
+        if (const auto how = w.changed.find (path); how != w.changed.end() && src.existsAsFile())
+        {
+            made.files.push_back (f.getSiblingFile (f.getFileName() + "." + kf::String ((int) made.files.size()) + ".part.wav"));
+            if (! writeChanged (src, made.files.back(), how->second)) { say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true); return false; }
+            src = made.files.back();
+        }
         if (src.existsAsFile()) zip.addFile (src, 0, kf::String (path));
         else ++missing;
     }
+    if (! w.kalibreXml.empty()) text (w.kalibreXml, dawproject::kalibreXmlPath);
+    for (auto& [path, bytes] : w.files) zip.addEntry (bytes, 9, kf::String (path), kf::Time::now());
     if (! w.kalibreAutomation.empty())
     {
         zip.addEntry (w.kalibreAutomation, 9, dawproject::kalibreAutomationPath, kf::Time::now());
@@ -595,10 +673,11 @@ bool Controller::exportDawProject (const kf::File& f)
         }
     }
     if (! part.moveFileTo (f)) { say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true); return false; }
-    say ("Exported " + f.getFileName() + ": the tracks, mix, tempo, markers, sections (as markers), clips, audio, automation and warping. "
-         + (project.chords.empty() ? kf::String() : kf::String ("The chords you typed aren't in it: a DAWproject has no place for them. ")) + "Plug-ins go by name; "
-         "other programs' plug-in settings aren't carried yet"
-         + (missing > 0 ? ". " + kf::String (missing) + " audio files were missing and left out." : kf::String (".")), missing > 0);
+    kf::String msg = "Exported " + f.getFileName() + ": the tracks, mix, tempo, markers, sections (as markers), clips, audio, plug-ins, automation and warping.";
+    if (! project.chords.empty()) msg << " The chords you typed aren't in it: a DAWproject has no place for them.";
+    if (! w.leftOut.empty()) msg << " It can't carry: " << kf::join (std::vector<kf::String> (w.leftOut.begin(), w.leftOut.end()), "; ") << ".";
+    if (missing > 0) msg << " " << missing << " audio files were missing and left out.";
+    say (msg, missing > 0);
     return true;
 }
 
@@ -618,7 +697,9 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
             }
         return {};
     };
-    const auto xml = entryText ("project.xml");
+    // Kalibre's own copy, where the song isn't quite the one other programs get (0225).
+    const auto own = entryText (dawproject::kalibreXmlPath);
+    const auto xml = own.empty() ? entryText ("project.xml") : own;
     if (xml.empty()) { say (f.getFileName() + " isn't a DAWproject: it has no project.xml.", true); return std::nullopt; }
     auto r = dawproject::read (xml, entryText ("metadata.xml"), entryText (dawproject::kalibreAutomationPath));
     if (! r.ok) { say (kf::String (r.error), true); return std::nullopt; }
@@ -659,16 +740,22 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
     {
         for (auto& d : t.devices)
         {
-            auto readState = [&] (const std::string& path)
+            auto readState = [&] (const std::string& path, bool preset = false)
             {
                 if (auto* e = zip.getEntry (kf::String (path)))
                     if (auto in = zip.createStreamForEntry (*e))
                     {
                         std::string bytes;
                         in->readIntoString (bytes);
-                        d.state = kf::base64::blockToText (bytes).toStdString();
+                        if (preset) bytes = vst3::stateFromPreset (bytes);
+                        if (! preset || ! bytes.empty()) d.state = kf::base64::blockToText (bytes).toStdString();
+                        return ! bytes.empty();
                     }
+                return false;
             };
+            // Another program's settings for a VST3 (0225); Kalibre's own copy, when it's there, over them.
+            if (auto it = r.presets.find (d.id); it != r.presets.end())
+                if (! readState (it->second, true) && zip.getEntry (kf::String (r.kalibreStates[d.id])) == nullptr) r.leftOut.push_back ("the settings of " + d.plugin.name);
             if (auto it = r.states.find (d.id); it != r.states.end()) readState (it->second);
             if (auto it = r.kalibreStates.find (d.id); it != r.kalibreStates.end()) readState (it->second);
             if (d.plugin.format == "Kalibre") continue;

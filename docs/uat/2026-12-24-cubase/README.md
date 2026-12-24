@@ -6,7 +6,8 @@ DAWproject, then built by hand in Cubase; at several sample rates and bit depths
 export at exactly the same volume; and pan left in the middle if the two programs' pan rules differ (they do).
 
 **The programs**: Kalibre's own code at Build 952's, built on the musician's Mac (Build 953 made no Mac app), run by
-[`measure/TestDawCompare.cpp`](measure/TestDawCompare.cpp); Cubase Pro 15.0.40. **Nothing found here is fixed yet.**
+[`measure/TestDawCompare.cpp`](measure/TestDawCompare.cpp); Cubase Pro 15.0.40. **The nine faults found in
+the DAWproject were mended the same day (0225) and tried in Cubase again: [below](#mended-and-tried-again).**
 
 ## In short
 
@@ -14,8 +15,8 @@ export at exactly the same volume; and pan left in the middle if the two program
   to about -115 dB at the worst moment and -150 dB on average: silence. What's left in the MIDI songs has a cause, and none of
   it is Kalibre playing something wrong.
 - **By hand or by DAWproject, the result is the same**, once the DAWproject is one Cubase can read.
-- **The DAWproject Kalibre writes today is not one Cubase can read.** It opens empty, without plug-ins. Those
-  and seven other faults in it are below, with what was tried to put each right. This is the thing to fix.
+- **The DAWproject Kalibre wrote was not one Cubase could read.** It opened empty, without plug-ins. Those
+  and seven other faults in it are below, with what was tried to put each right. **All nine are mended.**
 - **WAV, FLAC and MP3 are all right.** Kalibre adds dither to 16 and 24-bit files and Cubase doesn't; Kalibre's MP3s are in time and
   closer to the WAV than Cubase's.
 
@@ -108,6 +109,29 @@ Found by opening it in Cubase; the most serious first. "Tried" says what made Cu
 9. **What's left out isn't said**: Polarity, Reverse and Track Delay are dropped without a word. Reverse and
    Track Delay could be carried (a reversed file; the clips moved).
 
+### Mended, and tried again
+
+All nine mended (0225), each from a test that failed first, and a new song made with everything they touched ("8 All nine"). It was exported from Kalibre and opened in Cubase as it was, nothing put right by hand. The first try
+found five things more that Cubase does its own way, mended too: it reads no loops; it takes a warped clip for its whole file; it ignores warp points in the middle; it leaves out the master's fader, plug-ins and
+automation; and it leaves out a folder's plug-ins. The last try, Cubase's export taken from Kalibre's:
+
+| Part | Volume differs by | What's left, at worst |
+|---|---|---|
+| Plain, clip gain, trimmed at the start | 0.00 dB | -147 dB or less: silence |
+| Reversed; Track Delay, late and early | 0.00 dB | -140 dB or less |
+| Loops of audio and of notes; notes trimmed | 0.00 dB | -140 dB or less |
+| A folder's EQ and fader | 0.00 dB | -145 dB |
+| Volume line; the master's volume line | 0.00 dB | -84 dB; -87 dB |
+| A knob's line | 0.00 dB | -94 dB |
+| A stepped volume | 0.00 dB | -34 dB for a moment at the step (each fades a step its own way), -83 dB on average |
+| Clips through a jump and a ramp in tempo | 0.00 dB | -88 dB, every click on its sample |
+| Warped: trimmed, looped, bent | 0.1 to 0.8 dB | In time to within a millisecond; each program stretches its own way |
+
+All 127 strengths, every note and every marker arrive exactly. The song with instruments, effects and sends ("3 Both, 48"), straight from Kalibre's file, leaves -107 dB at worst after the first two seconds (the first is above), as good as the one built by hand. That's with
+Cubase's Length Adjustment at 0; at the musician's own -2 ticks its notes end a hair sooner, which leaves about -30 dB.
+
+Not carried, and now said when exporting: a line on a knob of a plug-in on a folder or the master.
+
 One more, in the **MIDI export**: every note, length and strength arrives exactly, but the file has empty tracks for the
 audio tracks and returns.
 
@@ -115,7 +139,7 @@ audio tracks and returns.
 
 Not Kalibre's faults:
 
-- **Clip gain and transposing**: Cubase takes neither from a DAWproject in any form tried, and leaves both out of its own.
+- **Clip gain and transposing**: Cubase takes neither from a DAWproject in any form tried, and leaves both out of its own. (Kalibre now writes clip gain into the audio itself.)
 - **The shape of a fade**: the format has only its length. Cubase's are straight, so up to about 2.8 dB apart during the fade.
 - **Warped clips** arrive on time, but Cubase stretches them its own way, so they don't null.
 

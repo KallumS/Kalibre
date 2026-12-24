@@ -59,6 +59,13 @@ std::vector<kf::plugins::Description> describeFromInfoFile (const kf::String& fi
 bool needsRescanning (const kf::plugins::Description&);   // its file changed since
 bool stillExists (const kf::plugins::Description&);
 
+// As other programs know a VST3 (0225, a DAWproject's): its class id, 32 letters and digits,
+// from its moduleinfo.json or else its file, loaded and asked (none if it can't be); and its
+// settings as the standard's preset file (.vstpreset), from the state songs keep and back.
+kf::String classId (const kf::plugins::Description&);
+std::string presetFromState (const std::string& state, const kf::String& classId);
+std::string stateFromPreset (const std::string& preset);
+
 // As the program ends, once every plug-in's gone: each file loaded told so (the
 // standard's bundleExit, ExitDll, ModuleExit), as it was told it was loaded. Never told,
 // Kontakt 8 cleaned up after everything else had, and crashed Kalibre as it quit (UAT 22

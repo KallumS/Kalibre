@@ -2440,7 +2440,7 @@ exports the mix straight away.
 | Tracks and Notes | **Every Track…** | A file per track (stems); none for a track with nothing to play. |
 | | **MIDI…** | A MIDI file: every track's notes as they're played, with controllers, pitch bend, pressure and programs, and the tracks' names. Muted notes stay out. |
 | | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
-| For Other Programs | **A DAWproject…** | For Bitwig, Studio One, Cubase and others. |
+| For Other Programs | **A DAWproject…** | For Bitwig, Studio One, Cubase and others: tracks, the mix, clips, plug-ins with their settings (VST3), automation, tempo and markers. A loop arrives as a clip each time round, and a master with a level, plug-ins or automation as a folder, **Master**, round all the tracks. The message line says what couldn't go. Kalibre opens it again just as it was. |
 | | **Final Cut XML…** | The audio clips, for Final Cut, Resolve, Premiere or Logic. |
 | In One Go | **Several at Once…** | Tick what you want (The Mix as WAV, The Mix as MP3, Every Track as WAV, The MIDI, The Mix at -14 LUFS, and the two below) and choose a folder. The Mix at -14 LUFS is a file of its own, "(-14 LUFS)" after the song's name; if its peaks would go over -1 dBTP first it stays quieter, and the message says how loud it is. |
 | | **The Export Queue…** | The exports you make each time, kept with the song (below). |

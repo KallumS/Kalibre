@@ -11,10 +11,16 @@
     their changes; markers; MIDI clips with their notes and controllers
     (offset and loop kept); audio clips (where in the file, gain, fades);
     plug-ins on each channel. Kalibre's own devices carry their state in the
-    file; another program's plug-ins are matched by name, and their state is
-    kept in a side file only Kalibre reads (`kalibre/`), as a .vstpreset
-    isn't what JUCE saves. Automation and warping too (decision 0084). Not
+    file; the rest go by the id their format gives them, with their settings as
+    a preset file any program can read (`Options::plugin`), and as Kalibre
+    keeps them in a side file. Automation and warping too (decision 0084). Not
     yet: takes, versions.
+
+    Written so other programs read it (0225, tried in Cubase 15): a track says
+    what it holds; a clip that starts part of the way into its file is a clip
+    inside a clip; steps and dB lines are drawn with points of their own; and
+    a song whose tempo changes has every time in seconds, beside a copy in
+    beats for Kalibre (`Written::kalibreXml`).
 
     No JUCE in here.
 */
@@ -23,6 +29,7 @@
 
 #include "Model.h"
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -39,10 +46,34 @@ struct Written
     // bent segment goes out as short straight pieces; the curves as they were go in
     // this side file (kalibre/automation.json), for Kalibre to read back. Empty: none.
     std::string kalibreAutomation;
+    // The song as Kalibre reads it back, where that isn't projectXml: times in beats, loops
+    // and track delays as they were (kalibre/project.xml). Empty: projectXml is it.
+    std::string kalibreXml;
+    std::vector<std::pair<std::string, std::string>> files;     // path in the zip -> its bytes (plug-ins' presets)
+    // Audio that goes in changed, as a DAWproject can't say it: backwards, louder, upside down.
+    struct Changed { bool reversed = false; double gain = 1.0; };
+    std::map<std::string, Changed> changed;                     // path in the zip -> how
+    std::vector<std::string> leftOut;                           // what the song has that the file can't carry, in words
 };
 inline constexpr const char* kalibreAutomationPath = "kalibre/automation.json";
+inline constexpr const char* kalibreXmlPath = "kalibre/project.xml";
 
-Written write (const Project&, const std::string& appVersion);
+// A plug-in as other programs know it.
+struct PluginForOthers
+{
+    std::string id;                                             // a VST3's class id, a CLAP's id; empty: not known
+    std::string extension, preset;                              // its settings as a preset file ("vstpreset"), the file's bytes; empty: none
+    std::map<int, std::string> parameters;                      // Kalibre's number for a knob -> the plug-in's own
+};
+struct Options
+{
+    std::function<PluginForOthers (const Device&)> plugin;      // asked for each plug-in that isn't Kalibre's
+    std::function<double (const std::string&)> fileSeconds;     // how long an audio file is; 0: not known
+    // For programs that read a DAWproject less fully than its format goes, as Cubase does (0225): a loop
+    // a clip each time round, a warped clip's whole file warped, the master a group every track plays into.
+    bool spelledOut = false;
+};
+Written write (const Project&, const std::string& appVersion, const Options& = {});
 
 struct Read
 {
@@ -52,9 +83,10 @@ struct Read
     std::vector<std::string> leftOut;                           // what wasn't carried, in words
     std::map<Id, std::string> states;                           // device -> path in the zip of its state
     std::map<Id, std::string> kalibreStates;                    // device -> Kalibre's side file, when the zip has one
+    std::map<Id, std::string> presets;                          // device -> its settings as a preset file (.vstpreset, .clap-preset)
 };
 
-// `metadataXml` may be empty.
+// `projectXml`: kalibre/project.xml when the zip has one, else project.xml. `metadataXml` may be empty.
 // `kalibreAutomation`: the side file's text when the zip has one.
 Read read (const std::string& projectXml, const std::string& metadataXml = {}, const std::string& kalibreAutomation = {});
 

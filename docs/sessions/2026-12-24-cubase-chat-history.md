@@ -1,12 +1,12 @@
 # Kalibre against Cubase (24 December 2026)
 
-On from 2026-12-23-audio-uat-chat-history-part-2.md: Builds 952 and 953 read, and the same songs exported from Kalibre and from Cubase 15, compared.
+On from 2026-12-23-audio-uat-chat-history-part-2.md: Builds 952 and 953 read, and the same songs exported from Kalibre and from Cubase 15, compared. Then the DAWproject's nine faults mended and tried in Cubase again.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call is
 listed in one line by what it did, without its output. Private details (an email
 address) and the harness's own notices are left out. Messages you sent while Claude was working are marked so.
 
-4 messages from you, 163 replies, 547 tool calls.
+5 messages from you, 189 replies, 679 tool calls.
 
 
 ## You (2026-12-24 01:09)
@@ -1446,3 +1446,307 @@ The kept answers say a lot. The ones for optimised builds were recorded on macOS
 - *Bash*: Write the session record
 - *Bash*: Write the next prompt, the scripts' readme and the chat's backup
 - *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read the pointers to update, and the build's result
+- *Bash*: Point everything at the new prompt and check the links and tests
+- *Bash*: Commit and push the report and the two mends
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 03:52)
+
+**Kalibre and Cubase sound the same. But the DAWproject file Kalibre writes today opens empty in Cubase.** Nothing in Kalibre's sound or its DAWproject export has been changed yet; which faults to fix is up to you.
+
+## Do they null?
+I made three songs and exported each at 44.1, 48 and 96 kHz as WAV, FLAC and MP3. Each went into Cubase twice: once as a DAWproject, once built by hand. Because Kalibre's own file opened empty, the DAWproject versions used a copy I had corrected.
+
+| Song | Volume difference | Null |
+| --- | --- | --- |
+| Audio and effects | 0.000 dB | Yes, to silence (-115 dB at the loudest moment) |
+| MIDI, audio, instruments and effects | 0.000 dB | Not in the first second; after that -71 dB or lower |
+| MIDI, instruments and effects | up to 0.012 dB | No, about -39 dB on average |
+
+- **First note:** Cubase plays the very first note of a song one sample early.
+- **MIDI song:** most of what's left is the chorus on the pad. It starts from a different point on every export, so Cubase doesn't null with itself there either.
+- **DAWproject or by hand:** the results were practically the same.
+- **Pan:** the two programs' pan rules differ, so I kept everything central, as you asked.
+- **MP3:** Kalibre's are in time. Cubase's start about 25 ms late and are up to 0.07 dB quieter.
+- **16 and 24-bit:** Kalibre adds dither and Cubase doesn't.
+
+## What's wrong with the DAWproject
+There are nine faults. These matter most:
+1. Cubase drops every track.
+2. No plug-ins arrive.
+3. Clips trimmed at the start are silent.
+4. Tempo changes land in the wrong place.
+
+For the first eight I found a form Cubase accepts, though for tempo I haven't tried notes written that way. The ninth is that Kalibre doesn't tell you what it leaves out: Polarity, Reverse and Track Delay. [The full report](docs/uat/2026-12-24-cubase/README.md) has them all.
+
+## GitHub's builds
+Windows and Linux passed in Build 953. Two Linux checks failed, and I've changed how they run, but only the next build can show if that worked.
+
+The Mac tests failed, so there's no Mac app and its exact checks are still to do. Ten tests compare against answers recorded on macOS 15, and GitHub now uses macOS 26. Eight of them fail on your Mac too when built GitHub's way, so I don't think Kalibre is at fault. The other two compare pictures of windows. I need your OK to record new answers for macOS 26.
+
+## On your Mac
+- **Cubase:** it's closed, the setting I changed is back as it was, and my test presets are gone.
+- **Test songs:** they're in `Kalibre Share/Cubase tests` (2.9 GB).
+- **A slip:** a test build began re-downloading libraries Kalibre already uses (about 143 MB) without asking you. I stopped it and used the copies already here. What it fetched is still in a temporary folder.
+
+Findings 23 to 35 and your "Waiting for my word" list are still open, and they're in [the next prompt](docs/sessions/2026-12-24-after-cubase-prompt.md).
+
+## You (2026-12-24 04:30)
+
+Fix all nine
+Mend every DAWproject fault, test first, then check in Cubase again
+
+- *mcp__ccd_turn__update_plan*: I'll fix all nine DAWproject faults, each from a test that fails first, then open the result in Cubase again and compare.
+- *Bash*: Read the DAWproject writer
+- *Bash*: Read the DAWproject reader and header
+- *Bash*: Read the tests and find who uses the writer
+
+## Claude (2026-12-24 04:30)
+
+Now the app's side of it: the zip, plug-in matching, and what form a VST3's saved state takes.
+
+- *Bash*: Read the app's export and import
+- *Bash*: Read my mended copy's method and the app tests
+- *Bash*: Read the song's own data structures
+- *Bash*: Read how reversed clips and track delay are played
+- *Bash*: Find how a VST3's class ID and settings are held
+- *Bash*: Look for the format's schema and read Cubase's own files
+- *Bash*: Read how VST3s are found, saved and restored
+- *Bash*: Read the hosting header and how settings are encoded
+- *Bash*: Read how reversed clips, delays and tempo ramps work
+- *Bash*: Read the DAWproject format's schema on GitHub
+- *Bash*: Read how CLAP and Audio Unit settings are kept
+- *Bash*: Read the forms Cubase accepted and how VST3 files are loaded
+
+## Claude (2026-12-24 04:34)
+
+Now I have the whole picture. One more thing to check before writing: how plug-in knob automation is numbered, since Cubase needs the plug-in's own knob numbers, not Kalibre's.
+
+- *Bash*: Check knob numbering, CLAP state and the small helpers
+- *Bash*: Find the last few helpers I need
+
+## Claude (2026-12-24 04:35)
+
+The tests first. I'll add only the empty parts they need to compile, so they fail for the right reasons.
+
+- *Bash*: Write tests for all nine and watch them fail
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 04:37)
+
+All nine fail for the right reasons. Now the mending: I need the writer and reader in front of me again.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Read*: DawProject.cpp
+- *Bash*: Read the header and the app's export and import
+- *Bash*: Read the song's model and the tempo map
+- *Bash*: Read the existing DAWproject tests
+- *Bash*: Check what the report says of loops, and how notes play
+- *Bash*: Write the new DAWproject writer
+- *Bash*: Write the new reader, build and run the DAWproject tests
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 04:43)
+
+The song part now passes, old tests included. Next, the plug-ins' own ids and settings files in the app.
+
+- *Bash*: Read the hosts' lookup code for ids
+- *Bash*: Read the app's DAWproject tests
+- *Bash*: Look at the test plug-in and how tests find it
+- *Bash*: Write the app's test and look up test helpers
+- *Bash*: Add plug-in ids, preset files and changed audio to the export
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Build the app's test against the old code, to see it fail first
+- *Bash*: See the app's test fail on the old code, then put the new code back
+- *Bash*: Build with the new code
+- *Bash*: Look at the comparison's own test songs and scripts
+- *Bash*: Read how the comparison's songs were made and measured
+- *Bash*: Write the Cubase check song that covers all nine
+
+## Claude (2026-12-24 04:45)
+
+Built clean. Now the app's DAWproject tests (one run at a time, as you asked).
+
+- *Bash*: Run the app's DAWproject tests and all the core tests
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 04:46)
+
+All 518 core tests and the app's 6 DAWproject tests pass. Now the song for Cubase: the measuring program goes back in just for this, and comes out after.
+
+- *Bash*: Make the song, add the measuring program for now, build
+- *Bash*: Export the check songs and test them against the format's rules
+
+## Claude (2026-12-24 04:47)
+
+The file is right by the format's rules. But the test program crashed as it closed (after everything was written). I want to know why before going on.
+
+- *Bash*: Read the Mac's crash report for the test program
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__request_access,mcp__computer-use__open_application,mcp__computer-use__release_full_control,mcp__computer-use__request_full_control
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: See whether Cubase is open and the Mac is idle
+- *mcp__computer-use__request_access*: 
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Closes the Hub window; Opens the File menu; Opens Import
+- *mcp__computer-use__computer_batch*: Chooses Import DAWproject; Opens Go to Folder; Types the project folder's path; Goes to the folder
+- *mcp__computer-use__computer_batch*: Chooses the project folder; Opens Go to Folder; Types the DAWproject's path; Goes to the file; Opens the DAWproject
+
+## Claude (2026-12-24 04:49)
+
+It opens whole, straight from Kalibre: every track, clip and marker. Now the master and the plug-ins.
+
+- *mcp__computer-use__computer_batch*: Opens the mixer
+- *mcp__computer-use__computer_batch*: Selects Stereo Out; Scrolls the mixer to its end
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Pages the mixer to the right; Pages the mixer to the right
+
+## Claude (2026-12-24 04:49)
+
+A find: as a plain channel, Cubase drops the master's fader (-6 dB) and its EQ. A lost master is worse than an empty track. How does Cubase write its own?
+
+- *Bash*: See how Cubase writes its own master
+- *mcp__computer-use__computer_batch*: Closes the mixer; Opens the Project menu
+- *mcp__computer-use__computer_batch*: Opens Project Setup
+- *mcp__computer-use__computer_batch*: Closes Project Setup unchanged; Sets the export range; Opens File; Opens Export; Chooses Audio Mixdown
+- *mcp__computer-use__computer_batch*: Selects the export name; Selects all the name; Names the export; Leaves the name field; Exports the mix; Closes the export window; Opens File; Opens Export; Chooses Export DAWproject
+
+## Claude (2026-12-24 04:50)
+
+Saved into "Cubase tests" as "8 written by Cubase", then measured.
+
+- *mcp__computer-use__computer_batch*: Selects the name; Names the DAWproject; Saves the DAWproject
+- *Bash*: Compare Cubase's export with Kalibre's, part by part
+
+## Claude (2026-12-24 04:50)
+
+The notes through the tempo changes and all 127 strengths now arrive exactly. The sound comparison needs the Python that has numpy.
+
+- *Bash*: Find the Python with numpy and Cubase's export
+
+## Claude (2026-12-24 04:50)
+
+No numpy here, so I'll measure in plain Python.
+
+- *Bash*: Compare the two mixes part by part
+- *Bash*: Look at how the master, loops and warps are written
+- *Bash*: Make three versions of the file, each with the master written another way
+- *mcp__computer-use__computer_batch*: Closes the test project
+- *Bash*: Read how clips are written
+- *mcp__computer-use__computer_batch*: Closes without saving; Opens File; Opens Import; Chooses DAWproject; Opens Go to Folder; Types the project folder; Goes there
+- *mcp__computer-use__computer_batch*: Chooses the folder; Opens Go to Folder; Types the file's path; Goes to the file; Opens the file; Opens the mixer; Pages the mixer; Pages the mixer
+
+## Claude (2026-12-24 04:52)
+
+Even written exactly Cubase's own way, it ignores the master. Next: the master as a group that every track plays into, which is how folders already arrive with their faders.
+
+- *Bash*: Make the version with the master as a group
+- *mcp__computer-use__computer_batch*: Closes the mixer; Closes the test project; Closes without saving; Opens File; Opens Import; Chooses DAWproject; Opens Go to Folder; Types the project folder; Goes there; Chooses the folder; Opens Go t
+
+## Claude (2026-12-24 04:53)
+
+The group way works: the -6 dB fader and the EQ both arrive. There's an empty folder beside it, though, so I'll export this one and then try one more form without the folder.
+
+- *Bash*: Make the version without the folder
+- *mcp__computer-use__computer_batch*: Closes the mixer; Sets the export range; Opens File; Opens Export; Chooses Audio Mixdown; Selects the name; Selects all the name; Names the export; Leaves the name field; Exports the mix; Closes the e
+- *Bash*: Compare the version with the master as a group
+- *Bash*: Look closely at the reversed clip and at how channels are written
+- *Bash*: Find how the reversed clip's sound differs
+
+## Claude (2026-12-24 04:55)
+
+Good news: that's not a fault. The extra low tail is the master EQ I'd turned up, which Cubase never got. So there are three things to mend: the master, loops and warps. Tests first.
+
+- *Bash*: Read the new tests and the rest of the writer
+- *Bash*: Read the clip tests
+- *Bash*: Read the master test and the automation writer
+- *Bash*: Read the rest of the writer and the master's reader
+- *Bash*: Write three new tests for loops, warps and the master
+- *Bash*: Build the core tests and see the new ones fail
+
+## Claude (2026-12-24 04:56)
+
+It fails as it should (and then stops on the missing copy). Now the code:
+
+- *Bash*: Mend the master, loops and warps, then run the DAWproject tests
+- *Bash*: Add the test for running past the file's end and three new parts to the song
+- *Bash*: Mend that too and see how the songs are made
+- *Bash*: Build, remake the song and export it from Kalibre
+
+## Claude (2026-12-24 04:58)
+
+Both files obey the format. Back in Cubase with the new one.
+
+- *mcp__computer-use__computer_batch*: Closes the mixer; Closes the test project; Closes without saving; Opens File; Opens Import; Chooses DAWproject; Opens Go to Folder; Types the project folder; Goes there; Chooses the folder; Opens Go t
+
+## Claude (2026-12-24 04:58)
+
+The master now arrives with its fader and its volume line, and every track plays into it. Exporting:
+
+- *mcp__computer-use__computer_batch*: Selects every clip; Sets the export range to the clips; Opens File; Opens Export; Chooses Audio Mixdown; Selects the name; Selects all the name; Names the export; Leaves the name field; Exports the mi
+- *Bash*: Compare the two mixes part by part
+- *Bash*: Write those tests and see them fail
+- *Bash*: Cut warped clips at their bends, write folders Cubase's way and read them back
+
+## Claude (2026-12-24 05:00)
+
+The code is right and my new test was wrong: two of its three stretches run at the same speed, so there was no bend to cut at. Giving the test real bends:
+
+- *Bash*: Run every core test, then build and export the song again
+
+## Claude (2026-12-24 05:01)
+
+All 522 core tests pass. Third look in Cubase:
+
+- *mcp__computer-use__computer_batch*: Closes the mixer; Closes the test project; Closes without saving; Opens File; Opens Import; Chooses DAWproject; Opens Go to Folder; Types the project folder; Goes there; Chooses the folder; Opens Go t
+- *Bash*: Compare the two mixes part by part
+- *Bash*: Check the bent clip's hits, and make a version with folders' channels apart
+
+## Claude (2026-12-24 05:03)
+
+The clicks are one-sample spikes, which Cubase's stretching smears away, so a drum loop is the fairer test for the bends. Now the version with folders' channels written apart:
+
+- *mcp__computer-use__computer_batch*: Closes the mixer; Closes the test project; Closes without saving; Opens File; Opens Import; Chooses DAWproject; Opens Go to Folder; Types the project folder; Goes there; Chooses the folder; Opens Go t
+- *Bash*: Compare that version's mix
+- *Bash*: Look at the XML writer and write the test for folders' plug-ins
+- *Bash*: Put folders' plug-ins on a group of their own and run the tests
+
+## Claude (2026-12-24 05:05)
+
+Only my new test's order was wrong (the master's group is written first). Setting that, and using drums for the bent clip:
+
+- *Bash*: Run every core test, build, and export the song again
+- *mcp__computer-use__computer_batch*: Closes the mixer; Closes the test project; Closes without saving; Opens File; Opens Import; Chooses DAWproject; Opens Go to Folder; Types the project folder; Goes there; Chooses the folder; Opens Go t
+- *Bash*: Compare the two mixes part by part
+- *mcp__computer-use__computer_batch*: Closes the mixer; Closes the test project; Closes without saving; Opens File; Opens Import; Chooses DAWproject; Opens Go to Folder; Types the project folder; Goes there; Chooses the folder; Opens Go t
+- *Bash*: Compare the mixed song's two exports second by second
+- *mcp__computer-use__computer_batch*: Closes the mixer; Opens Preferences
+- *mcp__computer-use__computer_batch*: Raises Length Adjustment by one; Raises Length Adjustment by one; Keeps Length Adjustment at 0 for the test; Opens File; Opens Export; Chooses Audio Mixdown; Selects the name; Selects all the name; Na
+- *Bash*: Compare with that setting at 0
+- *mcp__computer-use__computer_batch*: Keeps Length Adjustment at the musician's -2 ticks; Opens Preferences to check; Closes Preferences unchanged; Closes the test project; Closes without saving; Opens the Cubase menu
+- *Bash*: See what the temporary program changed
+- *mcp__computer-use__computer_batch*: Quits Cubase
+- *mcp__computer-use__release_full_control*: 
+- *Bash*: Take the measuring program out, and test that groups left out are said
+- *Bash*: Build everything and run the core tests and the app's DAWproject tests
+- *Bash*: Check Windows' and Linux's parts build
+
+## Claude (2026-12-24 05:12)
+
+The output filter may have cut the build short, so I'll finish it properly before reading anything into those two failures.
+
+- *Bash*: Finish the build, rerun the test and see how the checking tools are called
+- *Bash*: Read the failing part of the test
+- *Bash*: Rebuild, run the export and import tests, and check Windows' and Linux's parts
+
+## Claude (2026-12-24 05:13)
+
+Everything passes. Now the reports for Windows and Linux, and the documents.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read the two systems' reports and the comparison's findings
+- *Bash*: Read the documents to change
+- *Bash*: Read the session records to change
+- *Bash*: Write the decision and update every document
+- *Bash*: Correct two sentences and back up this chat

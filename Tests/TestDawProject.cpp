@@ -355,3 +355,709 @@ TEST ("dawproject: the song's sections go as markers where each starts, beside t
     }
     CHECK (names == (std::vector<std::string> { "Intro", "Chorus", "Outro" }));   // Chorus once
 }
+
+//==============================================================================
+// So other programs read it (0225): the nine faults the comparison with Cubase found
+// (docs/uat/2026-12-24-cubase). `Strict` reads the file as Cubase 15 did, not as Kalibre does.
+#include "Xml.h"
+
+#include <cstdlib>
+#include <functional>
+
+namespace
+{
+struct Strict
+{
+    std::unique_ptr<xml::Node> root;
+    explicit Strict (const std::string& text) { auto r = xml::parse (text); root = std::move (r.root); if (! root) root = std::make_unique<xml::Node>(); }
+
+    static void each (const xml::Node& n, const std::string& name, const std::function<void (const xml::Node&)>& f)
+    {
+        if (n.name == name) f (n);
+        for (auto& c : n.children) each (c, name, f);
+    }
+    const xml::Node* first (const std::string& name, const std::string& attr = {}, const std::string& value = {}) const
+    {
+        const xml::Node* found = nullptr;
+        each (*root, name, [&] (const xml::Node& n) { if (! found && (attr.empty() || n.attr (attr) == value)) found = &n; });
+        return found;
+    }
+    const xml::Node* track (const std::string& name) const { return first ("Track", "name", name); }
+    // A track's own lanes in the arrangement.
+    const xml::Node* lanes (const std::string& name) const { auto* t = track (name); return t ? first ("Lanes", "track", t->attr ("id")) : nullptr; }
+    static double number (const xml::Node& n, const char* a) { return std::strtod (n.attr (a, "nan").c_str(), nullptr); }
+};
+
+// An automation line as a program that goes straight from point to point has it, whatever
+// "hold" says; at a moment with two points, just before it (`after` false) or from it on.
+double straight (const xml::Node& points, double at, bool after = true)
+{
+    std::vector<std::pair<double, double>> p;
+    for (auto& e : points.children) if (e.name == "RealPoint") p.push_back ({ Strict::number (e, "time"), Strict::number (e, "value") });
+    if (p.empty()) return std::nan ("");
+    double was = p.front().second;
+    for (size_t i = 0; i < p.size(); ++i)
+    {
+        if (p[i].first > at || (! after && p[i].first >= at))
+        {
+            if (i == 0) return p[0].second;
+            const double span = p[i].first - p[i - 1].first;
+            return span <= 0 ? was : p[i - 1].second + (p[i].second - p[i - 1].second) * (at - p[i - 1].first) / span;
+        }
+        was = p[i].second;
+    }
+    return was;
+}
+
+Clip audioAt (Tick start, Tick length, const std::string& file, double from = 0)
+{
+    Clip c;
+    c.kind = Clip::Kind::Audio;
+    c.name = file;
+    c.start = start;
+    c.length = length;
+    c.audio.file = file + ".wav";
+    c.audio.sourceStart = from;
+    c.audio.sourceLength = 1.0;
+    return c;
+}
+Id notesAt (Project& p, Id track, Tick start, Tick length, std::vector<Tick> at)
+{
+    const Id c = edit::addMidiClip (p, track, start, length);
+    for (auto t : at) { Note n; n.start = t; n.length = PPQ / 2; n.pitch = 60; n.velocity = 100; edit::addNote (p, c, n); }
+    return c;
+}
+void addLane (Project& p, Track& t, AutoTarget::Kind kind, std::vector<AutoPoint> pts)
+{
+    AutomationLane l;
+    l.id = p.newId();
+    l.target.kind = kind;
+    l.points = std::move (pts);
+    t.automation.push_back (l);
+}
+bool says (const std::vector<std::string>& list, const std::string& word)
+{
+    for (auto& s : list) if (s.find (word) != std::string::npos) return true;
+    return false;
+}
+const dawproject::Options lengths { {}, [] (const std::string&) { return 10.0; } };
+} // namespace
+
+TEST ("dawproject for others (0225): a track says whether it holds audio or notes, never both unless it does, and then it's said")
+{
+    Project p;
+    edit::addClip (p, edit::addTrack (p, TrackKind::Track, "Vocal"), audioAt (0, PPQ * 4, "vox"));
+    notesAt (p, edit::addTrack (p, TrackKind::Track, "Keys"), 0, PPQ * 4, { 0 });
+    const Id bare = edit::addTrack (p, TrackKind::Track, "Synth, nothing yet");
+    edit::addDevice (p, bare, PluginRef { "Kalibre", "synth", "Kalibre Synth" }, DeviceRole::Instrument);
+    edit::addTrack (p, TrackKind::Track, "Nothing at all");
+    edit::addTrack (p, TrackKind::Return, "Hall");
+    auto w = dawproject::write (p, "1");
+    const Strict x (w.projectXml);
+    auto holds = [&] (const char* n) { auto* t = x.track (n); return t ? t->attr ("contentType") : std::string ("(no track)"); };
+    CHECK_EQ (holds ("Vocal"), std::string ("audio"));
+    CHECK_EQ (holds ("Keys"), std::string ("notes"));
+    CHECK_EQ (holds ("Synth, nothing yet"), std::string ("notes"));
+    CHECK_EQ (holds ("Nothing at all"), std::string ("audio"));
+    CHECK_EQ (holds ("Hall"), std::string ("audio"));
+    CHECK (! says (w.leftOut, "both"));
+    const Id mixed = edit::addTrack (p, TrackKind::Track, "Everything");
+    edit::addClip (p, mixed, audioAt (0, PPQ * 4, "loop"));
+    notesAt (p, mixed, PPQ * 4, PPQ * 4, { 0 });
+    w = dawproject::write (p, "1");
+    CHECK (says (w.leftOut, "both") && says (w.leftOut, "Everything"));
+}
+
+TEST ("dawproject for others (0225): plug-ins go by their own ids, with their settings as preset files and their own knob numbers, and come back to Kalibre's")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Keys");
+    const Id eq = edit::addDevice (p, t, PluginRef { "VST3", "/Library/Audio/Plug-Ins/VST3/Pro-Q 3.vst3", "Pro-Q 3", "FabFilter" }, DeviceRole::AudioFx);
+    p.track (t)->devices.front().state = "zzz999";
+    AutomationLane l;
+    l.id = p.newId();
+    l.target.kind = AutoTarget::Kind::DeviceParam;
+    l.target.device = eq;
+    l.target.param = 3;
+    l.target.paramName = "Gain";
+    l.points = { { 0, 0.25 }, { PPQ * 4, 0.75 } };
+    p.track (t)->automation.push_back (l);
+    dawproject::Options o;
+    o.plugin = [] (const Device& d)
+    {
+        CHECK_EQ (d.plugin.name, std::string ("Pro-Q 3"));
+        return dawproject::PluginForOthers { "72C4DB717A4D459AB97E51745D84B39D", "vstpreset", std::string ("VST3\0bytes", 10), { { 3, "1234567" } } };
+    };
+    const auto w = dawproject::write (p, "1", o);
+    const Strict x (w.projectXml);
+    const auto* d = x.first ("Vst3Plugin");
+    CHECK (d != nullptr);
+    if (! d) return;
+    CHECK_EQ (d->attr ("deviceID"), std::string ("72C4DB717A4D459AB97E51745D84B39D"));
+    const auto* s = d->child ("State");
+    CHECK (s != nullptr);
+    if (s)
+    {
+        CHECK (s->attr ("path").ends_with (".vstpreset"));
+        CHECK_EQ (w.files.size(), size_t (1));
+        if (! w.files.empty()) { CHECK_EQ (w.files[0].first, s->attr ("path")); CHECK_EQ (w.files[0].second.size(), size_t (10)); }
+    }
+    const auto* knob = x.first ("RealParameter");
+    CHECK (knob && knob->attr ("parameterID") == "1234567");
+    CHECK_EQ (w.states.size(), size_t (1));                     // Kalibre's own copy still there
+    const auto r = dawproject::read (w.projectXml, w.metadataXml, w.kalibreAutomation);
+    const auto* k = named (r.project, "Keys");
+    CHECK (k && k->devices.size() == 1 && k->automation.size() == 1);
+    if (k && k->automation.size() == 1) CHECK_EQ (k->automation[0].target.param, 3);
+    if (k && k->devices.size() == 1) CHECK_EQ (r.presets.count (k->devices[0].id), size_t (1));
+    CHECK (r.leftOut.empty());
+}
+
+TEST ("dawproject for others (0225): a clip that starts part of the way into its file is a clip inside a clip, warped or not, and is read back as it was")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Drums");
+    edit::addClip (p, t, audioAt (0, PPQ * 4, "whole"));
+    edit::addClip (p, t, audioAt (PPQ * 8, PPQ * 4, "trimmed", 0.7));
+    auto c = audioAt (PPQ * 16, PPQ * 4, "warped");
+    c.offset = PPQ + 480;
+    c.audio.warp = WarpMode::Repitch;
+    c.audio.markers = { { 0.0, 0 }, { 4.0, PPQ * 6 } };
+    c.audio.fadeIn = 0.1;
+    edit::addClip (p, t, c);
+    const auto w = dawproject::write (p, "1", lengths);
+    const Strict x (w.projectXml);
+    int seen = 0;
+    if (auto* l = x.lanes ("Drums"); l && l->child ("Clips"))
+        for (auto& clip : l->child ("Clips")->children)
+        {
+            ++seen;
+            const double from = std::strtod (clip.attr ("playStart", "0").c_str(), nullptr);
+            const auto* inside = clip.child ("Clips");
+            // Cubase plays nothing of a clip that starts further in unless its file is a clip inside it, from its beginning.
+            CHECK (from == 0 || inside != nullptr);
+            if (from == 0 || ! inside) continue;
+            CHECK_EQ (inside->children.size(), size_t (1));
+            const auto& whole = inside->children.front();
+            CHECK_EQ (Strict::number (whole, "time"), 0.0);
+            CHECK_EQ (whole.attr ("contentTimeUnit"), clip.attr ("contentTimeUnit"));
+            CHECK (Strict::number (whole, "duration") >= from + (clip.attr ("contentTimeUnit") == "beats" ? 4.0 : 2.0));
+            Strict::each (whole, "Audio", [] (const xml::Node& a) { CHECK_EQ (Strict::number (a, "duration"), 10.0); });
+        }
+    CHECK_EQ (seen, 3);
+    const auto r = dawproject::read (w.projectXml);
+    const auto* d = named (r.project, "Drums");
+    CHECK (d && d->clips().size() == 3);
+    if (! d || d->clips().size() != 3) return;
+    CHECK_EQ (d->clips()[1].audio.sourceStart, 0.7);
+    CHECK_EQ (d->clips()[1].start, Tick (PPQ * 8));
+    CHECK_EQ (d->clips()[1].length, Tick (PPQ * 4));
+    CHECK_EQ (d->clips()[1].name, std::string ("trimmed"));
+    CHECK_EQ (d->clips()[2].offset, Tick (PPQ + 480));
+    CHECK (d->clips()[2].audio.markers == c.audio.markers);
+    CHECK_EQ (d->clips()[2].audio.fadeIn, 0.1);
+}
+
+TEST ("dawproject for others (0225): a song whose tempo changes has every time in seconds, and plays each note, clip, marker and point at its own moment")
+{
+    Project p;
+    p.tempo.setTempoAt (0, 120);
+    p.tempo.setTempoAt (PPQ * 8, 90);
+    p.tempo.setTempoAt (PPQ * 16, 100, true);
+    p.tempo.setTempoAt (PPQ * 24, 150);
+    p.tempo.setMeterAt (3, 3, 4);
+    p.markers.push_back ({ p.newId(), PPQ * 20, "Bridge" });
+    const Id keys = edit::addTrack (p, TrackKind::Track, "Keys");
+    std::vector<Tick> at;
+    for (int i = 0; i < 28; ++i) at.push_back (i * PPQ + (i % 3) * 320);
+    notesAt (p, keys, PPQ * 4, PPQ * 28, at);
+    const Id drums = edit::addTrack (p, TrackKind::Track, "Drums");
+    edit::addClip (p, drums, audioAt (PPQ * 18 + 7, PPQ * 4, "hit", 0.7));
+    // Two beats, over and over, through the first change.
+    const Id loops = edit::addTrack (p, TrackKind::Track, "Loop");
+    const Id loop = notesAt (p, loops, PPQ * 4, PPQ * 8, { 0, PPQ });
+    p.clip (loop)->loopLength = PPQ * 2;
+    addLane (p, *p.track (keys), AutoTarget::Kind::Pan, { { PPQ * 4, 0.0 }, { PPQ * 20, 1.0 } });
+    const auto w = dawproject::write (p, "1", lengths);
+    const Strict x (w.projectXml);
+
+    const auto* all = x.first ("Arrangement");
+    CHECK (all && all->child ("Lanes"));
+    if (! all || ! all->child ("Lanes")) return;
+    CHECK_EQ (all->child ("Lanes")->attr ("timeUnit"), std::string ("seconds"));
+    for (auto* name : { "Markers", "TempoAutomation", "TimeSignatureAutomation" })
+    {
+        const auto* n = all->child (name);
+        CHECK (n && n->attr ("timeUnit") == "seconds");
+    }
+    // Cubase reads every number in seconds, whatever a clip says of its own inside.
+    std::vector<double> want, got;
+    for (auto a : at) want.push_back (p.tempo.secondsAt (PPQ * 4 + a));
+    auto notesOf = [&] (const char* track)
+    {
+        std::vector<double> out;
+        if (auto* l = x.lanes (track); l && l->child ("Clips"))
+            for (auto& c : l->child ("Clips")->children)
+            {
+                const double start = Strict::number (c, "time"), length = Strict::number (c, "duration"), from = std::strtod (c.attr ("playStart", "0").c_str(), nullptr);
+                CHECK (c.attr ("contentTimeUnit", "seconds") == "seconds");
+                Strict::each (c, "Note", [&] (const xml::Node& n) { const double t = Strict::number (n, "time") - from; if (t > -1e-9 && t < length - 1e-9) out.push_back (start + t); });
+            }
+        std::sort (out.begin(), out.end());
+        return out;
+    };
+    auto same = [] (const std::vector<double>& a, const std::vector<double>& b)
+    {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i) if (std::abs (a[i] - b[i]) > 1.0e-6) return false;
+        return true;
+    };
+    CHECK (same (notesOf ("Keys"), want));
+    want.clear();
+    for (int i = 0; i < 8; ++i) want.push_back (p.tempo.secondsAt (PPQ * 4 + PPQ * i));
+    CHECK (same (notesOf ("Loop"), want));
+    if (auto* l = x.lanes ("Drums"); l && l->child ("Clips")) CHECK (std::abs (Strict::number (l->child ("Clips")->children.front(), "time") - p.tempo.secondsAt (PPQ * 18 + 7)) < 1.0e-9);
+    if (auto* m = x.first ("Marker")) CHECK (std::abs (Strict::number (*m, "time") - p.tempo.secondsAt (PPQ * 20)) < 1.0e-9);
+    // The line goes on as Kalibre's does, though it's straight in beats and the tempo changes under it.
+    const auto* line = x.lanes ("Keys") ? x.lanes ("Keys")->child ("Points") : nullptr;
+    CHECK (line != nullptr);
+    if (line)
+        for (Tick t = PPQ * 4; t <= PPQ * 20; t += 240)
+            CHECK (std::abs (straight (*line, p.tempo.secondsAt (t)) - (double) (t - PPQ * 4) / (PPQ * 16)) < 0.002);
+
+    // Read back, from what every program gets: the same song to the tick.
+    auto same2 = [&] (const dawproject::Read& r, bool loopKept)
+    {
+        CHECK (r.ok);
+        const auto& q = r.project;
+        CHECK_EQ (q.tempo.tempos().size(), size_t (4));
+        for (size_t i = 0; i < std::min<size_t> (4, q.tempo.tempos().size()); ++i)
+        {
+            CHECK_EQ (q.tempo.tempos()[i].tick, p.tempo.tempos()[i].tick);
+            CHECK_EQ (q.tempo.tempos()[i].bpm, p.tempo.tempos()[i].bpm);
+            CHECK_EQ (q.tempo.tempos()[i].rampToNext, p.tempo.tempos()[i].rampToNext);
+        }
+        CHECK_EQ (q.tempo.meters().size(), size_t (2));
+        CHECK_EQ (q.tempo.meterAtBar (3).numerator, 3);
+        CHECK ((q.markers.size() == 1 && q.markers[0].tick == PPQ * 20));
+        const auto* k = named (q, "Keys");
+        CHECK (k && k->clips().size() == 1);
+        if (k && k->clips().size() == 1)
+        {
+            CHECK_EQ (k->clips()[0].start, Tick (PPQ * 4));
+            CHECK_EQ (k->clips()[0].length, Tick (PPQ * 28));
+            CHECK_EQ (k->clips()[0].midi.notes.size(), at.size());
+            for (size_t i = 0; i < std::min (at.size(), k->clips()[0].midi.notes.size()); ++i)
+            {
+                CHECK_EQ (k->clips()[0].midi.notes[i].start, at[i]);
+                CHECK_EQ (k->clips()[0].midi.notes[i].length, Tick (PPQ / 2));
+            }
+        }
+        const auto* d = named (q, "Drums");
+        CHECK (d && d->clips().size() == 1);
+        if (d && d->clips().size() == 1) { CHECK_EQ (d->clips()[0].start, Tick (PPQ * 18 + 7)); CHECK_EQ (d->clips()[0].audio.sourceStart, 0.7); }
+        const auto* lp = named (q, "Loop");
+        if (loopKept) { CHECK (lp && lp->clips().size() == 1 && lp->clips()[0].loopLength == PPQ * 2); }
+    };
+    same2 (dawproject::read (w.projectXml), false);
+    CHECK (! w.kalibreXml.empty());
+    same2 (dawproject::read (w.kalibreXml, w.metadataXml, w.kalibreAutomation), true);
+    // One tempo: in beats, as before, and no second copy.
+    Project one;
+    notesAt (one, edit::addTrack (one, TrackKind::Track, "Keys"), 0, PPQ * 4, { 0 });
+    const auto v = dawproject::write (one, "1");
+    CHECK (v.projectXml.find ("<Lanes timeUnit=\"beats\"") != std::string::npos);
+    CHECK (v.kalibreXml.empty());
+}
+
+TEST ("dawproject for others (0225): Cubase's own way of writing it is read: a clip's notes, a trimmed and a warped clip, markers and the tempo in seconds")
+{
+    const std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+<Project version="1.0"><Application name="Cubase" version="15.0.40"/>
+<Transport><Tempo unit="bpm" value="100"/><TimeSignature numerator="4" denominator="4"/></Transport>
+<Structure><Track contentType="notes" loaded="true" id="id1" name="Keys"><Channel role="regular" id="id2"/></Track><Track contentType="audio" loaded="true" id="id3" name="Drums"><Channel role="regular" id="id4"/></Track></Structure>
+<Arrangement><Lanes timeUnit="seconds">
+<Lanes track="id1"><Clips><Clip time="4.7999999" duration="4.8" playStart="0.6" name="riff" enable="false"><Notes><Note time="0.6" duration="0.3" channel="0" key="60" vel="0.8"/><Note time="1.8000000298" duration="0.6" channel="0" key="62" vel="0.8"/></Notes></Clip></Clips></Lanes>
+<Lanes track="id3"><Clips>
+<Clip time="0" duration="2.4" playStart="0.75" fadeTimeUnit="seconds" name="trimmed"><Clips><Clip contentTimeUnit="seconds" time="0" duration="8"><Audio sampleRate="48000" channels="1" duration="8"><File path="audio/a.wav" external="false"/></Audio></Clip></Clips></Clip>
+<Clip time="4.8" duration="2.4" playStart="0.6" fadeTimeUnit="seconds" name="warped"><Clips><Clip contentTimeUnit="seconds" time="0" duration="4"><Warps contentTimeUnit="seconds" timeUnit="seconds"><Audio sampleRate="48000" channels="1" duration="4"><File path="audio/a.wav" external="false"/></Audio><Warp time="0" contentTime="0"/><Warp time="4.8" contentTime="4"/></Warps></Clip></Clips></Clip>
+</Clips></Lanes></Lanes><Markers timeUnit="seconds"><Marker time="9.6" name="Verse"/></Markers></Arrangement></Project>)";
+    const auto r = dawproject::read (xml);
+    CHECK (r.ok);
+    const auto* k = named (r.project, "Keys");
+    const auto* d = named (r.project, "Drums");
+    CHECK (k && d && k->clips().size() == 1 && d->clips().size() == 2);
+    if (! k || ! d || k->clips().size() != 1 || d->clips().size() != 2) return;
+    const auto& riff = k->clips()[0];
+    CHECK_EQ (riff.start, Tick (PPQ * 8));
+    CHECK_EQ (riff.length, Tick (PPQ * 8));
+    CHECK_EQ (riff.offset, Tick (PPQ));
+    CHECK (riff.muted);
+    CHECK ((riff.midi.notes.size() == 2 && riff.midi.notes[0].start == PPQ && riff.midi.notes[1].start == PPQ * 3 && riff.midi.notes[1].length == PPQ));
+    CHECK_EQ (d->clips()[0].audio.sourceStart, 0.75);
+    CHECK_EQ (d->clips()[0].length, Tick (PPQ * 4));
+    CHECK_EQ (d->clips()[1].offset, Tick (PPQ));
+    CHECK ((d->clips()[1].audio.markers == std::vector<WarpMarker> { { 0.0, 0 }, { 4.0, PPQ * 8 } }));
+    CHECK ((r.project.markers.size() == 1 && r.project.markers[0].tick == PPQ * 16));
+}
+
+TEST ("dawproject for others (0225): every note's strength and every controller arrives whole, even where the fraction's cut off")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Keys");
+    const Id c = edit::addMidiClip (p, t, 0, PPQ * 128);
+    for (int v = 1; v < 128; ++v) { Note n; n.start = PPQ * (v - 1); n.length = PPQ / 2; n.pitch = 60; n.velocity = v; edit::addNote (p, c, n); }
+    for (int v = 0; v < 128; ++v) p.clip (c)->midi.events.push_back ({ PPQ * v, EventType::Controller, 0, 1, v });
+    const Strict x (dawproject::write (p, "1").projectXml);
+    int wrong = 0, v = 0;
+    Strict::each (*x.root, "Note", [&] (const xml::Node& n) { ++v; wrong += (int) (Strict::number (n, "vel") * 127.0) != v; });
+    CHECK_EQ (v, 127);
+    CHECK_EQ (wrong, 0);
+    v = -1;
+    Strict::each (*x.root, "RealPoint", [&] (const xml::Node& n) { ++v; wrong += (int) (Strict::number (n, "value") * 127.0) != v; });
+    CHECK_EQ (v, 127);
+    CHECK_EQ (wrong, 0);
+}
+
+TEST ("dawproject for others (0225): steps stay steps and dB lines keep their shape in a program that only draws straight from point to point, and come back as they were")
+{
+    Project p;
+    const Id t = edit::addTrack (p, TrackKind::Track, "Keys");
+    auto db = [] (double v) { return (v + 60.0) / 66.0; };
+    addLane (p, *p.track (t), AutoTarget::Kind::Volume, { { 0, db (0) }, { PPQ * 2, db (-20) }, { PPQ * 4, db (0), 0, true }, { PPQ * 6, db (-12), 0, true }, { PPQ * 8, db (-6), 0.5 }, { PPQ * 12, db (3) } });
+    addLane (p, *p.track (t), AutoTarget::Kind::Pan, { { 0, 0.5, 0, true }, { PPQ * 4, 1.0, 0, true }, { PPQ * 8, 0.0 } });
+    const auto w = dawproject::write (p, "1");
+    const Strict x (w.projectXml);
+    std::vector<const xml::Node*> drawn;
+    if (auto* l = x.lanes ("Keys")) drawn = l->all ("Points");
+    CHECK_EQ (drawn.size(), size_t (2));
+    if (drawn.size() != 2) return;
+    const auto& lanes = p.track (t)->automation;
+    double worst = 0, worstPan = 0;
+    for (Tick at = 0; at <= PPQ * 12; at += 30)
+        for (bool after : { false, true })
+        {
+            const double beat = (double) at / PPQ, just = (double) at - (after ? 0.0 : 0.001);
+            if (at == 0 && ! after) continue;
+            const double want = edit::valueAtTicks (lanes[0], just, 0) * 66.0 - 60.0;
+            worst = std::max (worst, std::abs (20.0 * std::log10 (straight (*drawn[0], beat, after)) - want));
+            if (at <= PPQ * 8) worstPan = std::max (worstPan, std::abs (straight (*drawn[1], beat, after) - edit::valueAtTicks (lanes[1], just, 0)));
+        }
+    CHECK (worst < 0.02);        // dB
+    CHECK (worstPan < 0.001);
+    // Kalibre has them as they were, bend and all.
+    const auto r = dawproject::read (w.projectXml, w.metadataXml, w.kalibreAutomation);
+    const auto* k = named (r.project, "Keys");
+    CHECK (k && k->automation.size() == 2);
+    if (k && k->automation.size() == 2) for (int i = 0; i < 2; ++i) CHECK (k->automation[(size_t) i].points == lanes[(size_t) i].points);
+}
+
+TEST ("dawproject for others (0225): the master is no track of its own, and its volume, plug-ins and automation still come back")
+{
+    Project p;
+    edit::addTrack (p, TrackKind::Track, "Keys");
+    p.master.volumeDb = -3.0;
+    p.master.devices.push_back ({});
+    p.master.devices.front().id = p.newId();
+    p.master.devices.front().plugin = PluginRef { "VST3", "/x/Limiter.vst3", "Limiter", "Maker" };
+    addLane (p, p.master, AutoTarget::Kind::Volume, { { 0, 0.8 }, { PPQ * 16, 0.6 } });
+    const auto w = dawproject::write (p, "1");
+    const Strict x (w.projectXml);
+    int tracks = 0;
+    Strict::each (*x.root, "Track", [&] (const xml::Node&) { ++tracks; });
+    CHECK_EQ (tracks, 1);
+    const auto* m = x.first ("Channel", "role", "master");
+    CHECK (m != nullptr);
+    // Every track that plays into it says so by its name.
+    if (m) CHECK_EQ (x.first ("Channel", "role", "regular")->attr ("destination"), m->attr ("id"));
+    const auto r = dawproject::read (w.projectXml, w.metadataXml, w.kalibreAutomation);
+    CHECK (std::abs (r.project.master.volumeDb + 3.0) < 1.0e-9);
+    CHECK_EQ (r.project.master.devices.size(), size_t (1));
+    CHECK ((r.project.master.automation.size() == 1 && r.project.master.automation[0].points.size() == 2));
+    CHECK (r.leftOut.empty());
+}
+
+TEST ("dawproject for others (0225): Track Delay moves the clips, a reversed, louder or upside-down clip has its audio changed, and the rest that can't go is said")
+{
+    Project p;
+    const Id late = edit::addTrack (p, TrackKind::Track, "Late"), early = edit::addTrack (p, TrackKind::Track, "Early");
+    p.track (late)->delayMs = 10.0;
+    p.track (early)->delayMs = -20.0;
+    edit::addClip (p, late, audioAt (PPQ * 4, PPQ * 4, "a"));
+    edit::addClip (p, early, audioAt (0, PPQ * 4, "a"));
+    edit::addClip (p, early, audioAt (PPQ * 8, PPQ * 4, "a"));
+    const Id fx = edit::addTrack (p, TrackKind::Track, "Turned");
+    auto back = audioAt (0, PPQ * 4, "a", 0.5);
+    back.audio.reversed = true;
+    edit::addClip (p, fx, back);
+    auto loud = audioAt (PPQ * 4, PPQ * 4, "a");
+    loud.audio.gainDb = -6.0;
+    loud.audio.inverted = true;
+    edit::addClip (p, fx, loud);
+    auto quiet = audioAt (PPQ * 8, PPQ * 4, "a");
+    quiet.muted = true;
+    edit::addClip (p, fx, quiet);
+    auto w = dawproject::write (p, "1", lengths);
+    const Strict x (w.projectXml);
+    auto clips = [&] (const char* n) -> std::vector<const xml::Node*> { auto* l = x.lanes (n); return l && l->child ("Clips") ? l->child ("Clips")->all ("Clip") : std::vector<const xml::Node*>{}; };
+    const auto a = clips ("Late"), b = clips ("Early"), c = clips ("Turned");
+    CHECK ((a.size() == 1 && b.size() == 2 && c.size() == 3));
+    if (a.size() != 1 || b.size() != 2 || c.size() != 3) return;
+    const double beat = 0.5;   // seconds, at 120
+    CHECK (std::abs (Strict::number (*a[0], "time") * beat - 2.010) < 1.0e-9);
+    CHECK (std::abs (Strict::number (*b[1], "time") * beat - 3.980) < 1.0e-9);
+    // One that would begin before the song does begins with it, that much further into its file.
+    CHECK_EQ (Strict::number (*b[0], "time"), 0.0);
+    CHECK (std::abs (Strict::number (*b[0], "playStart") - 0.020) < 1.0e-9);
+    CHECK (std::abs (Strict::number (*b[0], "duration") * beat - 1.980) < 1.0e-9);
+    auto fileOf = [] (const xml::Node& n) { std::string f; Strict::each (n, "File", [&] (const xml::Node& x) { f = x.attr ("path"); }); return f; };
+    const auto plain = fileOf (*a[0]), turned = fileOf (*c[0]), louder = fileOf (*c[1]);
+    CHECK_EQ (w.changed.count (plain), size_t (0));
+    CHECK ((w.changed.count (turned) == 1 && w.changed[turned].reversed && w.changed[turned].gain == 1.0));
+    CHECK ((w.changed.count (louder) == 1 && ! w.changed[louder].reversed && std::abs (w.changed[louder].gain + 0.501187) < 1.0e-5));
+    CHECK (plain != turned && turned != louder);
+    CHECK_EQ (w.audio.size(), size_t (3));
+    CHECK_EQ (Strict::number (*c[0], "playStart"), 0.5);       // counted from the end already, as Kalibre does
+    CHECK_EQ (c[2]->attr ("enable"), std::string ("false"));
+    CHECK (w.leftOut.empty());
+    // Kalibre gets its delays back as delays.
+    const auto r = dawproject::read (w.kalibreXml, w.metadataXml, w.kalibreAutomation);
+    CHECK (r.ok);
+    if (auto* l = named (r.project, "Late")) { CHECK_EQ (l->delayMs, 10.0); CHECK ((l->clips().size() == 1 && l->clips()[0].start == PPQ * 4)); } else CHECK (false);
+
+    p.track (late)->phaseInvert = true;
+    p.track (early)->mono = true;
+    auto up = audioAt (PPQ * 20, PPQ * 4, "a");
+    up.audio.transpose = 3;
+    edit::addClip (p, fx, up);
+    const Id keys = edit::addTrack (p, TrackKind::Track, "Keys");
+    p.clip (notesAt (p, keys, 0, PPQ * 4, { 0 }))->midi.events.push_back ({ 0, EventType::PitchBend, 0, 0, 9000 });
+    w = dawproject::write (p, "1", lengths);
+    CHECK (says (w.leftOut, "Polarity") && says (w.leftOut, "Late"));
+    CHECK (says (w.leftOut, "Mono") && says (w.leftOut, "Early"));
+    CHECK (says (w.leftOut, "ranspos") && says (w.leftOut, "Turned"));
+    CHECK (says (w.leftOut, "itch bend") && says (w.leftOut, "Keys"));
+}
+
+// What the second look in Cubase found: it reads no loops, takes a warped clip's length for its
+// whole file's, and leaves out the master however it's written. `spelledOut` is the app's export.
+namespace
+{
+const dawproject::Options spelled { {}, [] (const std::string&) { return 10.0; }, true };
+
+// The moment of its file a clip plays, `into` seconds (or beats) after its beginning, as Cubase
+// has it: the clip inside runs from the file's beginning to its end, straight, whatever a Warp
+// between them says.
+double fileMoment (const xml::Node& clip, double into)
+{
+    const auto* in = clip.child ("Clips");
+    const auto* whole = in ? in->child ("Clip") : nullptr;
+    const auto* warps = whole ? whole->child ("Warps") : nullptr;
+    if (! warps) return std::nan ("");
+    const double t = into + std::strtod (clip.attr ("playStart", "0").c_str(), nullptr);
+    std::vector<std::pair<double, double>> w;
+    for (auto& e : warps->children) if (e.name == "Warp") w.push_back ({ Strict::number (e, "time"), Strict::number (e, "contentTime") });
+    if (w.size() != 2 || w.front() != std::pair { 0.0, 0.0 } || std::abs (w.back().second - 10.0) > 1.0e-9
+        || std::abs (w.back().first - Strict::number (*whole, "duration")) > 1.0e-9) return std::nan ("");
+    return 10.0 * t / w.back().first;
+}
+// The same at a moment of the song, in whichever clip of a track plays then; how many clips there are.
+double fileMomentAt (const Strict& x, const char* track, double when, size_t* clips = nullptr)
+{
+    const auto* l = x.lanes (track);
+    if (! l || ! l->child ("Clips")) return std::nan ("");
+    const auto all = l->child ("Clips")->all ("Clip");
+    if (clips) *clips = all.size();
+    for (auto* c : all)
+        if (const double t = when - Strict::number (*c, "time"); t > -1.0e-9 && t < Strict::number (*c, "duration") - 1.0e-9) return fileMoment (*c, t);
+    return std::nan ("");
+}
+} // namespace
+
+TEST ("dawproject for others (0225): spelled out, a loop is a clip each time round, and Kalibre's own copy keeps it one")
+{
+    Project p;
+    const Id keys = edit::addTrack (p, TrackKind::Track, "Keys"), drums = edit::addTrack (p, TrackKind::Track, "Drums");
+    const Id loop = notesAt (p, keys, PPQ * 4, PPQ * 5, { 0, PPQ });
+    p.clip (loop)->loopLength = PPQ * 2;
+    p.clip (loop)->offset = PPQ;
+    auto c = audioAt (PPQ * 8, PPQ * 4, "beat");
+    c.audio.warp = WarpMode::Repitch;
+    c.audio.markers = { { 1.0, 0 }, { 2.0, PPQ * 2 } };
+    c.loopLength = PPQ * 2;
+    edit::addClip (p, drums, c);
+    const auto w = dawproject::write (p, "1", spelled);
+    CHECK (w.projectXml.find ("loopStart") == std::string::npos);
+    const Strict x (w.projectXml);
+    std::vector<double> starts, notes;
+    if (auto* l = x.lanes ("Keys"); l && l->child ("Clips"))
+        for (auto* k : l->child ("Clips")->all ("Clip"))
+        {
+            const double start = Strict::number (*k, "time"), from = std::strtod (k->attr ("playStart", "0").c_str(), nullptr);
+            starts.push_back (start);
+            Strict::each (*k, "Note", [&] (const xml::Node& n) { const double t = Strict::number (n, "time") - from; if (t > -1e-9 && t < Strict::number (*k, "duration") - 1e-9) notes.push_back (start + t); });
+        }
+    CHECK ((starts == std::vector<double> { 4, 5, 7 }));
+    CHECK ((notes == std::vector<double> { 4, 5, 6, 7, 8 }));
+    const auto beats = x.lanes ("Drums") && x.lanes ("Drums")->child ("Clips") ? x.lanes ("Drums")->child ("Clips")->all ("Clip") : std::vector<const xml::Node*>{};
+    CHECK_EQ (beats.size(), size_t (2));
+    for (auto* b : beats) { CHECK (std::abs (fileMoment (*b, 0) - 1.0) < 1.0e-9); CHECK (std::abs (fileMoment (*b, 1.0) - 1.5) < 1.0e-9); }
+    CHECK (! w.kalibreXml.empty());
+    const auto r = dawproject::read (w.kalibreXml, w.metadataXml, w.kalibreAutomation);
+    CHECK_EQ (named (r.project, "Keys")->clips().size(), size_t (1));
+    CHECK_EQ (named (r.project, "Keys")->clips()[0].loopLength, Tick (PPQ * 2));
+    CHECK_EQ (named (r.project, "Drums")->clips()[0].loopLength, Tick (PPQ * 2));
+    CHECK (named (r.project, "Drums")->clips()[0].audio.markers == c.audio.markers);
+}
+
+TEST ("dawproject for others (0225): spelled out, a warped clip is a clip from bend to bend, its file warped from its beginning to its end, each moment where it was")
+{
+    for (const bool changing : { false, true })
+    {
+        Project p;
+        if (changing) p.tempo.setTempoAt (PPQ * 6, 90);
+        const Id t = edit::addTrack (p, TrackKind::Track, "Drums");
+        auto c = audioAt (PPQ * 4, PPQ * 4, "bent");
+        const auto bent = std::vector<WarpMarker> { { 2.0, 0 }, { 3.0, PPQ * 2 }, { 3.75, PPQ * 3 }, { 5.5, PPQ * 6 } };
+        c.offset = PPQ;
+        c.audio.warp = WarpMode::Repitch;
+        c.audio.markers = bent;
+        c.audio.fadeIn = 0.1;
+        c.audio.fadeOut = 0.2;
+        edit::addClip (p, t, c);
+        const auto w = dawproject::write (p, "1", spelled);
+        const Strict x (w.projectXml);
+        auto when = [&] (Tick n) { return changing ? p.tempo.secondsAt (PPQ * 4 + n) : 4.0 + (double) n / PPQ; };
+        size_t clips = 0;
+        for (auto& [n, moment] : std::vector<std::pair<Tick, double>> { { 0, 2.5 }, { PPQ / 2, 2.75 }, { PPQ, 3.0 }, { PPQ * 3 / 2, 3.375 }, { PPQ * 2, 3.75 }, { PPQ * 7 / 2, 4.625 } })
+            CHECK (std::abs (fileMomentAt (x, "Drums", when (n), &clips) - moment) < 1.0e-6);
+        CHECK_EQ (clips, size_t (3));                                 // cut at beats 1 and 2; the tempo turns at 2 as well
+        // Faded in and out once, at its own ends.
+        if (const auto* l = x.lanes ("Drums"); l && l->child ("Clips"))
+        {
+            const auto all = l->child ("Clips")->all ("Clip");
+            for (size_t i = 0; i < all.size(); ++i)
+            {
+                CHECK_EQ (Strict::number (*all[i], "fadeInTime"), i == 0 ? 0.1 : 0.0);
+                CHECK_EQ (Strict::number (*all[i], "fadeOutTime"), i + 1 == all.size() ? 0.2 : 0.0);
+            }
+        }
+        // One that goes on past its file's end is warped to that end and no further.
+        Project over;
+        c.audio.markers = { { 8.0, 0 }, { 12.0, PPQ * 8 } };
+        edit::addClip (over, edit::addTrack (over, TrackKind::Track, "Drums"), c);
+        const Strict y (dawproject::write (over, "1", spelled).projectXml);
+        if (const auto* past = y.lanes ("Drums"); past && past->child ("Clips"))
+        {
+            CHECK (std::abs (fileMoment (*past->child ("Clips")->child ("Clip"), 0) - 8.5) < 1.0e-6);
+            CHECK (std::abs (fileMoment (*past->child ("Clips")->child ("Clip"), 3) - 10.0) < 1.0e-6);
+        }
+        const auto r = dawproject::read (w.kalibreXml, w.metadataXml, w.kalibreAutomation);
+        CHECK (r.ok && named (r.project, "Drums") && named (r.project, "Drums")->clips()[0].audio.markers == bent);
+    }
+}
+
+TEST ("dawproject for others (0225): spelled out, a master with anything on it is a group every track plays into, and Kalibre's own copy keeps it the master")
+{
+    Project p;
+    const Id folder = edit::addTrack (p, TrackKind::Folder, "Band"), keys = edit::addTrack (p, TrackKind::Track, "Keys");
+    edit::addTrack (p, TrackKind::Return, "Hall");
+    p.track (keys)->parent = folder;
+    p.track (keys)->volumeDb = -1.0;
+    const auto still = dawproject::write (p, "1", spelled);
+    CHECK (still.kalibreXml.empty());                                 // nothing on it: the master as it is
+    CHECK (Strict (still.projectXml).track ("Master") == nullptr);
+
+    p.track (folder)->devices.push_back ({});
+    p.track (folder)->devices.front().id = p.newId();
+    p.track (folder)->devices.front().plugin = PluginRef { "VST3", "/x/Limiter.vst3", "Limiter", "Maker" };
+    p.track (folder)->devices.front().state = "band";
+    p.master.volumeDb = -6.0;
+    p.master.devices.push_back ({});
+    p.master.devices.front().id = p.newId();
+    p.master.devices.front().plugin = PluginRef { "VST3", "/x/Limiter.vst3", "Limiter", "Maker" };
+    p.master.devices.front().state = "abc";
+    addLane (p, p.master, AutoTarget::Kind::Volume, { { 0, 0.8 }, { PPQ * 16, 0.6 } });
+    const auto w = dawproject::write (p, "1", spelled);
+    const Strict x (w.projectXml);
+    const auto* group = x.track ("Master");
+    CHECK (group && group->child ("Channel"));
+    if (! group || ! group->child ("Channel")) return;
+    const auto& ch = *group->child ("Channel");
+    CHECK_EQ (group->attr ("contentType"), std::string ("tracks"));
+    CHECK_EQ (group->all ("Track").size(), size_t (2));               // the folder and the return, in it
+    // As Cubase writes a folder of its own, with its fader and its lines. It takes no plug-ins from
+    // there: they're on a group of their own, as it writes those, which plays into the folder.
+    CHECK_EQ (ch.attr ("role"), std::string ("master"));
+    CHECK_EQ (x.track ("Band")->child ("Channel")->attr ("role"), std::string ("master"));
+    CHECK (std::abs (Strict::number (*ch.child ("Volume"), "value") - 0.501187) < 1.0e-5);
+    CHECK (ch.child ("Devices") == nullptr);
+    const auto bare = x.first ("Structure")->all ("Channel");
+    CHECK_EQ (bare.size(), size_t (3));                               // the master's plug-ins, Band's, the real master
+    if (bare.size() != 3) return;
+    for (int i : { 0, 1 })
+    {
+        CHECK_EQ (bare[(size_t) i]->attr ("role"), std::string ("submix"));
+        CHECK_EQ (bare[(size_t) i]->attr ("name"), std::string (i == 0 ? "Master Plug-ins" : "Band Plug-ins"));
+        CHECK (bare[(size_t) i]->child ("Devices") && bare[(size_t) i]->child ("Devices")->children.size() == 1);
+        CHECK_EQ (Strict::number (*bare[(size_t) i]->child ("Volume"), "value"), 1.0);
+    }
+    const auto& band = *x.track ("Band")->child ("Channel");
+    CHECK_EQ (bare[1]->attr ("destination"), band.attr ("id"));
+    CHECK_EQ (bare[0]->attr ("destination"), ch.attr ("id"));
+    CHECK_EQ (x.track ("Keys")->child ("Channel")->attr ("destination"), bare[1]->attr ("id"));
+    CHECK_EQ (band.attr ("destination"), bare[0]->attr ("id"));
+    CHECK_EQ (x.track ("Hall")->child ("Channel")->attr ("destination"), bare[0]->attr ("id"));
+    // The real master after it, with nothing on it: heard once.
+    const auto* m = bare[2];
+    {
+        CHECK_EQ (m->attr ("role"), std::string ("master"));
+        CHECK_EQ (ch.attr ("destination"), m->attr ("id"));
+        CHECK (m->child ("Devices") == nullptr);
+        CHECK_EQ (Strict::number (*m->child ("Volume"), "value"), 1.0);
+    }
+    const auto* lane = x.lanes ("Master");
+    CHECK (lane && lane->child ("Points") && lane->child ("Points")->child ("Target")->attr ("parameter") == ch.child ("Volume")->attr ("id"));
+
+    const auto r = dawproject::read (w.kalibreXml, w.metadataXml, w.kalibreAutomation);
+    CHECK (r.ok && r.leftOut.empty());
+    CHECK_EQ (r.project.tracks.size(), size_t (3));
+    CHECK (std::abs (r.project.master.volumeDb + 6.0) < 1.0e-9);
+    CHECK ((r.project.master.automation.size() == 1 && r.project.master.automation[0].points.size() == 2));
+    CHECK_EQ (r.project.master.devices.size(), size_t (1));
+    CHECK_EQ (named (r.project, "Band")->devices.size(), size_t (1));
+    // Their settings are the files of the same names in both.
+    CHECK_EQ (w.states.size(), size_t (2));
+    for (auto& [path, state] : w.states)
+        CHECK_EQ (r.kalibreStates.at (state == "band" ? named (r.project, "Band")->devices[0].id : r.project.master.devices[0].id), path);
+    // A knob's line on one of those plug-ins, Cubase doesn't take.
+    CHECK (w.leftOut.empty());
+    addLane (p, p.master, AutoTarget::Kind::DeviceParam, { { 0, 0.5 } });
+    p.master.automation.back().target.device = p.master.devices[0].id;
+    p.master.automation.back().target.param = 1;
+    CHECK (says (dawproject::write (p, "1", spelled).leftOut, "automated knobs on folders and the master"));
+}
+
+TEST ("dawproject for others (0225): a folder written as Cubase writes one, its channel a \"master\", is read as a folder")
+{
+    const auto r = dawproject::read (R"(<Project version="1.0"><Structure>
+      <Track contentType="tracks" id="f" name="Band"><Channel role="master" audioChannels="2" id="fc" destination="m"><Volume value="0.5" unit="linear" id="fv"/></Channel>
+        <Track contentType="audio" id="t" name="Drums"><Channel role="regular" audioChannels="2" id="tc" destination="fc"/></Track></Track>
+      <Channel role="master" audioChannels="2" id="m" name="Stereo Out"><Volume value="1" unit="linear" id="mv"/></Channel>
+      </Structure><Arrangement><Lanes timeUnit="beats"/></Arrangement></Project>)");
+    CHECK (r.ok);
+    const auto *band = named (r.project, "Band"), *drums = named (r.project, "Drums");
+    CHECK (band && drums);
+    if (! band || ! drums) return;
+    CHECK_EQ (band->kind, TrackKind::Folder);
+    CHECK (std::abs (band->volumeDb + 6.0206) < 0.001);
+    CHECK_EQ (drums->parent, band->id);
+    CHECK_EQ (r.project.master.volumeDb, 0.0);
+    // Its group tracks are channels no track goes with: what plays into one is kept, the group said to be left out.
+    CHECK (r.leftOut.empty());
+    const auto g = dawproject::read (R"(<Project version="1.0"><Structure>
+      <Track contentType="audio" id="t" name="Drums"><Channel role="regular" audioChannels="2" id="tc" destination="g"/></Track>
+      <Channel role="submix" audioChannels="2" id="g" name="Bus" destination="m"><Volume value="0.5" unit="linear" id="gv"/></Channel>
+      <Channel role="master" audioChannels="2" id="m" name="Stereo Out"/></Structure><Arrangement><Lanes timeUnit="beats"/></Arrangement></Project>)");
+    CHECK ((g.ok && named (g.project, "Drums") && says (g.leftOut, "groups")));
+}

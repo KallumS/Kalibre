@@ -44,6 +44,8 @@ std::unique_ptr<DeviceInstance> create (const kf::plugins::Description&, double 
 // from its id: as JUCE's String hashed it, so the lists and songs made before still
 // find it (0199 layer 7, piece 5c).
 int idNumber (const char* clapId);
+// That id itself, from its file (0225, a DAWproject's); empty if it can't be asked.
+kf::String idOf (const kf::plugins::Description&);
 
 
 } // namespace kal::clap

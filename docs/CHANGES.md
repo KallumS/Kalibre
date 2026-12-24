@@ -12,7 +12,9 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 ## 24 December 2026
 
 - **Kalibre compared with Cubase**, the same songs exported from both: [what was found](uat/2026-12-24-cubase/README.md). They sound the same: audio songs null to
-  silence, and every volume matches to 0.012 dB. The DAWproject Kalibre writes opens empty in Cubase, though; that and eight more faults in it aren't fixed yet.
+  silence, and every volume matches to 0.012 dB. The DAWproject Kalibre wrote opened empty in Cubase, though:
+- **A DAWproject from Kalibre opens in Cubase** (0225), with its tracks, plug-ins and their settings, clips, loops, warping, automation, tempo changes and master, and sounds the same
+  there. What can't be carried is said when you export. Cubase's own folders open as folders in Kalibre.
 - **Recording, surround, modulators, Several at Once, the Clip Launcher and the browser's preview measured**: [what was found](uat/2026-12-23-audio/README.md#part-two-recording-surround-modulators-several-at-once-the-clip-launcher-and-the-preview).
   Thirteen findings, none fixed yet.
 - **Every note is played on its very sample**: now and then one came a sample early (part of 0221).

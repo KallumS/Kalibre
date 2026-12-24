@@ -2146,6 +2146,82 @@ bool needsRescanning (const kf::plugins::Description& d)
 
 bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
 
+kf::String classId (const kf::plugins::Description& d)
+{
+    if (! mightBe (d.fileOrIdentifier)) return {};
+    // The one of its number, else the first of its name.
+    kf::String named;
+    const auto isIt = [&] (const VST3::UID& id, const kf::String& name)
+    {
+        const auto text = kf::String (id.toString());
+        if (named.isEmpty() && name == d.name) named = text;
+        return idHash (fourWords (id.data())) == d.uniqueId ? text : kf::String();
+    };
+    const auto contents = kf::File (d.fileOrIdentifier).getChildFile ("Contents");
+    for (auto& info : { contents.getChildFile ("Resources").getChildFile ("moduleinfo.json"), contents.getChildFile ("moduleinfo.json") })
+    {
+        std::string bytes;
+        if (! info.existsAsFile() || ! info.loadFileAsData (bytes)) continue;
+        const auto module = ModuleInfoLib::parseJson (std::string_view (bytes), nullptr);
+        if (! module) continue;
+        for (auto& c : module->classes)
+            if (c.category == audioEffectClass)
+                if (const auto id = VST3::UID::fromString (c.cid))
+                    if (const auto it = isIt (*id, fromUtf8 (c.name.c_str())); it.isNotEmpty()) return it;
+    }
+    if (named.isNotEmpty()) return named;
+    auto& module = moduleFor (d.fileOrIdentifier);
+    if (module.factory == nullptr) return {};
+    for (int32 i = 0, n = module.factory->countClasses(); i < n; ++i)
+    {
+        PClassInfo info {};
+        if (module.factory->getClassInfo (i, &info) != kResultOk || std::strcmp (info.category, audioEffectClass) != 0) continue;
+        if (const auto it = isIt (VST3::UID (info.cid), fromUtf8 (info.name).trim()); it.isNotEmpty()) return it;
+    }
+    return named;
+}
+
+// "VST3", a version, the class id, where the list is; the parts; then the list: each part's
+// name, place and size. Numbers little end first.
+std::string presetFromState (const std::string& state, const kf::String& classId)
+{
+    const auto head = kf::xml::fromBinary (state.data(), state.size());
+    if (head == nullptr || classId.length() != 32) return {};
+    const auto number = [] (std::uint64_t v, int size) { std::string s; for (int i = 0; i < size; ++i) s += (char) (v >> (8 * i) & 255); return s; };
+    std::string parts, list;
+    int count = 0;
+    for (const auto& [name, id] : { std::pair { "IComponent", "Comp" }, std::pair { "IEditController", "Cont" } })
+    {
+        std::string bytes;
+        if (auto* e = head->getChildByName (name); e == nullptr || ! kf::base64::blockFromText (e->getAllSubText(), bytes)) continue;
+        list += id + number (48 + parts.size(), 8) + number (bytes.size(), 8);
+        parts += bytes;
+        ++count;
+    }
+    if (count == 0) return {};
+    return "VST3" + number (1, 4) + classId.toStdString() + number (48 + parts.size(), 8) + parts + "List" + number ((std::uint64_t) count, 4) + list;
+}
+
+std::string stateFromPreset (const std::string& preset)
+{
+    const auto size = (std::uint64_t) preset.size();
+    if (size < 56 || preset.compare (0, 4, "VST3") != 0) return {};
+    const auto number = [&preset] (std::uint64_t at, int bytes) { std::uint64_t v = 0; for (int i = bytes; --i >= 0;) v = v << 8 | (std::uint8_t) preset[(size_t) at + (size_t) i]; return v; };
+    const auto list = number (40, 8);
+    if (list > size - 8 || preset.compare ((size_t) list, 4, "List") != 0) return {};
+    kf::XmlElement state ("VST3PluginState");
+    const auto count = number (list + 4, 4);
+    for (const auto& [name, id] : { std::pair { "IComponent", "Comp" }, std::pair { "IEditController", "Cont" } })
+        for (std::uint64_t i = 0, at = list + 8; i < count && at + 20 <= size; ++i, at += 20)
+        {
+            const auto from = number (at + 4, 8), length = number (at + 12, 8);
+            if (preset.compare ((size_t) at, 4, id) != 0 || from > size || length > size - from) continue;
+            state.createNewChildElement (name)->addTextElement (kf::base64::blockToText (preset.data() + from, (size_t) length));
+            break;
+        }
+    return state.getNumChildElements() > 0 ? kf::xml::toBinary (state) : std::string();
+}
+
 std::vector<kf::String> findFiles()
 {
     // VST3_PATH first (split at each ':' or ';'), then each system's usual folders; each
