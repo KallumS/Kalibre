@@ -2313,6 +2313,15 @@ TEST ("audio files (0199, layer 7, piece 8): Kalibre's own Ogg Vorbis and Opus w
         };
         ours.push_back (line (wrote, bytes));
         refs::rawLabel() = line (wrote, {}).substr (0, line (wrote, {}).find (':'));
+        if (refs::answersFolder() != nullptr && wrote && frames > 0)   // what was asked for, to know the format's own loss by
+        {
+            const auto label = refs::rawLabel();
+            std::vector<float> all;
+            for (auto& ch : audio) all.insert (all.end(), ch.begin(), ch.end());
+            refs::rawLabel() = "source of " + label;
+            refs::writeRaw ("floats", all.data(), all.size() * sizeof (float), channels);
+            refs::rawLabel() = label;
+        }
         if (refs::answersFolder() != nullptr && wrote)   // as heard: read back
             if (auto back = asOpus ? kf::audio::Reader::opusFromBytes (bytes) : kf::audio::Reader::oggFromBytes (bytes); back != nullptr && back->lengthInSamples > 0)
                 (void) readOf (*back, 0, (int) back->lengthInSamples);
