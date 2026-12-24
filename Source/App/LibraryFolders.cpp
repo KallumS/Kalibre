@@ -65,8 +65,8 @@ kf::ui::Part LibraryFoldersView::shows()
     using namespace parts;
     list.setRowHeight (theme::px (30));   // as the text size is now
     Words what;
-    what.text = "Kalibre looks through these folders, and every folder inside them, for samples and MIDI files to list in the browser's "
-                "Sounds tab. Nothing else on this " + kf::String (ui::words().computer) + " is looked through.";
+    what.text = "Samples and MIDI files in these folders, and the folders inside them, appear in the browser's Sounds tab. "
+                "No other folders are searched.";
     what.ink = Words::Ink::main;
     what.points = theme::bodyPoints;
     what.justify = kf::draw::topLeft;

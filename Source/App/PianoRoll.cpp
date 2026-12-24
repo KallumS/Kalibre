@@ -603,8 +603,8 @@ void PianoRoll::predict()
     ideaComes.to (1.0f, { 220 });
     static bool said = false;
     if (! std::exchange (said, true))
-        c.say ("The darker notes are how it might go on. Tab keeps them; " + kf::String (platform::with (platform::words().option, "Tab"))
-               + (platform::windows ? " (or Shift+Tab)" : "") + " has another idea; Escape lets them go.");
+        c.say ("The darker notes are a suggestion. Press Tab to keep it, " + kf::String (platform::with (platform::words().option, "Tab"))
+               + (platform::windows ? " (or Shift+Tab)" : "") + " for another, or Escape to dismiss it.");
 }
 
 void PianoRoll::anotherIdea()

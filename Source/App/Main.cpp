@@ -62,38 +62,39 @@ public:
        #if KF_MAC
         window->useMenuBar();
        #endif
-        if (error.isNotEmpty()) controller->say ("The audio device didn't start: " + error + " Choose one under Audio in the browser.", true);
+        if (error.isNotEmpty()) controller->say ("The audio device couldn't start: " + error + " Choose a device in the browser's Audio tab.", true);
         else if (plugins->known().getNumTypes() == 0)
-            controller->say ("Welcome. Kalibre hasn't looked for your plug-ins yet: choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
+            controller->say ("No plug-ins scanned. Choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
         else if (! uninstalled.empty())
-            controller->say ("Taken off the plug-in list, as they're no longer installed: " + kf::join (uninstalled, ", ") + ".");
+            controller->say ("Uninstalled plug-ins removed from the list: " + kf::join (uninstalled, ", ") + ".");
         else if (plugins->needingAnotherLook() > 0)
-            controller->say ("Kalibre now opens each plug-in as it scans, to learn which send MIDI (Riffer, Scaler) and file them as MIDI effects. "
-                             "Choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins: it looks at yours again.");
+            controller->say ("Plug-ins need scanning again to identify MIDI effects. "
+                             "Choose Plug-in Manager from " + kf::String (ui::words().settingsMenu) + " and click Scan for New Plug-ins.");
         else if (! plugins->blocked().empty())
         {
             // Left by the old scanner, which crashed with the plug-in (decision 0047).
             int crashed = 0;
             for (auto& b : plugins->blocked()) crashed += b.detail == "it closed Kalibre while being scanned" ? 1 : 0;
             if (crashed > 0)
-                controller->say ("A plug-in closed Kalibre while it was being scanned. It's turned off now, and scans look at each plug-in "
-                                 "in a helper, so a crash can't close Kalibre again. " + kf::String (platform::inSettings ("Plug-in Manager")) + " shows it.");
+                controller->say ("A plug-in caused a crash while being scanned and was turned off. See "
+                                 + kf::String (platform::inSettings ("Plug-in Manager")) + ".");
         }
         // Taking a plug-in's picture when it happened (0138): that plug-in is left out from now on.
         const auto photographing = pictures::Taker::closedKalibre();
         const auto during = photographing.isEmpty() ? kf::String()
-                          : " It was taking the picture of " + photographing + ", which Take Pictures leaves out from now on.";
+                          : " It was taking a picture of " + photographing + ", which Take Pictures now skips.";
         if (! unread.empty())
         {
-            controller->say ("Kalibre quit unexpectedly last time (" + crash::summary (unread.front()) + ")." + during + " Help > Show Crash Reports has the report; "
-                             "File > Open a Backup has your song from up to 15 minutes before.", true);
+            controller->say ("Kalibre quit unexpectedly (" + crash::summary (unread.front()) + ")." + during + " See Help > Show Crash Reports. "
+                             "File > Open a Backup has backups up to 15 minutes old.", true);
             seenMarker.replaceWithText (unread.front().getFileName());
         }
         else if (lastStart)
-            controller->say ("Kalibre quit unexpectedly last time, and no report of it was found." + during
-                             + " File > Open a Backup has your song from up to 15 minutes before.", true);
+            controller->say ("Kalibre quit unexpectedly. No crash report was found." + during
+                             + " File > Open a Backup has backups up to 15 minutes old.", true);
         const auto file = kf::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted());
         if (commandLine.isNotEmpty() && file.hasFileExtension ("kalibre")) controller->open (file);
+        else if (MainView::startScreenWanted()) window->view().showStartScreen (updates::ask);   // 0230
     }
 
     void shutdown() override

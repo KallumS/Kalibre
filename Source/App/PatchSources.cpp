@@ -252,7 +252,7 @@ kf::String readEngine (std::vector<Patch>& out)
     kf::String said = "Engine Player: " + kf::String ((int) (out.size() - before)) + " instruments in " + kf::String (read)
                 + (read == 1 ? " library." : " libraries.");
     if (read < libraries.size())
-        said += " " + kf::String (libraries.size() - read) + (libraries.size() - read == 1 ? " library in its list isn't there (on a drive not connected?)."
+        said += " " + kf::String (libraries.size() - read) + (libraries.size() - read == 1 ? " library in its list wasn't found. Check that its drive is connected."
                                                                                        : " libraries in its list aren't there (on a drive not connected?).");
     return said;
 }
@@ -441,12 +441,12 @@ private:
         if (patch.player == Player::Uvi)
         {
             // No preset of the soundbank's own name: Falcon's browser is opened at its presets.
-            c.say ("Falcon has " + kf::String (patch.name).quoted() + " ready but no preset of that name in it. Open Falcon: "
-                   "its browser shows the soundbank's presets; double-click one.", true);
+            c.say ("Falcon has " + kf::String (patch.name).quoted() + " ready, but no preset of that name. "
+                   "Choose a preset in Falcon's browser.", true);
             return finish();
         }
         c.say (kf::String (patches::playerName (patch.player)) + " didn't show " + kf::String (patch.name).quoted()
-               + " within ten seconds. Open it to look; choose the patch there if it isn't loaded.", true);
+               + " within ten seconds. Open the plug-in to check the patch.", true);
         finish();
     }
 };
@@ -605,7 +605,7 @@ void addOnNewTrack (Controller& c, const Patch& patch)
 {
     const auto plugin = playerPlugin (c, patch.player);
     const kf::String player = patches::playerName (patch.player);
-    if (! plugin) return c.say (player + " isn't among the plug-ins found. Scan for plug-ins in the Plug-ins tab.", true);
+    if (! plugin) return c.say (player + " isn't installed or hasn't been scanned.", true);
     const bool vst3 = plugin->pluginFormatName == "VST3";
     const kf::File file (kf::String (patch.file));
 
@@ -613,15 +613,15 @@ void addOnNewTrack (Controller& c, const Patch& patch)
     switch (patch.player)
     {
         case Player::Sine:
-            if (! vst3) return c.say ("Kalibre writes SINE Player's settings for its VST3, which isn't among the plug-ins found.", true);
+            if (! vst3) return c.say ("SINE Player's VST3 isn't installed or hasn't been scanned.", true);
             state = base64 (players::wrapVst3Component (patches::sineState (patch.sineId, patch.name))).toStdString();
             break;
         case Player::Engine:
         {
-            if (! vst3) return c.say ("Kalibre writes Engine Player's settings for its VST3, which isn't among the plug-ins found.", true);
+            if (! vst3) return c.say ("Engine Player's VST3 isn't installed or hasn't been scanned.", true);
             const auto epi = readBytes (file);
             const auto library = patches::engineLibraryId (epi);
-            if (library.empty()) return c.say (file.getFileName() + " isn't an Engine instrument Kalibre can read.", true);
+            if (library.empty()) return c.say (file.getFileName() + " isn't a supported Engine instrument.", true);
             // Its path as Engine names it: the library's id, then where it is in the library.
             auto lib = file.getParentDirectory();
             while (lib.getFileName() != "instruments" && lib.getParentDirectory() != lib) lib = lib.getParentDirectory();
@@ -631,16 +631,16 @@ void addOnNewTrack (Controller& c, const Patch& patch)
         }
         case Player::Uvi:
         {
-            if (! vst3) return c.say ("Kalibre writes Falcon's settings for its VST3, which isn't among the plug-ins found.", true);
-            if (! file.existsAsFile()) return c.say (file.getFileName() + " isn't there any more.", true);
+            if (! vst3) return c.say ("Falcon's VST3 isn't installed or hasn't been scanned.", true);
+            if (! file.existsAsFile()) return c.say (file.getFileName() + " wasn't found.", true);
             const auto xml = patches::uviXml (patch.name, patch.file);
             state = base64 (players::wrapVst3Component (patches::uviState (xml, zlib (xml)))).toStdString();
             break;
         }
         case Player::Kontakt:
         {
-            if (! file.existsAsFile()) return c.say (file.getFileName() + " isn't there any more.", true);
-            if (kontakt::busy()) return c.say ("An .nki is still loading. Wait for it to finish.", true);
+            if (! file.existsAsFile()) return c.say (file.getFileName() + " wasn't found.", true);
+            if (kontakt::busy()) return c.say ("An .nki is still loading.", true);
             // Loaded before (by the drop): its kept state, at once.
             const auto kept = kontakt::keptStateFor (c.engine.plugins().listFile().getParentDirectory().getChildFile ("Kontakt States"),
                                                      file, plugin->pluginFormatName);

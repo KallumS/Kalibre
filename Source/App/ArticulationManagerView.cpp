@@ -272,7 +272,7 @@ kf::String ArticulationManagerView::about() const
                "Choose articulations to set their delay.";
     else
         info = sought.isNotEmpty() ? kf::String ("No map has those words in its name or folder.")
-                                                  : kf::String ("No articulation maps yet. Import a Cubase expression map, a Logic articulation set or a Reaticulate bank, or a folder of them.");
+                                                  : kf::String ("No articulation maps. Import a Cubase expression map, a Logic articulation set or a Reaticulate bank, or a folder of them.");
     if (auto* t = c.focus())
         info << " The chosen track is " << kf::String (t->name).quoted() << ".";
     return info;

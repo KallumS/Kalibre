@@ -63,13 +63,13 @@ void Controller::hover (Id clip, Id note)
 void Controller::doubleAtOctave (int octaves)
 {
     auto* cl = clip();
-    if (! cl || ! cl->isMidi()) { say ("Choose a MIDI clip's notes first.", true); return; }
+    if (! cl || ! cl->isMidi()) { say ("Choose notes in a MIDI clip first.", true); return; }
     std::set<Id> ids = selectedNotes;
     if (ids.empty()) for (auto& n : cl->midi.notes) ids.insert (n.id);
     std::set<Id> made;
     const Id cid = cl->id;
     apply (octaves > 0 ? "Double an Octave Up" : "Double an Octave Down", [&] (Project& p) { made = notetools::doubleAtOctave (p, cid, ids, octaves); });
-    if (made.empty()) say ("Nothing to double: each note's octave is there already, or off the keyboard.");
+    if (made.empty()) say ("Nothing to double: each octave is already present or out of range.");
     else selectedNotes = made;
     sendChangeMessage();
 }
@@ -86,10 +86,10 @@ void Controller::removeDuplicateNotes()
         Project trial = project;
         gone = notetools::removeDuplicates (trial, cid, ids);
     }
-    if (gone == 0) { say ("There are no duplicate notes here."); return; }
+    if (gone == 0) { say ("No duplicate notes."); return; }
     apply ("Remove Duplicate Notes", [=] (Project& p) { notetools::removeDuplicates (p, cid, ids); });
     selectedNotes.clear();
-    say ("Removed " + kf::String (gone) + (gone == 1 ? " duplicate note" : " duplicate notes") + ": each kept as one, the longest at the loudest.", false, true);
+    say ("Removed " + kf::String (gone) + (gone == 1 ? " duplicate note" : " duplicate notes") + ". The longest and loudest of each is kept.", false, true);
 }
 
 void Controller::renameTracks (const std::vector<Id>& ids, const kf::String& base)
@@ -152,7 +152,7 @@ void Controller::carryOn()
 {
     const Track* owner = nullptr;
     const auto* cl = project.clip (selectedClip, &owner);
-    if (! cl || ! cl->isMidi() || ! owner || selectedNotes.empty()) { say ("Choose a note in the piano roll first: the tracks playing it will record what's played next.", true); return; }
+    if (! cl || ! cl->isMidi() || ! owner || selectedNotes.empty()) { say ("Choose a note in the piano roll first to arm the tracks that play it.", true); return; }
     const Note* note = nullptr;
     for (auto& n : cl->midi.notes) if (selectedNotes.count (n.id)) { note = &n; break; }
     if (! note) return;
@@ -173,8 +173,8 @@ void Controller::carryOn()
     focusTrack = owner->id;
     syncEngine();
     sendChangeMessage();
-    say (tracks.size() == 1 ? "No other track plays that note: " + names[0] + " is armed for MIDI."
-                            : joinNames (names) + " are armed for MIDI: what you play next, they all play. Record when you're ready.");
+    say (tracks.size() == 1 ? "No other track plays the note. " + names[0] + " is armed for MIDI."
+                            : joinNames (names) + " are armed for MIDI.");
 }
 
 //==============================================================================
@@ -184,7 +184,7 @@ void Controller::typeChord (Tick start, Tick end, const kf::String& name)
     const auto text = name.trim().toStdString();
     if (! text.empty() && text != "auto" && ! chords::parse (text).valid())
     {
-        say (name.trim().quoted() + " isn't a chord Kalibre can read. Try Cm7, F#dim, Bbsus4 or C/E.", true);
+        say (name.trim().quoted() + " isn't a recognised chord. Examples: Cm7, F#dim, Bbsus4, C/E.", true);
         return;
     }
     apply (text.empty() || text == "auto" ? "Clear Typed Chord" : "Type Chord " + name.trim(), [=] (Project& p) { chords::type (p, start, end, text); });
@@ -212,7 +212,7 @@ void Controller::revoice (Tick from, Tick to, chords::Revoice how)
         Project trial = project;
         changed = chords::revoice (trial, clips, from, to, how);
     }
-    if (changed == 0) { say (how == chords::Revoice::FitToChord ? "Nothing to change: type a chord on the harmony lane first, over notes that aren't in it." : "There are no chords there to revoice."); return; }
+    if (changed == 0) { say (how == chords::Revoice::FitToChord ? "Nothing to change. Type a chord on the harmony lane first." : "No chords to revoice."); return; }
     const char* names[] { "Invert Up", "Invert Down", "Open the Voicing", "Close the Voicing", "Fit to the Chord", "Smooth Voice Leading" };
     apply (names[(int) how], [=] (Project& p) { chords::revoice (p, clips, from, to, how); });
     say ("Revoiced " + kf::String (changed) + (changed == 1 ? " chord." : " chords."), false, true);
@@ -251,7 +251,7 @@ std::vector<harmony::ChordSpan> Controller::laneChords (const std::vector<harmon
 Id Controller::addRun (const Run& r)
 {
     auto* cl = clip();
-    if (! cl || ! cl->isMidi()) { say ("Choose a MIDI clip first: the run goes into it.", true); return 0; }
+    if (! cl || ! cl->isMidi()) { say ("Choose a MIDI clip for the run first.", true); return 0; }
     const Id cid = cl->id;
     Id made = 0;
     apply ("Add Run", [&] (Project& p) { made = runs::add (p, cid, r); });
@@ -275,7 +275,7 @@ bool Controller::runFromChosenNotes()
     const auto* cl = clip();
     if (! cl || ! cl->isMidi()) return false;
     auto r = runs::fromNotes (project, *cl, selectedNotes);
-    if (! r) { say ("Choose three notes or more, the line of the run, first.", true); return false; }
+    if (! r) { say ("Choose at least three notes for the run first.", true); return false; }
     const Id cid = cl->id;
     const auto ids = selectedNotes;
     Id made = 0;
@@ -331,7 +331,7 @@ std::vector<kf::File> Controller::trackPresets() const
 
 bool Controller::saveTrackPreset (const std::vector<Id>& ids, const kf::File& f)
 {
-    if (ids.empty()) { say ("Choose the tracks to keep as a preset first.", true); return false; }
+    if (ids.empty()) { say ("Choose tracks for the preset first.", true); return false; }
     storeDeviceStates();
     const auto tracks = presets::extract (project, ids);
     if (tracks.empty()) return false;
@@ -374,9 +374,9 @@ void Controller::tidyByName()
         Project trial = project;
         moved = presets::tidy (trial, ids);
     }
-    if (moved == 0) { say ("Nothing to tidy: no track named for an orchestral instrument is out of place."); return; }
+    if (moved == 0) { say ("Nothing to tidy: tracks are already in score order."); return; }
     apply ("Tidy by Name", [=] (Project& p) { presets::tidy (p, ids); });
-    say ("Put " + kf::String (moved) + (moved == 1 ? " track" : " tracks") + " in score order, each family in a folder of its own: its section bus.", false, true);
+    say ("Put " + kf::String (moved) + (moved == 1 ? " track" : " tracks") + " in score order, with a folder for each family.", false, true);
 }
 
 int Controller::giveChosenNotes (const std::vector<Id>& tracks, bool move)
@@ -387,7 +387,7 @@ int Controller::giveChosenNotes (const std::vector<Id>& tracks, bool move)
     std::vector<kf::String> names;
     for (Id t : tracks) if (const auto* tr = project.track (t)) names.push_back (tr->name);
     apply (move ? "Move Notes To Tracks" : "Give Notes To Tracks", [&] (Project& p) { given = notetools::giveTo (p, cid, notes, tracks, move); });
-    if (given == 0) { say ("Nothing was given: choose notes in a MIDI clip, and tracks other than its own.", true); return 0; }
+    if (given == 0) { say ("No notes were given. Choose notes in a MIDI clip, and other tracks.", true); return 0; }
     if (move) selectedNotes.clear();
     const int each = (int) notes.size();
     kf::String list = joinNames (names);
@@ -410,7 +410,7 @@ kf::String feelsSaid (const contextq::Counts& n)
 void Controller::contextQuantiseSelection()
 {
     const auto* cl = clip();
-    if (! cl || ! cl->isMidi()) { say ("Open a MIDI clip to quantise its notes."); return; }
+    if (! cl || ! cl->isMidi()) { say ("Open a MIDI clip to quantise."); return; }
     const Id cid = selectedClip;
     const auto notes = selectedNotes;
     const Tick value = grid;
@@ -424,7 +424,7 @@ void Controller::contextQuantiseAudio (Id clipId)
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return;
     const auto hits = hitsIn (clipId);
-    if (hits.empty()) { say ("No hits were found in the clip."); return; }
+    if (hits.empty()) { say ("No transients found in the clip."); return; }
     const Tick value = grid;
     contextq::Counts counts;
     apply ("Context Quantise Audio", [&] (Project& p)
@@ -436,7 +436,7 @@ void Controller::contextQuantiseAudio (Id clipId)
         x->audio.markers = contextq::markers (x->audio, hits, p.tempo, contentStart, contentLength, value, &counts);
         if (x->audio.warp == WarpMode::Off) x->audio.warp = WarpMode::Granular;   // as Quantise Audio (0022)
     });
-    say ("Context Quantise: " + kf::String ((int) hits.size()) + " hits with warp markers, " + feelsSaid (counts) + ". Undo, or clear the markers, to go back.", false, true);
+    say ("Context Quantise: " + kf::String ((int) hits.size()) + " hits with warp markers, " + feelsSaid (counts) + ". Clear the markers to restore the timing.", false, true);
 }
 
 int Controller::gatherable (Id folder) const
@@ -455,7 +455,7 @@ void Controller::gatherIntoFolder (Id folder)
     const auto* f = project.track (folder);
     if (! f || family == presets::Family::None)
     {
-        say ("Name the folder for a family (Strings, Woodwinds, Brass, Percussion, Keyboards & Harp, Voices) to move its tracks into it.", true);
+        say ("Name the folder after a family to gather its tracks: Strings, Woodwinds, Brass, Percussion, Keyboards & Harp or Voices.", true);
         return;
     }
     const kf::String familyName (presets::familyName (family)), folderName (f->name);
@@ -517,7 +517,7 @@ bool Controller::applyLibrarySettings (Id track, bool quietIfNone, bool withMap)
     const auto* e = librarydb::match (db, instrument ? instrument->plugin : PluginRef {}, t->name);
     if (! e)
     {
-        if (! quietIfNone) say ("No library settings match " + kf::String (t->name).quoted() + ". Set it up, then Track > Remember This Library's Settings.");
+        if (! quietIfNone) say ("No library settings match " + kf::String (t->name).quoted() + ". Set up the track, then choose Track > Remember This Library's Settings.");
         return false;
     }
     auto entry = *e;
@@ -573,7 +573,7 @@ bool Controller::rememberLibrarySettings (Id track, const kf::String& library)
     for (auto& d : project.track (track)->devices) if (d.role == DeviceRole::Instrument) { maker = kf::String (d.plugin.manufacturer); break; }
     librarydb::put (db, librarydb::remember (project, track, library.trim().toStdString()));
     saveLibraryDatabase (db);
-    say ("Remembered " + library.trim().quoted() + ": a track whose instrument or name says so gets these settings when its instrument is added.");
+    say ("Remembered " + library.trim().quoted() + ". Matching tracks get these settings when their instrument is added.");
     return true;
 }
 
@@ -584,16 +584,16 @@ int Controller::importLibraryDatabase (const kf::File& f)
     auto db = libraryDatabase();
     const int n = librarydb::merge (db, from);
     saveLibraryDatabase (db);
-    say ("Brought in settings for " + kf::String (n) + (n == 1 ? " library." : " libraries."));
+    say ("Imported settings for " + kf::String (n) + (n == 1 ? " library." : " libraries."));
     return n;
 }
 
 bool Controller::exportLibraryDatabase (const kf::File& f)
 {
     const auto db = libraryDatabase();
-    if (db.entries.empty()) { say ("There are no library settings to share yet.", true); return false; }
+    if (db.entries.empty()) { say ("No library settings to share.", true); return false; }
     const bool ok = f.replaceWithText (kf::String::fromUTF8 (librarydb::save (db).c_str()));
-    say (ok ? "Saved the settings of " + kf::String ((int) db.entries.size()) + " libraries to " + f.getFileName() + ", to share." : kf::String ("The file couldn't be written."), ! ok);
+    say (ok ? "Saved the settings of " + kf::String ((int) db.entries.size()) + " libraries to " + f.getFileName() + "." : kf::String ("The file couldn't be written."), ! ok);
     return ok;
 }
 
@@ -603,9 +603,9 @@ void Controller::setPredictiveMidi (bool on)
 {
     predictiveMidi = on;
     storeEditingChoices();
-    say (on ? "Predictive MIDI is on: put notes in a clip in the piano roll, and how they might go on is shown darker. Tab keeps it; "
-              + kf::String (platform::with (platform::words().option, "Tab")) + (platform::windows ? " (or Shift+Tab, as Windows keeps Alt+Tab)" : "") + " has another idea."
-            : kf::String ("Predictive MIDI is off."));
+    say (on ? "Predictive MIDI on. Suggested notes appear darker in the piano roll. Press Tab to keep them, "
+              + kf::String (platform::with (platform::words().option, "Tab")) + (platform::windows ? " (or Shift+Tab)" : "") + " for another suggestion."
+            : kf::String ("Predictive MIDI off."));
     viewChanged();
 }
 
@@ -616,7 +616,7 @@ void Controller::keepIdea (const std::vector<Note>& notes)
     std::set<Id> made;
     if (! apply ("Keep the Idea", [&] (Project& p) { made.clear(); for (auto& n : notes) made.insert (edit::addNote (p, clip, n)); })) return;
     selectedNotes = made;
-    say ("Kept the idea: " + kf::String ((int) made.size()) + (made.size() == 1 ? " note." : " notes."), false, true);
+    say ("Idea kept: " + kf::String ((int) made.size()) + (made.size() == 1 ? " note." : " notes."), false, true);
 }
 
 //==============================================================================
@@ -775,7 +775,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             audiotools::subtract (mix.getArrayOfWritePointers(), minus.data(), mix.getNumChannels(), mix.getNumSamples());
             ok = writeWav (sub.getChildFile ("The Rest (Master and Shared Effects).wav"), mix, mix.getNumSamples(), rate, 32) && ok;
             syncEngine();
-            say (ok ? "Exported " + kf::String (written) + " tracks and the rest into " + sub.getFileName() + ": played together, they're the mix exactly."
+            say (ok ? "Exported " + kf::String (written) + " tracks and the rest into " + sub.getFileName() + ". Together they match the mix exactly."
                     : "Some stems couldn't be exported. " + error, ! ok);
             return ok;
         }
@@ -803,7 +803,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
                                                                 { "Loop0End", kf::String (loopLength - 1) }, { "Loop0Type", "0" } };
             const bool ok = writeWav (folder.getChildFile (base + ".wav"), audio, loopLength, rate, j.bitDepth, meta);
             syncEngine();
-            say (ok ? "Exported " + base + ".wav, a loop whose end runs into its start, and the range with its tail, for middleware that joins them itself."
+            say (ok ? "Exported " + base + ".wav as a seamless loop, and the range with its tail."
                     : kf::String ("The loop couldn't be written."), ! ok);
             return ok;
         }
@@ -813,7 +813,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
 
 bool Controller::runExportQueue (const kf::File& folder)
 {
-    if (project.exportQueue.empty()) { say ("The export queue is empty: add the exports you want to do again first.", true); return false; }
+    if (project.exportQueue.empty()) { say ("The export queue is empty.", true); return false; }
     bool ok = true;
     int done = 0;
     exportNotes.clear();
@@ -831,10 +831,10 @@ bool Controller::runExportQueue (const kf::File& folder)
     if (warnings.empty())
     {
         const auto held = exportNotes.size();
-        say ("Did every export in the queue (" + kf::String (done) + ") into " + folder.getFullPathName() + "."
+        say ("Exported " + kf::String (done) + " from the queue to " + folder.getFullPathName() + "."
              + (held == 0 ? kf::String() : " " + kf::join (exportNotes, " ")));
     }
-    else say ("Did the exports in the queue (" + kf::String (done) + ") into " + folder.getFullPathName() + ", but " + kf::join (warnings, " ") , true);
+    else say ("Exported " + kf::String (done) + " from the queue to " + folder.getFullPathName() + ". " + kf::join (warnings, " ") , true);
     return ok;
 }
 
@@ -845,7 +845,7 @@ void Controller::recordHalfTime()
     if (engine.isRecording()) { stop(); return; }
     bool audio = false;
     for (auto& t : project.tracks) audio = audio || t.armedAudio();
-    if (audio) { say ("Half Time Record records MIDI: arm the tracks for MIDI (right-click their arm buttons).", true); return; }
+    if (audio) { say ("Half Time Record is for MIDI only. Right-click a track's arm button to arm it for MIDI.", true); return; }
     // The song at half its tempo while the take lasts; what's played is written in beats,
     // so it plays back at full speed. The tempo comes back as it was when recording stops.
     halfTimeTempo = project.tempo;
@@ -855,7 +855,7 @@ void Controller::recordHalfTime()
     syncEngine();
     record();
     if (! engine.isRecording() && ! wasRecording) endHalfTime();
-    else say ("Recording at half speed: play it slowly, it plays back at full speed.");
+    else say ("Recording at half speed. It plays back at full speed.");
 }
 
 void Controller::endHalfTime()
@@ -871,7 +871,7 @@ void Controller::quickSampleRecord()
     if (engine.isRecording()) { stop(); return; }
     quickSampleTake = true;
     record();
-    if (wasRecording) say ("Quick Sample Record: what you play becomes audio on the track when you stop.");
+    if (wasRecording) say ("Quick Sample Record on. The recording becomes audio when stopped.");
     else quickSampleTake = false;
 }
 
@@ -928,17 +928,17 @@ void Controller::setAdaptiveLoading (bool on)
     adaptiveLoading = on;
     storeEditingChoices();
     syncEngine();
-    say (on ? "Instruments on tracks with nothing to play wait unloaded until the track is chosen, armed or given a clip: "
-              + kf::String ((int) parked.size()) + (parked.size() == 1 ? " track waits now." : " tracks wait now.")
-            : kf::String ("Every instrument is loaded."));
+    say (on ? "Instruments on empty tracks are unloaded until needed: "
+              + kf::String ((int) parked.size()) + (parked.size() == 1 ? " track unloaded." : " tracks unloaded.")
+            : kf::String ("All instruments loaded."));
 }
 
 void Controller::setAdaptiveFreezing (bool on)
 {
     adaptiveFreezing = on;
     storeEditingChoices();
-    say (on ? kf::String ("When a playback comes near the computer's limit, the heaviest tracks you aren't working on are frozen once it stops. Choose one to unfreeze it.")
-            : kf::String ("Tracks are only frozen when you freeze them."));
+    say (on ? kf::String ("Automatic freezing on. At high processor load, the heaviest idle tracks are frozen when playback stops. Choose one to unfreeze it.")
+            : kf::String ("Automatic freezing off."));
 }
 
 void Controller::freezeWhatsHeaviest()
@@ -965,7 +965,7 @@ void Controller::freezeWhatsHeaviest()
         if (project.track (id) && project.track (id)->frozen) { names.push_back (name); load -= l; }
     }
     if (! names.empty())
-        say ("The computer was busy: froze " + joinNames (names) + ". Choose a frozen track to unfreeze it.", false, true);
+        say ("Froze to reduce processor load: " + joinNames (names) + ". Choose a frozen track to unfreeze it.", false, true);
 }
 
 void Controller::freezeItself (Id id)
@@ -1046,10 +1046,10 @@ void Controller::setPlayChords (bool on)
     chordPlayed.clear();
     engine.chordInputOn = on;
     engine.onChordKey = [this] (int pitch, int velocity, bool down) { chordKey (pitch, velocity, down); };
-    if (! on) { say ("Play Chords is off."); sendChangeMessage(); return; }
+    if (! on) { say ("Play Chords off."); sendChangeMessage(); return; }
     if (! takeChordScope())
     {
-        say ("Play Chords: choose clips, or a range with the Range tool, then play chords on a MIDI keyboard: each one replaces the next chord there.", true);
+        say ("Play Chords: choose clips or a range, then play chords on a MIDI keyboard to replace the chords there in turn.", true);
         sendChangeMessage();
         return;
     }
@@ -1057,8 +1057,8 @@ void Controller::setPlayChords (bool on)
     int i = playchords::slotAt (list, cursor);
     if (i < 0 || list[(size_t) i].start > cursor + PPQ * 64) i = 0;
     if (! list.empty() && (cursor < list[(size_t) i].start || cursor >= list[(size_t) i].end)) locate (list[(size_t) i].start);
-    say ("Play Chords: play a chord on a MIDI keyboard and let go: it replaces the chord at the cursor, then the cursor moves to the next. "
-         + kf::String ((int) list.size()) + (list.size() == 1 ? " chord" : " chords") + " to play. Click in the ruler to go back to one.");
+    say ("Play Chords on. Each chord played on a MIDI keyboard replaces the chord at the cursor. "
+         + kf::String ((int) list.size()) + (list.size() == 1 ? " chord" : " chords") + " to replace. Click in the ruler to move the cursor.");
     sendChangeMessage();
 }
 
@@ -1086,13 +1086,13 @@ void Controller::playedChord()
     chordPlayed.clear();
     // Chosen something else since: that's what it works on now.
     if (selectedClips != chordScope.chosen || range.tracks != chordScope.rangeTracks || range.from != chordScope.rangeFrom || range.to != chordScope.rangeTo)
-        if (! takeChordScope()) { say ("Play Chords: choose clips, or a range with the Range tool, to play chords into.", true); return; }
+        if (! takeChordScope()) { say ("Play Chords: choose clips or a range first.", true); return; }
     const auto clips = chordClips();
     const auto list = playchords::slots (project, clips, chordScope.from, chordScope.to);
     const int i = playchords::slotAt (list, chordAt);
     if (i < 0)   // before the chosen stretch, the first chord; after it, none
     {
-        say ("Play Chords: the cursor is past the chosen clips. Click in the ruler where the chord goes.", true);
+        say ("Play Chords: the cursor is past the chosen clips. Click in the ruler to move it.", true);
         return;
     }
     const auto slot = list[(size_t) i];

@@ -32,6 +32,7 @@
 #include "Toolbox.h"
 #include "NoteTools.h"
 #include "Chords.h"
+#include "Listening.h"
 #include "Harmony.h"
 #include "LibraryDb.h"
 
@@ -358,6 +359,7 @@ public:
     bool collectAndSave();                                 // every file into the project's folder, then save
     bool archive (const kf::File& zip);                  // the project and its files in one .zip
     kf::File templatesFolder() const;
+    std::vector<kf::File> templates() const;   // by name
     bool saveTemplate (const kf::String& name, bool keepMusic);
     bool newFromTemplate (const kf::File&);
     bool exportXml (const kf::File&);
@@ -655,9 +657,24 @@ public:
     // The harmony lane (0158): a chord typed over a stretch (empty: Kalibre's again),
     // the line between two moved, the notes under it revoiced. Each one undo step.
     void typeChord (Tick start, Tick end, const kf::String& name);
+    // The same, and the notes and audio under it changed from the chord there to it (0233): the chosen
+    // clips, else those whose chords are shown, else every clip with notes. One undo step. What was
+    // done is said; false when nothing could be.
+    bool changeChord (Tick start, Tick end, const kf::String& from, const kf::String& to);
+    std::set<Id> clipsOfChord (Tick start, Tick end) const;
     void moveChordChange (Id region, Tick at);
     void revoice (Tick from, Tick to, chords::Revoice);
     std::vector<harmony::ChordSpan> laneChords (const std::vector<harmony::ChordSpan>& heard) const;
+    // Audio clips listened to for their chords and key (0232): those ready now. The rest start
+    // being listened to, on a thread of their own; `heardCount` goes up, and everything's told,
+    // as each is done. `waiting`: whether any isn't ready.
+    harmony::HeardClips heardClips (bool detectedOnly, bool* waiting = nullptr);
+    std::uint32_t heardCount = 0;
+    // The song's scale set to the one its notes and audio are in, once the audio's been listened to.
+    void findScale();
+    void heardMore();   // an audio clip has been listened to
+    Listening listening;
+    bool findingScale = false;
     // MusicXML written clean (0160); kept between songs.
     bool cleanMusicXml = true;
     bool importTurnedOff = true;   // the Import window's Bring Them In Turned Off (0188, 0189)

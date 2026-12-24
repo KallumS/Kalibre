@@ -393,7 +393,7 @@ struct Browser::PatchList : public theme::ListBoxModel
             g.setFont (theme::font (theme::smallPoints));
             g.drawFittedText (reading ? kf::String ("Reading the players' lists") + kf::String::fromUTF8 ("\xe2\x80\xa6")
                               : read ? (searching ? kf::String ("No patch has those words.")
-                                       : s.favouritesOnly ? kf::String ("No favourite patches yet. Click a patch's star to keep it here.")
+                                       : s.favouritesOnly ? kf::String ("No favourite patches. Click a patch's star to add it.")
                                                           : kf::String ("No players' patches found."))
                                      : kf::String(), 8, 0, w - 16, h, kf::draw::centredLeft, 2);
             return;
@@ -548,7 +548,7 @@ struct Browser::PatchList : public theme::ListBoxModel
         {
             const auto f = fc.getResult();
             if (! f.existsAsFile()) return;
-            if (! patchsources::readMap (f)) return c.say (f.getFileName() + " isn't an articulation map Kalibre can read.", true);
+            if (! patchsources::readMap (f)) return c.say (f.getFileName() + " isn't a supported articulation map.", true);
             link (p, f.getFullPathName());
             c.say (kf::String (p.name) + "'s articulation map is " + f.getFileNameWithoutExtension() + ".");
         });
@@ -602,7 +602,7 @@ struct Browser::PatchList : public theme::ListBoxModel
         }
         const int sureCount = (int) std::count_if (picks.begin(), picks.end(), [] (const Pick& k) { return k.sure; });
         if (picks.empty())
-            return c.say ("Kalibre has no guesses for " + kf::String (of.library).quoted() + "'s patches without maps"
+            return c.say ("No suggested maps for " + kf::String (of.library).quoted() + "'s patches without maps"
                           + (unmatched > 0 ? kf::String (" (") + kf::String (unmatched) + " have none)." : kf::String (".")));
         kf::String text;
         int shown = 0;
@@ -613,9 +613,9 @@ struct Browser::PatchList : public theme::ListBoxModel
                  << kf::File (k.map).getFileNameWithoutExtension() << "\n";
         }
         kf::ui::Question w (own ("Link " + kf::String (of.library) + kf::String::fromUTF8 ("\xe2\x80\x99s maps?")),
-                            own (kf::String ((int) picks.size()) + " of its patches without a map have a guess; Kalibre is sure of the "
-                                 + kf::String (sureCount) + kf::String::fromUTF8 (" marked \xe2\x9c\x93.")
-                                 + (unmatched > 0 ? " " + kf::String (unmatched) + " have no guess." : kf::String())
+                            own (kf::String ((int) picks.size()) + " patches without a map have a suggested one. Certain matches: "
+                                 + kf::String (sureCount) + kf::String::fromUTF8 (" (\xe2\x9c\x93).")
+                                 + (unmatched > 0 ? " " + kf::String (unmatched) + " have no suggestion." : kf::String())
                                  + " A link can be changed with a right-click."));
         w.addWords (text);
         w.addButton ("Link the Sure Ones (" + kf::String (sureCount) + ")", 1, kf::ui::Question::Key::returnKey);
@@ -705,7 +705,7 @@ struct Browser::PresetList : public theme::ListBoxModel
     }
     static kf::String nothingYet()
     {
-        return ui::u8 ("No presets saved for the chosen track's plug-ins yet, nor any track presets. Save one with Presets, over a plug-in in the rack, "
+        return ui::u8 ("No presets for the chosen track's plug-ins, and no track presets. Save one with Presets, over a plug-in in the rack, "
                        "or right-click a track and choose Save as a Track Preset\xe2\x80\xa6");
     }
     static std::string keyOf (const Entry& e) { return std::to_string (e.device) + e.file.getFullPathName().toStdString(); }
@@ -760,7 +760,7 @@ struct Browser::PresetList : public theme::ListBoxModel
         m.addItem (ui::words().showInFiles, [en] { en.file.revealToUser(); });
         m.addItem (ui::u8 ("Delete\xe2\x80\xa6"), [this, en]
         {
-            kf::ui::Question w (own ((en.isTrack() ? "Delete the track preset " : "Delete the preset ") + en.file.getFileNameWithoutExtension().quoted() + "?"), own ("It goes to " + kf::String (ui::words().trash) + "."));
+            kf::ui::Question w (own ((en.isTrack() ? "Delete the track preset " : "Delete the preset ") + en.file.getFileNameWithoutExtension().quoted() + "?"), own ("It moves to " + kf::String (ui::words().trash) + "."));
             w.addButton ("Delete", 1, kf::ui::Question::Key::returnKey);
             w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
             uikf::ask (w, [this, en] (int r, const kf::ui::Question& asked)
@@ -961,7 +961,7 @@ kf::ui::Menu Browser::orderMenu()
         to.shuffled = true;
         to.seed = (std::uint32_t) kf::Random::system().nextInt() | 1u;
         orderChanged();
-        c.say (forPatches ? "Shuffled: the patches under each heading in a new order." : "Shuffled: the plug-ins under each heading in a new order.");
+        c.say (forPatches ? "Patches shuffled." : "Plug-ins shuffled.");
     });
     return m;
 }
@@ -1097,8 +1097,8 @@ kf::String Browser::nothingSaid (Tab t) const
     if (t == Tab::Files) return sounds->nothingSaid();
     if (t == Tab::Plugins && plugins->getNumRows() == 0)
         return sought.isNotEmpty() ? "No plug-in here has " + wanted + " in its name or its developer's."
-             : lists.plugins.favouritesOnly ? kf::String ("No favourite plug-ins yet. Click a plug-in's star to keep it here.")
-                                            : kf::String ("No plug-ins found yet. Click Scan to look for them.");
+             : lists.plugins.favouritesOnly ? kf::String ("No favourite plug-ins. Click a plug-in's star to add it.")
+                                            : kf::String ("No plug-ins found. Click Scan to search for them.");
     if (t == Tab::Presets && presets->getNumRows() == 0)
         return sought.isNotEmpty() ? "No preset here has " + wanted + " in its name."
                                    : PresetList::nothingYet();
@@ -1119,7 +1119,7 @@ kf::ui::Part Browser::pageOf (Tab t)
         cores.onClick = [this]
         {
             c.engine.setParallel (! c.engine.isParallel());
-            c.say (c.engine.isParallel() ? "The tracks play on " + kf::String (c.engine.audioThreads()) + " cores at once."
+            c.say (c.engine.isParallel() ? "Tracks play on " + kf::String (c.engine.audioThreads()) + " cores."
                                          : kf::String ("Everything plays on one core, one track after another."));
         };
         return column ({ button (std::move (cores)).high (theme::px (26)).ownWidth(), gap (theme::px (6)), held (*audio).rest() });
@@ -1350,7 +1350,7 @@ GalaxyMap::Subject Browser::subjectOf (Tab t)
     {
         s.title = "Map of Patches"; s.one = "patch"; s.many = "patches";
         s.doubleClick = "to put it on a new track";
-        s.none = "No players' patches to show yet.";
+        s.none = "No patches to show.";
         auto known = std::make_shared<std::map<std::string, patches::Patch>>();
         s.things = [this, known, into]
         {
@@ -1393,7 +1393,7 @@ GalaxyMap::Subject Browser::subjectOf (Tab t)
     }
     s.title = "Map of Sounds"; s.one = "sound"; s.many = "sounds";
     s.doubleClick = "to put it on the chosen track at the cursor";
-    s.none = "No sounds to show yet. Choose their folders in the Sounds tab.";
+    s.none = "No sounds to show. Choose sound folders in the Sounds tab.";
     s.tall = true;
     s.pictureHigh = 44;
     s.things = [this, into]

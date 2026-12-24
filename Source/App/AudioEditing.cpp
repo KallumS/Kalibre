@@ -54,7 +54,7 @@ bool Controller::editAudio (Id clipId, const kf::String& label, int start, int e
     if (! writer || ! audiofile::writeWhole (*writer, buf, 0, buf.getNumSamples()))
     {
         if (writer) { writer.reset(); out.deleteFile(); }
-        say ("The edited audio couldn't be written. Check the disk has room for it.", true);
+        say ("The edited audio couldn't be written. Check the available disk space.", true);
         return false;
     }
     writer.reset();
@@ -64,7 +64,7 @@ bool Controller::editAudio (Id clipId, const kf::String& label, int start, int e
     {
         if (auto* x = p.clip (clipId)) { x->audio.file = path; x->audio.renderedFile.clear(); }
     });
-    say (label + " done; the original file is kept." + (hadFx ? " Render the clip's offline effects again to hear them." : ""), false, true);
+    say (label + " done. The original file is kept." + (hadFx ? " Render the clip's offline effects again to apply them." : ""), false, true);
     return true;
 }
 
@@ -83,14 +83,14 @@ void Controller::normaliseClip (Id clipId)
     if (pk <= 0) { say ("The clip is silent."); return; }
     const double db = audiotools::normaliseGainDb (pk, -0.3);
     apply ("Normalise", [clipId, db] (Project& p) { if (auto* x = p.clip (clipId)) x->audio.gainDb = db; });
-    say ("Normalised: the clip's gain is " + kf::String (db, 1) + " dB, its loudest peak at -0.3 dBFS. The file isn't changed.", false, true);
+    say ("Normalised. Clip gain: " + kf::String (db, 1) + " dB, peak: -0.3 dBFS. The file is unchanged.", false, true);
 }
 
 void Controller::stripSilence (Id clipId, double thresholdDb)
 {
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return;
-    if (cl->loopLength > 0) { say ("Strip Silence works on clips that don't loop."); return; }
+    if (cl->loopLength > 0) { say ("Strip Silence doesn't work on looped clips."); return; }
     kf::audio::Buffer<float> buf;
     double rate = 0;
     if (! readAudio (fileOf (*cl), buf, rate)) { say ("The clip's audio couldn't be read.", true); return; }
@@ -120,12 +120,12 @@ int Controller::splitAtTransients (Id clipId, double sensitivity)
 {
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return 0;
-    if (cl->loopLength > 0 || cl->audio.reversed) { say ("Split at Transients works on clips that don't loop and aren't reversed."); return 0; }
+    if (cl->loopLength > 0 || cl->audio.reversed) { say ("Split at Transients doesn't work on looped or reversed clips."); return 0; }
     const auto hits = hitsIn (clipId, sensitivity);
     size_t made = 0;
     if (! hits.empty())
         apply ("Split at Transients", [clipId, hits, &made] (Project& p) { made = edit::splitAtSource (p, clipId, hits).size(); });
-    if (made < 2) { say ("No hits were found in the clip to split it at."); return (int) made; }
+    if (made < 2) { say ("No transients found in the clip."); return (int) made; }
     say ("Split into " + clipsForHits ((int) made, (int) hits.size()) + ".", false, true);
     return (int) made;
 }
@@ -135,7 +135,7 @@ void Controller::quantiseAudio (Id clipId, double strength)
     const auto* cl = project.clip (clipId);
     if (! cl || cl->isMidi()) return;
     const auto hits = hitsIn (clipId);
-    if (hits.empty()) { say ("No hits were found in the clip."); return; }
+    if (hits.empty()) { say ("No transients found in the clip."); return; }
     const Tick g = grid;
     apply ("Quantise Audio", [clipId, hits, g, strength] (Project& p)
     {
@@ -147,7 +147,7 @@ void Controller::quantiseAudio (Id clipId, double strength)
         // Granular keeps the hits sharp (decision 0022).
         if (x->audio.warp == WarpMode::Off) x->audio.warp = WarpMode::Granular;
     });
-    say ("Quantised " + kf::String ((int) hits.size()) + " hits to the grid with warp markers. Undo, or clear the markers, to go back.", false, true);
+    say ("Quantised " + kf::String ((int) hits.size()) + " hits to the grid with warp markers. Clear the markers to restore the timing.", false, true);
 }
 
 void Controller::renderOfflineFx (Id clipId)
@@ -160,7 +160,7 @@ void Controller::renderOfflineFx (Id clipId)
     if (engine.renderOfflineFx (*cl, src, out, error))
     {
         apply ("Render Offline Effects", [clipId, out] (Project& p) { if (auto* x = p.clip (clipId)) x->audio.renderedFile = out.getFullPathName().toStdString(); });
-        say ("Rendered. The clip plays the processed audio; the original is kept, and removing the effects brings it back.", false, true);
+        say ("Effects rendered. Remove them to restore the original.", false, true);
     }
     else say ("The effects couldn't be rendered. " + error, true);
 }

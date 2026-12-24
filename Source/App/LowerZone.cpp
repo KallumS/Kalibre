@@ -33,14 +33,14 @@ LowerZone::LowerZone (Controller& ctrl)
         const auto* t = c.focus();
         if (! t || ! bylength::usable (c.project.articulationMap (t->articulationMap)))
         {
-            c.say ("By Length needs an articulation map on the track with short and long articulations: File > Articulation Manager, or the track's library settings.", true);
+            c.say ("By Length needs an articulation map with short and long articulations. Set one in File > Articulation Manager.", true);
             show();
             return;
         }
         const Id id = t->id;
         const bool on = ! t->articulateByLength;
         c.apply ("Articulations by Length", [id, on] (Project& p) { if (auto* x = p.track (id)) x->articulateByLength = on; });
-        c.say (on ? kf::String ("By Length: notes with no articulation of their own play one by how long they sound (shown outlined in the articulation lane). A note's own always wins.")
+        c.say (on ? kf::String ("By Length on. Notes without an articulation use one chosen by their length, shown outlined in the articulation lane.")
                   : kf::String ("By Length is off: notes play only the articulations chosen for them."), false, true);
     };
     stepButton.onClick = [this] { c.setStepInput (stepButton.getToggleState()); };

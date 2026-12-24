@@ -35,6 +35,7 @@
 #include "TopBar.h"
 #include "Uikf.h"
 #include "Screens.h"
+#include "StartScreen.h"
 #include "MenuBar.h"
 
 namespace kal
@@ -141,6 +142,12 @@ public:
     void hideLowerZone();
     bool lowerShown = true;
     void firstRun();   // after the window first shows: the questions asked once
+    // What Kalibre opens with (0230): a new project, a recent one, a template, a newer Kalibre.
+    void showStartScreen (const updates::Ask& = {});
+    void hideStartScreen();
+    StartScreen* startScreen() { return start.get(); }
+    static bool startScreenWanted();   // Show at Start
+    static std::vector<kf::File> recentProjects();   // those still there, newest first
     // DAW Battle Pass (0111): started by the app (not by tests or renders), running unseen;
     // the timer's seven clicks show it.
     void startBattlePass (int afterMs = 3000);
@@ -166,6 +173,10 @@ private:
     std::unique_ptr<LibraryFoldersWindow> libraryWindow;
     std::unique_ptr<StudioWindow> studioWindow;
     std::unique_ptr<KeysWindow> keysWindow;
+    std::unique_ptr<StartScreen> start;
+    std::function<void()> pluginsBack;   // plug-ins' windows, aside while it's shown
+    kf::File songFile;                   // as last seen: another is remembered among the recent ones
+    void newProjectSaved (std::function<bool()> begin);
 public:
     std::unique_ptr<BattlePass> battlePass;   // DAW Battle Pass, running unseen (0111)
 private:

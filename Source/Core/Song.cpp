@@ -500,7 +500,7 @@ bool loopToClips (Project& p, const std::set<Id>& clips)
 void detectChords (Project& p, const std::set<Id>& clips, bool on)
 {
     for (auto id : clips)
-        if (auto* c = p.clip (id); c && c->isMidi()) c->detectChords = on;
+        if (auto* c = p.clip (id)) c->detectChords = on;
 }
 
 } // namespace kal::song

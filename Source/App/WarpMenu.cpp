@@ -42,7 +42,7 @@ public:
         };
         const AudioData usual;
         set (size, "Grain Size", "How long each piece of the sound is. Short is grainy, long is smooth. Double-click for the usual.", 10.0, 500.0, 1.0, a.grainMs, usual.grainMs);
-        set (random, "Randomness", "How far each grain is from its place in the sound, by chance. Double-click for the usual.", 0.0, 100.0, 1.0, a.grainRandom * 100.0, usual.grainRandom * 100.0);
+        set (random, "Randomness", "Random offset of each grain's position. Double-click to reset.", 0.0, 100.0, 1.0, a.grainRandom * 100.0, usual.grainRandom * 100.0);
         setSize (theme::px (420), theme::px (100));
     }
 
@@ -88,7 +88,7 @@ void askTexture (Controller& c, Id id)
     const auto* clip = c.project.clip (id);
     if (clip == nullptr) return;
     auto panel = std::make_shared<TexturePanel> (clip->audio);
-    kf::ui::Question w ("Texture", "The sound is made again from short grains of itself.");
+    kf::ui::Question w ("Texture", "Rebuilds the sound from short grains.");
     w.addView (panel);
     w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -121,15 +121,15 @@ kf::ui::Menu warpMenu (Controller& c, Id id)
             });
             // Off plays the file as it is, its transposing with it; it isn't forgotten (0221).
             if (const auto* cl = c.project.clip (id); mode == WarpMode::Off && cl != nullptr && std::abs (cl->audio.transpose) > 1.0e-6)
-                c.say ("Warp is off: the clip plays as it was recorded. Its transposing ("
+                c.say ("Warp off. Its transposing ("
                        + kf::String (cl->audio.transpose > 0 ? "+" : "") + ui::number (cl->audio.transpose, cl->audio.transpose == std::round (cl->audio.transpose) ? 0 : 2)
-                       + " semitones) is kept, and heard again when it's warped.", false, true);
+                       + " semitones) applies again when warp is on.", false, true);
         });
     warp.addSeparator();
     warp.addItem (ui::u8 ("Texture\xe2\x80\xa6"), clip->audio.warp == WarpMode::Texture, false, [&c, id] { askTexture (c, id); });
     warp.addItem (ui::u8 ("The File's Tempo\xe2\x80\xa6"), [&c, id]
     {
-        kf::ui::Question w ("The File's Tempo", "BPM the audio was played at. It's stretched to the project's tempo.");
+        kf::ui::Question w ("The File's Tempo", "The recording's BPM, stretched to the project's tempo.");
         w.addText ("bpm", own (kf::String (c.project.clip (id)->audio.sourceBpm, 2)));
         w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);

@@ -60,6 +60,23 @@ On Linux: download **Kalibre-Linux.tar.gz**, unpack it, and run
 `./install.sh` in the Kalibre folder to put it in your applications menu
 ([On Linux](#on-linux)).
 
+### The Start Screen
+
+![The Start Screen](guide/start-screen.png)
+
+What Kalibre opens with:
+
+- **New Project…** asks where to save the project, then opens it, empty.
+- **Open…** opens a project from any folder.
+- **Recent Projects**: the ten last worked on. Click one to open it.
+- **Templates**: click one to start from it; it asks where to save first.
+- **Close** (or Esc) leaves an empty project, not saved anywhere yet.
+- A newer Kalibre on the Releases page is said at the top right, with **View
+  Release…** to open its page. Nothing is downloaded by itself.
+
+Untick **Show at Start** to open straight into an empty project. **File > Start
+Screen** shows it at any time. A song opened from the Finder skips it.
+
 ### The first few minutes
 
 1. **Choose your audio interface.** Kalibre > Audio and MIDI Settings… (⌘,)
@@ -309,13 +326,13 @@ From left to right:
 | **Tap** | Tap it in time to set the tempo. |
 | **Time** | The time signature. Double-click to change it from the bar the cursor is in. |
 | **Grid** | The arrangement's grid (1/1 to 1/64, with triplets): what clips, the cursor and the loop snap to. Click to choose, or turn **Snap to the Grid** off. The editors have their own grid, in the lower zone. |
-| **Scale** | The song's key and scale. Its notes are shaded in the piano roll (View > Shade the Scale in the Piano Roll) and chords are spelt for it. Click for **Root** and **Scale**, **Find the Scale from the Notes**, or **Random Scale** (any root and any scale but the one it is; one undo step). |
+| **Scale** | The song's key and scale. Its notes are shaded in the piano roll (View > Shade the Scale in the Piano Roll) and chords are spelt for it. Click for **Root** and **Scale**, **Find the Scale** (from the song's MIDI and audio clips), or **Random Scale** (any root and any scale but the one it is; one undo step). |
 | **Chord** | The chord you're playing on a MIDI keyboard, named as you play. |
 | **Making Music** | How long you've worked on this song. It counts while you edit, play, record, play a MIDI keyboard, press a key or move the mouse in Kalibre, and pauses after 3 minutes with nothing happening (8 minutes while the song plays); it then says **Paused**, and starts again with the next thing you do. The mouse counts only while Kalibre is the app in front: moving it in Safari doesn't. Right-click > **Pause the Timer After** chooses 1, 2, 3, 5, 10 or 15 minutes. Saved with the song. |
 | **Play Chords** | Click (it lights), then play chords on a MIDI keyboard: each chord you play and let go replaces the chord at the cursor in the chosen clips, or the Range tool's range, and the cursor moves on to the next. [Playing chords in](#playing-chords-in). Click again to stop. |
 | **Follow** | Click: the view scrolls to keep the playhead in sight. **Shift**-click: it turns the page instead, when the playhead reaches the right edge ("Follow: Page"). |
 | **CPU** | How busy the audio is: the highest in the last 2 seconds. Right-click > **Change the CPU Reading** for every 1 or 5 seconds. The mixer shows each track's share. Plug-ins with nothing to play rest, so it falls about ten seconds after the sound stops (half a minute for some), and they wake in the same instant a note, a sound or a knob reaches them. One with its window open doesn't rest. |
-| **Delay** | How much the plug-ins delay the sound in all. Kalibre lines every track up by this much (plug-in delay compensation). |
+| **Delay** | The plug-ins' total latency. Every track is lined up by this much (plug-in delay compensation). |
 | **1 2** | Song versions: the whole song twice. The lit one plays. [Below](#song-versions). |
 | **Random** | At the very right: a whole new song by chance, ready to play; **Shift-click** adds random tracks to this song instead. [Below](#the-random-button). |
 
@@ -616,6 +633,9 @@ For every clip:
 
 Reverse and Invert work on every chosen clip at once.
 
+For MIDI and audio clips alike, **Detect Chords** writes their chords in the
+[Chord lane](#the-chord-lane-the-harmony-lane) (several clips at once).
+
 For MIDI clips, also:
 
 | Item | Does |
@@ -623,7 +643,6 @@ For MIDI clips, also:
 | **Explode Chords to Tracks** | A track for each voice of the chords, each with the track's plug-ins. |
 | **Fix Note Timings and Volume…** | [Section 15](#fix-note-timings-and-volume). |
 | **Bounce in Place** | Renders the clip through the track's plug-ins onto a new audio track under it; the clip is muted, not deleted. The new track has the old one's volume, pan, mute and send automation, and what rings on is kept until it's silent (30 seconds at most). 32-bit float. |
-| **Detect Chords** | Their chords appear in the Chord lane (several clips at once). |
 | **Transpose** | Up or down a semitone, a fifth or an octave. |
 
 For audio clips, also:
@@ -692,13 +711,27 @@ changes move with them.
 
 ### The Chord lane (the harmony lane)
 
-View > Chord Lane. Right-click clips > **Detect Chords** and their chords are
-written along the lane, spelt for the song's scale.
+View > Chord Lane. Right-click clips, MIDI, audio or both, > **Detect Chords**
+and their chords are written along the lane, spelt for the song's scale. Audio
+is listened to in the background, so its chords come a moment later.
 
-You can type your own chords over it. **Double-click** a chord (or an empty
-bar) and type one: **Cm7**, **F#dim**, **Bbsus4**, **G7b9**, **C/E**. A chord
-you typed has an outline, and Kalibre never changes it; type nothing to give
-the stretch back to the chords Kalibre hears. Drag the line between two of
+**Change a chord, and the music with it.** **Double-click** a chord (or
+right-click it > **Change Chord…**), type another (**Cm7**, **F#dim**,
+**Bbsus4**, **G7b9**, **C/E**) and click **Change**. The chosen clips under it
+follow, or with none chosen every clip playing there:
+
+- MIDI notes move to the new chord's notes, keeping their lengths and velocities.
+- In audio, only the notes that differ move: from C to Cm, the E goes down and
+  the rest of the sound stays as it was. The changed bar is a file of its own;
+  the recording itself isn't touched. Clean chords (piano, guitar, pads) change
+  best; a full mix can keep a trace of the old note.
+
+**Name Only** writes the name and leaves the music as it is. Either way it's one
+undo step.
+
+Double-click an empty bar to type a chord there. A chord you typed has an
+outline, and detection never changes it; type nothing to give the stretch back
+to the detected chords. Drag the line between two of
 your chords to move the change.
 
 ![Double-click the chord lane and type a chord](guide/typing-a-chord.png)
@@ -1179,7 +1212,7 @@ deleted since its scan) is left out, and the message line says so.
 | --- | --- |
 | **⏻** | Switch it off: unloaded from memory, its settings kept. Switch it on to load it again. Its delay is kept in its place, so the tracks stay lined up. |
 | **B** | Bypass: the sound passes untouched, the plug-in still loaded. |
-| **Random** | Its controls set by chance, for a new sound. [Below](#a-plug-ins-random). |
+| **Random** | Randomises its controls, for a new sound. [Below](#a-plug-ins-random). |
 | **Set A / Set B** | Two settings to compare: click to switch. Copy one to the other in Presets. |
 | **Presets** | **Save Preset…**, your saved presets, and **The Plug-in's Own** programs (Kalibre's own: **Factory Presets**, eleven for Kalibre Synth). |
 | **Match** | Match Loudness: keeps what comes out as loud as what goes in (short-term loudness, LUFS-S). The amount is shown beside it. |
@@ -1193,8 +1226,8 @@ resizable ones take the size, others are shown smaller, never stretched or
 bigger than they are. **Swipe sideways with two fingers** to move along the
 rack. Every action on a plug-in is one undo step.
 
-**Questions and plug-ins.** When Kalibre asks something ("Save the changes
-to this project?"), the question appears near the top of the window, just
+**Questions and plug-ins.** When Kalibre asks something ("Save project?"),
+the question appears near the top of the window, just
 under the top bar, and every plug-in's window steps aside until you answer,
 those in the rack and those in windows of their own. The Mac's **Open** and
 **Save** panels appear near the top of the screen, in front of plug-ins'
@@ -2006,7 +2039,7 @@ changes…" while it only looks at the ones it knows), or how many sounds there
 are. A big first scan is saved every 50,000 sounds, so quitting part-way
 loses at most those: the next time, it carries on from there. With tens of
 thousands of sounds the list is opened in the background as Kalibre starts
-("Opening the list of your sounds…").
+("Opening the sound list…").
 
 | Control | Does |
 | --- | --- |
@@ -2365,7 +2398,8 @@ abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
 - If either can't be written (the disk is full, say), the message line tells
   you: save the song somewhere with room.
 - **Templates**: **File > Save as Template…** (**Tracks and Plug-ins**, or
-  **With the Music Too**); **File > New from Template** starts from one.
+  **With the Music Too**); **File > New from Template**, or a click on one in
+  the [Start Screen](#the-start-screen), starts from one.
 
 ### The activity log
 
@@ -2560,7 +2594,7 @@ Protocol), which Claude Desktop, Claude Code and many other agents speak.
 Kalibre must be open for the agent to reach it. What you'll see:
 
 - **Every change is one undo step**, named "Agent: …", and the message
-  line says what the agent did ("An AI agent: Add 2 Notes."), with **Undo**
+  line says what the agent did ("AI agent: Add 2 Notes."), with **Undo**
   beside it. ⌘Z takes it back like anything you did. An agent turning
   a device's or plug-in's knob isn't an undo step.
 - **Only this Mac**: Kalibre listens on 127.0.0.1, so nothing on the network
@@ -2591,6 +2625,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key |
 | --- | --- |
+| Start Screen | |
 | New | ⌘N |
 | New Random Song | |
 | Open… | ⌘O |

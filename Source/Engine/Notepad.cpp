@@ -33,7 +33,7 @@ public:
         page.setMultiLine (true);
         page.setIndents (theme::px (8), theme::px (6));
         page.setTitle ("Notes");
-        page.setTextToShowWhenEmpty ("Click and type. Your notes are saved with the project.");
+        page.setTextToShowWhenEmpty ("Click and type. Notes are saved with the project.");
         page.setEscapeAndReturnKeysConsumed (true);
         page.onTextChange = [this] { notes.write (page.getText()); seen = notes.changes(); };
         page.onEscapeKey = [this] { page.giveAwayKeyboardFocus(); };   // the keys back to the song: Space plays

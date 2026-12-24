@@ -126,7 +126,7 @@ bool PianoRoll::toolDown (const uikf::Event& e)
                 c.apply ("Glue Notes", [&] (Project& p) { tools::glueNote (p, cid, nid); });
                 c.selectedNotes = { nid };
             }
-            else c.say ("There's no later note of this pitch to glue it to.");
+            else c.say ("No later note of this pitch to glue.");
             return true;
         }
         case Tool::Erase:

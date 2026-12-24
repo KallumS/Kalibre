@@ -521,7 +521,7 @@ void LibraryView::orderMenu()
         s.seed = (std::uint32_t) kf::Random::system().nextInt() | 1u;
         saveSettings();
         refreshRows();
-        c.say (s.flat ? "Shuffled: every sound in a new order." : "Shuffled: the sounds in each folder in a new order.");
+        c.say (s.flat ? "Sounds shuffled." : "Sounds shuffled within each folder.");
     });
     uikf::show (m, find ("order"));
 }
@@ -625,7 +625,7 @@ bool LibraryView::newTrackFrom (const std::string& path, NewTrack how)
 //==============================================================================
 void LibraryView::chooseFolders (std::function<void()> then)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folders with your samples and MIDI files", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), {}, true },
+    chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose folders of samples and MIDI files", own (kf::File::getSpecialLocation (kf::File::userMusicDirectory)), {}, true },
                           [this, then] (const kf::ui::FilePanel::Chosen& fc)
     {
         int added = 0;
@@ -642,8 +642,8 @@ void LibraryView::chooseFolders (std::function<void()> then)
         if (added > 0)
         {
             settingsChanged();
-            c.say (added == 1 ? "Looking through the folder for sounds: they appear in the browser's Sounds tab as they're found."
-                              : "Looking through " + kf::String (added) + " folders for sounds: they appear in the browser's Sounds tab as they're found.");
+            c.say (added == 1 ? "Searching the folder. Sounds appear in the browser's Sounds tab."
+                              : "Searching " + kf::String (added) + " folders. Sounds appear in the browser's Sounds tab.");
         }
         else saveSettings();
         if (then) then();
@@ -653,8 +653,8 @@ void LibraryView::chooseFolders (std::function<void()> then)
 void LibraryView::askOnFirstRun (std::function<void()> chose)
 {
     if (s.asked || ! s.folders.empty()) return;
-    kf::ui::Question w ("Where are your samples and MIDI files?", own ("Kalibre lists the sounds in the folders you choose, in the browser's Sounds tab, to hear and drag into songs. "
-                               "Only those folders are looked through. You can change them any time from " + kf::String (ui::words().settingsMenu) + ", under Library Folders."));
+    kf::ui::Question w ("Choose Sample Folders", own ("Sounds in the chosen folders appear in the browser's Sounds tab. "
+                               "No other folders are searched. Change them in " + kf::String (ui::words().settingsMenu) + ", under Library Folders."));
     w.addButton (own (u8 ("Choose Folders\xe2\x80\xa6")), 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Not Now", 0, kf::ui::Question::Key::escapeKey);
     uikf::ask (w, [this, chose] (int r, const kf::ui::Question& asked)
@@ -669,15 +669,15 @@ kf::String LibraryView::nothingSaid() const
 {
     if (! rows.empty() || scan->openingIndex()) return {};
     if (filter.isNotEmpty()) return "No sound here has " + u8 ("\xe2\x80\x9c") + filter + u8 ("\xe2\x80\x9d") + " in its name.";
-    if (s.favouritesOnly) return "No favourite sounds yet. Click a sound's star to keep it here.";
-    if (s.drumsOnly) return "No drums like that in your folders.";
+    if (s.favouritesOnly) return "No favourite sounds. Click a sound's star to add it.";
+    if (s.drumsOnly) return "No matching drums.";
     return {};
 }
 
 kf::String LibraryView::status() const
 {
-    if (s.folders.empty()) return "No folders chosen yet.";
-    if (scan->openingIndex()) return "Opening the list of your sounds" + u8 ("\xe2\x80\xa6");
+    if (s.folders.empty()) return "No folders chosen.";
+    if (scan->openingIndex()) return "Opening the sound list" + u8 ("\xe2\x80\xa6");
     if (scan->scanning())
         return scan->filesToRead() > 0 ? "Reading new sounds: " + kf::String (scan->filesRead()) + " of " + kf::String (scan->filesToRead()) + u8 ("\xe2\x80\xa6")
                                        : "Checking " + kf::String (scan->filesFound()) + " sounds for changes" + u8 ("\xe2\x80\xa6");
@@ -697,7 +697,7 @@ void LibraryView::sayWhatWasFound()
     if (scan->scanning() || scan->openingIndex() || ! c.message.startsWith ("Looking through")) return;
     int total = 0;
     for (auto& [p, it] : scan->index().items) if (it.readable) ++total;
-    c.say ("Found " + kf::String (total) + (total == 1 ? " sound" : " sounds") + ": they're in the browser's Sounds tab.");
+    c.say ("Found " + kf::String (total) + (total == 1 ? " sound" : " sounds") + " in the browser's Sounds tab.");
 }
 
 void LibraryView::timerCallback()
@@ -734,7 +734,7 @@ kf::ui::Part LibraryView::shows()
     state.text = lastStatus.isEmpty() ? status() : lastStatus;
     state.cut = true;
     Words how;
-    how.text = "Choose the folders with your samples and MIDI files: Kalibre lists every sound in them, to hear and drag into songs.";
+    how.text = "Choose folders of samples and MIDI files to list here.";
     how.ink = Words::Ink::main;
     how.points = theme::bodyPoints;
     how.justify = kf::draw::topLeft;
@@ -764,7 +764,7 @@ kf::ui::Part LibraryView::shows()
         strip->repaint();
     });
     played.push_back ({ autoPlay.first, std::move (autoPlay.second).named ("auto-play") });
-    played.push_back ({ choose, button ({ choose, "Choose the folders Kalibre looks in for sounds, or take one out.",
+    played.push_back ({ choose, button ({ choose, "Add or remove sound folders.",
                                           [this] { if (onEditFolders) onEditFolders(); else chooseFolders(); } }) });
     auto first = four (std::move (shown)), second = four (std::move (played));
     Words none;
@@ -787,7 +787,7 @@ kf::ui::Part LibraryView::shows()
                 when (s.folders.empty(),
                       column ({ words (std::move (how)).high (theme::px (60)),
                                 gap (theme::px (66) - theme::px (60)),
-                                button ({ kf::String::fromUTF8 ("Choose Folders\xe2\x80\xa6"), "Choose the folders with your samples and MIDI files.",
+                                button ({ kf::String::fromUTF8 ("Choose Folders\xe2\x80\xa6"), "Choose folders of samples and MIDI files.",
                                           [this] { chooseFolders(); } }).high (theme::px (26)).ownWidth() }).inset (theme::px (10), theme::px (10))) }).rest() });
 }
 

@@ -56,11 +56,11 @@ const std::vector<JsfxSpec>& jsfxDevices()
           "Sixteen pads of MIDI: a phrase chopped onto pads, with filters, delay and stutter for notes. Load Item takes the chosen MIDI clip." },
         // Asked for on 29 November (decision 0147): CC curves played while keys are held, so no third hand rides the mod wheel.
         { "autocc", "AutoCC", "AutoCC.jsfx", DeviceRole::MidiFx, 0, 400, 360, 0xff23272e,
-          "Plays CC curves while you hold keys: CC1, CC11 and more rise, sustain and fall with each note, as an orchestral player's would." },
+          "Plays CC curves while keys are held: CC1, CC11 and more rise, sustain and fall with each note, as an orchestral player's would." },
         // Asked for on 2 December (decision 0153): legato from a library's own sound, in two halves either
         // side of the instrument, which find each other by track; and a sound drawn like a picture.
         { "legato-creator-midi", "Legato Creator MIDI", "legato-creator/Legato Creator MIDI.jsfx", DeviceRole::MidiFx, 0, 420, 64, 0xff23272e,
-          "Before the instrument: hands your notes to Legato Creator, after it, on this track." },
+          "Before the instrument: hands notes to Legato Creator, after it, on this track." },
         { "legato-creator", "Legato Creator", "legato-creator/Legato Creator.jsfx", DeviceRole::AudioFx, 1, 640, 300, 0xff23272e,
           "After the instrument: legato for a library without it, from the library's own sound. Put Legato Creator MIDI before the instrument." },
         { "audio-drawer", "Audio Drawer", "audio-drawer/Audio Drawer.jsfx", DeviceRole::Instrument, 5, 1040, 680, 0xff23272e,

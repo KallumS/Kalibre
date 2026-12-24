@@ -63,7 +63,7 @@ int Controller::relinkFrom (const kf::File& folder)
 
 bool Controller::collectAndSave()
 {
-    if (! file.existsAsFile()) { say ("Save the project first, so its files have a folder to go in."); return false; }
+    if (! file.existsAsFile()) { say ("Save the project first."); return false; }
     const auto folder = projectFolder();
     const auto audio = folder.getChildFile ("Audio");
     audio.createDirectory();
@@ -113,7 +113,7 @@ bool Controller::archive (const kf::File& zip)
     zip.deleteFile();
     kf::FileOutputStream out (zip);
     if (! out.openedOk() || ! builder.writeToStream (out, nullptr)) { say ("The archive couldn't be written.", true); return false; }
-    say ("Archived the project and " + kf::String ((int) files.size()) + " files into " + zip.getFileName() + ". Unzip it anywhere and open the .kalibre inside.");
+    say ("Archived the project and " + kf::String ((int) files.size()) + " files into " + zip.getFileName() + ".");
     return true;
 }
 
@@ -124,13 +124,24 @@ kf::File Controller::templatesFolder() const
     return f;
 }
 
+std::vector<kf::File> Controller::templates() const
+{
+    const auto found = templatesFolder().findChildFiles (kf::File::findFiles, false, "*.kalibre");
+    std::vector<kf::File> out (found.begin(), found.end());
+    std::sort (out.begin(), out.end(), [] (const kf::File& a, const kf::File& b)
+    {
+        return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0;
+    });
+    return out;
+}
+
 bool Controller::saveTemplate (const kf::String& name, bool keepMusic)
 {
     storeDeviceStates();
     const auto t = projecttools::asTemplate (project, keepMusic);
     const auto f = own (templatesFolder()).getChildFile (kf::File::createLegalFileName (name) + ".kalibre");
     if (! f.replaceWithText (kf::String (file::save (t)))) { say ("The template couldn't be saved.", true); return false; }
-    say ("Saved the template " + name.quoted() + ". File > New from Template starts a song from it.");
+    say ("Saved the template " + name.quoted() + ".");
     return true;
 }
 
@@ -157,7 +168,7 @@ bool Controller::newFromTemplate (const kf::File& f)
     cursor = 0;
     anotherSong();
     syncEngine();
-    say ("A new song from the template " + f.getFileNameWithoutExtension().quoted() + ".");
+    say ("New project from the template " + f.getFileNameWithoutExtension().quoted() + ".");
     return true;
 }
 
@@ -175,20 +186,20 @@ bool Controller::exportXml (const kf::File& f)
     for (auto& p : projecttools::referencedFiles (project)) absolute[p] = resolve (p).getFullPathName().toStdString();
     projecttools::replaceFiles (copy, absolute);
     if (! f.replaceWithText (kf::String (projecttools::fcpXml (copy, seconds, 25)))) { say ("The XML couldn't be written.", true); return false; }
-    say ("Exported the audio clips as Final Cut XML: " + f.getFileName() + ". MIDI clips aren't in it; export them as audio first.");
+    say ("Exported the audio clips as Final Cut XML: " + f.getFileName() + ". MIDI clips aren't included.");
     return true;
 }
 
 bool Controller::importXml (const kf::File& f)
 {
     auto xml = kf::parseXML (f);
-    if (! xml || ! xml->hasTagName ("xmeml")) { say ("That isn't a Final Cut XML file.", true); return false; }
+    if (! xml || ! xml->hasTagName ("xmeml")) { say ("The file isn't a Final Cut XML.", true); return false; }
     auto* sequence = xml->getChildByName ("sequence");
     if (! sequence) sequence = xml->getChildByName ("project") ? xml->getChildByName ("project")->getChildByName ("children")->getChildByName ("sequence") : nullptr;
-    if (! sequence) { say ("The XML has no sequence in it.", true); return false; }
+    if (! sequence) { say ("The XML has no sequence.", true); return false; }
     const double fps = kf::largest (1.0, sequence->getChildByName ("rate") ? sequence->getChildByName ("rate")->getChildElementAllSubText ("timebase", "25").getDoubleValue() : 25.0);
     auto* audio = sequence->getChildByName ("media") ? sequence->getChildByName ("media")->getChildByName ("audio") : nullptr;
-    if (! audio) { say ("The XML has no audio in it.", true); return false; }
+    if (! audio) { say ("The XML has no audio.", true); return false; }
     std::map<kf::String, kf::String> filePaths;
     int clips = 0;
     const bool imported = apply ("Import XML", [&] (Project& p)
@@ -306,7 +317,7 @@ bool Controller::importVideo (const kf::File& f, Tick at)
     const bool sound = importFile (f, t, at);
     if (! sound) apply ("Remove Empty Track", [t] (Project& p) { edit::removeTrack (p, t); });
     zoneTab = ZoneTab::Video;
-    say ("The video starts at the cursor, in the Video tab." + kf::String (sound ? " Its sound is on its own track." : " Its sound couldn't be read: export it as WAV from the video program and import that."), ! sound);
+    say ("Video added at the cursor, in the Video tab." + kf::String (sound ? " Its sound is on a new track." : " Its sound couldn't be read. Import the sound separately as WAV."), ! sound);
     return true;
 }
 
@@ -324,7 +335,7 @@ bool Controller::exportMusicXml (const kf::File& f, bool everyTrack)
         ids.clear();
         for (auto& t : project.tracks) if (hasMidi (t)) ids.push_back (t.id);
     }
-    if (ids.empty()) { say ("There are no MIDI clips to write as notation.", true); return false; }
+    if (ids.empty()) { say ("No MIDI clips to export as notation.", true); return false; }
     musicxml::WriteOptions options;
     options.clean = cleanMusicXml;   // decision 0160
     if (! f.replaceWithText (kf::String::fromUTF8 (musicxml::write (project, ids, options).c_str())))
@@ -358,7 +369,7 @@ bool Controller::importMusicXml (const kf::File& f)
         }
         if (auto* e = zip.getEntry (inner))
             if (auto in = zip.createStreamForEntry (*e)) text = in->readEntireStreamAsString();
-        if (text.isEmpty()) { say ("There's no score inside " + f.getFileName() + ".", true); return false; }
+        if (text.isEmpty()) { say ("No score found in " + f.getFileName() + ".", true); return false; }
     }
     else text = f.loadFileAsString();
 
@@ -693,11 +704,11 @@ bool Controller::exportDawProject (const kf::File& f, dawproject::Program progra
     }
     if (! part.moveFileTo (f)) { say ("The DAWproject couldn't be written to " + f.getFullPathName() + ".", true); return false; }
     kf::String msg = "Exported " + f.getFileName() + (cubase ? ", for Cubase" : "") + ": the tracks, mix, tempo, markers, sections (as markers), clips, audio, plug-ins, automation and warping.";
-    if (! project.chords.empty()) msg << " The chords you typed aren't in it: a DAWproject has no place for them.";
-    if (! w.leftOut.empty()) msg << " It can't carry: " << kf::join (std::vector<kf::String> (w.leftOut.begin(), w.leftOut.end()), "; ") << ".";
-    if (missing > 0) msg << " " << missing << " audio files were missing and left out.";
+    if (! project.chords.empty()) msg << " Typed chords aren't included.";
+    if (! w.leftOut.empty()) msg << " Not carried: " << kf::join (std::vector<kf::String> (w.leftOut.begin(), w.leftOut.end()), "; ") << ".";
+    if (missing > 0) msg << " " << missing << " missing audio files were left out.";
     // It has no place for the rate, and some programs open it at 44.1 kHz whatever the song's is (0229).
-    msg << " It can't say its sample rate: set the other program to " << ui::kiloHertz (project.sampleRate > 0 ? project.sampleRate : engine.sampleRate()) << " before you listen.";
+    msg << " In the other program, set the sample rate to " << ui::kiloHertz (project.sampleRate > 0 ? project.sampleRate : engine.sampleRate()) << ".";
     say (msg, missing > 0);
     return true;
 }
@@ -874,7 +885,7 @@ bool Controller::importDawProjectTracks (const std::vector<kf::File>& files, boo
     }
     if (reads.empty())
     {
-        if (! empty.empty()) say (kf::join (empty, ", ") + (empty.size() == 1 ? " has" : " have") + " no tracks to bring in.", true);
+        if (! empty.empty()) say (kf::join (empty, ", ") + (empty.size() == 1 ? " has" : " have") + " no tracks to import.", true);
         return false;
     }
     std::vector<Id> made;

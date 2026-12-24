@@ -438,7 +438,7 @@ private:
     int modeShown = -1;
     float previewShown = -1;
     theme::HouseButton loadButton { ui::u8 ("Load Sample\xe2\x80\xa6"), "Choose the sample to play." };
-    theme::HouseButton randomButton { "Random Sample", "Any sound from your Sounds folders: a loop, a one-shot, a note, a texture. "
+    theme::HouseButton randomButton { "Random Sample", "Any sound from the Sounds folders: a loop, a one-shot, a note, a texture. "
                                                        "A melodic one plays in tune: its Root Note is set to the note it is. Click again for another." };
     uikf::FilePanels chooser;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
@@ -869,7 +869,7 @@ bool KalibreSampler::loadRandom (kf::String& said)
     const auto* index = sounds ? sounds() : nullptr;
     if (! index || index->items.empty())
     {
-        said = "Random Sample chooses from your sounds: choose their folders in the browser's Sounds tab first.";
+        said = "Random Sample needs sound folders. Choose them in the browser's Sounds tab.";
         return false;
     }
     // A file the scan read may since have gone: a few tries.
@@ -890,7 +890,7 @@ bool KalibreSampler::loadRandom (kf::String& said)
              + ". Click again for another; Undo for the last.";
         return true;
     }
-    said = "No sound in your folders could be loaded: scan them again in the browser's Sounds tab.";
+    said = "No sound could be loaded. Scan the folders again in the browser's Sounds tab.";
     return false;
 }
 

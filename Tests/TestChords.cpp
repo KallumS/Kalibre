@@ -1,6 +1,7 @@
 // Chords typed by name on the harmony lane, and voicing the notes under them (decision 0158).
 #include "Check.h"
 #include "Chords.h"
+#include "Harmony.h"
 #include "Edit.h"
 #include "ProjectFile.h"
 
@@ -139,4 +140,67 @@ TEST ("chords: revoicing leaves single notes alone: a melody isn't a chord (the 
     std::vector<int> ps;
     for (auto& n : p.clip (c)->midi.notes) ps.push_back (n.pitch);
     CHECK ((ps == std::vector<int> { 69, 62, 77 }));
+}
+
+// What Kalibre writes over a chord it finds, it can read: a detected chord is played, changed and fitted to by its name.
+TEST ("chords: every name Kalibre gives a chord reads back as its notes")
+{
+    int tried = 0, wrong = 0;
+    for (int root : { 0, 6, 10 })
+        for (int set = 1; set < 2048; ++set)
+        {
+            std::vector<int> held { 48 + root };
+            for (int i = 0; i < 11; ++i) if (set >> i & 1) held.push_back (49 + root + i);
+            if (held.size() < 3 || held.size() > 7) continue;
+            const auto name = kal::harmony::chordName (held, {});
+            if (name.empty() || name.find (' ') != std::string::npos) continue;   // notes listed: no chord
+            ++tried;
+            const auto read = parse (name);
+            const auto got = pitchClasses (read);
+            bool same = read.valid();
+            // An 11 or a 13 with its ninth altered (C13b9) means that ninth, whether or not a plain one was held as well.
+            const bool ninthAltered = (name.find ("11") != std::string::npos || name.find ("13") != std::string::npos)
+                                      && (name.find ("b9") != std::string::npos || name.find ("#9") != std::string::npos);
+            for (int h : held)
+                same = same && (std::find (got.begin(), got.end(), h % 12) != got.end() || (ninthAltered && (h - read.root + 120) % 12 == 2));
+            // More than was held only where the name says it without its being heard: the fifth, or a degree under a 9, 11 or 13.
+            for (int g : got)
+                if (std::none_of (held.begin(), held.end(), [&] (int h) { return h % 12 == g; }))
+                {
+                    const int above = (g - read.root + 12) % 12;
+                    same = same && (above == 7 || ((above == 2 || above == 5) && name.find ('1') != std::string::npos));
+                }
+            if (! same && ++wrong <= 25)
+            {
+                std::printf ("    %s:", name.c_str());
+                for (int h : held) std::printf (" %d", (h % 12 - root + 12) % 12);
+                std::printf (" read as");
+                for (int g : got) std::printf (" %d", (g - root + 12) % 12);
+                std::printf ("\n");
+            }
+        }
+    std::printf ("    %d names, %d not read back\n", tried, wrong);
+    CHECK (tried > 3000);
+    CHECK_EQ (wrong, 0);
+}
+
+TEST ("chords: names other programs write")
+{
+    CHECK (pcs ("Cm6/9") == std::vector<int> ({ 0, 3, 7, 9, 2 }));
+    CHECK (pcs ("C6/9") == std::vector<int> ({ 0, 4, 7, 9, 2 }));
+    CHECK (pcs ("C6/9/E") == pcs ("C6/9"));
+    CHECK_EQ (parse ("C6/9/E").bass, 4);
+    CHECK (pcs ("CmMaj7") == std::vector<int> ({ 0, 3, 7, 11 }));
+    CHECK (pcs ("C7(13)") == std::vector<int> ({ 0, 4, 7, 10, 9 }));
+    CHECK (pcs ("C13") == std::vector<int> ({ 0, 4, 7, 10, 2, 9 }));
+    CHECK (pcs ("Cmaj13") == std::vector<int> ({ 0, 4, 7, 11, 2, 9 }));
+    CHECK (pcs ("C11") == std::vector<int> ({ 0, 7, 10, 2, 5 }));
+    CHECK (pcs ("Cm11") == std::vector<int> ({ 0, 3, 7, 10, 2, 5 }));
+    CHECK (pcs ("Cdim9") == std::vector<int> ({ 0, 3, 6, 9, 2 }));
+    CHECK (pcs ("C(#11)") == std::vector<int> ({ 0, 4, 7, 6 }));
+    CHECK (pcs ("C7#5b9") == std::vector<int> ({ 0, 4, 8, 10, 1 }));
+    CHECK (pcs ("C7sus4") == std::vector<int> ({ 0, 5, 7, 10 }));
+    CHECK (! parse ("C79").valid());
+    CHECK (! parse ("Cadd").valid());
+    CHECK (! parse ("C6/").valid());
 }

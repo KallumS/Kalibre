@@ -50,7 +50,8 @@ Controller::Controller (Engine& e) : engine (e)
     insertToolBlock = [this] (DeviceInstance& from, const ToolBlock& b) { return placeToolBlock (from, b); };
     setJsfxExportHandler ([this] (DeviceInstance& from, const kf::audio::Buffer<float>& audio, double rate) { printFromDevice (from, audio, rate); });
     setJsfxHandHandler ([this] (DeviceInstance& d, bool down) { jsfxHeld (d, down); });
-    engine.cache.onReady = [this] { syncEngine(); sendChangeMessage(); };
+    engine.cache.onReady = [this] { syncEngine(); if (findingScale) findScale(); sendChangeMessage(); };
+    listening.onDone = [this] { heardMore(); };
     // Kalibre Drums (0105): each edit in its window one undo step; its Random Samples from the Sounds tab.
     DrumMachine::edit = [this] (DrumMachine& dm, const kf::String& label, std::function<void()> change)
     {
@@ -198,7 +199,7 @@ bool Controller::loadChosenClipsInto (Id device)
     for (auto id : selectedClips) if (auto* cl = project.clip (id); cl && cl->isMidi()) clips.push_back (id);
     if (clips.empty() && ! (clip() && clip()->isMidi()))
     {
-        say ("Choose a MIDI clip first (click it in the arrangement), then load it.", true);
+        say ("Choose a MIDI clip in the arrangement first.", true);
         return false;
     }
     return reaperScripts->loadChosenClips (device);
@@ -212,6 +213,7 @@ Controller::~Controller()
     setJsfxHandHandler ({});
     reaperScripts.reset();
     engine.cache.onReady = nullptr;
+    listening.onDone = nullptr;
     DrumMachine::edit = nullptr;
     DrumMachine::sounds = nullptr;
     DrumMachine::say = nullptr;
@@ -469,7 +471,7 @@ void Controller::pluginStopped (Id device, const kf::String& pluginName, const k
     if (std::find (stoppedPlugins.begin(), stoppedPlugins.end(), device) == stoppedPlugins.end()) stoppedPlugins.push_back (device);
     const kf::String name = pluginName.isNotEmpty() ? pluginName : d->plugin.name.empty() ? kf::String ("A plug-in") : kf::String (d->plugin.name);
     kf::String m = name + (track != nullptr ? " on " + kf::String (track->name) : kf::String()) + " stopped: " + why
-             + ". Kalibre went on; it's silent until it's loaded again, with its settings as last kept.";
+             + ". It stays silent until reloaded. Its last kept settings are restored.";
     if (stoppedPlugins.size() > 1) m << " (" << (int) stoppedPlugins.size() << " plug-ins have stopped.)";
     sayWithAction (m, stoppedPlugins.size() > 1 ? "Load Them Again" : "Load Again", [this] { loadPluginsAgain(); });
 }
@@ -509,8 +511,8 @@ void Controller::loadPluginsAgain()
             if (index >= 0 && index < (int) params.size()) params[(size_t) index]->setValue (value);
         ++loaded;
     }
-    if (failed.isNotEmpty()) say (failed + " couldn't be loaded again: the plug-in itself may need looking at (Help > Show Crash Reports).", true);
-    else say (loaded == 1 ? "Loaded again, with its settings as last kept." : "Loaded " + kf::String (loaded) + " plug-ins again, with their settings as last kept.");
+    if (failed.isNotEmpty()) say (failed + " couldn't be reloaded. See Help > Show Crash Reports.", true);
+    else say (loaded == 1 ? "Reloaded with its last kept settings." : "Loaded " + kf::String (loaded) + " plug-ins again with their last kept settings.");
 }
 
 void Controller::setStepInput (bool on)
@@ -520,14 +522,14 @@ void Controller::setStepInput (bool on)
     engine.stepInputOn = on;
     engine.onStepKey = [this] (int pitch, int velocity, bool down) { stepKey (pitch, velocity, down); };
     if (on) sayStepInput();
-    else say ("Step input is off.");
+    else say ("Step input off.");
     sendChangeMessage();
 }
 
 void Controller::sayStepInput()
 {
-    say ("Step input: hold keys on a MIDI keyboard, press 1 to 8 for the length (1 = 1/128, 4 = 1/16, 6 = 1/4, 8 = 1/1; 9 then a number: dotted; "
-         "0 then a number: triplet), let go to write them; - for a rest that long. Now " + kf::String (stepper.lengthName()) + ".");
+    say ("Step input on. Hold notes on a MIDI keyboard and press 1 to 8 for the length (1 = 1/128, 4 = 1/16, 6 = 1/4, 8 = 1/1). "
+         "9 then a number: dotted. 0 then a number: triplet. - for a rest. Length: " + kf::String (stepper.lengthName()) + ".");
 }
 
 bool Controller::stepDigit (int d)
@@ -555,7 +557,7 @@ bool Controller::stepRest()
         });
     }
     locate (to);
-    say ("Rest. Step input: now " + kf::String (stepper.lengthName()) + "; - for another rest.");
+    say ("Rest. Step input: now " + kf::String (stepper.lengthName()) + ". Press - for another rest.");
     return true;
 }
 
@@ -599,7 +601,7 @@ void Controller::stepKey (int pitch, int velocity, bool on)
             cl->length = std::max (cl->length, p.tempo.barStart (p.tempo.barAt (songEnd - 1) + 1) - cl->start);
         }
     });
-    if (made.empty()) { say ("Choose a track for step input to write into.", true); return; }
+    if (made.empty()) { say ("Choose a track for step input.", true); return; }
     if (selectedClip != cid) { selectedClip = cid; selectedClips = { cid }; }
     selectedNotes = made;
     locate (at + len);
@@ -613,7 +615,7 @@ void Controller::selectNotes (noteselect::What what, std::optional<NoteFrom> onl
     static const char* names[] { "roots", "thirds", "fifths", "sevenths", "ninths", "elevenths", "thirteenths",
                                  "notes on the beat", "notes off the beat", "notes along the bottom", "notes along the top" };
     const int n = (int) selectedNotes.size();
-    if (n == 0) say (kf::String ("There are no ") + names[(int) what] + " in this clip.");
+    if (n == 0) say (kf::String ("No ") + names[(int) what] + " in this clip.");
     else say ("Chose the " + kf::String (names[(int) what]) + ": " + kf::String (n) + (n == 1 ? " note." : " notes."));
     sendChangeMessage();
 }
@@ -631,12 +633,12 @@ void Controller::explodeChords (const std::set<Id>& clips)
             if (first.empty()) first = made;
         }
     });
-    if (tracks == 0) { say ("There are no chords to explode: a clip needs notes played together."); return; }
+    if (tracks == 0) { say ("No chords to explode."); return; }
     selectedClip = 0;
     selectedClips.clear();
     selectedNotes.clear();
     if (! first.empty()) focusOn (first.front());
-    say ("Exploded the chords into " + kf::String (tracks) + " tracks, a voice each, top to bottom, with the track's plug-ins.", false, true);
+    say ("Exploded the chords into " + kf::String (tracks) + " tracks, one voice each.", false, true);
 }
 
 kf::String Controller::choiceKey() const
@@ -773,7 +775,7 @@ kf::String Controller::infoLine() const
 void Controller::scanPlugins (std::vector<std::pair<kf::String, kf::String>> files)
 {
     auto& pm = engine.plugins();
-    if (pm.scanning()) { say ("Plug-ins are being scanned already."); return; }
+    if (pm.scanning()) { say ("A scan is already running."); return; }
     say ("Scanning plug-ins" + ui::u8 ("\xe2\x80\xa6"));
     auto progress = [this] (float p, const kf::String& what)
     {
@@ -1012,15 +1014,15 @@ void Controller::newVersion (Id track)
     const auto* t = project.track (track);
     if (t && (int) t->versions.size() >= maxVersions)
     {
-        say ("A track has four versions at most. Delete one to make another.", true);
+        say ("A track can have four versions. Delete one to add another.", true);
         return;
     }
     // The copy starts with the plug-ins' settings as they are now.
     storeDeviceStates();
     int index = -1;
     apply ("New Version", [&] (Project& p) { index = edit::newVersion (p, track); });
-    if (index >= 0) say ("Version " + kf::String (index + 1) + " made, with its own copy of the plug-ins. The others are kept: "
-                         "choose one with the 1 to 4 buttons in the mixer, or the track's version number.");
+    if (index >= 0) say ("Version " + kf::String (index + 1) + " added, with its own copy of the plug-ins. "
+                         "Switch versions with buttons 1 to 4 in the mixer or the track's version number.");
 }
 
 void Controller::chooseVersion (const std::vector<Id>& ids, int index)
@@ -1108,9 +1110,9 @@ Id Controller::dropDrumPattern (const kf::audio::Processor* from, Id track, Tick
     changedDevice = own ? dev : 0;
     pluginChanged (before, "Drag the Beat to the Timeline");
     selectClip (made);
-    say (own && kit.playsPattern ? "The beat is a clip on the timeline, which the drum grid opens. Kalibre Drums' own pattern is switched off, "
-                                   "so it isn't heard twice: Play Pattern turns it back on."
-                                 : "The beat is a clip on the timeline, which the drum grid opens.", false, true);
+    say (own && kit.playsPattern ? "Beat added to the timeline. Kalibre Drums' own pattern is off to avoid doubling. "
+                                   "Play Pattern turns it back on."
+                                 : "Beat added to the timeline.", false, true);
     return made;
 }
 
@@ -1118,7 +1120,7 @@ void Controller::newSongVersion()
 {
     if (project.songVersions() >= edit::maxSongVersions) { chooseSongVersion (1 - project.songVersion); return; }
     apply ("New Song Version", [] (Project& p) { edit::newSongVersion (p); });
-    say ("Song version 2 made, a copy of version 1, and chosen. Change it freely: click 1 in the top bar to go back. "
+    say ("Song version 2 added, a copy of version 1. Click 1 in the top bar to return to version 1. "
          "The version not playing has its plug-ins unloaded and its settings kept.", false, true);
 }
 
@@ -1134,7 +1136,7 @@ void Controller::chooseSongVersion (int index)
     selectedClips.clear();
     selectedNotes.clear();
     if (apply ("Song Version " + kf::String (index + 1), [index] (Project& p) { edit::selectSongVersion (p, index); inTodaysColours (p); }))
-        say ("Song version " + kf::String (index + 1) + ". Version " + kf::String (2 - index) + "'s plug-ins are unloaded, their settings kept.", false, true);
+        say ("Song version " + kf::String (index + 1) + ". Version " + kf::String (2 - index) + "'s plug-ins are unloaded with their settings kept.", false, true);
     if (wasPlaying) { engine.locate (at); engine.play(); }
 }
 
@@ -1144,7 +1146,7 @@ void Controller::deleteSongVersion (int index)
     const bool playingOne = index == project.songVersion;
     if (playingOne && engine.isRecording()) { say ("Stop recording before deleting this song version.", true); return; }
     apply ("Delete Song Version " + kf::String (index + 1), [index] (Project& p) { edit::deleteSongVersion (p, index); });
-    say ("Song version " + kf::String (index + 1) + " deleted" + (playingOne ? kf::String (": the other plays, as version 1.") : kf::String (".")), false, true);
+    say ("Song version " + kf::String (index + 1) + " deleted" + (playingOne ? kf::String (". The other is now version 1.") : kf::String (".")), false, true);
 }
 
 Id Controller::newMidiClip (Id track, Tick start, Tick length)
@@ -1262,7 +1264,7 @@ void Controller::autoCc()
     const auto found = autoCcFor();
     if (found.family == autocc::Family::None)
     {
-        say ("Auto needs a track named for its instrument, such as Violins, Horns or Flute (or an instrument named so).");
+        say ("Auto needs a track or instrument named after an instrument, such as Violins, Horns or Flute.");
         return;
     }
     const Id cid = selectedClip;
@@ -1273,7 +1275,7 @@ void Controller::autoCc()
 
 void Controller::quantiseSelection()
 {
-    if (! selectedClip) { say ("Open a MIDI clip to quantise its notes."); return; }
+    if (! selectedClip) { say ("Open a MIDI clip to quantise."); return; }
     const Id c = selectedClip;
     auto notes = selectedNotes;
     const Tick g = grid;
@@ -1297,17 +1299,17 @@ void Controller::addPlugin (Id track, const kf::plugins::Description& d, std::op
     const auto role = as ? *as : engine.plugins().roleOf (d);
     if (const auto* t = project.track (track); t && t->isCue() && role != DeviceRole::AudioFx)
     {
-        say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
+        say ("The Cue track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
     {
-        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
+        say ("A Clip Launcher track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
     {
-        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
+        say ("An FX track takes audio effects only.", true);
         return;
     }
     Id made = 0;
@@ -1418,17 +1420,17 @@ void Controller::addBuiltIn (Id track, const PluginRef& ref, DeviceRole role)
 {
     if (const auto* t = project.track (track); t && t->isCue() && role != DeviceRole::AudioFx)
     {
-        say ("The Cue track takes audio effects only: nothing plays into it but the master.", true);
+        say ("The Cue track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isLauncher() && role != DeviceRole::AudioFx)
     {
-        say ("A Clip Launcher track takes audio effects only: the Clip Launcher is its instrument.", true);
+        say ("A Clip Launcher track takes audio effects only.", true);
         return;
     }
     if (const auto* t = project.track (track); t && t->isFx() && role != DeviceRole::AudioFx)
     {
-        say ("An FX track takes audio effects only: the master's sound goes through them.", true);
+        say ("An FX track takes audio effects only.", true);
         return;
     }
     apply ("Add " + kf::String (ref.name), [&] (Project& p) { edit::addDevice (p, track, ref, role); });
@@ -1474,7 +1476,7 @@ void Controller::makeSplitterTracks (Id device)
             ++made;
         }
     });
-    if (made > 0) say ("Made " + kf::String (made) + (made == 1 ? " track" : " tracks") + " for the Note Splitter's outputs. Give each an instrument.", false, true);
+    if (made > 0) say ("Made " + kf::String (made) + (made == 1 ? " track" : " tracks") + " for the Note Splitter's outputs. Add an instrument to each.", false, true);
 }
 
 void Controller::setDeviceActive (Id device, bool active)
@@ -1485,7 +1487,7 @@ void Controller::setDeviceActive (Id device, bool active)
     const int latency = inst ? inst->getLatencySamples() : 0;
     const double rate = engine.sampleRate();
     apply (active ? "Activate Plug-in" : "Deactivate Plug-in", [=] (Project& p) { edit::setDeviceActive (p, device, active, state, latency, rate); });
-    if (! active) say ("Deactivated: unloaded from memory and the processor. Its settings are kept for when it's switched back on.");
+    if (! active) say ("Plug-in unloaded. Its settings are kept.");
 }
 
 void Controller::setChosenPluginsActive (bool active)
@@ -1504,7 +1506,7 @@ void Controller::setChosenPluginsActive (bool active)
             }
     if (changes.empty())
     {
-        say (active ? "The chosen tracks' plug-ins are all on." : "The chosen tracks' plug-ins are all off.");
+        say (active ? "Plug-ins on the chosen tracks turned on." : "Plug-ins on the chosen tracks turned off.");
         return;
     }
     const double rate = engine.sampleRate();
@@ -1531,10 +1533,10 @@ bool Controller::chosenHavePlugins (bool active) const
 void Controller::captureMidi()
 {
     auto* t = focus();
-    if (! t || ! t->holdsClips()) { say ("Choose a track to put the captured MIDI on.", true); return; }
+    if (! t || ! t->holdsClips()) { say ("Choose a track for the captured MIDI.", true); return; }
     // Each was kept with where the song was as it came, and is put where the song was heard (0228).
     const auto r = capture::lastPerformance (capture::whereHeard (engine.shared.midiCapture.snapshot(), project.tempo, engine.heardLateSeconds()), project.tempo, cursor);
-    if (r.notes.empty()) { say ("There's nothing played to capture yet."); return; }
+    if (r.notes.empty()) { say ("Nothing to capture."); return; }
     Clip c;
     c.kind = Clip::Kind::Midi;
     c.name = t->name + " Capture";
@@ -1559,7 +1561,7 @@ void Controller::captureAudio (double seconds)
     const auto audio = s->recentInput (seconds);
     if (audio.getNumSamples() == 0 || audio.getMagnitude (0, audio.getNumSamples()) < 1.0e-4f)
     {
-        say ("Nothing has come in on this track's input. Arm it or turn its monitoring on, and Kalibre keeps the last minute.");
+        say ("No input to capture. Arm the track or turn on its monitoring to keep the last minute.");
         return;
     }
     // Trim silence at the front.
@@ -1572,7 +1574,7 @@ void Controller::captureAudio (double seconds)
     {
         w.reset();
         f.deleteFile();   // the sound is still kept: Capture can be asked again
-        say ("The captured audio couldn't be saved. Check the disk has room for it, then capture again.", true);
+        say ("The captured audio couldn't be saved. Check the available disk space and try again.", true);
         return;
     }
     w.reset();

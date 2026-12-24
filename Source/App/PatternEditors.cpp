@@ -309,7 +309,7 @@ static std::vector<std::pair<int, int>> hitsOf (const patterns::Grid& g)
 void DrumGrid::random()
 {
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi()) { c.say ("Choose a MIDI clip to draw drums into."); return; }
+    if (! clip || ! clip->isMidi()) { c.say ("Choose a MIDI clip for the drums."); return; }
     const auto& meter = c.project.tempo.meterAt (clip->start);
     const int bars = kf::limit (1, 16, (int) (grid.stepTicks * grid.steps / kf::largest<Tick> (1, meter.barTicks())));
     const Track* owner = nullptr;
@@ -325,7 +325,7 @@ void DrumGrid::random()
     for (int tries = 0; tries < 20; ++tries)
     {
         idea = ideas::drums (bars, meter.numerator, meter.denominator, newSeed());
-        if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
+        if (! idea.error.empty()) { c.say ("Good Idea couldn't make a pattern: " + kf::String (idea.error), true); return; }
         MidiData made;
         for (auto n : idea.notes)
         {
@@ -388,7 +388,7 @@ void DrumGrid::paint (kf::draw::Canvas& canvas)
     Pen g (canvas);
     g.fillAll (theme::roll);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip to draw drums into."); return; }
+    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip for the drums."); return; }
     const auto area = cellArea();
     const int lanes = (int) grid.lanes.size();
     if (lanes == 0) return;
@@ -606,11 +606,11 @@ void StepSequencer::resized()
 void StepSequencer::random()
 {
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi() || seq.steps.empty()) { c.say ("Choose a MIDI clip to sequence."); return; }
+    if (! clip || ! clip->isMidi() || seq.steps.empty()) { c.say ("Choose a MIDI clip for the steps."); return; }
     const auto& meter = c.project.tempo.meterAt (clip->start);
     const int bars = kf::limit (1, 4, (int) (seq.stepTicks * (Tick) seq.steps.size() / kf::largest<Tick> (1, meter.barTicks())));
     const auto idea = ideas::motif (c.project.scale, bars, meter.numerator, meter.denominator, newSeed());
-    if (! idea.error.empty()) { c.say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
+    if (! idea.error.empty()) { c.say ("Good Idea couldn't make a pattern: " + kf::String (idea.error), true); return; }
     // Moved by whole octaves to where the track already plays: a bass's tune stays
     // down with the bass (the UAT). Its other notes, not the steps about to be replaced.
     std::vector<int> track;
@@ -643,7 +643,7 @@ void StepSequencer::paint (kf::draw::Canvas& canvas)
     Pen g (canvas);
     g.fillAll (theme::roll);
     const auto* clip = c.project.clip (c.selectedClip);
-    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip to sequence."); return; }
+    if (! clip || ! clip->isMidi()) { emptyMessage (g, uikf::area (*this), "Choose a MIDI clip for the steps."); return; }
     const auto area = cellsArea();
     const int n = (int) seq.steps.size();
     const float w = (float) area.getWidth() / (float) n;
@@ -942,7 +942,7 @@ void EuclidEditor::settle()
 // Every drum's rhythm rolled afresh (decision 0062), written as one undo step.
 void EuclidEditor::random()
 {
-    if (! c.project.clip (c.selectedClip)) { c.say ("Choose a MIDI clip for the rhythms to go into."); return; }
+    if (! c.project.clip (c.selectedClip)) { c.say ("Choose a MIDI clip for the rhythms."); return; }
     const unsigned seed = (unsigned) newSeed();
     for (auto& rp : rows)
     {
@@ -956,7 +956,7 @@ void EuclidEditor::random()
     }
     settle();
     applyAll ("Random Rhythms");
-    c.say ("Random: new rhythms for every drum. Click Random again for others.", false, true);
+    c.say ("New random rhythms for every drum.", false, true);
     repaint();
 }
 
@@ -999,7 +999,7 @@ void EuclidEditor::applyAll (const kf::String& label)
 void EuclidEditor::apply (Row& r)
 {
     const Id id = c.selectedClip;
-    if (! c.project.clip (id)) { c.say ("Choose a MIDI clip for the rhythm to go into."); return; }
+    if (! c.project.clip (id)) { c.say ("Choose a MIDI clip for the rhythm."); return; }
     const auto g = gridFor (r, c.project.clip (id)->euclidFeel);
     c.apply ("Euclidean Rhythm", [id, g] (Project& p)
     {
@@ -1043,8 +1043,8 @@ void EuclidEditor::paint (kf::draw::Canvas& canvas)
     auto area = uikf::area (*this).reduced (theme::px (12));
     g.setColour (theme::textSecondary);
     g.setFont (theme::font (theme::smallPoints));
-    g.drawText (c.project.clip (c.selectedClip) ? "Turn a dial and let go: the rhythm is written into the chosen clip, one step per grid line."
-                                                : "Choose a MIDI clip for the rhythms to go into.",
+    g.drawText (c.project.clip (c.selectedClip) ? "Turn a dial to write the rhythm into the chosen clip, one step per grid line."
+                                                : "Choose a MIDI clip for the rhythms.",
                 area.removeFromTop (theme::px (28)).withRight ((int) feel.bounds().x - theme::px (8)), kf::draw::centredLeft, true);
     area.removeFromTop (theme::px (8));
     const int rowH = theme::px (90);

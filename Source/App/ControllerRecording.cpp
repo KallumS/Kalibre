@@ -70,11 +70,11 @@ void Controller::arm (Id id, ArmFor how)
 {
     const auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
-    if (t->isLauncher()) { say ("A Clip Launcher track plays the clips in its launcher: there's nothing to record into it."); return; }
-    if (t->isFx()) { say ("An FX track's clips switch its effects on over the master: there's nothing to record into it."); return; }
+    if (t->isLauncher()) { say ("Clip Launcher tracks can't be recorded onto."); return; }
+    if (t->isFx()) { say ("FX tracks can't be recorded onto."); return; }
     if (how != ArmFor::Audio && t->kind == TrackKind::Summing)
     {
-        say ("A Summing track records the master's sound, so it's armed for audio.");
+        say ("Armed for audio: a Summing track records the master.");
         how = ArmFor::Audio;
     }
     const bool same = t->armed && t->armFor == how;
@@ -150,7 +150,7 @@ void Controller::record()
         apply ("Arm Track", [id = focusTrack, midi] (Project& p) { if (auto* t = p.track (id)) { t->armed = true; t->armFor = midi ? ArmFor::Midi : ArmFor::Audio; } });
         armed.push_back (focusTrack);
     }
-    if (armed.empty()) { say ("Choose a track to record onto first.", true); return; }
+    if (armed.empty()) { say ("Choose a track to record onto.", true); return; }
 
     Tick from = cursor;
     if (project.punch.on) from = project.punch.start;
@@ -184,7 +184,7 @@ void Controller::record()
                     // Better not to start than to play into nothing (0220).
                     for (auto* other : begun) other->stopRecording().deleteFile();
                     say (kf::String (t->name) + "'s recording couldn't be made in " + folder.getFullPathName()
-                         + ", so nothing is recording. Check the disk has room and that folder can be written to.", true);
+                         + ". Recording didn't start. Check the available disk space and the folder's permissions.", true);
                     return;
                 }
                 begun.push_back (s);
@@ -242,7 +242,7 @@ void Controller::watchBroken()
         if (was != resetAt.end() && now - was->second < 10000)
         {
             was->second = 0;
-            sayWithAction (name + " keeps putting out broken sound, so it's silent. The rest of the song plays on.", "Load Again", [this, id]
+            sayWithAction (name + " keeps producing invalid audio and was silenced.", "Load Again", [this, id]
             {
                 storeDeviceStates();
                 engine.remake (id);
@@ -256,7 +256,7 @@ void Controller::watchBroken()
         inst->suspendProcessing (true);
         inst->reset();
         inst->suspendProcessing (false);
-        say (name + " put out broken sound for a moment: it was silenced and started afresh.", true);
+        say (name + " produced invalid audio and was restarted.", true);
     }
 }
 
@@ -331,7 +331,7 @@ void Controller::finishRecording()
             else if (began && ! readable)
             {
                 // Never thrown away unasked: it may still be rescued.
-                if (! trouble.disk) troubles.push_back (kf::String (t.name) + "'s recording couldn't be read back. It's been left at " + f.getFullPathName() + ".");
+                if (! trouble.disk) troubles.push_back (kf::String (t.name) + "'s recording couldn't be read back. It's kept at " + f.getFullPathName() + ".");
             }
             else f.deleteFile();
         }
@@ -500,7 +500,7 @@ void Controller::finishRecording()
         }
     });
     if (! troubles.empty()) say (kf::join (troubles, " "), true, true);
-    else if (takes > 0) say ("Recorded " + kf::String (takes) + " takes. The newest plays; drag across another take's lane to use it there instead.", false, true);
+    else if (takes > 0) say ("Recorded " + kf::String (takes) + " takes. The newest plays. Drag across another take's lane to use it instead.", false, true);
     else say ("Recorded " + kf::String ((int) made.size()) + (made.size() == 1 ? " take." : " takes."), false, true);
 }
 

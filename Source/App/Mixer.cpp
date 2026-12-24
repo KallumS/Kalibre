@@ -21,7 +21,7 @@ public:
     {
         const auto* t = c.project.track (id);
         if (! t) return;
-        if (t->isCue()) setTooltip (theme::wrapTip ("The Cue track: after the master. Its plug-ins, volume, pan and mono are heard while you work and never exported."));
+        if (t->isCue()) setTooltip (theme::wrapTip ("The Cue track, after the master: heard but never exported."));
         const auto sends = (float) t->sends.size();
         if (sendsOpen.target() < 0.0f) sendsOpen.jump (sends);
         else sendsOpen.to (sends, theme::style::slide);

@@ -200,6 +200,36 @@ inline void drawSketches (PluginManager& plugins, const kf::File& out, float sca
         turn();
     };
 
+    {   // what Kalibre opens with (0230), in a dark theme and the light one
+        Engine engine (plugins);
+        Controller c (engine);
+        Shown window (c);
+        fresh (c, window);
+        for (auto* name : { "Paper Lanterns", "The Long Road Home", "Glass Garden", "Sketch in D Minor", "Harbour at Night", "Winter Light" })
+        {
+            kf::folders::music().getChildFile ("Songs").createDirectory();
+            c.saveAs (kf::folders::music().getChildFile ("Songs").getChildFile (kf::String (name) + ".kalibre"));
+            turn();
+        }
+        c.templatesFolder().createDirectory();
+        for (auto* name : { "Band", "Full Orchestra", "Piano and Voice", "String Quartet" }) c.templatesFolder().getChildFile (kf::String (name) + ".kalibre").replaceWithText ("{}");
+        c.newProject();
+        c.dismiss();
+        window->showStartScreen ([] (std::function<void (updates::Release)>) {});
+        turn (300);
+        render::writePng (window.picture (scale), out.getChildFile ("70-start-screen.png"));
+        const int was = theme::currentPalette();
+        for (int i = 0; i < (int) theme::palettes().size(); ++i)
+            if (kf::String (theme::palettes()[(size_t) i].name) == kf::String ("Porcelain"))
+            {
+                window->setTheme (i);
+                turn (300);
+                render::writePng (window.picture (scale), out.getChildFile ("70-start-screen-light.png"));
+                break;
+            }
+        window->setTheme (was);
+        window->hideStartScreen();
+    }
     {   // the sketch
         Engine engine (plugins);
         Controller c (engine);
@@ -237,7 +267,7 @@ inline void drawSketches (PluginManager& plugins, const kf::File& out, float sca
                     const auto held = *menu;
                     uikf::dismissMenus();
                     turn (30);
-                    if (held.isEmpty() || ! held.items().front().text.startsWith ("Type a Chord")) continue;
+                    if (held.isEmpty() || ! (held.items().front().text.startsWith ("Type a Chord") || held.items().front().text.startsWith ("Change Chord"))) continue;
                     render::writePng (withMenu (window.picture (scale), window.getWidth(), window->getHeight(), held, at, scale),
                                       out.getChildFile ("70-harmony-lane-menu.png"));
                     break;

@@ -80,7 +80,7 @@ kf::String MainView::aboutText()
 {
     // Which build (0151): CI's number, as its Actions list shows it; 0 when made elsewhere.
     return kf::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
-           + "\n\nA DAW made to be exactly right for one musician. "
+           + "\n\nA DAW for macOS, Windows and Linux. "
              "What changed in each build is in docs/CHANGES.md, in Kalibre's repository."
              "\n\nKalibre is free software under the GNU General Public License, version 3; "
              "its source is at github.com/KallumS/Kalibre. It's built with others' work, each under "
@@ -115,6 +115,7 @@ kf::ui::Menu MainView::fileMenu()
     auto& p = c.project;
     auto k = [this] (const char* id) { return c.keys.textFor (id); };   // the key it has now (decision 0045)
     m.addItem (item ("New", [this] { checkSaved ([this] { c.newProject(); }); }, k ("new")));
+    m.addItem (item ("Start Screen", [this] { showStartScreen (updates::ask); }));   // 0230
     m.addItem (item ("New Random Song", [this] { randomSong(); }));   // the top bar's Random (0101)
     m.addItem (item (ui::u8 ("Open\xe2\x80\xa6"), [this] { openFile(); }, k ("open")));
     m.addItem (item ("Open the Last Autosave", [this]
@@ -122,7 +123,7 @@ kf::ui::Menu MainView::fileMenu()
         const auto f = c.autosaveFile();
         checkSaved ([this, f]
         {
-            if (! f.existsAsFile()) { c.say ("There's no autosave for this project yet: one is made every three minutes while there are changes."); return; }
+            if (! f.existsAsFile()) { c.say ("No autosave for this project. Changes are autosaved every three minutes."); return; }
             const auto keep = c.file;
             if (c.open (f)) { c.file = keep; c.dirty = true; c.say ("Opened the autosave from " + kf::Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it."); }
         });
@@ -135,7 +136,7 @@ kf::ui::Menu MainView::fileMenu()
         const auto f = found[(size_t) i];
         backups.addItem (item (kf::Time (f.getLastModificationTime()).toString (true, true, false), [this, f] { checkSaved ([this, f] { c.openBackup (f); }); }));
     }
-    if (found.empty()) backups.addItem (item ("No backups yet: one is made every 15 minutes while there are changes", [] {}, {}, false));
+    if (found.empty()) backups.addItem (item ("No backups. Changes are backed up every 15 minutes", [] {}, {}, false));
     backups.addSeparator();
     backups.addItem (item (kf::String (ui::words().showInFiles).replace ("Show in", "Show Backups in"), [this]
     {
@@ -146,16 +147,16 @@ kf::ui::Menu MainView::fileMenu()
     m.addSubMenu ("Open a Backup", backups);
     // Templates (decision 0041).
     kf::ui::Menu templates;
-    for (auto& f : c.templatesFolder().findChildFiles (kf::File::findFiles, false, "*.kalibre"))
+    for (auto& f : c.templates())
         templates.addItem (item (f.getFileNameWithoutExtension(), [this, f] { checkSaved ([this, f] { c.newFromTemplate (f); }); }));
-    if (templates.getNumItems() == 0) templates.addItem (item ("No templates yet: File > Save as Template", [] {}, {}, false));
+    if (templates.getNumItems() == 0) templates.addItem (item ("No templates. Use File > Save as Template", [] {}, {}, false));
     m.addSubMenu ("New from Template", templates);
     m.addSeparator();
     m.addItem (item ("Save", [this] { saveFile(); }, k ("save")));
     m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = kf::File(); saveFile(); }, k ("saveAs")));
     m.addItem (item (ui::u8 ("Save as Template\xe2\x80\xa6"), [this]
     {
-        kf::ui::Question w ("Save as Template", "New songs can start from this one's tracks, plug-ins and routing.");
+        kf::ui::Question w ("Save as Template", "Keeps the project's tracks, plug-ins and routing for new projects.");
         w.addText ("name", own (c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("My Template")));
         w.addButton ("Tracks and Plug-ins", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("With the Music Too", 2);
@@ -193,8 +194,8 @@ kf::ui::Menu MainView::fileMenu()
     m.addItem (item ("Keep an Activity Log", [this]
     {
         c.setKeepActivityLog (! c.keepActivityLog);
-        c.say (c.keepActivityLog ? kf::String ("An activity log is kept beside each song: everything done in it, written when it's saved.")
-                                 : kf::String ("No activity log is kept from now on. Choose Keep an Activity Log again to start it."), false, false, false);
+        c.say (c.keepActivityLog ? kf::String ("Activity log on. It's saved beside each project.")
+                                 : kf::String ("Activity log off."), false, false, false);
     }, {}, true, c.keepActivityLog));
     m.addSeparator();
     m.addItem (item (ui::u8 ("Import\xe2\x80\xa6"), [this] { importChoices(); }));   // every import in one window (0189)
@@ -270,10 +271,10 @@ kf::ui::Menu MainView::editMenu()
     m.addItem (item ("Join", [this] { c.join (c.selectedClips); }, k ("join"), c.selectedClips.size() > 1));   // 0141
     m.addSeparator();
     // The song's shape (decision 0037).
-    m.addItem (item ("Ripple Editing", [this] { c.ripple = ! c.ripple; c.say (c.ripple ? "Ripple editing is on: deleting a clip pulls the later clips on its track back." : "Ripple editing is off."); }, {}, true, c.ripple));
+    m.addItem (item ("Ripple Editing", [this] { c.ripple = ! c.ripple; c.say (c.ripple ? "Ripple editing on. Deleting a clip closes the gap on its track." : "Ripple editing off."); }, {}, true, c.ripple));
     m.addItem (item (ui::u8 ("Insert Bars at the Cursor\xe2\x80\xa6"), [this]
     {
-        kf::ui::Question w ("Insert Bars", "Empty bars go in at the cursor's bar; everything after moves later.");
+        kf::ui::Question w ("Insert Bars", "Empty bars are inserted at the cursor. Everything after moves later.");
         w.addText ("bars", "4");
         w.addButton ("Insert", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -396,7 +397,7 @@ kf::ui::Menu MainView::trackMenu()
             };
             pr.articulationMaps.push_back (m2);
         });
-        c.say ("Made a map with six string articulations, each with its own keyswitch and delay. Set it on a track from the track's menu.");
+        c.say ("Added a map of six string articulations. Assign it from a track's menu.");
     }));
     for (auto& map : p.articulationMaps)
     {
@@ -409,7 +410,7 @@ kf::ui::Menu MainView::trackMenu()
                 auto* m3 = c.project.articulationMap (mid);
                 if (! m3) return;
                 const auto& art = m3->articulations[i];
-                kf::ui::Question w (own (kf::String (art.name)), "Keyswitch note, and delay in milliseconds (negative plays it early):");
+                kf::ui::Question w (own (kf::String (art.name)), "Keyswitch note and delay in milliseconds (negative plays early):");
                 w.addText ("name", own (kf::String (art.name)), "Name");
                 w.addText ("key", own (kf::String (art.keyswitch)), "Keyswitch");
                 w.addText ("delay", own (ui::number (art.delayMs, 0)), "Delay (ms)");
@@ -488,7 +489,7 @@ kf::ui::Menu MainView::transportMenu()
             pr.tempo.setTempoAt (at, pr.tempo.bpmAt (at));
         });
         c.showTempoLane = true;
-        c.say ("Added a tempo point at the cursor, ramping from the one before. Drag it in the tempo lane.");
+        c.say ("Tempo point added at the cursor, ramping from the previous one.");
     }));
     return m;
 }
@@ -567,7 +568,7 @@ kf::ui::Menu MainView::viewMenu()
     if (spaces.getNumItems() > 0) spaces.addSeparator();
     spaces.addItem (item (ui::u8 ("Save This Layout as a Workspace\xe2\x80\xa6"), [this]
     {
-        kf::ui::Question w ("Save a Workspace", "The browser, the lower zone and its height, the lanes and the zoom, by name.");
+        kf::ui::Question w ("Save a Workspace", "Keeps the browser, lower zone, lanes and zoom.");
         w.addText ("name", "Mixing");
         w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -598,7 +599,7 @@ kf::ui::Menu MainView::scriptsMenu()
     std::sort (scripts.begin(), scripts.end());   // as JUCE's Array::sort
     for (auto& f : scripts)
         m.addItem (item (f.getFileNameWithoutExtension(), [this, f] { c.runScript (f); }));
-    if (scripts.empty()) m.addItem (item ("No scripts yet", [] {}, {}, false));
+    if (scripts.empty()) m.addItem (item ("No Scripts", [] {}, {}, false));
     m.addSeparator();
     m.addItem (item ("Show the Scripts Folder", [folder] { folder.revealToUser(); }));
     m.addItem (item ("Add the Example Scripts", [this, folder]

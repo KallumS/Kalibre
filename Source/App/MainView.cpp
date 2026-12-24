@@ -7,6 +7,7 @@
 #include "GpuView.h"
 #include "OwnTypes.h"
 #include "Json.h"
+#include "Url.h"
 #include "Folders.h"
 #include "Properties.h"
 #include "FilePanels.h"
@@ -156,6 +157,15 @@ void MainView::changeListenerCallback (kf::ChangeBroadcaster*)
         shownZoneTab = c.zoneTab;
         if (! lowerShown) showLowerZone();
     }
+    if (c.file != songFile)
+    {
+        songFile = c.file;
+        if (songFile.existsAsFile())
+        {
+            if (auto* s = settings()) s->setValue ("recentProjects", recent::written (recent::with (recent::read (s->getValue ("recentProjects")), songFile.getFullPathName())));
+            hideStartScreen();   // a project opened some other way
+        }
+    }
     if (onTitle) onTitle (own ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : kf::String())));
     resized();
 }
@@ -211,6 +221,64 @@ void MainView::firstRun()
 {
     // Which folders to look in for sounds, asked once (decision 0094).
     browser.library().askOnFirstRun ([this] { showBrowser (Browser::Tab::Files); });
+}
+
+bool MainView::startScreenWanted()
+{
+    auto* s = settings();
+    return s == nullptr || s->getBoolValue ("startScreen", true);
+}
+
+std::vector<kf::File> MainView::recentProjects()
+{
+    std::vector<kf::File> out;
+    if (auto* s = settings())
+        for (auto& p : recent::read (s->getValue ("recentProjects")))
+            if (const kf::File f (p); f.existsAsFile()) out.push_back (f);
+    return out;
+}
+
+// A new project, begun once it's known where it's saved.
+void MainView::newProjectSaved (std::function<bool()> begin)
+{
+    checkSaved ([this, begin]
+    {
+        chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the new project", own (kf::folders::music().getChildFile ("Untitled.kalibre")), "*.kalibre" },
+                      [this, begin] (const kf::ui::FilePanel::Chosen& fc)
+        {
+            if (fc.getResult() == kf::File()) return;
+            if (begin() && c.saveAs (fc.getResult())) hideStartScreen();
+        });
+    });
+}
+
+void MainView::showStartScreen (const updates::Ask& askForUpdates)
+{
+    if (start) { start->grabKeyboardFocus(); return; }
+    StartScreen::Does does;
+    does.create = [this] { newProjectSaved ([this] { c.newProject(); return true; }); };
+    does.choose = [this] { openFile(); };
+    does.close = [this] { hideStartScreen(); };
+    does.open = [this] (kf::File f) { checkSaved ([this, f] { if (c.open (f)) hideStartScreen(); }); };
+    does.fromTemplate = [this] (kf::File f) { newProjectSaved ([this, f] { return c.newFromTemplate (f); }); };
+    does.showAtStart = [] (bool on) { if (auto* s = settings()) s->setValue ("startScreen", on); };
+    does.openPage = [] (kf::String page) { kf::URL (page).launchInDefaultBrowser(); };
+    start = std::make_unique<StartScreen> (std::move (does), recentProjects(), c.templates(),
+                                           startScreenWanted(), KALIBRE_BUILD, askForUpdates);
+    add (*start);
+    pluginsBack = ui::pluginsAside();
+    resized();
+    start->grabKeyboardFocus();
+}
+
+void MainView::hideStartScreen()
+{
+    if (! start) return;
+    start.reset();
+    if (pluginsBack) pluginsBack();
+    pluginsBack = nullptr;
+    grabKeyboardFocus();
+    repaint();
 }
 
 void MainView::showArticulationManager()
@@ -344,6 +412,8 @@ void MainView::resized()
     }
     r.removeFromBottom (theme::px (6));   // the divider, or shut, the bar
     uikf::place (arrange, r);
+    // Over everything but the message line, which stays in sight.
+    if (start) uikf::place (*start, uikf::area (*this).withTop (uikf::boundsOf (top).getBottom()));
 }
 
 kf::draw::IntRect MainView::browserHandle() const
@@ -462,6 +532,8 @@ void MainView::mouseDrag (const kf::ui::Mouse& m)
 bool MainView::keyPressed (const kf::ui::Key& k)
 {
     c.noteActivity();   // a key is someone there (0091)
+    // The song under the start screen isn't played or changed by a key.
+    if (start && ! k.modifiers().isCommandDown()) return start->keyPressed (k) || true;
     // Step input takes the numbers while it's on (decision 0076).
     const auto mods = k.modifiers();
     if (c.stepInput && ! mods.isCommandDown() && ! mods.isCtrlDown() && ! mods.isAltDown())
@@ -520,7 +592,7 @@ bool MainView::saveWorkspace (const kf::String& name)
     o["zoom"] = arrange.timeline.pixelsPerTick;
     const auto f = workspacesFolder().getChildFile (kf::File::createLegalFileName (name) + ".json");
     if (! f.replaceWithText (kf::json::toString (o))) { c.say ("The workspace couldn't be saved.", true); return false; }
-    c.say ("Saved the workspace " + name.quoted() + ": View > Workspaces brings it back.");
+    c.say ("Saved the workspace " + name.quoted() + ". Open it from View > Workspaces.");
     return true;
 }
 
@@ -640,7 +712,7 @@ void MainView::registerKeys()
 void MainView::checkSaved (std::function<void()> then)
 {
     if (! c.dirty) { then(); return; }
-    kf::ui::Question w ("Save the changes to this project?", "If you don't, they're lost.");
+    kf::ui::Question w ("Save project?", "Unsaved changes will be lost.");
     w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Don't Save", 2);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -802,7 +874,7 @@ void MainView::exportMidi()
 // Several exports in one go (decision 0041): chosen with ticks, into a folder.
 void MainView::exportBatch()
 {
-    kf::ui::Question w ("Export Several at Once", "Into one folder, named after the song. The loop range when it's on, otherwise the whole song.");
+    kf::ui::Question w ("Export Several at Once", "Exports the loop range if the loop is on, otherwise the whole song. Files are named after the song.");
     w.addTick ("The Mix as WAV", true, 300);
     w.addTick ("The Mix as MP3 (320 kb/s)", true, 300);
     w.addTick ("Every Track as WAV", false, 300);
@@ -916,7 +988,7 @@ struct Choices : kf::ui::View
 
 void MainView::exportChoices()
 {
-    kf::ui::Question w ("Export", "Choose what to export: each asks where it goes.");
+    kf::ui::Question w ("Export", "Choose a format.");
     std::vector<Choices::Group> groups {
         { "The Mix",            { { "The Mix\xe2\x80\xa6", 1 }, { "For Streaming (-14 LUFS)\xe2\x80\xa6", 2 },
                                   { "For Apple Music (-16 LUFS)\xe2\x80\xa6", 3 }, { "For Broadcast (-23 LUFS)\xe2\x80\xa6", 4 } } },
@@ -951,7 +1023,7 @@ void MainView::exportChoices()
 
 void MainView::importChoices()
 {
-    kf::ui::Question w ("Import", "Choose what to bring in: each asks for its files.");
+    kf::ui::Question w ("Import", "Choose a format.");
     std::vector<Choices::Group> groups {
         { "Audio and Notes",      { { "Audio or MIDI\xe2\x80\xa6", 1 }, { "MusicXML\xe2\x80\xa6", 2 } } },
         { "From Other Programs",  { { "A DAWproject as a New Song\xe2\x80\xa6", 3 }, { "Final Cut XML\xe2\x80\xa6", 4 },
@@ -1054,7 +1126,7 @@ void MainView::exportFinalCut()
 void MainView::songDetails()
 {
     const auto& m = c.project.metadata;
-    kf::ui::Question w ("Song Details", "Written into exported WAV and MP3 files.");
+    kf::ui::Question w ("Song Details", "Added to exported audio files.");
     w.addText ("title", own (kf::String (m.title)), "Title");
     w.addText ("artist", own (kf::String (m.artist)), "Artist");
     w.addText ("album", own (kf::String (m.album)), "Album");

@@ -188,9 +188,9 @@ void Controller::touchedMix (Id track, AutoTarget::Kind kind, const kf::String& 
 
 void Controller::learnLastTouched()
 {
-    if (! lastTouched.valid()) { say ("Move a control first, on a plug-in or in the mixer; then choose MIDI Learn and move a knob."); return; }
+    if (! lastTouched.valid()) { say ("Move a control in a plug-in or the mixer first, then choose MIDI Learn."); return; }
     engine.learning = true;
-    say ("Move a knob, fader or button on your MIDI controller to map it to " + lastTouched.name + ui::u8 ("\xe2\x80\xa6"));
+    say ("Move a control on the MIDI controller to map it to " + lastTouched.name + ui::u8 ("\xe2\x80\xa6"));
 }
 
 void Controller::forgetMapping (size_t index)
@@ -238,7 +238,7 @@ void Controller::mapped (const MidiMapping& m, double v)
 
 void Controller::automateLastTouched()
 {
-    if (! lastTouched.valid()) { say ("Move a control first, on a plug-in or in the mixer: its automation lane appears here."); return; }
+    if (! lastTouched.valid()) { say ("Move a control in a plug-in or the mixer first to add its automation lane."); return; }
     if (! lastTouched.isPlugin())
     {
         auto lt = lastTouched;
@@ -277,7 +277,7 @@ void Controller::automateLastTouched()
 
 void Controller::modulateLastTouched (ModKind kind)
 {
-    if (! lastTouched.valid() || ! lastTouched.isPlugin()) { say ("Move a control on a plug-in first, then choose what modulates it."); return; }
+    if (! lastTouched.valid() || ! lastTouched.isPlugin()) { say ("Move a control in a plug-in first, then choose a modulator."); return; }
     auto lt = lastTouched;
     apply ("Modulate " + lt.name, [lt, kind] (Project& p)
     {
@@ -293,7 +293,7 @@ void Controller::modulateLastTouched (ModKind kind)
         m.targets.push_back ({ lt.device, lt.param, 0.25, lt.name.toStdString() });
         t->modulators.push_back (m);
     });
-    say ("Modulating " + lt.name + ". Its amount and shape are under Modulators in the device rack.");
+    say ("Modulating " + lt.name + ". Adjust it under Modulators in the device rack.");
 }
 
 //==============================================================================
@@ -343,7 +343,7 @@ Id Controller::addModulator (Id track, ModKind kind)
         t->modulators.push_back (m);
     });
     if (made != 0)
-        say (modulatorKindName (kind) + " added, on the left of the device rack. Click Choose What It Moves to give it a control.");
+        say (modulatorKindName (kind) + " added to the device rack. Click Choose What It Moves to assign a control.");
     return made;
 }
 
@@ -437,12 +437,12 @@ void Controller::printModulator (Id track, Id mod)
     const kf::String name (m->name);
     if (! modulation::printable (m->kind))
     {
-        say ("An Envelope Follower moves with the sound as it plays, so it can't be printed. An LFO, envelope or wavetable can.", true);
+        say ("An Envelope Follower can't be printed: it follows live sound. LFOs, envelopes and wavetables can.", true);
         return;
     }
     if (m->targets.empty())
     {
-        say ("Give " + name + " something to move first: click Choose What It Moves.", true);
+        say ("Assign a control to " + name + " first: click Choose What It Moves.", true);
         return;
     }
     // Over the chosen clips: this track's, else any track's.
@@ -465,7 +465,7 @@ void Controller::printModulator (Id track, Id mod)
     }
     if (to <= from)
     {
-        say ("Choose a clip in the arrangement first: " + name + " is printed over its length.", true);
+        say ("Choose a clip in the arrangement first. " + name + " prints over its length.", true);
         return;
     }
     std::vector<double> bases;

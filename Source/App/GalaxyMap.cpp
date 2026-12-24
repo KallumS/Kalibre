@@ -803,7 +803,7 @@ kf::ui::Part GalaxyMapPanel::shows()
     Field search;
     search.text = sought;
     search.title = search.hint = "Search";
-    search.tip = "What's found stands out on the map. Return goes to each in turn.";
+    search.tip = "Matches are highlighted on the map. Return moves to the next.";
     search.onType = [this] (const kf::String& t) { look (t); };
     search.onReturn = [this] (const kf::String&) { shown.nextFound(); };
     const auto& s = shown.subject();

@@ -28,12 +28,12 @@ std::vector<Id> chosenOrFocus (Controller& c)
 void renameTracks (Controller& c)
 {
     const auto ids = chosenOrFocus (c);
-    if (ids.empty()) { c.say ("Choose the tracks to name first.", true); return; }
+    if (ids.empty()) { c.say ("Choose tracks to rename first.", true); return; }
     const auto* first = c.project.track (ids.front());
     kf::String base = first ? kf::String (first->name) : kf::String ("Track");
     // "Horn 1" suggests "Horn".
     base = base.trimCharactersAtEnd ("0123456789").trim();
-    kf::ui::Question w (own (ids.size() == 1 ? "Rename the Track" : "Rename " + kf::String ((int) ids.size()) + " Tracks"), own (ids.size() == 1 ? kf::String ("Its new name:") : "One name for them all, numbered in their order: Horn becomes Horn 1, Horn 2" + ellipsis));
+    kf::ui::Question w (own (ids.size() == 1 ? "Rename the Track" : "Rename " + kf::String ((int) ids.size()) + " Tracks"), own (ids.size() == 1 ? kf::String ("New name:") : "Tracks are numbered in order: Horn 1, Horn 2" + ellipsis));
     w.addText ("name", own (base));
     w.addButton ("Rename", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -46,8 +46,8 @@ void renameTracks (Controller& c)
 void duplicateSeveralTimes (Controller& c)
 {
     const auto ids = chosenOrFocus (c);
-    if (ids.empty()) { c.say ("Choose the tracks to copy first.", true); return; }
-    kf::ui::Question w ("Duplicate Several Times", "How many copies of each chosen track? Each copy is numbered on from its track's name.");
+    if (ids.empty()) { c.say ("Choose tracks to duplicate first.", true); return; }
+    kf::ui::Question w ("Duplicate Several Times", "Number of copies of each chosen track:");
     w.addText ("copies", "3");
     w.addButton ("Duplicate", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -76,7 +76,7 @@ void playableRange (Controller& c)
         const auto lo = asked.text ("low").trim(), hi = asked.text ("high").trim();
         if (lo.isEmpty() && hi.isEmpty()) { c.setRange (ids, -1, -1); return; }
         const int a = notes::parse (lo.toStdString()), b = notes::parse (hi.toStdString());
-        if (a < 0 || b < 0) { c.say ("Write each as a note: C1, F#5, Bb2 (middle C is C3).", true); return; }
+        if (a < 0 || b < 0) { c.say ("Enter each as a note: C1, F#5, Bb2 (middle C is C3).", true); return; }
         c.setRange (ids, a, b);
     });
 }
@@ -85,7 +85,7 @@ void playableRange (Controller& c)
 void runDialog (Controller& c, bool editChosen)
 {
     const auto* clip = c.clip();
-    if (! clip || ! clip->isMidi()) { c.say ("Choose a MIDI clip first: the run goes into it.", true); return; }
+    if (! clip || ! clip->isMidi()) { c.say ("Choose a MIDI clip for the run first.", true); return; }
     Run r;
     const Run* chosen = editChosen ? c.chosenRun() : nullptr;
     if (chosen) r = *chosen;
@@ -97,7 +97,7 @@ void runDialog (Controller& c, bool editChosen)
         r.to = std::min (127, r.from + 12);
         r.length = PPQ;
     }
-    kf::ui::Question w (kf::String (chosen ? "Edit the Run" : "Add a Run"), "A fast line from one note to another, as one thing: change it here again later. Middle C is C3.");
+    kf::ui::Question w (kf::String (chosen ? "Edit the Run" : "Add a Run"), "A fast line between two notes. Middle C is C3.");
     w.addText ("from", own (kf::String (notes::name (r.from))), "From");
     w.addText ("to", own (kf::String (notes::name (r.to))), "To");
     w.addText ("beats", own (kf::String ((double) r.length / PPQ, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd (".")), "Length in Beats");
@@ -117,7 +117,7 @@ void runDialog (Controller& c, bool editChosen)
         auto run = r;
         const int a = notes::parse (asked.text ("from").toStdString());
         const int b = notes::parse (asked.text ("to").toStdString());
-        if (a < 0 || b < 0) { c.say ("Write the run's ends as notes: C3, F#4, Bb2 (middle C is C3).", true); return; }
+        if (a < 0 || b < 0) { c.say ("Enter the run's ends as notes: C3, F#4, Bb2 (middle C is C3).", true); return; }
         run.from = a;
         run.to = b;
         run.length = std::max<Tick> (PPQ / 16, (Tick) std::llround (asked.text ("beats").getDoubleValue() * PPQ));
@@ -131,14 +131,21 @@ void runDialog (Controller& c, bool editChosen)
 //==============================================================================
 void typeChord (Controller& c, Tick start, Tick end, const kf::String& now)
 {
-    kf::ui::Question w ("Type a Chord", own ("From " + kf::String (c.project.tempo.formatBarBeat (start)) + " to " + kf::String (c.project.tempo.formatBarBeat (end))
-                   + ": Cm7, F#dim, Bbsus4, G7b9, C/E. Empty gives it back to the chords Kalibre hears."));
+    const auto where = kf::String (c.project.tempo.formatBarBeat (start)) + " to " + kf::String (c.project.tempo.formatBarBeat (end));
+    // Over a chord that's there: the notes and audio under it can follow (0233).
+    const bool change = now.isNotEmpty() && ! c.clipsOfChord (start, end).empty();
+    kf::ui::Question w (kf::String (change ? "Change Chord" : "Type a Chord"), own (change ? where + ". The notes and audio change to fit the new chord."
+                   : "From " + where + ": Cm7, F#dim, Bbsus4, G7b9, C/E. Leave empty to use the detected chord."));
     w.addText ("chord", own (now));
-    w.addButton ("Type", 1, kf::ui::Question::Key::returnKey);
+    if (change) w.addButton ("Change", 2, kf::ui::Question::Key::returnKey);
+    if (change) w.addButton ("Name Only", 1);
+    else w.addButton ("Type", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
-    uikf::ask (w, [&c, start, end] (int r, const kf::ui::Question& asked)
+    uikf::ask (w, [&c, start, end, now] (int r, const kf::ui::Question& asked)
     {
-        if (r == 1) c.typeChord (start, end, asked.text ("chord"));
+        const auto name = asked.text ("chord").trim();
+        if (r == 1 || (r == 2 && name.isEmpty())) c.typeChord (start, end, name);
+        else if (r == 2 && name != now.trim()) c.changeChord (start, end, now, name);
     });
 }
 
@@ -180,7 +187,7 @@ kf::String describe (const ExportJob& j)
 
 void addExport (Controller& c, std::function<void()> then)
 {
-    kf::ui::Question w ("Add an Export", "Kept with the song: Export Everything does it again, each time.");
+    kf::ui::Question w ("Add an Export", "Kept with the project for Export Everything.");
     w.addText ("name", "Mix", "Name");
     std::vector<kf::String> whats;
     for (auto* n : whatNames) whats.push_back (n);
@@ -224,7 +231,7 @@ kf::ui::Question exportQueueWindow (const Controller& c)
     std::vector<kf::String> lines;
     for (auto& j : c.project.exportQueue) lines.push_back (kf::String ((int) lines.size() + 1) + ". " + describe (j));
     if (lines.empty()) lines.push_back ("Nothing yet.");
-    kf::ui::Question w ("Export Queue", "The exports you make each time (the mix, the stems, a loop), done again in one go.");
+    kf::ui::Question w ("Export Queue", "Exports kept with the project, repeated together.");
     w.addLines (lines, 8, 460);   // a list of a fixed size that scrolls: the buttons stay where they are (0169)
     w.fields().back().name = "Exports";
     // Always the same four buttons, so each stays where it is; dimmed when there's nothing to do.
@@ -240,7 +247,7 @@ kf::ui::Question exportQueueWindow (const Controller& c)
 
 kf::ui::Question exportNotesWindow (const std::vector<kf::String>& notes)
 {
-    kf::ui::Question said ("Export Queue", "The exports are done. These have something to know about:");
+    kf::ui::Question said ("Export Queue", "Exports finished, with notes:");
     said.addLines (notes, 10, 560, true);
     said.addButton ("OK", 0, kf::ui::Question::Key::returnKey);
     return said;
@@ -255,7 +262,7 @@ void exportQueue (Controller& c, uikf::FilePanels& chooser)
         {
             const kf::String gone = c.project.exportQueue.empty() ? kf::String() : kf::String (c.project.exportQueue.back().name);
             c.apply ("Take Out of the Export Queue", [] (Project& p) { if (! p.exportQueue.empty()) p.exportQueue.pop_back(); });
-            c.say ("Took " + gone.quoted() + " out of the export queue.", false, true);   // with Undo (the UAT)
+            c.say ("Removed " + gone.quoted() + " from the export queue.", false, true);   // with Undo (the UAT)
             exportQueue (c, chooser);
         }
         if (r == 3 && ! c.project.exportQueue.empty())
@@ -280,9 +287,9 @@ void exportQueue (Controller& c, uikf::FilePanels& chooser)
 void rememberLibrary (Controller& c)
 {
     const auto* t = c.focus();
-    if (! t) { c.say ("Choose the track that's set up for its library first.", true); return; }
-    kf::ui::Question w ("Remember This Library's Settings", own ("Its articulation map, its delay (" + ui::number (t->delayMs, 0) + " ms) and its range, kept for every track that plays this library. "
-                   "Name the library as its tracks or its plug-in are named (CSS, BBCSO, Spitfire Strings):"));
+    if (! t) { c.say ("Choose a track set up for its library first.", true); return; }
+    kf::ui::Question w ("Remember This Library's Settings", own ("Keeps the articulation map, delay (" + ui::number (t->delayMs, 0) + " ms) and range, for every track that plays this library. "
+                   "Library name, as in its tracks or plug-in (CSS, BBCSO, Spitfire Strings):"));
     w.addText ("library", own (c.libraryNameFor (t->id)));
     w.addButton ("Remember", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -317,7 +324,7 @@ void giveNotes (Controller& c)
     const auto* clip = c.project.clip (c.selectedClip, &owner);
     if (! clip || ! clip->isMidi() || c.selectedNotes.empty() || ! owner)
     {
-        c.say ("Choose notes in a MIDI clip first (the Select menu chooses a chord's top notes, its roots, a line...), then give them to tracks.", true);
+        c.say ("Choose notes in a MIDI clip first. The Select menu can choose them by chord degree or line.", true);
         return;
     }
     // A tick for each track the notes can go to, its folder's name before it: "Strings: Violin 1".
@@ -333,12 +340,11 @@ void giveNotes (Controller& c)
     }
     if (ids.empty())
     {
-        c.say ("There are no other tracks to give the notes to: add the instruments' tracks first.", true);
+        c.say ("No other tracks to give the notes to.", true);
         return;
     }
     const int n = (int) c.selectedNotes.size();
-    kf::ui::Question w ("Give the Chosen Notes To", own ("The " + kf::String (n) + (n == 1 ? " note" : " notes")
-                   + " chosen, copied to each track ticked at the same place in the song: into its clip there, or a new one."));
+    kf::ui::Question w ("Give the Chosen Notes To", own (kf::String (n) + (n == 1 ? " note" : " notes") + " copied to each chosen track, at the same position."));
     w.addTicks ("Tracks", names, 10, 380);
     w.addTick ("Take Them Out of This Clip", false);
     w.addButton ("Give", 1, kf::ui::Question::Key::returnKey);
@@ -350,7 +356,7 @@ void giveNotes (Controller& c)
         for (size_t i = 0; i < on.size() && i < ids.size(); ++i) if (on[i]) tracks.push_back (ids[i]);
         const bool moving = asked.ticked ("Take Them Out of This Clip");
         if (r != 1) return;
-        if (tracks.empty()) { c.say ("Tick the tracks the notes go to.", true); return; }
+        if (tracks.empty()) { c.say ("Choose at least one track.", true); return; }
         c.giveChosenNotes (tracks, moving);
     });
 }
@@ -360,10 +366,10 @@ void saveTrackPreset (Controller& c, Id clicked)
     // Right-clicked: that track, with the others chosen if it's one of them.
     auto ids = chosenOrFocus (c);
     if (clicked != 0 && std::find (ids.begin(), ids.end(), clicked) == ids.end()) ids = { clicked };
-    if (ids.empty()) { c.say ("Choose the tracks to keep as a preset first.", true); return; }
+    if (ids.empty()) { c.say ("Choose tracks for the preset first.", true); return; }
     const auto* first = c.project.track (ids.front());
-    kf::ui::Question w ("Save a Track Preset", (ids.size() == 1 ? kf::String ("The track as it's set up (its") : kf::String ("The chosen tracks as they're set up (their")) + " plug-ins, sends and the returns they go to, routing, delays), "
-                   "without the MIDI and audio clips. A folder brings everything in it.");
+    kf::ui::Question w ("Save a Track Preset", kf::String (ids.size() == 1 ? "Keeps the track's" : "Keeps the chosen tracks'") + " plug-ins, sends, returns, routing and delays, without clips. "
+                   "A folder includes everything in it.");
     w.addText ("name", own (first ? kf::String (first->name) : kf::String ("My Tracks")));
     w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
     w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -373,7 +379,7 @@ void saveTrackPreset (Controller& c, Id clicked)
         if (r != 1 || name.isEmpty()) return;
         const auto f = c.trackPresetsFolder().getChildFile (name + ".kalibretrack");
         if (! f.existsAsFile()) { c.saveTrackPreset (ids, f); return; }
-        kf::ui::Question again ("Replace the track preset " + name.quoted() + "?", "There's one with that name already.");
+        kf::ui::Question again ("Replace the track preset " + name.quoted() + "?", "A preset with this name already exists.");
         again.addButton ("Replace", 1, kf::ui::Question::Key::returnKey);
         again.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         uikf::ask (again, [&c, ids, f] (int yes, const kf::ui::Question&) { if (yes == 1) c.saveTrackPreset (ids, f); });
@@ -387,7 +393,7 @@ kf::ui::Menu trackPresetsMenu (Controller& c)
     m.addSeparator();
     const auto found = c.trackPresets();
     for (auto& f : found) m.addItem (f.getFileNameWithoutExtension(), [&c, f] { c.loadTrackPreset (f); });
-    if (found.empty()) m.addItem ("No track presets yet", false, false, [] {});
+    if (found.empty()) m.addItem ("No Track Presets", false, false, [] {});
     m.addSeparator();
     m.addItem (kf::String (ui::words().showInFiles).replace ("Show in", "Show Track Presets in"), [&c] { c.trackPresetsFolder().revealToUser(); });
     return m;

@@ -85,7 +85,7 @@ kf::String PluginManager::describe (Reason r)
         case Reason::Crashed:      return "Crashed while being scanned";
         case Reason::TookTooLong:  return "Took too long to open";
         case Reason::WouldNotOpen: return "Wouldn't open";
-        case Reason::TurnedOff:    return "Turned off by you";
+        case Reason::TurnedOff:    return "Turned off manually";
     }
     return {};
 }

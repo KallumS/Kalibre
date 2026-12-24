@@ -159,7 +159,7 @@ void Controller::autosave()
     storeDeviceStates();
     const auto f = autosaveFile();
     if (! f.replaceWithText (kf::String (file::save (stampedForSaving()))))
-        say ("The autosave couldn't be written to " + f.getParentDirectory().getFullPathName() + ". Save the song now, and check the disk has room.", true);
+        say ("The autosave couldn't be written to " + f.getParentDirectory().getFullPathName() + ". Save the project now and check the available disk space.", true);
 }
 
 kf::File Controller::backupsFolder() const
@@ -194,7 +194,7 @@ bool Controller::backup()
     const auto f = nameAt (when);
     if (! f.replaceWithText (text))
     {
-        say ("The song's backup couldn't be written to " + folder.getFullPathName() + ". Check the disk has room.", true);
+        say ("The backup couldn't be written to " + folder.getFullPathName() + ". Check the available disk space.", true);
         return false;
     }
     lastBackupText = text;
@@ -383,7 +383,7 @@ bool Controller::save()
     project.name = file.getFileNameWithoutExtension().toStdString();
     if (! file.replaceWithText (kf::String (file::save (stampedForSaving()))))
     {
-        say ("The project couldn't be saved. Check the folder can be written to.", true);
+        say ("The project couldn't be saved. Check the folder's permissions.", true);
         return false;
     }
     dirty = false;
@@ -398,7 +398,7 @@ bool Controller::save()
             log.replaceWithText (kf::String (activity::heading (file.getFileNameWithoutExtension().toStdString(), KALIBRE_VERSION,
                                                             ("UTC" + [] { const auto o = kf::Time::now().getUTCOffsetString (true); return o == "Z" ? kf::String ("+00:00") : o; }()).toStdString())));
         if (! log.appendText (kf::String (activityLog.take())))
-            say ("Saved " + file.getFileNameWithoutExtension() + ", but its activity log couldn't be written beside it.", true, false, false);
+            say ("Saved " + file.getFileNameWithoutExtension() + ". Its activity log couldn't be written.", true, false, false);
     }
     else activityLog.clear();
     say ("Saved " + file.getFileNameWithoutExtension() + ".", false, false, false);
@@ -447,7 +447,7 @@ bool Controller::printFromDevice (DeviceInstance& from, const kf::audio::Buffer<
         for (auto& d : t.devices)
             if (engine.deviceInstance (d.id) == &from) { track = t.id; deviceName = kf::String (d.plugin.name); }
     const auto* owner = project.track (track);
-    if (! owner || audio.getNumSamples() == 0 || rate <= 0) { say ("The printed sound couldn't be put in the song: its device wasn't found.", true); return false; }
+    if (! owner || audio.getNumSamples() == 0 || rate <= 0) { say ("The sound couldn't be printed: its device wasn't found.", true); return false; }
     const kf::String name = kf::String (owner->name) + " " + deviceName;
     const auto file = recordingsFolder().getNonexistentChildFile (kf::File::createLegalFileName (name), ".wav");
     file.getParentDirectory().createDirectory();
@@ -456,7 +456,7 @@ bool Controller::printFromDevice (DeviceInstance& from, const kf::audio::Buffer<
         if (! writer || ! audiofile::writeWhole (*writer, audio, 0, audio.getNumSamples()))
         {
             if (writer) { writer.reset(); file.deleteFile(); }
-            say ("The printed sound couldn't be written to the song's Audio folder. Check the disk has room for it.", true);
+            say ("The printed sound couldn't be written. Check the available disk space.", true);
             return false;
         }
     }
@@ -490,7 +490,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     {
         kf::FileInputStream in (f);
         kf::midi::MidiFile mf;
-        if (! in.openedOk() || ! mf.readFrom (in)) { say ("That MIDI file couldn't be read.", true); return false; }
+        if (! in.openedOk() || ! mf.readFrom (in)) { say ("The MIDI file couldn't be read.", true); return false; }
         const int fileTpq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960;
         apply (label.isNotEmpty() ? label : kf::String ("Import MIDI"), [&] (Project& p)
         {
@@ -568,7 +568,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     }
     double seconds = 0, sr = 0;
     int channels = 0;
-    if (! AudioCache::describe (f, seconds, sr, channels)) { say ("Kalibre can't read that file.", true); return false; }
+    if (! AudioCache::describe (f, seconds, sr, channels)) { say ("The file format isn't supported.", true); return false; }
     const double fileTempo = tempoOfAudioFile (original);
     // Split at Transients as it comes in (0095): the hits, in seconds into the file.
     std::vector<double> hits;
@@ -585,7 +585,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
     if (! audiofile::isFloatWav (f))
     {
         const auto copy = recordingsFolder().getNonexistentChildFile (f.getFileNameWithoutExtension(), ".wav");
-        if (! audiofile::convertToFloatWav (f, copy)) { say ("Kalibre couldn't copy " + f.getFileName() + " into the song's Audio folder.", true); return false; }
+        if (! audiofile::convertToFloatWav (f, copy)) { say ("Couldn't copy " + f.getFileName() + " to the project's Audio folder.", true); return false; }
         f = copy;
     }
     apply (label.isNotEmpty() ? label : kf::String ("Import Audio"), [&] (Project& p)
@@ -615,7 +615,7 @@ bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std:
         const Id made = edit::addClip (p, target, c);
         if (! hits.empty()) pieces = edit::splitAtSource (p, made, hits).size();
     });
-    if (splitAtTransients) say (pieces < 2 ? kf::String ("No hits were found in it: it's one clip.")
+    if (splitAtTransients) say (pieces < 2 ? kf::String ("No transients found. Imported as one clip.")
                                            : "Split into " + clipsForHits ((int) pieces, (int) hits.size()) + ".", false, true);
     return true;
 }
@@ -770,14 +770,14 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     if (ok && options.loudnessTarget < 0 && ! stems)
         say ("Exported " + f.getFileName() + " at " + kf::String (engine.lastExportLoudness, 1) + " LUFS"
              + (engine.lastExportLoudness > options.loudnessTarget + 0.2 || engine.lastExportLoudness < options.loudnessTarget - 0.2
-                    ? " (held back so its peaks stay under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : ".") + foldedSaid + rateSaid);
+                    ? " (limited to keep peaks under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : ".") + foldedSaid + rateSaid);
     else if (clips)
-        say ("Exported " + f.getFileName() + ", but it clips: its loudest moment is "
+        say ("Exported " + f.getFileName() + ". The mix clips: its peak is "
              + ui::number (kf::audio::gainToDecibels (engine.lastExportPeak), 1)
-             + " dB over full scale. Turn the master down, or export at 32-bit float." + foldedSaid + rateSaid, true);
+             + " dB over full scale. Lower the master or export at 32-bit float." + foldedSaid + rateSaid, true);
     else if (ok)
         say (kf::String (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".")
-             + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " had nothing to play: no file for it." : " had nothing to play: no files for them.") : kf::String()) + foldedSaid + rateSaid);
+             + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " was empty and not exported." : " were empty and not exported.") : kf::String()) + foldedSaid + rateSaid);
     else say ("The export didn't finish. " + error, true);
     return ok;
 }

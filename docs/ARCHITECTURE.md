@@ -10,7 +10,8 @@
 | `Core/Edit.*` | Every change as a function, and the undo history (0008). |
 | `Core/Roll.*` | The piano roll's mouse rules as a state machine (0009). |
 | `Core/Patterns.*` | Drum grid, step sequencer and Euclidean rhythms, read from and written to notes, each only its own (`Note::from`, 0014, 0059). |
-| `Core/Harmony.*`, `ScaleModel.h` | Scales, chord names (ScaleView's, unchanged), the chord lane, key finding (0015). |
+| `Core/Harmony.*`, `ScaleModel.h` | Scales, chord names (ScaleView's, unchanged), the chord lane, key finding (0015, 0232). |
+| `Core/ChordFinder.*`, `NoteHearing.*`, `NoteMoving.*` | Where the chords are and which key, from how much of each note is in each beat; the notes in a recording; single notes moved inside one (0232, 0233). The app's `Listening` runs the slow two on a thread of its own. `ChordFinder` is copied into Noterator and Miderator, and in Lua into Midi Suggester and Midi Variator: change it here, score it, then copy it. |
 | `Core/NoteNames.h` | What a note is called on screen, from one place: middle C (60) is C3, as the musician's keyboard names it (0146). |
 | `Core/Playback.*` | A track's clips compiled into MIDI messages and audio regions in seconds, with track and articulation delays (0011, 0013). |
 | `Core/Modulation.*` | LFO, envelopes, follower and wavetable state (0012); a modulator played through a span off the audio thread and printed into lanes (0148); lines drawn into a wavetable (0149); shapes by chance (0150). |

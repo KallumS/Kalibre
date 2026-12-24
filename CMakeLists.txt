@@ -85,7 +85,10 @@ add_library(KalibreCore STATIC
     Source/Core/Edit.cpp
     Source/Core/Roll.cpp
     Source/Core/Patterns.cpp
+    Source/Core/ChordFinder.cpp
     Source/Core/Harmony.cpp
+    Source/Core/NoteHearing.cpp
+    Source/Core/NoteMoving.cpp
     Source/Core/Playback.cpp
     Source/Core/Modulation.cpp
     Source/Core/Capture.cpp
@@ -354,6 +357,7 @@ if(KALIBRE_BUILD_TESTS)
         Tests/TestEdit.cpp
         Tests/TestRoll.cpp
         Tests/TestPatterns.cpp
+        Tests/TestDetection.cpp
         Tests/TestHarmony.cpp
         Tests/TestPlayback.cpp
         Tests/TestModulation.cpp

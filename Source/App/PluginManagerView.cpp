@@ -87,7 +87,7 @@ void PluginManagerView::takePictures()
     std::vector<kf::plugins::Description> todo;
     for (auto& d : c.engine.plugins().known().getTypes())
         if (! pictures::has (d)) todo.push_back (d);
-    if (todo.empty()) { c.say ("Every plug-in has a picture. To take one again, right-click it here and choose Take Its Picture Again."); return; }
+    if (todo.empty()) { c.say ("Every plug-in has a picture. Right-click a plug-in to retake one."); return; }
     startPictures (std::move (todo));
 }
 
@@ -135,7 +135,7 @@ void PluginManagerView::startPictures (std::vector<kf::plugins::Description> lis
             safe->update();
             kf::String said = s.stopped ? "Stopped taking pictures. " : kf::String();
             said << "Took " << (s.taken == 1 ? kf::String ("a picture of 1 plug-in") : "pictures of " + kf::String (s.taken) + " plug-ins")
-                 << (s.taken > 0 ? ": they're in the browser, under each one's name." : kf::String ("."));
+                 << (s.taken > 0 ? " in the browser's Plug-ins tab." : kf::String ("."));
             if (s.noWindow > 0) said << " " << s.noWindow << (s.noWindow == 1 ? " has" : " have") << " no window of its own.";
             if (! s.problems.empty()) said << " No picture of " << kf::join (s.problems, "; ") << ".";
             safe->c.say (said, s.failed + s.skipped > 0);
@@ -279,7 +279,7 @@ kf::ui::Menu PluginManagerView::fileAsMenu (const std::vector<kf::plugins::Descr
     m.addSeparator();
     bool anyByHand = false;
     for (auto& d : ds) anyByHand |= pm.filedByHand (d);
-    m.addItem ("As Kalibre Finds It", anyByHand, false, [fileAs] { fileAs (std::nullopt); });
+    m.addItem ("As Detected", anyByHand, false, [fileAs] { fileAs (std::nullopt); });
     // Pictures (0138): taken again, or for the first time, for the chosen ones.
     m.addSeparator();
     bool anyPicture = false;
@@ -385,7 +385,7 @@ kf::String PluginManagerView::about() const
     if (ch.size() > 1) return kf::String ((int) ch.size()) + " chosen.";
     const int off = (int) pm.blocked().size();
     return kf::String (pm.known().getNumTypes()) + " plug-ins on" + (off > 0 ? ", " + kf::String (off) + (off == 1 ? " file" : " files") + " turned off" : kf::String())
-         + ". A plug-in that crashes, hangs or won't open while being scanned is turned off here, and Kalibre carries on.";
+         + ". Plug-ins that crash, hang or fail to open during a scan are turned off.";
 }
 
 kf::draw::IntRect PluginManagerView::room() const { return kf::draw::IntRect (0, 0, getWidth(), getHeight()).reduced (theme::px (8), theme::px (6)); }
@@ -440,13 +440,13 @@ kf::ui::Part PluginManagerView::shows()
                button ({ ui::words().showInFiles, "Show the chosen plug-in's file.",
                          [this] { const auto now = chosen(); if (! now.empty()) kf::File (now.front()->file).revealToUser(); }, ch.size() == 1 && aFile }).ownWidth(),
                apart(),
-               button ({ "Random Settings Report...", "Write every control of every plug-in to a file on your Desktop, each marked as one a plug-in's Random "
+               button ({ "Random Settings Report...", "Write every control of every plug-in to a file on the Desktop, each marked as one a plug-in's Random "
                                                       "changes or leaves alone, and why. Each plug-in is opened in a helper, so this takes a few minutes.",
                          [this] { c.randomSettingsReport (kf::File::getSpecialLocation (kf::File::userDesktopDirectory).getChildFile ("Kalibre Random Settings Report.txt")); },
                          ! busy && ! pm.readingControls() }).ownWidth(),
                four(),
                button ({ taking ? "Stop Taking Pictures" : "Take Pictures",
-                         "Open each plug-in that has no picture yet in a window of its own, take a picture of it once it has drawn, "
+                         "Open each plug-in that has no picture in a window of its own, take a picture of it once it has drawn, "
                          "and close it, one after another. The pictures show in the browser under each plug-in's name. "
                          "Right-click chosen plug-ins to take theirs again.",
                          [this] { takePictures(); }, taking || ! busy }).ownWidth() }).high (theme::px (24)),

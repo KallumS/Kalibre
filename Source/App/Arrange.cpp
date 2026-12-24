@@ -100,8 +100,8 @@ void TrackHeader::update (const Track& t)
     fold.setVisible (t.isFolder());
     keep.setVisible (c.mayUnload (t));
     keep.setToggleState (t.keepLoaded, false);
-    keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen for you. Click to let them be again."
-                              : "Keep Loaded. Click so this track's plug-ins are never unloaded or frozen for you.");
+    keep.setTip (t.keepLoaded ? "Keep Loaded on: this track's plug-ins are never unloaded or frozen automatically. Click to turn off."
+                              : "Keep Loaded: this track's plug-ins are never unloaded or frozen automatically.");
     fold.setOpen (! t.collapsed);
     depth = c.project.depth (t.id);
     resized();
@@ -218,7 +218,7 @@ void TrackHeader::versionMenu()
         {
             const int v = c.project.track (id)->activeVersion;
             c.apply ("Delete Version", [this, v] (Project& p) { edit::deleteVersion (p, id, v); });
-            c.say ("Deleted the version and its clips.", false, true);
+            c.say ("Version deleted.", false, true);
         }
     });
 }
@@ -282,7 +282,7 @@ kf::ui::Menu TrackHeader::menu()
     m.addSubMenu ("Colour", colours);
     m.addItem (ui::u8 ("Track Delay\xe2\x80\xa6"), [this]
     {
-        kf::ui::Question w ("Track Delay", "Milliseconds. Negative plays the track early, for sounds that are slow to start.");
+        kf::ui::Question w ("Track Delay", "In milliseconds. A negative delay plays the track early.");
         w.addText ("ms", own (ui::number (c.project.track (id)->delayMs, 0)));
         w.addButton ("Set", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -387,7 +387,7 @@ void TrackHeader::routingMenu()
         {
             c.apply ("MPE", [this] (Project& p) { if (auto* tr = p.track (id)) tr->mpe = ! tr->mpe; });
             if (const auto* tr = c.project.track (id); tr && tr->mpe)
-                c.say ("MPE is on: each note plays on its own channel with its own bend, pressure and slide. Draw them in the piano roll's Note lanes.");
+                c.say ("MPE on. Each note has its own bend, pressure and slide, drawn in the piano roll's Note lanes.");
         });
         kf::ui::Menu monitor;
         const char* mon[] { "Auto (while armed)", "On", "Off" };
@@ -445,8 +445,7 @@ kf::String TrackHeader::routingWords (const Track& t) const
 // Fix Note Timings and Volume (decision 0085): how, then the track is rendered quietly and its notes fixed.
 kf::ui::Question Arrange::fixNotesDialog (const Controller::NoteFixOptions& o)
 {
-    kf::ui::Question w ("Fix Note Timings and Volume", "Kalibre renders the track quietly, finds where each note is really heard and how loud, deletes the render, "
-                               "and fixes the notes so each lands where it's written and matches the others of its articulation.");
+    kf::ui::Question w ("Fix Note Timings and Volume", "Measures when and how loudly each note sounds, then corrects its timing and volume.");
     w.addChoice ("timing", { "Give Each Note Its Own Delay (It Stays on the Grid)", "Move the Notes", "Leave the Timing Alone" }, "Timing");
     w.addChoice ("volume", { "CC7 (Volume)", "CC11 (Expression)", "Velocity", "Leave the Volume Alone" }, "Volume");
     w.addChoice ("align", { "The Attack", "The Very Start of the Sound" }, "Line Up");
@@ -769,12 +768,13 @@ void Arrange::changeListenerCallback (kf::ChangeBroadcaster*)
     // Another song starts at bar 1 and its first track (UAT 23 December).
     if (std::exchange (songSeen, c.songsOpened) != c.songsOpened) { timeline.startTick = 0; scrollY = 0; }
     // The chord lane is read again only when the notes might have changed.
-    const auto stamp = (std::uint32_t) c.history.size() * 7919u + (std::uint32_t) c.project.nextId;
+    const auto heard = c.showChordLane ? c.heardClips (true) : harmony::HeardClips {};   // audio clips: once listened to (0232)
+    const auto stamp = (std::uint32_t) c.history.size() * 7919u + (std::uint32_t) c.project.nextId + c.heardCount * 104729u;
     if (stamp != chordsFor && c.showChordLane)
     {
         chordsFor = stamp;
         // What's typed on the harmony lane over what's heard (0158); heard only in the clips asked for (0071).
-        chords = c.laneChords (harmony::chordsAlong (c.project, 0, c.project.endTick(), true));
+        chords = c.laneChords (harmony::chordsAlong (c.project, 0, c.project.endTick(), true, &heard));
         chordSounding = -1;   // found again on the next refresh
     }
     if (std::exchange (capturesSeen, c.captured.count) != c.captured.count)
@@ -1255,7 +1255,7 @@ void Arrange::sectionMenu (Id id, Tick at)
     m.addItem ("Delete the Section and Its Bars", [this, id]
     {
         c.apply ("Delete Section", [id] (Project& p) { song::removeSection (p, id, true); });
-        c.say ("The section's bars are gone and the song closed up after it.", false, true);
+        c.say ("Section deleted, with its bars.", false, true);
     });
     m.addItem ("Delete the Section Only", [this, id] { c.apply ("Remove Section", [id] (Project& p) { song::removeSection (p, id, false); }); });
     uikf::show (m);
@@ -1280,9 +1280,9 @@ void Arrange::chordLaneMenu (Tick at)
     const kf::String name = span ? kf::String (span->name) : kf::String();
     const Id typed = span ? span->typed : 0;
     kf::ui::Menu m;
-    m.addItem (ui::u8 ("Type a Chord Here\xe2\x80\xa6"), [this, from, to, name] { orchestra::typeChord (c, from, to, name); });
-    m.addItem ("Type the Chord Kalibre Hears", span && ! typed, false, [this, from, to, name] { c.typeChord (from, to, name); });
-    m.addItem ("Give It Back to What Kalibre Hears", typed != 0, false, [this, from, to] { c.typeChord (from, to, {}); });
+    m.addItem (ui::u8 (span ? "Change Chord\xe2\x80\xa6" : "Type a Chord Here\xe2\x80\xa6"), [this, from, to, name] { orchestra::typeChord (c, from, to, name); });
+    m.addItem ("Type the Detected Chord", span && ! typed, false, [this, from, to, name] { c.typeChord (from, to, name); });
+    m.addItem ("Return to the Detected Chord", typed != 0, false, [this, from, to] { c.typeChord (from, to, {}); });
     m.addSeparator();
     m.addSubMenu ("Revoice the Notes Under It", orchestra::revoiceMenu (c, from, to, typed != 0));
     if (c.project.loop.end > c.project.loop.start)
@@ -1478,7 +1478,7 @@ void Arrange::drawClip (Pen& g, const Track& t, const Clip& clip, kf::draw::Rect
         std::vector<kf::String> moves;
         for (auto& l : clip.automation)
             kf::addIfNotAlreadyThere (moves, l.target.paramName.empty() ? kf::String ("a control") : kf::String (l.target.paramName));
-        kf::String text = names.empty() ? kf::String ("No effects yet") : kf::join (names, ", ");
+        kf::String text = names.empty() ? kf::String ("No Effects") : kf::join (names, ", ");
         if (! moves.empty()) text << "\nAutomated: " << kf::join (moves, ", ");
         g.drawFittedText (text, r.toNearestInt().reduced (6, 4), kf::draw::centredLeft, 3);
     }
@@ -2496,7 +2496,7 @@ void Arrange::mouseUp (const kf::ui::Mouse& mouse)
     {
         drag = Drag::None;
         const auto n = c.selectedClips.size();
-        if (n > 1) c.say (kf::String ((int) n) + " clips chosen. Right-click one to join them, or for more.");
+        if (n > 1) c.say (kf::String ((int) n) + " clips chosen. Right-click for options.");
         repaint();
         return;
     }
@@ -2518,7 +2518,7 @@ void Arrange::mouseUp (const kf::ui::Mouse& mouse)
             {
                 const kf::String name (s.name);
                 c.apply ("Move Section", [id, to] (Project& p) { song::moveSectionTo (p, id, to); });
-                c.say (name + " moved to bar " + kf::String (c.project.tempo.barAt (to) + 1) + ", with everything in it.", false, true);
+                c.say (name + " moved to bar " + kf::String (c.project.tempo.barAt (to) + 1) + ".", false, true);
             }
         repaint();
         return;
@@ -2728,13 +2728,13 @@ void Arrange::clipMenu (Id id)
             m.addItem (chosen.size() > 1 ? "Create Alias Clips" : "Create Alias Clip", [this, chosen]
             {
                 c.apply ("Create Alias Clip", [chosen] (Project& p) { song::makeAlias (p, chosen); });
-                c.say ("An alias clip: duplicate it (" + ui::commandKey ("D") + ", or " + ui::optionClick ("drag") + ") and an edit to the notes of any copy is made to them all.", false, true);
+                c.say ("Alias clip on. Duplicate it (" + ui::commandKey ("D") + ", or " + ui::optionClick ("drag") + "): edits to any copy's notes apply to all.", false, true);
             });
         else
             m.addItem ("Make Independent", [this, chosen]
             {
                 c.apply ("Make Independent", [chosen] (Project& p) { for (auto cid : chosen) song::unlink (p, cid); });
-                c.say ("No longer an alias: edits to it are its own.", false, true);
+                c.say ("Alias clip off. Edits apply to this clip only.", false, true);
             });
     }
     m.addItem ("Duplicate as Alias", [this, id]
@@ -2742,7 +2742,7 @@ void Arrange::clipMenu (Id id)
         Id made = 0;
         c.apply ("Duplicate as Alias", [&] (Project& p) { made = song::duplicateLinked (p, id); });
         if (made) { c.selectedClips = { made }; c.selectedClip = made; }
-        c.say ("Alias clips: an edit to the notes or audio of one is made to every copy.");
+        c.say ("Alias clips: edits to one apply to every copy.");
     });
     m.addItem ("Delete", [this] { c.deleteSelection(); });
     m.addSeparator();
@@ -2750,26 +2750,26 @@ void Arrange::clipMenu (Id id)
     {
         auto chosen = c.selectedClips;
         if (! chosen.count (id)) chosen = { id };
-        bool midi = false, allDetected = true;
+        bool midi = false, audio = false, allDetected = true;
         for (auto cid : chosen)
-            if (const auto* x = c.project.clip (cid); x && x->isMidi()) { midi = true; allDetected &= x->detectChords; }
+            if (const auto* x = c.project.clip (cid)) { (x->isMidi() ? midi : audio) = true; allDetected &= x->detectChords; }
         const bool several = chosen.size() > 1;
         m.addItem (several ? "Set the Loop to the Clips" : "Set the Loop to the Clip", [this, chosen]
         {
             c.apply ("Loop to Clips", [chosen] (Project& p) { song::loopToClips (p, chosen); });
-            c.say ("The loop is set to " + kf::String (c.project.tempo.formatBarBeat (c.project.loop.start)) + " to "
+            c.say ("Loop set to " + kf::String (c.project.tempo.formatBarBeat (c.project.loop.start)) + " to "
                    + kf::String (c.project.tempo.formatBarBeat (c.project.loop.end)) + ", and on.", false, true);
         });
         m.addItem ("Explode Chords to Tracks", midi, false, [this, chosen] { c.explodeChords (chosen); });
         if (clip->isMidi())
             m.addItem (ui::u8 ("Fix Note Timings and Volume\xe2\x80\xa6"), [this, id] { fixNotes (id); });
         m.addItem ("Bounce in Place", [this, chosen] { c.bounceInPlace (chosen); });
-        m.addItem ("Detect Chords", midi, midi && allDetected, [this, chosen, on = ! (midi && allDetected)]
+        m.addItem ("Detect Chords", midi || audio, allDetected, [this, chosen, on = ! allDetected]
         {
             c.apply (on ? "Detect Chords" : "Hide Chords", [chosen, on] (Project& p) { song::detectChords (p, chosen, on); });
             if (on && ! c.showChordLane) { c.showChordLane = true; c.viewChanged(); }
-            c.say (on ? kf::String ("The chords of ") + (chosen.size() > 1 ? "these clips" : "this clip") + " are in the chord lane above the tracks."
-                      : kf::String ("Their chords are no longer shown."), false, true);
+            c.say (on ? kf::String ("Chords shown in the chord lane.")
+                      : kf::String ("Chords hidden."), false, true);
         });
         // MIDI clips: their notes up or down, every chosen clip at once (the
         // guide had it; the UAT found it missing, decision 0133).
@@ -2920,7 +2920,7 @@ void Arrange::laneMenu (const Row& row, kf::draw::IntPoint at)
         m.addItem ("Flatten the Comp", [this, tid]
         {
             c.apply ("Flatten Comp", [=] (Project& p) { comp::flatten (p, tid); });
-            c.say ("The comp is now ordinary clips; the takes are gone.", false, true);
+            c.say ("Comp flattened to clips. Takes deleted.", false, true);
         });
         m.addItem ("Hide Takes", [this, tid] { c.apply ("Hide Takes", [=] (Project& p) { p.track (tid)->version().takesShown = false; }); });
         uikf::show (m);
@@ -2942,7 +2942,7 @@ void Arrange::laneMenu (const Row& row, kf::draw::IntPoint at)
             if (! tr || laneIndex >= (int) tr->automation.size()) return;
             c.automationClipboard = edit::copyPoints (tr->automation[(size_t) laneIndex], from, to);
             c.automationClipboardLength = to - from;
-            c.say ("Copied " + kf::String ((int) c.automationClipboard.size()) + " points. Right-click where they go and choose Paste.");
+            c.say ("Copied " + kf::String ((int) c.automationClipboard.size()) + " points. Right-click a lane and choose Paste.");
         });
         m.addItem ("Paste Here", ! c.automationClipboard.empty(), false, [this, tid, laneIndex, at = c.arrangeSnap (tick)]
         {

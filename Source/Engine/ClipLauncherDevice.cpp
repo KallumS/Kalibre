@@ -53,7 +53,7 @@ std::shared_ptr<const kf::audio::Buffer<float>> ClipLauncherProcessor::readSound
 {
     const kf::File file (path);
     auto r = audiofile::open (file);
-    if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) { error = file.getFileName() + " isn't an audio file Kalibre can read."; return nullptr; }
+    if (! r || r->sampleRate <= 0 || r->lengthInSamples <= 0) { error = file.getFileName() + " isn't a supported audio file."; return nullptr; }
     if ((double) r->lengthInSamples > r->sampleRate * maxSeconds)
     {
         error = file.getFileName() + " is longer than " + kf::String (kf::roundToInt (maxSeconds / 60.0)) + " minutes: too long for a clip that repeats.";

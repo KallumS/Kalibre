@@ -187,7 +187,7 @@ Reply noDevice() { return Reply::fail ("No such device. get_song lists every tra
 bool change (Controller& c, const kf::String& what, std::function<void (Project&)> f)
 {
     const bool ok = c.apply ("Agent: " + what, std::move (f));
-    if (ok) c.say ("An AI agent: " + what + ".", false, true);
+    if (ok) c.say ("AI agent: " + what + ".", false, true);
     return ok;
 }
 
@@ -275,7 +275,7 @@ void trackTools (const Adding& tool, Controller& c)
             if (instrument->plugin) c.addPlugin (made, *instrument->plugin, instrument->role);
             else c.addBuiltIn (made, instrument->builtIn, instrument->role);
         }
-        c.say ("An AI agent made the track " + kf::String (c.project.track (made)->name) + ".", false, true);
+        c.say ("AI agent added the track " + kf::String (c.project.track (made)->name) + ".", false, true);
         return Reply::ok (jsonText (trackJson (c, *c.project.track (made)), 1));
     });
 
@@ -342,7 +342,7 @@ void pluginTools (const Adding& tool, Controller& c)
         for (auto& x : c.project.track (track)->devices)
             if (! before.count (x.id))
             {
-                c.say ("An AI agent added " + d->name + " to " + kf::String (c.project.track (track)->name) + ".", false, true);
+                c.say ("AI agent added " + d->name + " to " + kf::String (c.project.track (track)->name) + ".", false, true);
                 json j = deviceJson (c, x);
                 if (! c.engine.deviceInstance (x.id)) j["warning"] = "It couldn't be loaded.";
                 return Reply::ok (jsonText (j, 1));
@@ -425,7 +425,7 @@ void pluginTools (const Adding& tool, Controller& c)
         }
         if (! p) return Reply::fail ("No such parameter. get_plugin_parameters lists them.");
         p->setValueNotifyingHost ((float) kf::limit (0.0, 1.0, numberOr (a, "value", p->getValue())));
-        c.say ("An AI agent set " + p->getName (64) + " to " + readableValue (*p) + ".");
+        c.say ("AI agent set " + p->getName (64) + " to " + readableValue (*p) + ".");
         return Reply::ok (p->getName (64).toStdString() + " is now " + readableValue (*p).toStdString() + ".");
     });
 }
@@ -853,7 +853,7 @@ void templateTools (const Adding& tool, Controller& c)
     {
         kf::String said;   // the script's words, JUCE's for now
         if (! c.runScriptCode (kf::String (textOr (a, "code")), "Agent: Script", said)) return Reply::fail ("The script failed: " + said.toStdString());
-        c.say ("An AI agent ran a script." + (said.isNotEmpty() ? " " + said : kf::String()), false, true);
+        c.say ("AI agent ran a script." + (said.isNotEmpty() ? " " + said : kf::String()), false, true);
         return Reply::ok (said.isEmpty() ? std::string ("It ran.") : said.toStdString());
     });
 }

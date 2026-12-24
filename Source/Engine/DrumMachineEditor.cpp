@@ -473,7 +473,7 @@ public:
         const int bars = kf::limit (1, 16, (int) (drumkit::patternLength (k) / (PPQ * 4)));
         const int seed = kf::Random::system().nextInt (ideas::maxSeed) + 1;
         const auto idea = ideas::drums (bars, 4, 4, seed);
-        if (! idea.error.empty()) { if (DrumMachine::say) DrumMachine::say ("Good Idea's engine failed: " + kf::String (idea.error), true); return; }
+        if (! idea.error.empty()) { if (DrumMachine::say) DrumMachine::say ("Good Idea couldn't make a pattern: " + kf::String (idea.error), true); return; }
         drumkit::patternFrom (k, idea.notes);
         proc.perform ("Random Beat", [this, k] { proc.setKit (k); });
         if (DrumMachine::say) DrumMachine::say (kf::String (idea.name) + ". " + kf::String (idea.summary), false);
@@ -485,7 +485,7 @@ public:
         const auto* index = DrumMachine::sounds ? DrumMachine::sounds() : nullptr;
         if (! index || index->items.empty())
         {
-            if (DrumMachine::say) DrumMachine::say ("Random Samples chooses from your sounds: choose their folders in the browser's Sounds tab first.", true);
+            if (DrumMachine::say) DrumMachine::say ("Random Samples needs sample folders. Add them in the browser's Sounds tab.", true);
             return;
         }
         auto k = proc.kit();
@@ -500,12 +500,12 @@ public:
         }
         if (filled == 0)
         {
-            if (DrumMachine::say) DrumMachine::say ("No one-shot sounds were found in your folders for these pads.", true);
+            if (DrumMachine::say) DrumMachine::say ("No one-shot sounds found for these pads.", true);
             return;
         }
         proc.perform ("Random Samples", [this, k] { proc.setKit (k); });
         if (DrumMachine::say)
-            DrumMachine::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " given a sound from your folders"
+            DrumMachine::say ("Random Samples: " + kf::String (filled) + (filled == 1 ? " pad" : " pads") + " filled"
                               + (synths > 0 ? ", " + kf::String (synths) + " with plug-ins kept" : kf::String()) + ". Click again for others; Undo for the last.", false);
     }
 
@@ -565,7 +565,7 @@ public:
                                                      "Switch it off when the beat is in clips on the timeline.", true };
     theme::HouseButton steps { "16 Steps", "How many steps the pattern has, and how long each is." };
     theme::HouseButton randomBeat { "Random Beat", "A new groove from Good Idea on these pads, every click (Undo puts the last one back)." };
-    theme::HouseButton randomSamples { "Random Samples", "A sound for every pad from your Sounds folders: a kick for the kick, a snare for the snare, "
+    theme::HouseButton randomSamples { "Random Samples", "Fills every pad from the Sounds folders: a kick for the kick, a snare for the snare, "
                                                          "one-shots only. Pads playing plug-ins keep them. Click again for others." };
     theme::HouseButton clear { "Clear", "Take every hit out of the pattern." };
     theme::HouseButton addPad { "+ Pad", "Another pad, on the next drum's note." };

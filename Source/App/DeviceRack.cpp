@@ -197,7 +197,7 @@ public:
         // Effects only; the Container has its own, for everything in it.
         const bool matches = d->role == DeviceRole::AudioFx && d->plugin.identifier != "container";
         Press match { "Match", d->matchLoudness && matchSaid.isNotEmpty() ? matchSaid
-                                 : kf::String ("Match Loudness: keep what comes out as loud as what goes in, by short-term loudness (LUFS-S, K-weighted)."),
+                                 : kf::String ("Match Loudness: matches the output's short-term loudness (LUFS-S) to the input's."),
                       [this] { c.apply ("Match Loudness", [this] (Project& p) { if (auto* x = p.device (id)) x->matchLoudness = ! x->matchLoudness; }); }, true, d->matchLoudness };
         match.title = "Match Loudness";
         match.switches = true;
@@ -211,8 +211,7 @@ public:
         eye.title = "Window Off";
         eye.switches = true;
         Pictured<CameraButton> camera;
-        camera.tip = "Take a picture of the plug-in's window, for the browser: it's shown at its own size for a moment, "
-                     "and the picture goes under its name in the Plug-ins tab.";
+        camera.tip = "Takes a picture of the plug-in's window for the browser's Plug-ins tab.";
         camera.onClick = [this] { rack.photograph (id); };
         camera.enabled = d->active && inst != nullptr;
         camera.title = "Take a Picture";
@@ -229,9 +228,9 @@ public:
         // A device with no controls at all (the Clip Launcher, 0152) has nothing to set by chance either.
         const auto why = c.whyNoRandom (id);
         const bool noControls = inst != nullptr && inst->getParameters().empty();
-        Press random { "Random", noControls ? "No Random here: " + name + " has no controls to set by chance."
-                                 : why.isEmpty() ? kf::String ("Set its controls by chance, for a new sound. Volume, tuning and pitch are left as they are. "
-                                                               "One undo step; click again for another.")
+        Press random { "Random", noControls ? "No Random here: " + name + " has no controls to randomise."
+                                 : why.isEmpty() ? kf::String ("Randomises the controls, except volume, tuning and pitch. "
+                                                               "Click again for another.")
                                                  : "No Random here: " + name + " is " + why + ", whose controls are all volume, tuning or pitch.",
                        [this] { c.randomSettings (id); }, d->active && inst != nullptr && why.isEmpty() && ! noControls };
         random.title = "Random Settings";
@@ -263,7 +262,7 @@ public:
         const kf::String name (d->plugin.name);
         if (off && rack.isFloating (id)) rack.dock (id);
         c.apply (off ? "Plug-in Window Off" : "Plug-in Window On", [this, off] (Project& p) { if (auto* x = p.device (id)) x->windowOff = off; });
-        if (off) c.say (name + "'s window is off: its memory is let go of, and it keeps playing. Click the eye to see it again.");
+        if (off) c.say (name + "'s window is unloaded. The plug-in keeps playing. Click the eye to show it.");
     }
 
     // The device changed: its buttons, and its window opened or shut.
@@ -303,7 +302,7 @@ public:
         auto* d = device();
         if (! d || ! d->matchLoudness) return;
         const float db = c.engine.matchingDb (id);
-        const auto now = "Match Loudness: keeping what comes out as loud as what goes in (short-term, LUFS-S): "
+        const auto now = "Match Loudness on (short-term, LUFS-S): "
                        + kf::String (db >= 0 ? "+" : "") + kf::String (db, 1) + " dB now.";
         if (now != std::exchange (matchSaid, now)) update();
     }
@@ -533,7 +532,7 @@ public:
         kf::ui::Menu m;
         m.addItem (ui::u8 ("Save Preset\xe2\x80\xa6"), inst != nullptr, false, [this]
         {
-            kf::ui::Question w ("Save a Preset", "A name for the plug-in's settings as they are now.");
+            kf::ui::Question w ("Save a Preset", "Name the current settings.");
             w.addText ("name", "My Preset");
             w.addButton ("Save", 1, kf::ui::Question::Key::returnKey);
             w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
@@ -544,7 +543,7 @@ public:
         });
         m.addSeparator();
         const auto files = c.presetsFor (d->plugin);
-        if (files.empty()) m.addSectionHeader ("No Saved Presets Yet");
+        if (files.empty()) m.addSectionHeader ("No Saved Presets");
         else m.addSectionHeader ("Saved Presets");
         for (auto& f : files)
             m.addItem (f.getFileNameWithoutExtension(), inst != nullptr, false, [this, f] { c.loadPreset (id, f); });
@@ -610,7 +609,7 @@ public:
                             after = t;
                         }
                     });
-                    c.say ("Each of the instrument's outputs now has a track: mix and process them separately.", false, true);
+                    c.say ("A track added for each of the instrument's outputs.", false, true);
                 });
                 m.addSeparator();
             }
@@ -914,7 +913,7 @@ public:
                 any = true;
                 menu.addSubMenu (kf::String (d.plugin.name), params);
             }
-            if (! any) menu.addItem ("No plug-ins on this track yet", false, false, nullptr);
+            if (! any) menu.addItem ("No plug-ins on this track", false, false, nullptr);
         }
         if (! m->targets.empty())
         {
@@ -1175,8 +1174,8 @@ void DeviceRack::photograph (Id device)
         const auto img = apart != nullptr ? apart->picture() : content != nullptr ? pictures::grab (*content) : kf::draw::Image();
         const bool ok = img.isValid() && ! pictures::looksBlank (img) && pictures::keep (img, desc);
         if (! wasOut) safe->dock (device);
-        if (ok) safe->c.say ("Took a picture of " + desc.name + ". It's in the browser's Plug-ins tab, under its name.");
-        else safe->c.say ("Couldn't take a picture of " + desc.name + ": its window showed nothing Kalibre could read.", true);
+        if (ok) safe->c.say ("Picture added for " + desc.name + ".");
+        else safe->c.say ("No picture could be taken of " + desc.name + ": its window was blank.", true);
         if (safe->onPhotographed) safe->onPhotographed (ok);
     });
 }
@@ -1253,7 +1252,7 @@ void DeviceRack::addMenu (Controller& c, Id track, const kf::ui::View* target)
     if (types.empty())
     {
         m.addSeparator();
-        m.addItem (ui::u8 ("No plug-ins found yet. Plug-in Manager\xe2\x80\xa6"), [&c] { c.showPluginManager(); });
+        m.addItem (ui::u8 ("No plug-ins found. Plug-in Manager\xe2\x80\xa6"), [&c] { c.showPluginManager(); });
     }
     uikf::show (m, target);
 }

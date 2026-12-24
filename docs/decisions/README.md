@@ -231,3 +231,7 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0227. A DAWproject for Cubase, and one for other programs](0227-a-dawproject-for-cubase-and-one-for-others.md)
 - [0228. What the audio UAT's second part found, mended](0228-what-part-two-found.md)
 - [0229. MP3s with their noise where it isn't heard, and what Studio Pro's comparison found, mended](0229-mp3s-with-their-noise-where-it-isnt-heard.md)
+- [0230. What Kalibre opens with](0230-what-kalibre-opens-with.md)
+- [0231. Messages short and impersonal](0231-messages-short-and-impersonal.md)
+- [0232. Chords and keys found anew, and from audio](0232-chords-and-keys-found-anew-and-from-audio.md)
+- [0233. A chord typed over a detected one changes the music](0233-a-chord-typed-over-changes-the-music.md)

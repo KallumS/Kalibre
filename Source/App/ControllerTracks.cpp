@@ -69,26 +69,26 @@ Id Controller::addTrack (TrackKind kind, const kf::String& name)
     })) return 0;
     if (made) { selectedTracks = { made }; focusOn (made); }
     if (kind == TrackKind::Summing)
-        say ("A Summing track records what the master plays. Arm it and record: the mix goes onto it from where recording starts.");
+        say ("Summing track added. Arm it and record to capture the master.");
     if (kind == TrackKind::Fx && made)
     {
         // Its effects in the device rack, to add to (0172).
         zoneTab = ZoneTab::Devices;
-        say ("An FX track: add audio effects to it, then double-click its lane for a clip. While a clip lasts, the whole mix plays through its effects; drag the clip's top corners to fade them in and out.");
+        say ("FX track added. Add audio effects, then double-click its lane to add a clip: the mix plays through the effects for the clip's length.");
         viewChanged();
     }
     if (kind == TrackKind::Launcher && made)
     {
         // Its launcher is in the device rack: shown, to drag clips into (0152).
         zoneTab = ZoneTab::Devices;
-        say ("A Clip Launcher track: drag samples, or clips from the arrangement, into its grid below. Effects go after it, as on any track.");
+        say ("Clip Launcher track added. Drag samples or clips into its grid below.");
         viewChanged();
     }
     if (kind == TrackKind::Cue)
     {
         // It's in the mixer, after the master (decision 0051).
         zoneTab = ZoneTab::Mixer;
-        say ("The Cue track is after the master in the mixer. Its plug-ins, pan and mono are heard but never exported.");
+        say ("Cue track added after the master. It's heard but never exported.");
         viewChanged();
     }
     return made;
@@ -114,7 +114,7 @@ void Controller::folderFromSelection()
     if (ids.empty() && focusTrack) ids = { focusTrack };
     Id made = 0;
     apply ("Put in Folder", [&] (Project& p) { made = edit::wrapInFolder (p, ids, "Folder"); });
-    if (made == 0) say ("Tracks go into a folder together only when they're at the same level.", true);
+    if (made == 0) say ("Only tracks at the same level can go into a folder together.", true);
     else focusOn (made);
 }
 
@@ -174,7 +174,7 @@ void Controller::freeze (Id id, bool on)
 {
     auto* t = project.track (id);
     if (! t || ! t->holdsClips()) return;
-    if (t->isFx()) { if (on) say ("An FX track plays the master's sound through its effects as it goes: it can't be frozen.", true); return; }
+    if (t->isFx()) { if (on) say ("FX tracks can't be frozen.", true); return; }
     if (! on)
     {
         const std::string renderPath = t->frozenFile;
@@ -183,7 +183,7 @@ void Controller::freeze (Id id, bool on)
         // The render goes (Undo renders it again); the plug-ins come back with their states.
         // Not if the other song version plays it too (0103).
         if (render.existsAsFile() && ! edit::otherVersionUses (project, renderPath)) render.deleteFile();
-        say ("Unfrozen: the render is deleted and its plug-ins are loaded again, as they were.", false, true);
+        say ("Track unfrozen.", false, true);
         return;
     }
     if (t->frozen) return;
@@ -196,7 +196,7 @@ void Controller::freeze (Id id, bool on)
     }
     const auto path = out.getFullPathName().toStdString();
     apply ("Freeze", [id, path] (Project& p) { if (auto* x = p.track (id)) { x->frozen = true; x->frozenFile = path; } });
-    say ("Frozen: it plays as audio and its plug-ins are unloaded, their states kept. Unfreeze to change it.", false, true);
+    say ("Track frozen. Unfreeze it to edit.", false, true);
 }
 
 void Controller::unfreezeItself (Id id)
@@ -216,7 +216,7 @@ void Controller::unfreezeItself (Id id)
     syncEngine();
     const kf::File render { kf::String (path) };
     if (! path.empty() && render.existsAsFile() && ! edit::otherVersionUses (project, path)) render.deleteFile();
-    say ("Unfrozen, as you chose it: Kalibre had frozen it while the computer was busy.");
+    say ("Track unfrozen. It was frozen automatically to reduce processor load.");
 }
 
 void Controller::sendTo (Id track, Id to)
@@ -264,14 +264,14 @@ void Controller::consolidate (const std::set<Id>& chosen)
         const Track* o = nullptr;
         const auto* c = project.clip (cid, &o);
         if (! c) continue;
-        if (owner && o != owner) { say ("Choose clips on one track to consolidate.", true); return; }
+        if (owner && o != owner) { say ("Choose clips on a single track to consolidate.", true); return; }
         owner = o;
         (c->isMidi() ? midi : audio)++;
         if (c->start < from) { from = c->start; name = c->name; }
         to = std::max (to, c->end());
     }
     if (! owner) return;
-    if (midi > 0 && audio > 0) { say ("Choose only MIDI clips or only audio clips to consolidate.", true); return; }
+    if (midi > 0 && audio > 0) { say ("MIDI and audio clips can't be consolidated together.", true); return; }
     if (midi > 0)
     {
         apply ("Consolidate", [&] (Project& p) { edit::consolidateClips (p, chosen); });
@@ -409,7 +409,7 @@ void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, i
     const Track* owner = nullptr;
     const auto* clip = project.clip (clipId, &owner);
     if (! clip || ! owner) return;
-    if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to put its clips in the Clip Launcher: its plug-ins are unloaded.", true); return; }
+    if (owner->frozen) { say ("Unfreeze " + kf::String (owner->name) + " to add its clips to the Clip Launcher.", true); return; }
     const kf::String name (clip->name.empty() ? owner->name : clip->name);
     const auto out = recordingsFolder().getNonexistentChildFile (name + " (Clip Launcher)", ".wav");
     kf::String error;   // filled by the engine
@@ -433,7 +433,7 @@ void Controller::clipIntoLauncher (ClipLauncherProcessor& launcher, Id clipId, i
     auto g = launcher.grid();
     g.at (column, row) = slot;
     launcher.perform ("Put " + name + " in the Clip Launcher", [&launcher, g] { launcher.setGrid (g); });
-    say (name + (clip->isMidi() ? " rendered to audio and put" : " put") + " in the Clip Launcher. Click it to play it with the song.", false, true);
+    say (name + (clip->isMidi() ? " rendered to audio and put" : " put") + " in the Clip Launcher. Click it to play.", false, true);
 }
 
 void Controller::bounceInPlace (const std::set<Id>& chosen)
@@ -452,7 +452,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
     {
         const auto* t = project.track (tid);
         if (! t) continue;
-        if (t->frozen) { say ("Unfreeze " + kf::String (t->name) + " to bounce its clips: its plug-ins are unloaded.", true); return; }
+        if (t->frozen) { say ("Unfreeze " + kf::String (t->name) + " to bounce its clips.", true); return; }
         Tick from = std::numeric_limits<Tick>::max(), to = 0;
         for (auto cid : clips) if (auto* c = project.clip (cid)) { from = std::min (from, c->start); to = std::max (to, c->end()); }
         const double start = project.tempo.secondsAt (from), end = project.tempo.secondsAt (to);
@@ -521,7 +521,7 @@ void Controller::bounceInPlace (const std::set<Id>& chosen)
     });
     selectedClips = newClips;
     if (! newClips.empty()) selectedClip = *newClips.begin();
-    say ("Bounced to audio on a new track under each, through its plug-ins; the clips are muted, not gone.", false, true);
+    say ("Bounced to new audio tracks. The original clips are muted.", false, true);
 }
 
 } // namespace kal

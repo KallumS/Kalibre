@@ -46,6 +46,16 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The audio UAT's most exact checks repeated on GitHub's own Mac app (Build 957): the same results.
 - **Every picture in the User Guide and on the main page that KalibreRender can draw is taken again**, in Kalibre's look of today. KalibreRender draws an orchestral sketch with its questions and menus too
   (`tools/RenderSketch.h`), and `tools/guide_pictures.py` puts them all in place.
+- **Chords and scales found much better** (0232): a tune's passing notes, broken chords and walking basses no longer make chords of their own, and a progression's key is told by its chords as well as its notes.
+- **Detect Chords and Find the Scale work on audio**, on MIDI, or on both together (0232). Audio is listened to in the background.
+- **A chord typed over a detected one changes the music** (0233): double-click it in the Chord lane, type another and choose Change. MIDI notes move to it, and in audio only the notes that differ, so C can become Cm. One undo step.
+- **The Start Screen** (0230): a new project, the ten last worked on, templates, and whether there's a newer Kalibre. A new project asks where to save first. Turn it off with Show at Start; File > Start Screen shows it at any time.
+- **Every message shorter and impersonal** (0231), by Apple's guidelines: "Save project?" in place of a sentence.
+- Midi Suggester's engine is up to date, with the same chord and key finding; Midi Suggester, Midi Variator, Noterator and Miderator have it too, a pull request each.
+- **Chord and key detection compared with Cubase, Studio Pro and Bitwig**: [what was found](uat/2026-12-24-chords/README.md). Kalibre finds the most from audio, in arrangements and for keys; on rare chords
+  the three are level; Bitwig has none.
+- **Every chord name Kalibre writes, it reads** (0233): CminAdd9, Fmin6/9, AminMaj7 and some 2,800 more can be changed, played and fitted to. C11 has no third, as it's usually played.
+- Templates are listed by name, on the opening screen and in File > New from Template (0230).
 
 ## 23 December 2026
 

@@ -58,14 +58,14 @@ kf::String StudioPanel::others() const
     if (c.engine.syncDevices.linkOn())
     {
         const int n = c.engine.syncDevices.linkPeers();
-        p = n == 0 ? "No one else in the session yet." : n == 1 ? "1 other in the session." : kf::String (n) + " others in the session.";
+        p = n == 0 ? "No one else in the session." : n == 1 ? "1 other in the session." : kf::String (n) + " others in the session.";
     }
     if (c.studio.followClock.size() > 0 && c.engine.syncDevices.followedBpm() > 0)
         p << (p.isEmpty() ? "" : " ") << "Following " << kf::String (c.engine.syncDevices.followedBpm(), 2) << " BPM.";
     if (networkmidi::ownPort())
     {
         const int n = networkmidi::peers();
-        p << (p.isEmpty() ? "" : " ") << "Network MIDI: " << (n == 0 ? kf::String ("no one connected yet.") : n == 1 ? kf::String ("1 connected.") : kf::String (n) + " connected.");
+        p << (p.isEmpty() ? "" : " ") << "Network MIDI: " << (n == 0 ? kf::String ("no one connected.") : n == 1 ? kf::String ("1 connected.") : kf::String (n) + " connected.");
     }
     return p;
 }
@@ -159,7 +159,7 @@ kf::ui::Part StudioPanel::shows()
         ticked ("Timecode (MTC)", &ControlSettings::sendMtc, "Send MIDI timecode to the same ports, for video and other machines that follow time rather than beats."),
         labelled ("Timecode", choice (std::move (rate))),
         port ("Follow", ins, &ControlSettings::followClock, "Follow another machine's clock: its tempo, Start, Stop and Song Position move Kalibre."),
-        port ("Chase MTC", ins, &ControlSettings::followMtc, "Chase timecode from a video machine or another computer: Kalibre starts, stops and locates with it."),
+        port ("Chase MTC", ins, &ControlSettings::followMtc, "Follows timecode from a video machine or another computer."),
         ticked ("Machine Control (MMC)", &ControlSettings::sendMmc, "Send start, stop and locate as MIDI Machine Control to the ports ticked above: recorders and other software follow."),
         ticked ("Obey Machine Control", &ControlSettings::followMmc, "Play, stop, locate and record when another machine sends MIDI Machine Control."),
         tick ({ "Network MIDI", networkTip, s.networkMidi, networkmidi::available(), [this] (bool on) { setNetworkMidi (on); } }).high (line).inset (0, 2),
