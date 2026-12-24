@@ -60,6 +60,11 @@ public:
     // How much it's shrunk to fit where it shows (1: not).
     float shrunkTo() const;
 
+    // Hidden, and left in the window it's in, at its own size, with no view of Kalibre's holding it any
+    // more: for a plug-in whose window can't be closed yet. Shown again when a window next places
+    // it, taken out when this is deleted. False where it can't be (not in a window; not the Mac): nothing's changed.
+    bool stayBehind(); void outNow();
+
     // The system's pixels for each of the window's points: told by whoever
     // holds it, else the window's own (the Mac counts in points: 1).
     void setPixelsPerPoint (float);

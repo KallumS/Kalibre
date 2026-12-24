@@ -248,7 +248,7 @@ What's done and what isn't, feature by feature: **[docs/FEATURES.md](docs/FEATUR
 
 ## Get it
 
-**Version 1.0.0**; what changed is in [docs/CHANGES.md](docs/CHANGES.md), and
+**Version 1.0.1**; what changed is in [docs/CHANGES.md](docs/CHANGES.md), and
 About Kalibre says which version and build you have.
 
 **Download it from [Releases](https://github.com/KallumS/Kalibre/releases)**:

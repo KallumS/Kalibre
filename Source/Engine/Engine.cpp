@@ -1,4 +1,5 @@
 #include "AheadTrack.h"
+#include "App.h"
 #include "Clock.h"
 #include "Gain.h"
 #include "Denormals.h"
@@ -23,6 +24,7 @@
 #include "Edit.h"
 #include "AudioFiles.h"
 #include "TimedPlugin.h"
+#include "KeptViews.h"
 #include "HardwareInsert.h"
 #include "Surround.h"
 #include "Mp3Writer.h"
@@ -639,13 +641,16 @@ bool Engine::readyToGo (const Node& node, std::uint32_t buried, std::uint32_t no
     if (now - buried < 1500) return false;
     if (node.stillHeld()) return false;   // by the graph, a plan, or a caller
     if (auto* t = kfOf<TimedPlugin> (node.getProcessor()))
-        if (t->deviceInstance().getActiveEditor() != nullptr) return false;
+        if (t->deviceInstance().getActiveEditor() != nullptr || KeptViews::has (t->deviceInstance())) return false;
     if (auto* p = node.getProcessor(); p != nullptr && p->getActiveEditor() != nullptr) return false;
     return true;
 }
 
 void Engine::letGoOfOld (std::uint32_t now)
 {
+    // Never while a plug-in's message is open: it runs its own loop inside whatever that plug-in
+    // was doing, and one of Roland's, deleted meanwhile, crashed Kalibre from its own timer (24 December).
+    if (kf::app::system::messageOpen()) return;
     // One at a time, each deleted before the next is looked at.
     for (size_t i = 0; i < graveyard.size();)
     {

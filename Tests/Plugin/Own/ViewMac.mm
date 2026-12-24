@@ -9,6 +9,7 @@
 
 @interface KT_VIEW_CLASS : NSView
 @property (nonatomic) kaltest::TestPlugin* plugin;
+@property (nonatomic, copy) void (^stretched) (int, int);
 @end
 
 @implementation KT_VIEW_CLASS
@@ -27,7 +28,13 @@
 // Drawn again when it's put in a window and when that window's sharpness changes.
 - (void) viewDidMoveToWindow { [super viewDidMoveToWindow]; [self setNeedsDisplay: YES]; }
 - (void) viewDidChangeBackingProperties { [super viewDidChangeBackingProperties]; [self setNeedsDisplay: YES]; }
-- (void) setFrameSize: (NSSize) size { [super setFrameSize: size]; [self setNeedsDisplay: YES]; }
+- (void) setFrameSize: (NSSize) size
+{
+    const bool other = ! NSEqualSizes (size, self.frame.size);
+    [super setFrameSize: size];
+    [self setNeedsDisplay: YES];
+    if (other && self.stretched != nil) self.stretched ((int) size.width, (int) size.height);
+}
 
 // Its picture painted pixel for pixel at the window's sharpness and given to its layer whole:
 // the same pixels every time, wherever it's drawn.
@@ -106,11 +113,18 @@ struct MacView final : NativeView
     ~MacView() override
     {
         view.plugin = nullptr;
+        view.stretched = nil;
         [view unregisterDraggedTypes];
         [view removeFromSuperview];
         view = nil;
     }
     void* handle() const override { return (__bridge void*) view; }
+    bool inWindow() const override { return view.window != nil; }
+    void stretch (std::function<void (int, int)> f) override
+    {
+        view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        view.stretched = ^(int w, int h) { f (w, h); };
+    }
     void setSize (int w, int h) override
     {
         [view setFrameSize: NSMakeSize (w, h)];

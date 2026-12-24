@@ -308,6 +308,32 @@ TEST ("one by one: the plug-in KALIBRE_TRY names is opened in the rack, scaled, 
         run (200);
         const auto mine = [NSSet setWithArray: [NSApp windows]];
 
+        // KALIBRE_TRY_TIMES: put on and taken straight off that many times, for a crash that's only
+        // now and then (Melodya's own job, still waiting as it was taken off: 24 December).
+        if (const char* times = std::getenv ("KALIBRE_TRY_TIMES"))
+        {
+            auto* rack = rackIn (view);
+            CHECK (rack != nullptr);
+            const char* from = std::getenv ("KALIBRE_TRY_FROM");
+            const int first = from != nullptr ? std::atoi (from) : 0;
+            for (int n = 0; rack != nullptr && n < std::atoi (times); ++n)
+            {
+                say ("stage time " + std::to_string (n + 1));
+                Id dev {};
+                @autoreleasepool { c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, t, PluginManager::refFor (d), plugins.roleOf (d)); }); }
+                for (int i = 0; i < 400 && (engine.deviceInstance (dev) == nullptr || rack->editorOf (dev) == nullptr); ++i) run (20);
+                run (first + (n * 13) % 260);   // at every moment of its opening, and after
+                @autoreleasepool { c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, dev); }); }
+                run (100);
+            }
+            run (2500);
+            say ("stage closing");
+            window.setVisible (false);
+            engine.audioDeviceStopped();
+            [questions invalidate];
+            return;
+        }
+
         say ("stage loading");
         const auto t0 = std::chrono::steady_clock::now();
         const auto since = [&t0] { return std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); };

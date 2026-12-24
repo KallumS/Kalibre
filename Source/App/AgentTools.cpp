@@ -1,6 +1,7 @@
 #include "Maths.h"
 #include "JsonText.h"
 #include "AgentTools.h"
+#include "App.h"
 #include "OwnTypes.h"
 #include "NoteNames.h"
 #include "DrumMachine.h"
@@ -206,6 +207,9 @@ struct Adding
         t.inputSchema = std::move (schema);
         t.run = [&c = c, run = std::move (run), name = t.name, readOnly] (const json& a)
         {
+            // Clicks can't get past a plug-in's message, so an agent doesn't either.
+            if (! readOnly && kf::app::system::messageOpen())
+                return Reply::fail ("A message is open in Kalibre. Close it, then try again.");
             if (! readOnly) c.logActivity (activity::Kind::Agent, "Used " + kf::String (name));
             const kf::ScopedValueSetter<bool> marked (c.agentActing, true);
             return run (a);

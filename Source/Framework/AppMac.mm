@@ -135,6 +135,8 @@ void system::start (int, const char*[])
 
 String system::commandLine (int argc, const char* argv[]) { return joinedArguments (argc, argv); }
 
+bool system::messageOpen() { return NSApp != nil && [NSApp modalWindow] != nil; }
+
 void system::wake()
 {
     if (messagesSource == nullptr) return;
