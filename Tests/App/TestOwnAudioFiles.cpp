@@ -2688,6 +2688,179 @@ TEST ("UAT 22 December: an MP3 export is as loud as the song: each tone, low to 
     CHECK (worst < 0.05);
 }
 
+// The encoder that hears (0229), by what a listener would: each held against the sound it was given.
+namespace
+{
+struct FromMp3 { std::vector<double> was, is, off; };   // the sound, the MP3's, and the difference
+FromMp3 throughMp3 (const Sound& audio, int rate, int kbps, int channel = 0)
+{
+    const auto f = testFolder ("Audio File Set MP3 Hearing").getChildFile ("heard.mp3");
+    f.getParentDirectory().createDirectory();
+    kf::String error;
+    FromMp3 r;
+    CHECK (kal::writeMp3 (f, audio, rate, {}, kbps, error));
+    auto reader = kf::audio::Reader::openMp3 (f);   // as it's decoded: the encoder's 528 and the decoder's 529 late, after the frame that says so
+    CHECK (reader != nullptr);
+    if (reader == nullptr) return r;
+    Sound back (2, (int) reader->lengthInSamples);
+    CHECK (reader->read (back.getArrayOfWritePointers(), 2, 0, back.getNumSamples()));
+    CHECK (back.getNumSamples() >= audio.getNumSamples() + 1057);
+    for (int i = 0; i < audio.getNumSamples() && i + 1057 < back.getNumSamples(); ++i)
+    {
+        r.was.push_back (audio.getSample (channel, i));
+        r.is.push_back (back.getSample (channel, i + 1057));
+        r.off.push_back (r.is.back() - r.was.back());
+    }
+    f.deleteFile();
+    return r;
+}
+double levelOf (const std::vector<double>& x, size_t from, size_t to)
+{
+    double e = 0;
+    for (size_t i = from; i < to && i < x.size(); ++i) e += x[i] * x[i];
+    return 10.0 * std::log10 (e / (double) (to - from) + 1.0e-20);
+}
+// Its level between two pitches, by windowed sums at pitches between.
+double levelBetween (const std::vector<double>& x, int rate, double lowest, double highest)
+{
+    constexpr int size = 1024;
+    double all = 0;
+    for (double hz = lowest; hz < highest; hz += (double) rate / size * 3)
+        for (size_t at = 4096; at + size < x.size(); at += size * 3)
+        {
+            const double turn = 2.0 * 3.141592653589793 * hz / rate, c = 2.0 * std::cos (turn);
+            double a = 0, b = 0;
+            for (int i = 0; i < size; ++i) { const double w = 0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * i / size), v = w * x[at + (size_t) i] + c * a - b; b = a; a = v; }
+            all += a * a + b * b - c * a * b;
+        }
+    return 10.0 * std::log10 (all + 1.0e-20);
+}
+Sound noise (int samples, std::uint32_t seed, double level)
+{
+    // Falling with pitch, as music does.
+    Sound s (2, samples);
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        double low = 0;
+        for (int i = 0; i < samples; ++i)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            const double white = (double) (std::int32_t) seed / 2147483648.0;
+            low += 0.05 * (white - low);
+            s.setSample (ch, i, (float) (level * (3.0 * low + 0.12 * white)));
+        }
+    }
+    return s;
+}
+} // namespace
+
+TEST ("MP3 encoder (0229): nothing's heard before a sharp start: what the MP3 adds just ahead of each is under -60 dB")
+{
+    constexpr int rate = 44100;
+    Sound audio (2, rate * 2);
+    std::uint32_t r = 99;
+    std::vector<int> starts;
+    for (int n = 0; n < 6; ++n)
+    {
+        const int at = 9000 + n * 12347;
+        starts.push_back (at);
+        for (int i = 0; i < 4000; ++i)
+        {
+            r = r * 1664525u + 1013904223u;
+            const double v = std::exp (-i / 260.0) * (0.3 * (double) (std::int32_t) r / 2147483648.0 + 0.4 * std::sin (0.3 * i));
+            for (int ch = 0; ch < 2; ++ch) audio.setSample (ch, at + i, (float) v);
+        }
+    }
+    for (const int kbps : { 128, 192, 320 })
+    {
+        const auto m = throughMp3 (audio, rate, kbps);
+        double before = -300, after = -300;
+        for (const int at : starts) { before = std::max (before, levelOf (m.off, (size_t) at - 880, (size_t) at - 200)); after = std::max (after, levelOf (m.off, (size_t) at, (size_t) at + 600)); }
+        std::printf ("    %d kbps: added before a start %.1f dB, in it %.1f\n", kbps, before, after);
+        CHECK (before < -60.0);
+    }
+}
+
+TEST ("MP3 encoder (0229): as loud at every pitch as what it's made from, up to where a bit rate stops")
+{
+    constexpr int rate = 48000;
+    const auto audio = noise (rate * 2, 7, 0.5);
+    struct Rate { int kbps; double highest, within; };
+    for (const auto& x : { Rate { 128, 16000, 0.6 }, Rate { 192, 18000, 0.4 }, Rate { 320, 19500, 0.3 } })
+    {
+        const auto m = throughMp3 (audio, rate, x.kbps);
+        for (const auto& [a, b] : { std::pair { 100.0, 1000.0 }, { 1000.0, 5000.0 }, { 5000.0, 10000.0 }, { 10000.0, 15000.0 }, { 15000.0, 20000.0 } })
+        {
+            if (a >= x.highest) continue;
+            const double apart = levelBetween (m.is, rate, a, std::min (b, x.highest)) - levelBetween (m.was, rate, a, std::min (b, x.highest));
+            std::printf ("    %d kbps, %5.0f to %5.0f Hz: %+.2f dB\n", x.kbps, a, std::min (b, x.highest), apart);
+            CHECK (std::abs (apart) < x.within);
+        }
+    }
+}
+
+TEST ("MP3 encoder (0229): what it adds is well under the sound where the ear's keenest, and two sides alike cost no more than one")
+{
+    constexpr int rate = 44100;
+    auto audio = noise (rate * 2, 3, 0.3);
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            double v = audio.getSample (0, i) * 0.4;   // both sides the same
+            for (const double hz : { 220.0, 277.2, 329.6, 1318.5 }) v += 0.1 * std::sin (2.0 * 3.141592653589793 * hz * i / rate);
+            audio.setSample (ch, i, (float) v);
+        }
+    struct Rate { int kbps; double under; };
+    for (const auto& x : { Rate { 128, 24.0 }, Rate { 192, 29.0 }, Rate { 320, 37.0 } })
+    {
+        const auto m = throughMp3 (audio, rate, x.kbps);
+        const double under = levelBetween (m.was, rate, 200, 5000) - levelBetween (m.off, rate, 200, 5000);
+        std::printf ("    %d kbps: %.1f dB under, 200 Hz to 5 kHz\n", x.kbps, under);
+        CHECK (under > x.under);
+    }
+}
+
+TEST ("MP3 encoder (0229): every frame's its length and is read whole, whatever it's given: silence, full scale, a hiss under hearing, clicks, one side only, one channel")
+{
+    using Encoder = kf::audio::Mp3Encoder;
+    std::uint32_t r = 5;
+    const auto rough = [&r] { r = r * 1664525u + 1013904223u; return (float) (std::int32_t) r / 2147483648.0f; };
+    int files = 0;
+    for (const int rate : { 32000, 44100, 48000 })
+        for (const int kbps : { 32, 64, 128, 192, 320 })
+            for (int channels = 1; channels <= 2; ++channels)
+                for (int kind = 0; kind < 8; ++kind)
+                {
+                    Encoder::Settings s;
+                    s.channels = channels; s.sampleRate = rate; s.kbps = kbps;
+                    s.mode = channels == 1 ? Encoder::Mode::mono : Encoder::Mode::jointStereo;
+                    Encoder e (s);
+                    CHECK (e.isValid() && e.samplesPerPass() == 1152);
+                    std::vector<std::uint8_t> bytes;
+                    const auto keep = [&bytes] (std::span<const std::uint8_t> b) { bytes.insert (bytes.end(), b.begin(), b.end()); };
+                    constexpr int passes = 12;
+                    for (int p = 0, n = 0; p < passes; ++p)
+                    {
+                        std::vector<float> x[2] { std::vector<float> (1152), std::vector<float> (1152) };
+                        for (int i = 0; i < 1152; ++i, ++n)
+                            for (int ch = 0; ch < 2; ++ch)
+                                x[ch][(size_t) i] = kind == 0 ? 0.0f : kind == 1 ? (n / 50 % 2 == 0 ? 1.0f : -1.0f) : kind == 2 ? rough() : kind == 3 ? rough() * 1.0e-6f
+                                                  : kind == 4 ? (n % 3000 == 777 ? 1.0f : 0.0f) : kind == 5 ? (ch == 0 ? 0.0f : 0.9f * std::sin (0.1f * (float) n))
+                                                  : kind == 6 ? (n / 2500 % 2 == 0 ? rough() : 0.0f) : (n % 2 == 0 ? 1.0f : -1.0f);
+                        const float* const both[] { x[0].data(), x[1].data() };
+                        keep (e.encode (both));
+                    }
+                    keep (e.flush());
+                    size_t at = 0;
+                    int frames = 0;
+                    while (at + 4 <= bytes.size() && bytes[at] == 0xff && (bytes[at + 1] & 0xfe) == 0xfa) { at += (size_t) (144000 * kbps / rate + (bytes[at + 2] >> 1 & 1)); ++frames; }
+                    CHECK_EQ (at, bytes.size());
+                    CHECK_EQ (frames, passes);
+                    ++files;
+                }
+    CHECK_EQ (files, 240);
+}
+
 TEST ("audio files (0195, layer 6): an Ogg Vorbis or Opus file's tags with accents and symbols read as written: \"café\", not JUCE's \"cafÃ©\" (Vorbis comments are UTF-8; JUCE took them a byte a letter)")
 {
     const auto folder = testFolder ("Audio File Set Ogg Tags");

@@ -2,7 +2,8 @@
 // (https://github.com/toots/shine, commit ab5e352, LGPL-2.0, used under its
 // section 3 as GPL: Kalibre's is the GPL v3), step for step: asked to
 // (Settings::asShine) it writes what shine wrote, byte for byte, and otherwise the
-// same at the right loudness and with every frame its length. Fixed point but for a few tables made at its
+// same at the right loudness and with every frame its length; but MPEG 1, which every
+// export is, goes to Mp3Hearing.h's, which puts its noise where it isn't heard (0229). Fixed point but for a few tables made at its
 // start, as shine's. MPEG 1 at 32, 44.1 and 48 kHz; MPEG 2 at 16, 22.05 and
 // 24; MPEG 2.5 at 8, 11.025 and 12; mono or stereo.
 #pragma once
@@ -13,6 +14,8 @@
 
 namespace kf::audio
 {
+class Mp3Hearing;
+
 class Mp3Encoder
 {
 public:
@@ -45,7 +48,7 @@ public:
     Mp3Encoder& operator= (const Mp3Encoder&) = delete;
 
     // False when the rate and bitrate can't be encoded (as shine_initialise's null).
-    bool isValid() const { return state != nullptr; }
+    bool isValid() const { return state != nullptr || hearing != nullptr; }
 
     // Samples each channel gives a pass: 1152 for MPEG 1, 576 for MPEG 2 and 2.5.
     int samplesPerPass() const;
@@ -55,6 +58,8 @@ public:
     // until the next call (shine_encode_buffer and _interleaved).
     std::span<const std::uint8_t> encode (const std::int16_t* const* channels);
     std::span<const std::uint8_t> encodeInterleaved (const std::int16_t* samples);
+    // The same from floats, never rounded to 16 bits on the way but by shine's way.
+    std::span<const std::uint8_t> encode (const float* const* channels);
 
     // What's left once the last pass is given: the last frame's last bytes (as shine, up to three
     // still in the cache are left out: shine_flush).
@@ -64,6 +69,8 @@ public:
 
 private:
     std::unique_ptr<State> state;
+    std::unique_ptr<Mp3Hearing> hearing;   // MPEG 1, unless as shine
+    bool stereo = false;
     std::span<const std::uint8_t> encodePass (int stride);
 };
 } // namespace kf::audio

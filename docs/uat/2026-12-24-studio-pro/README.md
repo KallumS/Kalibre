@@ -73,6 +73,18 @@ What's there comes from notes ending a hair apart and plug-ins that don't start 
 
 Kalibre's extra is noise its MP3 encoder adds; it doesn't choose what to throw away by what the ear hides, as most do.
 
+**Since mended (0229)**, and measured again on the same three songs. "Heard" is the noise over what the sound hides, on the whole (lower is better); the level is how far it's out from 5 to 12 kHz, where it was worst:
+
+| MP3 | Heard: Kalibre before | Kalibre now | Studio Pro | Level: before | now | Studio Pro |
+| --- | --- | --- | --- | --- | --- | --- |
+| 320, 1 MIDI | -11.0 dB | -23.5 | -18.0 | up to +0.51 dB | -0.04 | +0.02 |
+| 320, 2 Audio | -7.6 | -20.8 | -17.0 | +0.62 | -0.05 | +0.04 |
+| 320, 3 Both | -7.9 | -20.8 | -18.6 | +0.08 | -0.03 | -0.02 |
+| 192, 3 Both | +2.3 | -7.2 | -9.2 | +1.31 | -0.09 | -0.23 |
+| 128, 3 Both | +7.5 | -2.3 | -3.9 | +1.35 | -0.17 | +0.20 |
+
+Kalibre's now has less noise that's heard than Studio Pro's at 320. At 192 and 128 fewer moments have any (0.9 against 2.2 %, 4.2 against 10.2 %), but the few there are, are a little louder.
+
 ## DAWprojects back into Kalibre
 
 Each program's own DAWproject of the songs, at 48 kHz, opened in Kalibre and exported. The average left when it's taken from Kalibre's first export:
@@ -86,6 +98,8 @@ Each program's own DAWproject of the songs, at 48 kHz, opened in Kalibre and exp
 So most songs go there and back unchanged. The two that don't are findings 1 and 2: with both put right in Studio Pro's file, "3 Both" came back at -142.4 dB too.
 
 ## Found
+
+All eight mended the same day (0229).
 
 1. **An effect channel from Studio Pro or Cubase isn't brought in.** They write it without a track of its own; Kalibre says "Not carried: groups with no track of their own" and the echo is gone.
 2. **Studio Pro's audio clips can come in too short.** It gives a clip's start and end in the file, but no length; Kalibre then makes it 4 beats.

@@ -36,7 +36,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   ends with a few stray samples (0226).
 - The Mac tests have answers of their own for macOS 26, each measured against macOS 15's first (0226).
 - **Kalibre compared with Fender Studio Pro**, the same way: [what was found](uat/2026-12-24-studio-pro/README.md). They sound the same: the volume to 0.001 dB, audio songs null to -165 dB, and the balance of
-  Kalibre's, Studio Pro's, Cubase's and Bitwig's exports is the same from bottom to top. Each program's own DAWprojects were brought back into Kalibre too. Eight findings, none mended yet.
+  Kalibre's, Studio Pro's, Cubase's and Bitwig's exports is the same from bottom to top. Each program's own DAWprojects were brought back into Kalibre too. Eight findings, all mended since (0229):
+- **MP3s are cleaner**: a new encoder puts the noise every MP3 adds where the sound hides it. At 128 and 192 kb/s the top is no longer 1 dB too loud, and a sharp start no longer has noise before it. Measured, it's the equal of LAME, and better than
+  Studio Pro's at 320.
+- **DAWprojects from Studio Pro and Cubase keep their effect channels**, and Studio Pro's audio clips their length. Nothing is said to be missing when nothing is.
+- **Exporting a DAWproject says which sample rate to set in the other program**, as the file can't; Studio Pro always opens one at 44.1 kHz.
+- **The Export Queue's messages are shown whole**, and a mix that clips also says when it's not at the song's sample rate.
+- **The first time Kalibre opens, the computer's sample rate is left as it is.**
 - The audio UAT's most exact checks repeated on GitHub's own Mac app (Build 957): the same results.
 - **Every picture in the User Guide and on the main page that KalibreRender can draw is taken again**, in Kalibre's look of today. KalibreRender draws an orchestral sketch with its questions and menus too
   (`tools/RenderSketch.h`), and `tools/guide_pictures.py` puts them all in place.

@@ -161,6 +161,7 @@ add_library(KalibreFramework STATIC
     Source/Framework/AudioFormats.cpp
     Source/Framework/AudioWriting.cpp
     Source/Framework/Mp3Encoder.cpp
+    Source/Framework/Mp3Hearing.cpp
     Source/Framework/AudioSystem.cpp
     Source/Framework/DeviceManager.cpp
     Source/Framework/Base64.cpp

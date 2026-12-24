@@ -230,3 +230,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0226. Each macOS its own kept answers](0226-each-macos-its-own-answers.md)
 - [0227. A DAWproject for Cubase, and one for other programs](0227-a-dawproject-for-cubase-and-one-for-others.md)
 - [0228. What the audio UAT's second part found, mended](0228-what-part-two-found.md)
+- [0229. MP3s with their noise where it isn't heard, and what Studio Pro's comparison found, mended](0229-mp3s-with-their-noise-where-it-isnt-heard.md)

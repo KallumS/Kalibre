@@ -11,6 +11,10 @@
 // Romain Beauxis and others; see Kalibre's notices).
 #include "Mp3Encoder.h"
 #include "Mp3EncoderTables.h"
+#include "Mp3Hearing.h"
+
+#include <algorithm>
+#include <array>
 
 #include <cmath>
 #include <cstdlib>
@@ -892,6 +896,13 @@ int Mp3Encoder::mpegVersion (int sampleRate, int kbps)
 Mp3Encoder::Mp3Encoder (const Settings& s)
 {
     if (mpegVersion (s.sampleRate, s.kbps) < 0 || (s.channels != 1 && s.channels != 2)) return;
+    stereo = s.channels == 2;
+    if (! s.asShine && mpegVersion (s.sampleRate, s.kbps) == MPEG_I)
+    {
+        hearing = std::make_unique<Mp3Hearing> (s.channels, s.sampleRate, s.kbps,
+                                                (std::uint8_t) (((unsigned) (s.channels == 1 ? Mode::mono : s.mode) << 6) | (s.copyright ? 8u : 0u) | (s.original ? 4u : 0u) | (unsigned) s.emphasis));
+        return;
+    }
     auto c = std::make_unique<State>();
     subbandInitialise (*c);
     mdctInitialise (*c, s.asShine);
@@ -943,7 +954,7 @@ Mp3Encoder::Mp3Encoder (const Settings& s)
 
 Mp3Encoder::~Mp3Encoder() = default;
 
-int Mp3Encoder::samplesPerPass() const { return state != nullptr ? state->mpeg.granules_per_frame * granuleSize : 0; }
+int Mp3Encoder::samplesPerPass() const { return hearing != nullptr ? Mp3Hearing::frame : state != nullptr ? state->mpeg.granules_per_frame * granuleSize : 0; }
 
 std::span<const std::uint8_t> Mp3Encoder::encodePass (int stride)
 {
@@ -963,8 +974,33 @@ std::span<const std::uint8_t> Mp3Encoder::encodePass (int stride)
     return { c.bs.data.data(), (size_t) written };
 }
 
+std::span<const std::uint8_t> Mp3Encoder::encode (const float* const* channels)
+{
+    if (hearing != nullptr) return hearing->encode (channels);
+    if (state == nullptr) return {};
+    std::array<std::array<std::int16_t, maxGranules * granuleSize>, maxChannels> whole {};
+    for (int ch = 0; ch < state->wave.channels; ++ch)
+        for (int i = 0; i < samplesPerPass(); ++i) whole[(size_t) ch][(size_t) i] = (std::int16_t) std::lround (std::clamp (channels[ch][i], -1.0f, 1.0f) * 32767.0f);
+    const std::int16_t* const both[] { whole[0].data(), whole[1].data() };
+    return encode (both);
+}
+
+// Shine's 16 bits for the way that hears, one channel after `stride` others.
+static std::span<const std::uint8_t> heard (Mp3Hearing& h, const std::int16_t* left, const std::int16_t* right, int stride)
+{
+    std::array<std::array<float, Mp3Hearing::frame>, 2> x {};
+    for (size_t i = 0; i < x[0].size(); ++i)
+    {
+        x[0][i] = (float) left[(size_t) stride * i] / 32767.0f;
+        if (right != nullptr) x[1][i] = (float) right[(size_t) stride * i] / 32767.0f;
+    }
+    const float* const both[] { x[0].data(), x[1].data() };
+    return h.encode (both);
+}
+
 std::span<const std::uint8_t> Mp3Encoder::encode (const std::int16_t* const* channels)
 {
+    if (hearing != nullptr) return heard (*hearing, channels[0], stereo ? channels[1] : nullptr, 1);
     if (state == nullptr) return {};
     state->buffer[0] = channels[0];
     if (state->wave.channels == 2) state->buffer[1] = channels[1];
@@ -973,6 +1009,7 @@ std::span<const std::uint8_t> Mp3Encoder::encode (const std::int16_t* const* cha
 
 std::span<const std::uint8_t> Mp3Encoder::encodeInterleaved (const std::int16_t* samples)
 {
+    if (hearing != nullptr) return heard (*hearing, samples, stereo ? samples + 1 : nullptr, stereo ? 2 : 1);
     if (state == nullptr) return {};
     state->buffer[0] = samples;
     if (state->wave.channels == 2) state->buffer[1] = samples + 1;
@@ -981,6 +1018,7 @@ std::span<const std::uint8_t> Mp3Encoder::encodeInterleaved (const std::int16_t*
 
 std::span<const std::uint8_t> Mp3Encoder::flush()
 {
+    if (hearing != nullptr) return hearing->flush();
     if (state == nullptr) return {};
     if (state->whole)
         // The whole bytes still in the cache too: without them the last frame was short by up to three.
