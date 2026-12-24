@@ -1,5 +1,7 @@
 # 0137. Mac and Windows on one branch
 
+> The numbers here are the **early** 1.0.0 to 1.9.0 of November 2026, not the ones since 24 December ([0234](0234-version-1.md)).
+
 ## Context
 
 Kalibre for Windows was made on a branch of its own, `Windows` (0129), and

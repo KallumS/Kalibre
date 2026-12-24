@@ -28,17 +28,21 @@ kf::String written (const std::vector<kf::String>&);
 std::vector<kf::String> read (const kf::String&);
 }
 
-// The newest release on Kalibre's Releases page (0151: a tag "build-372").
+// The newest release on Kalibre's Releases page (0234: a tag "v1.0.1").
 namespace updates
 {
 struct Release
 {
-    int build = 0;
+    kf::String version;   // 1.0.1
     kf::String page;
     bool operator== (const Release&) const = default;
 };
 // GitHub's answer read: nothing if it isn't one of Kalibre's releases.
 std::optional<Release> read (const kf::String& answer);
+// Three whole numbers with a dot between them, and nothing else.
+bool isVersion (const kf::String&);
+// Whether `a` comes after `b`, number by number; never when either isn't a version.
+bool newer (const kf::String& a, const kf::String& b);
 // Asked apart from the message thread, `told` called on it; not called when there's no release
 // or no answer. Only the page's address is sent. Tests give their own in place of it.
 using Ask = std::function<void (std::function<void (Release)> told)>;
@@ -55,7 +59,7 @@ public:
         std::function<void (bool)> showAtStart;
         std::function<void (kf::String)> openPage;
     };
-    StartScreen (Does, std::vector<kf::File> projects, std::vector<kf::File> templates, bool shownAtStart, int thisBuild, const updates::Ask&);
+    StartScreen (Does, std::vector<kf::File> projects, std::vector<kf::File> templates, bool shownAtStart, kf::String thisVersion, const updates::Ask&);
     ~StartScreen() override;
 
     void paint (kf::draw::Canvas&) override;
@@ -92,7 +96,7 @@ private:
     Does does;
     Files projects, templates;
     bool atStart;
-    int build;
+    kf::String version;
     std::optional<updates::Release> newer;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 

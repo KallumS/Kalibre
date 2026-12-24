@@ -264,7 +264,7 @@ void MainView::showStartScreen (const updates::Ask& askForUpdates)
     does.showAtStart = [] (bool on) { if (auto* s = settings()) s->setValue ("startScreen", on); };
     does.openPage = [] (kf::String page) { kf::URL (page).launchInDefaultBrowser(); };
     start = std::make_unique<StartScreen> (std::move (does), recentProjects(), c.templates(),
-                                           startScreenWanted(), KALIBRE_BUILD, askForUpdates);
+                                           startScreenWanted(), KALIBRE_VERSION, askForUpdates);
     add (*start);
     pluginsBack = ui::pluginsAside();
     resized();

@@ -191,7 +191,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
     if (! d || ! inst) { say ("Turn the plug-in on first.", true); return 0; }
     if (const auto why = randomsong::whyNoRandom (d->plugin.name); ! why.empty())
     {
-        say (kf::String (d->plugin.name) + " is " + kf::String (why) + ": its volume, tuning and pitch controls aren't randomised.", true);
+        say (kf::String (d->plugin.name) + " is " + kf::String (why) + ": Random leaves it alone, as its controls are all volume, tuning or pitch.", true);
         return 0;
     }
     const Project before = project;
@@ -210,7 +210,7 @@ int Controller::randomSettings (Id deviceId, unsigned seed)
     changedDevice = deviceId;
     pluginChanged (before, "Random Settings");
     say (kf::String (d->plugin.name) + ": " + kf::String (changed) + (changed == 1 ? " control" : " controls") + " randomised"
-         + (kept > 0 ? kf::String ("; ") + kf::String (kept) + " unchanged (volume, tuning, pitch and non-sound settings)."
+         + (kept > 0 ? kf::String ("; ") + kf::String (kept) + " left as they were (volume, tuning, pitch and non-sound settings)."
                      : kf::String (".")), false, true);
     return changed;
 }

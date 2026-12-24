@@ -13,6 +13,7 @@
 #include "PluginPictures.h"
 #include "McpServer.h"
 #include "PluginApart.h"
+#include "Version.h"
 #include "Vst3Host.h"
 #include <iostream>
 
@@ -29,7 +30,7 @@ class Application : public kf::app::Application
 {
 public:
     kf::String getApplicationName() override { return "Kalibre"; }
-    static kf::String getApplicationVersion() { return KALIBRE_VERSION; }
+    static kf::String getApplicationVersion() { return KALIBRE_VERSION_AND_BUILD; }
     bool moreThanOneInstanceAllowed() override { return false; }
 
     void initialise (const kf::String& commandLine) override

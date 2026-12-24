@@ -1,13 +1,19 @@
-# What changed, build by build
+# What changed, version by version
 
-Kalibre is numbered by its build (0151): **Build 372** is the 372nd run of
-the Build workflow in GitHub Actions, the one its Actions list shows as
-#372. **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
-Linux) says which you have, as does every song's activity log. Each change
-has its line here, under the day it was made; a release's notes name its
-build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
-0145); those keep their names below. The decision records
-(`docs/decisions/`) say why.
+Kalibre is **1.0.0** since 24 December 2026, and each update raises the last
+number (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
+Linux) says which you have, and its build: the number of the GitHub Actions run
+that made it. Each change has its line here, under its version. The decision
+records (`docs/decisions/`) say why.
+
+Before that, Kalibre was numbered by build alone (0151, 30 November to 24
+December: the headings that are dates), and before that by an **early** 1.0.0
+to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
+nothing to do with the versions since.
+
+## 1.0.0 (24 December 2026)
+
+- **Kalibre is version 1.0.0** (0234): in About Kalibre, on the Start Screen and in the Finder. About Kalibre, crash reports and a song's activity log say the build beside it. Everything below is in it.
 
 ## 24 December 2026
 
@@ -2042,7 +2048,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Kalibre and the Actions list say the same (0151). A release is a tag
   `build-372`.
 
-## 1.9.0 (30 November 2026)
+## Early 1.9.0 (30 November 2026)
 
 - New: **Random Shape** (Add > Kalibre > Modulators; 0150): a modulator with
   a shape made by chance, a new one each time you choose it: smooth waves,
@@ -2050,7 +2056,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   **New Random Shape** under Shape) rolls another; ⌘Z goes back to the last.
   Draw on it, smooth it or print it like any Drawn Wavetable.
 
-## 1.8.0 (30 November 2026)
+## Early 1.8.0 (30 November 2026)
 
 - New: **draw a modulator's curve with the mouse** (0149). Add > Kalibre >
   Modulators > **Drawn Wavetable**, then drag across its shape in the rack;
@@ -2058,7 +2064,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   button adds Smooth the Shape, Start Again from a Sine and Flat Line. The
   shape is shown bigger, to draw on.
 
-## 1.7.0 (30 November 2026)
+## Early 1.7.0 (30 November 2026)
 
 - New: **modulators under + Add > Kalibre > Modulators** (LFO, ADSR
   Envelope, ADR Envelope, Envelope Follower, Wavetable; 0148). Each appears
@@ -2074,7 +2080,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Fixed: a modulator removed or switched off leaves its control where it
   sat before; it used to stay wherever the modulator last pushed it.
 
-## 1.6.0 (29 November 2026)
+## Early 1.6.0 (29 November 2026)
 
 - New: **AutoCC** as a device (Add > Kalibre, a MIDI effect; 0147). Put it
   before the instrument and play: while a key is held it plays CC1
@@ -2086,7 +2092,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   the C3 key now shows C3 in the piano roll, the info line, the Sampler, the
   tuner, the drum pads and the Sounds tab (it showed C4; 0146).
 
-## 1.5.4 (29 November 2026)
+## Early 1.5.4 (29 November 2026)
 
 - Fixed: on the Mac, plug-ins in the rack shown smaller to fit (Model 77 at
   65%) were drawn full size and cut off. 1.5.3 hid and showed a plug-in's own
@@ -2094,25 +2100,25 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   being shrunk; that's undone. A plug-in out of view still isn't drawn: what
   holds it is hidden, as before.
 
-## 1.5.3 (28 November 2026)
+## Early 1.5.3 (28 November 2026)
 
 - On the Mac, a plug-in scrolled out of the rack's view, or in a rack that's
   hidden, now has its own window hidden too, so the plug-in knows it isn't
   seen and can stop drawing (it wasn't drawn on the screen before either).
 
-## 1.5.2 (28 November 2026)
+## Early 1.5.2 (28 November 2026)
 
 - Plug-in pictures are kept in memory only while they're on screen: folding a
   heading, searching, choosing another tab or shutting the browser lets go of
   them (0144).
 
-## 1.5.1 (28 November 2026)
+## Early 1.5.1 (28 November 2026)
 
 - Plug-in pictures are kept only as big as the browser shows them (600 by
   280 pixels at most, a tenth of the space or less); ones taken before
   shrink the first time they're shown (0143).
 
-## 1.5.0 (28 November 2026)
+## Early 1.5.0 (28 November 2026)
 
 - **Window Off**: an eye on every plug-in's header turns its window off, to
   save memory and the processor's time; it keeps playing. Off by default,
@@ -2124,7 +2130,7 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - Less memory: undo no longer keeps a copy of every plug-in's settings for
   each step; the browser keeps fewer, smaller plug-in pictures.
 
-## 1.4.0 (26 November 2026)
+## Early 1.4.0 (26 November 2026)
 
 - In the arrangement, as in Ableton Live: drag a clip by its **name bar**
   (the darker strip along its top) to move it; drag lower in it to mark a
@@ -2135,13 +2141,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   each track become one, on several tracks at once, one undo step. It
   replaces Consolidate the Chosen Clips.
 
-## 1.3.2 (26 November 2026)
+## Early 1.3.2 (26 November 2026)
 
 - Fixed: on Windows and Linux, Kalibre's network MIDI session said yes to a
   computer joining before it counted it, so for a moment the Studio window
   could say nobody was connected (found by a test on Windows).
 
-## 1.3.1 (26 November 2026)
+## Early 1.3.1 (26 November 2026)
 
 - Fixed: Kalibre could quit unexpectedly while taking plug-ins' pictures on
   the Mac. Each plug-in is now let go of two seconds after its window has
@@ -2150,14 +2156,14 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
   Kalibre wrote no crash report, the next start brings in macOS's report
   instead, and says which plug-in's picture was being taken.
 
-## 1.3.0 (26 November 2026)
+## Early 1.3.0 (26 November 2026)
 
 - Kalibre for Linux (0139): **Kalibre-Linux.tar.gz** beside the Mac's and
   Windows' downloads, with an installer for the applications menu. VST3,
   LV2, CLAP and LADSPA plug-ins; JACK and ALSA; Linux's keys and words.
   On the Mac and Windows nothing changes.
 
-## 1.2.0 (26 November 2026)
+## Early 1.2.0 (26 November 2026)
 
 - Plug-in pictures (0138): each plug-in can have a picture of its window,
   shown under its name in the browser's Plug-ins tab. The Plug-in Manager's
@@ -2167,13 +2173,13 @@ build. Before build numbers, versions were numbered 1.0.0 to 1.9.0 (0136,
 - The Plug-ins tab's headings (MIDI Effects, Instruments, Audio Effects)
   fold away when clicked, and Kalibre remembers which.
 
-## 1.1.0 (25 November 2026)
+## Early 1.1.0 (25 November 2026)
 
 - The Mac and Windows versions are one: `main` holds both, and every build
   makes the Mac's .dmg and Windows' .zip from the same code (0137). On the
   Mac nothing changes. On Windows, About Kalibre is in the Help menu.
 
-## 1.0.0 (25 November 2026)
+## Early 1.0.0 (25 November 2026)
 
 Kalibre is the musician's main DAW from here. Everything up to now, as
 `docs/FEATURES.md` lists it, including, from the last days:

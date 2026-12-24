@@ -38,6 +38,7 @@
 #include "ProjectFile.h"
 #include "Song.h"
 #include "Theme.h"
+#include "Version.h"
 
 namespace kal
 {
@@ -65,7 +66,7 @@ void Controller::newProject()
     file = kf::File();
     dirty = false;
     activityLog.clear();
-    logActivity (activity::Kind::New, "A new song, in Kalibre " + kf::String (KALIBRE_VERSION));
+    logActivity (activity::Kind::New, "A new song, in Kalibre " + kf::String (KALIBRE_VERSION_AND_BUILD));
     const Id t = edit::addTrack (project, TrackKind::Track, "Track 1");
     focusTrack = t;
     selectedTracks = { t };
@@ -265,7 +266,7 @@ bool Controller::open (const kf::File& f)
     file = f;
     dirty = false;
     activityLog.clear();
-    logActivity (activity::Kind::Open, "Opened " + f.getFileNameWithoutExtension() + " in Kalibre " + kf::String (KALIBRE_VERSION));
+    logActivity (activity::Kind::Open, "Opened " + f.getFileNameWithoutExtension() + " in Kalibre " + kf::String (KALIBRE_VERSION_AND_BUILD));
     focusTrack = project.tracks.empty() ? 0 : project.tracks.front().id;
     selectedTracks.clear();
     if (focusTrack) selectedTracks.push_back (focusTrack);
@@ -395,7 +396,7 @@ bool Controller::save()
                      + kf::String (secs / 3600) + ":" + kf::String ((secs / 60) % 60).paddedLeft ('0', 2) + ":" + kf::String (secs % 60).paddedLeft ('0', 2) + " in all)");
         const auto log = activityLogFile();
         if (! log.existsAsFile())
-            log.replaceWithText (kf::String (activity::heading (file.getFileNameWithoutExtension().toStdString(), KALIBRE_VERSION,
+            log.replaceWithText (kf::String (activity::heading (file.getFileNameWithoutExtension().toStdString(), KALIBRE_VERSION_AND_BUILD,
                                                             ("UTC" + [] { const auto o = kf::Time::now().getUTCOffsetString (true); return o == "Z" ? kf::String ("+00:00") : o; }()).toStdString())));
         if (! log.appendText (kf::String (activityLog.take())))
             say ("Saved " + file.getFileNameWithoutExtension() + ". Its activity log couldn't be written.", true, false, false);
@@ -770,9 +771,9 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     if (ok && options.loudnessTarget < 0 && ! stems)
         say ("Exported " + f.getFileName() + " at " + kf::String (engine.lastExportLoudness, 1) + " LUFS"
              + (engine.lastExportLoudness > options.loudnessTarget + 0.2 || engine.lastExportLoudness < options.loudnessTarget - 0.2
-                    ? " (limited to keep peaks under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : ".") + foldedSaid + rateSaid);
+                    ? " (held back to keep peaks under " + ui::number (options.truePeakCeiling, 0) + " dBTP)." : ".") + foldedSaid + rateSaid);
     else if (clips)
-        say ("Exported " + f.getFileName() + ". The mix clips: its peak is "
+        say ("Exported " + f.getFileName() + ", but it clips: its peak is "
              + ui::number (kf::audio::gainToDecibels (engine.lastExportPeak), 1)
              + " dB over full scale. Lower the master or export at 32-bit float." + foldedSaid + rateSaid, true);
     else if (ok)

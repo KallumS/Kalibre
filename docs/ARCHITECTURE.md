@@ -173,9 +173,11 @@ choices; recording, files, whole tracks and automation are in
   last block pushed it (0148).
 - A modulator lets go of what it moved when it's removed, switched off or
   printed: `Engine::sync` sets each control back to its base (0148).
-- Kalibre's number is its build (0151): `KALIBRE_BUILD` (CI's run number, or
-  a `build-N` tag's) sets the project's version (N.0.0) and `KALIBRE_VERSION`
-  ("Build N"). Nothing in the source names a version.
+- Kalibre's version (0234) is set in `CMakeLists.txt` (`KALIBRE_VERSION_NUMBER`)
+  and nothing in the source names one: `KALIBRE_VERSION` ("1.0.0"), and
+  `KALIBRE_VERSION_AND_BUILD` ("1.0.0 (Build 960)") where a copy must be told
+  from every other. `KALIBRE_BUILD` is CI's run number, and the Mac's
+  CFBundleVersion.
 - A plug-in's settings can change without a word from it, so an edit that
   takes one away, copies or unloads it asks it first
   (`Controller::keepWhatGoes`, 0220).

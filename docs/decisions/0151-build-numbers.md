@@ -1,5 +1,7 @@
 # 0151. Build numbers
 
+> Replaced on 24 December by [0234](0234-version-1.md): Kalibre is 1.0.0, its build's number told beside it.
+
 ## Context
 
 30 November: the musician asked for Kalibre to be numbered by its build

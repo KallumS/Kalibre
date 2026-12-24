@@ -512,7 +512,7 @@ void Controller::loadPluginsAgain()
         ++loaded;
     }
     if (failed.isNotEmpty()) say (failed + " couldn't be reloaded. See Help > Show Crash Reports.", true);
-    else say (loaded == 1 ? "Reloaded with its last kept settings." : "Loaded " + kf::String (loaded) + " plug-ins again with their last kept settings.");
+    else say (loaded == 1 ? "Loaded again with its last kept settings." : "Loaded " + kf::String (loaded) + " plug-ins again with their last kept settings.");
 }
 
 void Controller::setStepInput (bool on)
@@ -1014,7 +1014,7 @@ void Controller::newVersion (Id track)
     const auto* t = project.track (track);
     if (t && (int) t->versions.size() >= maxVersions)
     {
-        say ("A track can have four versions. Delete one to add another.", true);
+        say ("A track has four versions at most. Delete one to add another.", true);
         return;
     }
     // The copy starts with the plug-ins' settings as they are now.

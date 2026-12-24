@@ -61,7 +61,7 @@ TopBar::TopBar (Controller& ctrl) : c (ctrl)
     chord.label = "Chord";
     chord.big = true;
     timer.label = "Making Music";
-    timer.setTooltip (theme::wrapTip ("Time spent on this project: counts while editing, playing, recording or moving the mouse in Kalibre, "
+    timer.setTooltip (theme::wrapTip ("Time spent making music in this song. Counts while editing, playing, recording or moving the mouse in Kalibre, "
                                       "and pauses after 3 idle minutes (8 while playing). Right-click to change. "
                                       "Saved with the project."));
     // Nothing says so: seven left clicks in a row open DAW Battle Pass (0111).

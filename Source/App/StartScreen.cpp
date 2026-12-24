@@ -9,6 +9,7 @@
 #include "Uikf.h"
 
 #include <algorithm>
+#include <array>
 #include <thread>
 
 namespace kal
@@ -43,16 +44,39 @@ std::vector<kf::String> read (const kf::String& text)
 
 namespace updates
 {
+namespace
+{
+std::optional<std::array<int, 3>> numbersOf (const kf::String& version)
+{
+    std::array<int, 3> n {};
+    size_t part = 0;
+    int digits = 0;
+    for (const char ch : version.toStdString())
+    {
+        if (ch == '.') { if (digits == 0 || ++part == n.size()) return {}; digits = 0; continue; }
+        if (ch < '0' || ch > '9' || ++digits > 6) return {};
+        n[part] = n[part] * 10 + (ch - '0');
+    }
+    if (part != n.size() - 1 || digits == 0) return {};
+    return n;
+}
+} // namespace
+
+bool isVersion (const kf::String& v) { return numbersOf (v).has_value(); }
+
+bool newer (const kf::String& a, const kf::String& b)
+{
+    const auto x = numbersOf (a), y = numbersOf (b);
+    return x && y && *x > *y;
+}
+
 std::optional<Release> read (const kf::String& answer)
 {
     const auto v = kf::json::parse (answer);
     if (! v.is_object() || kf::json::toBool (kf::json::property (v, "draft")) || kf::json::toBool (kf::json::property (v, "prerelease"))) return {};
     const auto tag = kf::json::toText (kf::json::property (v, "tag_name")), page = kf::json::toText (kf::json::property (v, "html_url"));
-    const kf::String start ("build-");
-    if (! tag.startsWith (start) || ! page.startsWith ("https://github.com/KallumS/Kalibre/")) return {};
-    const auto number = tag.substring (start.length());
-    if (number.isEmpty() || number.length() > 8 || ! number.containsOnly ("0123456789")) return {};
-    return Release { number.getIntValue(), page };
+    if (! tag.startsWith ("v") || ! isVersion (tag.substring (1)) || ! page.startsWith ("https://github.com/KallumS/Kalibre/")) return {};
+    return Release { tag.substring (1), page };
 }
 
 void ask (std::function<void (Release)> told)
@@ -109,9 +133,9 @@ void StartScreen::Files::paintListBoxItem (int row, Pen& g, int w, int h, bool)
 }
 
 //==============================================================================
-StartScreen::StartScreen (Does d, std::vector<kf::File> p, std::vector<kf::File> t, bool shownAtStart, int thisBuild, const updates::Ask& askFor)
+StartScreen::StartScreen (Does d, std::vector<kf::File> p, std::vector<kf::File> t, bool shownAtStart, kf::String thisVersion, const updates::Ask& askFor)
     : does (std::move (d)), projects (*this, "Recent Projects", std::move (p), true), templates (*this, "Templates", std::move (t), false),
-      atStart (shownAtStart), build (thisBuild)
+      atStart (shownAtStart), version (std::move (thisVersion))
 {
     describe (kf::ui::Role::none, "Start Screen");
     setWantsKeyboardFocus (true);
@@ -122,7 +146,7 @@ StartScreen::StartScreen (Does d, std::vector<kf::File> p, std::vector<kf::File>
         askFor ([this, still = std::weak_ptr<bool> (alive)] (updates::Release r)
         {
             // Made on this computer (Build 0): there's nothing to compare with.
-            if (still.expired() || build == 0 || r.build <= build) return;
+            if (still.expired() || ! updates::newer (r.version, version)) return;
             newer = std::move (r);
             update();
         });
@@ -175,8 +199,8 @@ kf::ui::Part StartScreen::shows()
     name.points = theme::bodyPoints * 1.6f;
     name.bold = true;
     Words which;
-    which.text = newer ? "Kalibre Build " + kf::String (newer->build) + " is available."
-                       : build > 0 ? "Build " + kf::String (build) : kf::String ("Made on this computer");
+    which.text = newer ? "Kalibre " + newer->version + " is available."
+                       : "Version " + version;
     which.justify = kf::draw::centredRight;
     which.cut = true;
 

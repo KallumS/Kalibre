@@ -83,7 +83,7 @@ public:
     // The menu bar along the top on Windows and Linux (Kalibre's own, 0199 layer 7); the Mac's is its own.
     kf::ui::MenuBar* menuBarView() { return menuBar.get(); }
     kf::ui::Menu appMenu();
-    // About Kalibre: its version (1.0.0 and on; every change goes up, docs/CHANGES.md).
+    // About Kalibre: its version and build (0234).
     static kf::String aboutText();
     static kf::ui::Question aboutQuestion();   // its words and buttons: OK, and Licences... (2)
     static void showAbout();

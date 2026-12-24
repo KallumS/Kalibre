@@ -2960,8 +2960,8 @@ TEST ("the timer: the song's music-making time beside the chord, counting while 
     for (auto* ch : bar->children())
     {
         const auto tip = kf::String (ch->getTooltip());
-        if (tip.startsWith ("How long you've been making music")) timer = ch;
-        if (tip.startsWith ("The chord you're playing")) chord = ch;
+        if (tip.startsWith ("Time spent making music")) timer = ch;
+        if (tip.startsWith ("The chord played")) chord = ch;
     }
     CHECK (timer && chord);
     if (timer && chord)

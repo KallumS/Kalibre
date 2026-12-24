@@ -15,7 +15,7 @@ The musician asked for a screen when Kalibre opens: a new project, an existing o
 - **Close**, or Esc: the empty, unsaved project Kalibre always opened with.
 - **Show at Start** turns it off; **File > Start Screen** shows it again.
 - A project opened from the Finder goes straight in.
-- **Updates**: the newest release's tag (`build-372`, 0151) is asked of GitHub in the background each time the screen opens. Newer than this build, the screen says so, with **View Release…**. Nothing about the computer or the songs is sent, nothing
+- **Updates**: the newest release's tag (`v1.0.1`, 0234) is asked of GitHub in the background each time the screen opens. Newer than this version, the screen says so, with **View Release…**. Nothing about the computer or the songs is sent, nothing
   is downloaded, and no answer (no internet, no release yet) says nothing.
 
 ## Consequences

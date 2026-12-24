@@ -41,6 +41,8 @@ struct Places
     kf::File folder;
 };
 void wait (int ms = 60) { kf::messages::runDispatchLoopUntil (ms); }
+// Until it's so, 10 s at most: a first run in a new folder, or CI's slow Mac, takes longer than a fixed wait.
+template <typename F> void waitUntil (F so) { for (int i = 0; i < 500 && ! so(); ++i) wait (20); }
 }
 
 TEST ("start screen (0230): the projects last worked on, newest first, each once, ten at most, kept as they were")
@@ -61,35 +63,45 @@ TEST ("start screen (0230): the projects last worked on, newest first, each once
 
 TEST ("start screen (0230): a release is read from GitHub's answer, and nothing else is taken for one")
 {
-    const auto r = updates::read (R"({"tag_name":"build-1002","html_url":"https://github.com/KallumS/Kalibre/releases/tag/build-1002","draft":false,"prerelease":false})");
+    const auto r = updates::read (R"({"tag_name":"v1.0.12","html_url":"https://github.com/KallumS/Kalibre/releases/tag/v1.0.12","draft":false,"prerelease":false})");
     CHECK (r.has_value());
-    if (r) { CHECK_EQ (r->build, 1002); CHECK_EQ (r->page, String ("https://github.com/KallumS/Kalibre/releases/tag/build-1002")); }
+    if (r) { CHECK_EQ (r->version, String ("1.0.12")); CHECK_EQ (r->page, String ("https://github.com/KallumS/Kalibre/releases/tag/v1.0.12")); }
     CHECK (! updates::read ("").has_value());
     CHECK (! updates::read (R"({"message":"Not Found"})").has_value());
-    CHECK (! updates::read (R"({"tag_name":"v2","html_url":"https://github.com/KallumS/Kalibre/releases/tag/v2"})").has_value());
-    CHECK (! updates::read (R"({"tag_name":"build-","html_url":"https://github.com/KallumS/Kalibre/"})").has_value());
-    CHECK (! updates::read (R"({"tag_name":"build-5","html_url":"https://example.com/"})").has_value());
-    CHECK (! updates::read (R"({"tag_name":"build-5","html_url":"https://github.com/KallumS/Kalibre/releases/tag/build-5","prerelease":true})").has_value());
+    for (const char* tag : { "v2", "v1.0", "v1.0.", "v1..0", "v1.0.0.1", "v1.0.x", "v", "1.0.1", "build-1002", "MacOS", "v1.0.123456789" })
+        CHECK (! updates::read (String (R"({"tag_name":")") + tag + R"(","html_url":"https://github.com/KallumS/Kalibre/releases/"})").has_value());
+    CHECK (! updates::read (R"({"tag_name":"v1.0.5","html_url":"https://example.com/"})").has_value());
+    CHECK (! updates::read (R"({"tag_name":"v1.0.5","html_url":"https://github.com/KallumS/Kalibre/releases/tag/v1.0.5","prerelease":true})").has_value());
 }
 
-TEST ("start screen (0230): a newer build is said with its page to open; the same, an older one or none, only this one's number")
+TEST ("start screen (0234): versions are told apart by number, not by their letters")
+{
+    CHECK (updates::newer ("1.0.1", "1.0.0"));
+    CHECK (updates::newer ("1.0.10", "1.0.9"));
+    CHECK (updates::newer ("1.1.0", "1.0.99"));
+    CHECK (updates::newer ("2.0.0", "1.9.9"));
+    CHECK (! updates::newer ("1.0.0", "1.0.0"));
+    CHECK (! updates::newer ("1.0.9", "1.0.10"));
+    CHECK (! updates::newer ("", "1.0.0"));
+}
+
+TEST ("start screen (0230): a newer version is said with its page to open; the same, an older one or none, only this one's number")
 {
     String opened;
-    const auto made = [&] (int build, int found)
+    const auto made = [&] (const char* version, const char* found)
     {
         StartScreen::Does d;
         d.openPage = [&] (String p) { opened = p; };
-        auto s = std::make_unique<StartScreen> (d, std::vector<kf::File>(), std::vector<kf::File>(), true, build,
-                                                [found] (std::function<void (updates::Release)> told) { if (found > 0) told ({ found, "https://github.com/KallumS/Kalibre/x" }); });
+        auto s = std::make_unique<StartScreen> (d, std::vector<kf::File>(), std::vector<kf::File>(), true, version,
+                                                [found] (std::function<void (updates::Release)> told) { if (*found) told ({ found, "https://github.com/KallumS/Kalibre/x" }); });
         s->setSize (1000, 700);
         return s;
     };
     const char* view = "View Release\xe2\x80\xa6";
-    CHECK (button (*made (950, 0), view) == nullptr);
-    CHECK (button (*made (950, 950), view) == nullptr);
-    CHECK (button (*made (950, 940), view) == nullptr);
-    CHECK (button (*made (0, 960), view) == nullptr);
-    auto s = made (950, 960);
+    CHECK (button (*made ("1.0.9", ""), view) == nullptr);
+    CHECK (button (*made ("1.0.9", "1.0.9"), view) == nullptr);
+    CHECK (button (*made ("1.0.9", "1.0.8"), view) == nullptr);
+    auto s = made ("1.0.9", "1.0.10");
     auto* b = button (*s, view);
     CHECK (b != nullptr);
     if (b) b->click();
@@ -107,9 +119,9 @@ TEST ("start screen (0230): a recent project is opened with a click and the scre
     MainWindow window (c, false);
     MainView& view = window.view();
     CHECK (c.open (a));
-    wait();
+    waitUntil ([&] { const auto r = MainView::recentProjects(); return ! r.empty() && r.front() == a; });
     CHECK (c.open (b));
-    wait();
+    waitUntil ([&] { const auto r = MainView::recentProjects(); return ! r.empty() && r.front() == b; });
     CHECK ((MainView::recentProjects() == std::vector<kf::File> { b, a }));
     c.newProject();
     view.showStartScreen();
@@ -124,7 +136,7 @@ TEST ("start screen (0230): a recent project is opened with a click and the scre
     CHECK (view.keyPressed (kf::ui::Key ('m')));
     CHECK (c.zoneTab == before);
     view.startScreen()->projectList().getListBoxModel()->returnKeyPressed (1);
-    wait();
+    waitUntil ([&] { return view.startScreen() == nullptr && MainView::recentProjects() == std::vector<kf::File> { a, b }; });
     CHECK (view.startScreen() == nullptr);
     CHECK_EQ (c.file, a);
     wait();
@@ -136,18 +148,18 @@ TEST ("start screen (0230): a recent project is opened with a click and the scre
 
     view.showStartScreen();
     CHECK (view.keyPressed (kf::ui::Key (kf::ui::Key::escape)));
-    wait();
+    waitUntil ([&] { return view.startScreen() == nullptr; });
     CHECK (view.startScreen() == nullptr);
     view.showStartScreen();
     if (auto* close = button (*view.startScreen(), "Close")) close->click();
-    wait();
+    waitUntil ([&] { return view.startScreen() == nullptr; });
     CHECK (view.startScreen() == nullptr);
     // Opened some other way (the Finder): the screen goes too.
     c.newProject();
     wait();
     view.showStartScreen();
     CHECK (c.open (a));
-    wait();
+    waitUntil ([&] { return view.startScreen() == nullptr; });
     CHECK (view.startScreen() == nullptr);
 }
 

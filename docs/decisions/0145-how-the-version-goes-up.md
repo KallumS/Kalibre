@@ -1,5 +1,7 @@
 # 0145. How the version goes up
 
+> The numbers here are the **early** 1.0.0 to 1.9.0 of November 2026, not the ones since 24 December ([0234](0234-version-1.md)).
+
 > Replaced on 30 November by [0151](0151-build-numbers.md): Kalibre is numbered by its build.
 
 ## Context

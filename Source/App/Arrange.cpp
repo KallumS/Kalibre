@@ -100,8 +100,8 @@ void TrackHeader::update (const Track& t)
     fold.setVisible (t.isFolder());
     keep.setVisible (c.mayUnload (t));
     keep.setToggleState (t.keepLoaded, false);
-    keep.setTip (t.keepLoaded ? "Keep Loaded on: this track's plug-ins are never unloaded or frozen automatically. Click to turn off."
-                              : "Keep Loaded: this track's plug-ins are never unloaded or frozen automatically.");
+    keep.setTip (t.keepLoaded ? "Keep Loaded. On: this track's plug-ins are never unloaded or frozen automatically. Click to turn off."
+                              : "Keep Loaded. This track's plug-ins are never unloaded or frozen automatically.");
     fold.setOpen (! t.collapsed);
     depth = c.project.depth (t.id);
     resized();

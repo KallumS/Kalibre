@@ -4,7 +4,7 @@ The prompt for the next session. It takes over from `2026-12-24-after-studio-pro
 
 ---
 
-Carry on with Kalibre. Done lately: Studio Pro's eight findings mended (0229); the Start Screen (0230); every message short and impersonal (0231); chords and keys found anew, and from audio (0232); a chord typed over a detected one changes the music (0233); all of it compared with Cubase, Studio Pro and Bitwig (docs/uat/2026-12-24-chords).
+Carry on with Kalibre. Done lately: Studio Pro's eight findings mended (0229); the Start Screen (0230); every message short and impersonal (0231); chords and keys found anew, and from audio (0232); a chord typed over a detected one changes the music (0233); all of it compared with Cubase, Studio Pro and Bitwig (docs/uat/2026-12-24-chords); and Kalibre is version 1.0.0 (0234). Each update after it raises the last number unless I say otherwise; the 1.0.0 to 1.9.0 in November's pages are an early numbering, not these.
 
 Where things are:
 - The code: "/Users/kal/Documents/Kalibre Share/Kalibre-git", branch claude/uat-gpl-v3, draft pull request KallumS/Kalibre#66 into main (never push to main). Always cd there first.

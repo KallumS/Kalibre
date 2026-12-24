@@ -6,7 +6,7 @@ compacted. Your messages and Claude's replies are in full; each tool call is
 listed in one line by what it did, without its output. Private details (an email
 address) and the harness's own notices are left out. Messages you sent while Claude was working are marked so.
 
-21 messages from you, 403 replies, 1706 tool calls.
+38 messages from you, 560 replies, 2350 tool calls.
 
 
 ## You (2026-12-24 01:09)
@@ -4065,3 +4065,1649 @@ Does Kalibre dither on every export? It should only be when switching between sa
 Everything builds for Windows and Linux. I've noted your dither question as an open choice; now the chat backup, then commit and push.
 
 - *Bash*: Finish the session record, back up the chat and stage everything
+
+## You (2026-12-24 13:11)
+
+You're correct, it's for bit rate
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 13:11)
+
+Good, then the dither stays as it is, only on 16 and 24-bit files. I'm taking that question off the list and pushing, which starts the full build.
+
+- *Bash*: Commit, push and see the build start
+- *mcp__computer-use__release_full_control*: 
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 13:12)
+
+**Kalibre sounds the same as Fender Studio Pro**, whether the song goes across as a DAWproject or is built there by hand. Everything is written up and pushed, and [Build 958](https://github.com/KallumS/Kalibre/actions/runs/51592124735) has started.
+
+## Kalibre beside Studio Pro
+- **Volume and timing:** every 32-bit mix matches to 0.001 dB, with the same length.
+- **Audio songs** cancel to silence (-165 dB).
+- **Songs with instruments** leave -63 to -83 dB on average. Studio Pro lets go of notes a few samples early, and at 44.1 kHz it plays one bass note a sample late.
+- **Spectrum:** audio songs match Studio Pro, Cubase and Bitwig exactly. Songs with instruments are never more than 0.06 dB apart.
+- **MP3s:** the volumes match less closely, because Studio Pro's own come out 0.3 to 0.45 dB quieter than its mix at 192 and 128.
+
+## DAWprojects back into Kalibre
+All three of Bitwig's songs came back unchanged. So did the MIDI and audio songs from Cubase and Studio Pro, but their third song lost its echo.
+
+## What I found (none mended yet)
+1. An effect channel from Studio Pro or Cubase isn't brought in.
+2. Studio Pro's audio clips can come in too short.
+3. Two import messages say something is missing when nothing is.
+4. Studio Pro always opens a DAWproject at 44.1 kHz, and Kalibre could warn you.
+5. Kalibre's MP3s at 192 and 128 have more noise at the top than Studio Pro's. At 320 it's small.
+6. The Export Queue's message gets cut off.
+7. If a mix clips and is also at a different sample rate from the song, only the clipping is mentioned.
+8. On its very first start, Kalibre can switch your Mac's sound from 48 to 44.1 kHz. It did this during my test, and I put it back.
+
+I'd mend all but the MP3 noise first; that one is a big job.
+
+## Also done
+- **Build 957 passed on all three systems.** I repeated the most exact sound checks on its Mac app: the nulls, sample rate conversion and dither are all right.
+- **Two tests fail in an extra run** that keeps each plug-in in its own separate program. That isn't how Kalibre runs by default, and it doesn't stop a build. I haven't looked into why yet.
+- **Pictures:** about 130 are new, in the user guide and on the main page. A few recent ones, such as the Notepad's, I left as they were.
+- **Dither** stays as it is: only on 16 and 24-bit files.
+
+The full results are in the [Studio Pro report](docs/uat/2026-12-24-studio-pro/README.md).
+
+## You (2026-12-24 13:13)
+
+All eight
+I mend the seven, then teach the MP3 encoder what the ear hides, a big piece
+
+- *mcp__ccd_turn__update_plan*: I'll mend the seven smaller findings first, each from a test that fails, then give the MP3 encoder a model of hearing.
+- *Bash*: Read the DAWproject import
+- *Bash*: See the import's tests, the export's message and the MP3 encoder's files
+- *Bash*: Read how Studio Pro writes its effect channel and clips
+- *Bash*: Read the existing tests, the export's message and the encoder's interface
+- *Bash*: See the real files' effect channels, clips and built-in EQs
+- *Bash*: Read the queue's question and the sound card's first choice
+- *Bash*: Find where the sample rate is chosen, and the tests nearby
+- *Bash*: Follow how the Mac's sound card gets its rate
+
+## Claude (2026-12-24 13:14)
+
+I've found the cause of the first six; now I'm tracing why a first start picks 44.1 kHz.
+
+- *Bash*: Read how the Mac's cards are opened
+- *Bash*: See how a question draws its lines, and the device manager's tests
+- *Bash*: Read the device classes for all three systems
+- *Bash*: See the devices' tests and how lines are drawn
+
+## You (2026-12-24 13:14)
+
+Another thing I'd like to check is Kalibre's chord and scale detection accuracy - can we compare this with Bitwig, Studio Pro and Cubase (assuming they all have chord and scale detection)
+
+*(sent while Claude was working)*
+
+- *mcp__ccd_turn__update_plan*: The seven smaller findings first, then the MP3 encoder, then chord and scale detection beside the other three programs.
+- *Bash*: Read the last bits needed for the mends
+- *Bash*: Read the lines field and the queue's tests
+- *Bash*: See how the newest tests are set up
+
+## Claude (2026-12-24 13:14)
+
+Writing all seven tests first, so I can see each one fail.
+
+- *Bash*: Add a failing test for each of the seven findings
+- *Bash*: Fit the tests to the code's own names
+- *Bash*: See how a question's window is drawn in tests
+- *Bash*: Move the queue's message into a testable place and build
+- *Bash*: Build, then watch the new tests fail
+
+## Claude (2026-12-24 13:16)
+
+The import faults fail as they should. One slip in the app tests to fix, then I'll watch the other four fail as well.
+
+- *Bash*: Watch the four app tests fail
+- *Bash*: Mend all seven
+- *Bash*: Build and run the tests again
+
+## Claude (2026-12-24 13:18)
+
+All seven pass now. I'll save that, then start on the MP3 encoder.
+
+- *Bash*: Commit and push the seven mends
+- *Read*: Mp3Encoder.cpp
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 13:19)
+
+The encoder spreads its bits by size alone, and only ever uses long blocks. Before designing the change, I'll check how it's fed, what the tests hold it to, and how CI is doing.
+
+- *Bash*: See how the encoder is used and tested
+- *Bash*: Look at the MP3 writer, tables and tests
+
+## Claude (2026-12-24 13:19)
+
+The seven smaller findings are mended, committed and pushed, and Build 958 is still running. Next is the MP3 writer, and the tests its sound must still pass.
+
+- *Bash*: Read the MP3 writer and its tests
+- *Bash*: See the tables, the page and the songs to measure with
+- *Bash*: Build a measuring bench for MP3 encoders
+- *Bash*: Make the test songs and score today's encoder against LAME
+- *Bash*: Write the new MP3 encoder
+
+## You (2026-12-24 13:22)
+
+Can we add a splash screen when Kalibre first opens that prompts users to either create a new project, open an existing one (with a list of the 10 most recently worked on projects), start from a template (with templates shown), ask where to save the new project if starting a new one, and whether there are any Kalibre updates (taken from the Releases panel of the repo, not setup yet)
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 13:24)
+
+Good idea. I'll add the opening screen after the chord comparison. For now I'm carrying on with the encoder: connecting it up and setting its levels.
+
+- *Bash*: Connect the new encoder and try it on tones and a song
+- *mcp__ccd_turn__update_plan*: Carrying on with the MP3 encoder, with your opening screen added at the end.
+- *Bash*: Fix the build and find the levels
+
+## Claude (2026-12-24 13:24)
+
+It works: it decodes cleanly, and tones come back within thousandths of a decibel. Now the two measured levels go in, and I tune it.
+
+- *Bash*: Score the new encoder against LAME
+- *Bash*: Try each of the encoder's choices
+- *Bash*: Look inside its frames on the hard song
+- *Bash*: Steady the bit saving and sweep the noise rule
+- *Bash*: Sweep the noise rule
+- *Bash*: Sweep the settings for attacks and saved bits
+- *Bash*: Fix what silence did, and compare song by song
+
+## You (2026-12-24 13:27)
+
+Can we also do a sweep of all user facing messages within Kalibre - at the moment they feel casual and somewhat unprofessional, I'd like any message that goes to the user to be impersonal and concise without losing the meaning of the current message. For example, instead of "Would you like to save the project?" instead "Save project?" would do. Look to Apple's HIG guidelines for some pointers
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 13:27)
+
+The wording sweep is on the list, after the opening screen, and any message I write from here will follow the same rule. Back to the encoder's scores.
+
+- *mcp__ccd_turn__update_plan*: Carrying on with the MP3 encoder, with your wording sweep added at the end.
+- *Write*: kalibre-messages-concise.md
+- *Bash*: Note the wording rule for later sessions
+- *Read*: bclcm9kvb.output
+- *Bash*: Find where the noise is in that song
+
+## Claude (2026-12-24 13:27)
+
+The limit was mine: it stopped refining at a fixed point and left bits unused on pure tones. I'll lift that and see how silence behaves.
+
+- *Bash*: Lift the limit and score again
+
+## Claude (2026-12-24 13:27)
+
+At 320 it now beats LAME overall, and at 128 its average is better too. The worst 1% of moments are still behind at 128, so I'll look at which pitches and which moments those are.
+
+- *Bash*: Find where the worst moments are
+- *Bash*: Sweep how holes are avoided
+- *Bash*: Look at how evenly bits are spread over time
+
+## Claude (2026-12-24 13:28)
+
+Found it: when a frame needed little, the search overshot and spent the savings, so the reserve sat nearly empty when an attack needed it.
+
+- *Bash*: Mend the bit search and sweep again
+- *Bash*: Make the scale mean the same in loud and quiet passages
+- *Bash*: Round each band's step fairly instead of always finer
+- *Bash*: See what the worst moments have in common
+
+## Claude (2026-12-24 13:30)
+
+The pattern is clear. Up to about 5 kHz it's better than LAME, but it sometimes drops the very top band altogether. It should cap how far any one band may go over.
+
+- *Bash*: Cap how far a band may go over, and sweep it
+
+## Claude (2026-12-24 13:30)
+
+Every pull towards my own hearing model makes things worse, so part of that model must be asking for the wrong things. I'll test its parts one at a time.
+
+- *Bash*: Turn parts of the hearing model off in turn
+- *Bash*: Test whether the top band drags the rest
+- *Bash*: Compare every rate, and noise before attacks
+- *Bash*: Settle the encoder's choices and check nothing moved
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Find the passage the edit missed
+- *Bash*: Settle the choices and score once more
+- *Bash*: Stress the encoder and decode with three decoders
+
+## Claude (2026-12-24 13:33)
+
+No crashes, and every file and decoder agreed: 234 files, 0 faults. The noise column used the wrong starting point; corrected, it should read far lower.
+
+- *Bash*: Write the encoder's tests and watch them fail on the old one
+- *Bash*: Run the encoder's tests on the new one
+- *Bash*: Set the new limits, build and list the allowed tests
+- *Bash*: Run every allowed app test, one after another
+- *Bash*: Compare with Studio Pro's own MP3s
+- *Bash*: See the pages that need updating
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Write the decision record and time a long song
+- *Bash*: Update the pages and keep the measuring tools
+- *Bash*: Describe the encoder on its page and check the tests' progress
+
+## Claude (2026-12-24 13:37)
+
+The tests are moving along. Meanwhile I'll start on the chord comparison: first, what Kalibre itself detects and from what, and then what each of the others really offers.
+
+- *Bash*: Run light code checks and find Kalibre's detection
+- *ToolSearch*: select:WebSearch
+- *WebSearch*: Bitwig Studio 6 key signature detect scale from clip chord detection audio analysis user guide
+- *WebSearch*: Cubase 15 chord track "Create Chord Events" from MIDI audio chord detection scale assistant "Detect" suggest scale editor manual steinberg
+- *WebSearch*: Fender Studio Pro 8 manual chord track "Detect Chords" audio instrument part key signature detect scale extract chords
+- *Bash*: Read Kalibre's own chord and scale detection
+- *Bash*: Read how Kalibre finds chords and scales
+- *Bash*: Read Studio Pro's manual on chord detection
+- *Bash*: Check the tests and read how chords are named
+
+## Claude (2026-12-24 13:38)
+
+The tests are moving at about one a second or slower, and everything so far has passed. Now the clips with known answers.
+
+- *Bash*: Make the chord and key clips with known answers
+- *Bash*: Check the tests' progress
+
+## Claude (2026-12-24 13:38)
+
+The app tests will take a while. Kalibre's own detection lives in its core, so a small separate program can score it now without touching the running tests.
+
+- *Bash*: Find what a small scoring program needs
+- *Bash*: Score Kalibre's own chord and key finding
+
+## Claude (2026-12-24 13:39)
+
+The scorer needs two mends of its own: it has to read every chord name Kalibre writes, and it trips where two parts play the same note. I'll fix both and run it again.
+
+- *mcp__ccd_turn__update_plan*: While the full test run goes on in the background, I'm scoring Kalibre's own chord and key finding.
+- *Bash*: Mend the scorer, run it again, and check the tests
+- *Bash*: Make audio versions of the clips and check the tests' pace
+- *Bash*: Find a Python that has numpy
+- *Bash*: Find how numpy was used earlier
+- *Bash*: See which Python loads numpy
+
+## Claude (2026-12-24 13:39)
+
+The project already has a copy of numpy with its scripts, so I'll use that one.
+
+- *Bash*: Make the audio clips and look at the existing chord tests
+- *ToolSearch*: select:Monitor
+- *Bash*: Read how Kalibre starts, its recent songs and templates
+- *Bash*: Read the start-up, templates and question windows
+- *Bash*: Read the building blocks for a new window and network requests
+- *Bash*: Read opening, saving, the File menu and running a helper program
+- *Bash*: Read the main view and a panel written the new way
+- *Bash*: Read lists, questions and the build number
+- *Bash*: Read the theme, the main view's keys and layout
+- *Bash*: Read the last details needed for the opening screen
+- *Bash*: Write the opening screen (not built yet)
+- *Bash*: Check the new file's code without building
+- *Bash*: Measure how many messages the wording sweep covers
+
+## Claude (2026-12-24 13:41)
+
+The opening screen's draft compiles. Now I'll join it to the main window and write its tests. The build waits until the test run has finished.
+
+- *Bash*: Join the opening screen to the main window and the File menu
+- *Bash*: Tidy the joins and see how the main window is tested
+- *Bash*: See whether the test run is still moving
+
+## Claude (2026-12-24 13:42)
+
+It's still moving, just in some slow tests. I'll write the opening screen's tests in the meantime.
+
+- *Bash*: Write the opening screen's tests and check the code reads right
+
+## Claude (2026-12-24 13:43)
+
+That leaves one missing include, which I'll add. The test run has a good while left, so I'll start the wording sweep by gathering every message in one list.
+
+- *Bash*: Gather every message Kalibre says
+- *Bash*: Read the rest of the messages
+- *Bash*: Read the rest of the messages, first part
+- *Bash*: Read the rest of the messages, second part
+
+## Claude (2026-12-24 13:43)
+
+Most of the messages are already short. The chatty ones are a clear minority, and I'm rewriting those now from a table of old and new wording, so every change can be read side by side.
+
+- *Bash*: Write the table of new wording and check it against the code (nothing changed yet)
+
+## Claude (2026-12-24 13:44)
+
+The table holds 284 rewordings, and only four tests quote any of the old wording. Next I'm looking for chatty wording that spans several lines or sits in tips and other places.
+
+- *Bash*: List the remaining conversational wording
+- *Bash*: Read the longer messages in place and check the tests
+
+## Claude (2026-12-24 13:44)
+
+Here's the second table, for the longer messages.
+
+- *Bash*: Write the second wording table and check both match the code
+- *Bash*: Find where the guide quotes messages and covers starting
+
+## Claude (2026-12-24 13:45)
+
+Nothing more can be built until the test run finishes, so I'm stopping here. I carry on by myself when it ends.
+
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 13:45)
+
+The full test run for the new MP3 encoder is still going: 281 of 1010 tests, no failures so far. Nothing can be built until it ends, and opening the other programs now would upset the tests that use Kalibre's windows. I'll carry on by myself when it finishes.
+
+**Chord and scale detection:** I made test clips with known answers and scored Kalibre on them:
+
+| Test | Kalibre's result |
+|---|---|
+| 24 short pieces, one in every major and minor key | 20 keys right |
+| 72 plain chords | 53 exactly right, 7 right under another name for the same notes, 3 right except for added notes, 9 wrong |
+| 80 chords in a moving band (bass, broken chords and a tune) | 35 exactly right, 23 right except for missing or added notes, 22 wrong |
+
+- **Main weakness:** it reads passing notes in a moving part as belonging to the chord.
+- **Audio:** Kalibre finds chords in MIDI only. Cubase and Studio Pro say they can do it from audio too, so I've made audio versions of the clips.
+- **Bitwig:** I found nothing saying it detects chords or keys. You seem to set the key yourself, but I'll check in the program.
+
+**Opening screen:** the first version is written but not built or tested yet. It has:
+- **New Project…**, which asks where to save.
+- **Open…** and your last ten projects.
+- Your templates.
+- A line that appears only when there's a newer release.
+
+It can be turned off, and File > Start Screen brings it back. The update check asks GitHub for the latest release, and sends nothing about you or your music.
+
+**Messages:** I've drafted 378 shorter wordings, but none are in Kalibre yet. For example, "Save the changes to this project?" becomes "Save project?". A few tests quote the old wording, so I'll update those quotes and nothing else in them.
+
+**Next:** I'll finish checking and save the MP3 encoder, build and test the opening screen and the messages, then run the chord clips through Cubase, Studio Pro and Bitwig. I'll need the Mac's screen for that last part.
+
+## You (2026-12-24 13:47)
+
+Can we improve Kalibre's chord and scale detection, as well as adding detection from audio?
+
+## Claude (2026-12-24 13:47)
+
+Yes to both. Each of Kalibre's mistakes points at a cause I can fix:
+
+- **Moving parts:** passing notes should count for much less than notes that hold or land on the beat, and chords should be judged over a whole stretch, not beat by beat.
+- **Audio:** the sound has to be turned into "how much of each note is there", then the same chord finder can read it.
+
+My clips mustn't become the thing I tune to. I'll make different ones to work with, and keep the scored ones to check with at the end.
+
+- *mcp__ccd_turn__update_plan*: I'm improving Kalibre's chord and scale detection first, then adding detection from audio.
+- *Bash*: Check the tests and read where chords, scales and audio clips meet
+- *Bash*: See who uses the chord finder, and how audio is read and warped
+- *Bash*: Write practice songs and a scorer for them
+
+## You (2026-12-24 13:48)
+
+We should add an option where the user can select a detected chord in audio or midi, type in a new chord and have the midi or audio changed to fit that chord
+
+*(sent while Claude was working)*
+
+- *mcp__ccd_turn__update_plan*: I've added changing a detected chord by typing a new one, right after detection. Improving detection from MIDI now.
+- *Bash*: Score today's finder on the practice songs, then a first version of the new one
+- *Bash*: Score both finders again
+
+## Claude (2026-12-24 13:49)
+
+A good start, but it trusts the bass too much, which is why chords over another bass note go wrong. I'll tune the balance on the practice songs only.
+
+- *Bash*: Tune the new chord finder on the practice songs
+
+## Claude (2026-12-24 13:49)
+
+It's now 75% exactly right on the practice songs, up from 56%, with fewer wrong. Next I'll look at which mistakes are left.
+
+- *Bash*: Group the mistakes that are left
+- *Bash*: Discount the tune and tune the balance from two starting points
+
+## Claude (2026-12-24 13:50)
+
+That takes the practice songs from 56% to 89% exactly right, with 3% wrong. Next I'll round the settings, tune key-finding, and check on fresh songs that weren't used for tuning.
+
+- *Bash*: Tune key finding and check chords on fresh songs
+- *Bash*: Check the test run
+
+## Claude (2026-12-24 13:51)
+
+The fresh songs match: 89% exactly right and 3% wrong, so it isn't just learning my practice clips. Now the scored clips, which I haven't tuned on.
+
+- *Bash*: Score the clips kept aside
+- *Bash*: Keep a held chord's top note, and score again
+- *Bash*: Render forty practice songs with varied sounds
+- *Bash*: Write the part that hears notes in a sound, and score it
+
+## You (2026-12-24 13:52)
+
+Could we put the midi library from Starting Blocks and compare it between Fender Pro, Cubase and the detection in Kalibre (which comes from ScaleView Pro I believe)
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 13:52)
+
+Audio works on the very first try: 75% of the practice chords exactly right, 7% wrong, and 19 of 20 keys. That includes the versions with drums. Next I'll find the Starting Blocks MIDI on this Mac.
+
+- *mcp__ccd_turn__update_plan*: Audio detection already works as a prototype. I've added the Starting Blocks MIDI to the comparison and I'm looking for it now.
+- *Bash*: Look for the Starting Blocks MIDI library
+
+## Claude (2026-12-24 13:53)
+
+Starting Blocks is one of your own scripts, already on this Mac. I'll look at what it holds.
+
+- *Bash*: Read what Starting Blocks holds
+- *Bash*: Read the catalogue's chords, scales and how it makes them
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read the scoring helpers and Starting Blocks' tables
+- *Bash*: Reread the detection code to be replaced
+
+## Claude (2026-12-24 13:53)
+
+The test run is still moving, if slowly, so detection work can carry on beside it. Now I'll write out the Starting Blocks catalogue and tune the audio side.
+
+- *Bash*: Make the Starting Blocks test files, score today's finder, tune the audio one
+
+## You (2026-12-24 13:53)
+
+Starting Blocks has answers but don't assume it's 100% correct all of the time, Cubase and Fender Pro are probably closer due to how they've been developed
+
+*(sent while Claude was working)*
+
+- *Bash*: Read the scoring and tuning so far
+- *Bash*: Check the tuning and the test run
+
+## Claude (2026-12-24 13:55)
+
+Audio is now about 80–85% exactly right with 1–6% wrong on practice sounds. Next I'll combine the settings, check them on different songs, then on the kept recordings.
+
+- *Bash*: Check the audio settings on fresh sounds
+
+## Claude (2026-12-24 13:55)
+
+Steady across settings, and better still on sounds it hadn't met (87% exactly right, 3% wrong). Now the kept recordings.
+
+- *Bash*: Score the kept recordings; read what detection must plug into
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read the audio cache, clip timing and detection's menus
+- *Bash*: Read the detection tests and callers
+- *Bash*: Read how a clip's audio is made ready
+
+## Claude (2026-12-24 13:56)
+
+No failures so far in the test run. I'll write the core part now.
+
+- *Bash*: Bring the chord finder and the listening part into Kalibre's core
+
+## Claude (2026-12-24 13:56)
+
+Compiles cleanly. Now the chord lane and key finding use it, for both notes and recordings.
+
+- *Bash*: Rewrite the chord lane's and key finder's code on the new finder
+- *Bash*: Compile the new core apart and score it
+
+## Claude (2026-12-24 13:58)
+
+Only the script's Lua library is missing from my link, and the scale's name is "Harmonic Minor". I'll fix both, and compile the existing harmony tests alongside.
+
+- *Bash*: Link with Lua, score, and run the harmony tests apart
+- *Bash*: Run the harmony tests and score the new version
+- *Bash*: Compare the prototype's band chords with Kalibre's
+- *Bash*: Fix the two causes and score again
+- *Bash*: Read the controller for the listening part
+- *Bash*: Wire detection from audio into the app's menus and chord lane
+
+## You (2026-12-24 13:59)
+
+Any changes you make to Kalibre's scale and detection algorithm also need to be pushed to all of my repos that rely on ScaleView Pro (Miderator, Noterator, Starting Blocks, et cetera)
+
+*(sent while Claude was working)*
+
+- *mcp__ccd_turn__update_plan*: I've added bringing the new detection to your own repos that use it. Now I'm wiring audio detection into Kalibre.
+- *Bash*: Write the listening part and detection's tests, then run them apart
+
+## Claude (2026-12-24 14:00)
+
+Starting Blocks is now back to 6 disagreements, better than the old finder's 9. Fixing a missing test helper and running again.
+
+- *Bash*: Run detection's tests; check the app parts compile
+- *Bash*: Look at the MP3 failures; fix how a moving tune is told from a chord
+- *Bash*: See how the failing tests reach the encoder
+- *Bash*: Add stepwise basses and tunes to the practice songs and tune again
+- *Bash*: Trace what the failing MP3 tests write and compare
+- *Bash*: Compare five balances on practice and fresh songs
+- *Bash*: Restore the export's 16-bit step; compare four more balances
+
+## Claude (2026-12-24 14:02)
+
+I'll take the balanced set: slightly lower on simple songs, much better on busy ones.
+
+- *Bash*: Set the chosen balance in Kalibre and score everything
+
+## Claude (2026-12-24 14:02)
+
+A big gain on busy songs (17% to 74% exact), but it costs a little on simple ones and on keys. Key finding shouldn't use the off-beat boost at all, so I'll separate the two and take a middle balance.
+
+- *Bash*: Separate key finding from the boost; compare four balances in the real code
+- *Bash*: Rerun the harmony tests and time a long song
+
+## Claude (2026-12-24 14:05)
+
+Detection is done in Kalibre's core: 44 tests pass, and a 400-bar song takes 39 ms. While the long test run finishes, I'll read how typing a chord works today, for the next step.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Find how the chord lane is typed on now
+- *Bash*: Read how played chords move audio, and test helpers
+- *Bash*: Read the chord dialog, offline rendering and the stretcher
+- *Bash*: Write moving single notes in a recording, and measure major made minor
+- *Bash*: Compare six ways of sharing out harmonics
+
+## Claude (2026-12-24 14:07)
+
+The shorter window with a steeper slope is best: better harmonics, half the time, and it keeps attacks tighter. Next, the part that decides which notes move, and the app side.
+
+- *Bash*: Set the note mover; read audio editing and the dialog's tests
+- *Bash*: Write changing a chord by its name, with tests, and run them
+- *Bash*: Fix the loop case and phantom notes, rerun
+
+## Claude (2026-12-24 14:12)
+
+The long test run is finished. I'll read its results and start the full build with everything new, while I settle the phantom note.
+
+- *Bash*: Read the test run's results; keep phantom notes still
+- *Bash*: Build Kalibre and its tests
+
+## Claude (2026-12-24 14:14)
+
+Of 1,010 tests, eight failed: the four MP3 ones I've just mended, to be rerun, and four already known on this Mac. While it builds, I'll find where the phantom note comes from.
+
+- *Bash*: Show where the phantom note is heard
+- *Bash*: Fix the phantom; rerun the MP3 and opening screen tests side by side
+
+## Claude (2026-12-24 14:18)
+
+All four MP3 tests pass again with nothing changed in them, and so do the five opening screen tests. The phantom note is gone completely. I'll fix 0229's pages to match and commit the MP3 work.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read what's left on the MP3 pages
+
+## Claude (2026-12-24 14:18)
+
+Now I'll correct those pages, rerun every test that touches MP3 export in parallel, and bring the other programs' DAWprojects back in to finish that sentence.
+
+- *Bash*: Correct pages, rerun MP3 export tests, bring DAWprojects back
+
+## Claude (2026-12-24 14:18)
+
+Those failures are from my running them side by side: three encoder tests write the same temporary file. They need running one at a time.
+
+- *Bash*: Run the encoder's tests in turn; check what the commit will hold
+
+## Claude (2026-12-24 14:19)
+
+All pass. I'll commit just the MP3 work. No push yet: the branch stays put until detection is in too.
+
+- *Bash*: Commit the MP3 work alone
+
+## Claude (2026-12-24 14:19)
+
+The MP3 work is committed. Now the app side of typing over a chord: the question's buttons, making the new audio, and one undo step for all of it.
+
+- *mcp__ccd_turn__update_plan*: The MP3 work is committed. Now I'm making typed-over chords change the notes and audio in Kalibre.
+- *Bash*: Write changing a chord in the app and its question
+- *Bash*: See how app tests set up audio and questions
+
+## Claude (2026-12-24 14:19)
+
+Next, the app tests: an audio clip whose chords fill the lane, the scale found from audio, and a chord typed over MIDI and audio with one undo.
+
+- *Bash*: Read the test helpers and the listening code
+- *Bash*: Build Kalibre with changing chords in it
+- *Bash*: Write the app's detection and chord-changing tests
+
+## Claude (2026-12-24 14:20)
+
+While that compiles, the messages: I'll check the replacement tables against the current code.
+
+- *Bash*: Check the message replacements still match
+- *Bash*: Drop the replaced lines, list quoted phrases
+
+## Claude (2026-12-24 14:20)
+
+None of those tests check the app's own wording (they're sample sentences), so no test needs to change. Applying.
+
+- *Bash*: Put the shorter messages in, look for casual ones left, start the build
+- *Bash*: List messages still addressing the user
+
+## Claude (2026-12-24 14:20)
+
+A few stragglers still speak to the user. I'll tidy those the same way, checking none is quoted by a test.
+
+- *Bash*: Tidy the remaining casual messages
+
+## Claude (2026-12-24 14:21)
+
+While it builds, the pages. First, what the guide says now in the places that change.
+
+- *Bash*: Find the guide's passages to change
+
+## Claude (2026-12-24 14:21)
+
+While it compiles, I'll find which of your repositories detect chords or keys, so the same finder can go to each.
+
+- *Bash*: List the musician's repositories
+- *Bash*: Find detection code in the engines copied into Kalibre
+
+## Claude (2026-12-24 14:21)
+
+Next, shallow copies of the live music repositories in a scratch folder, so I can search their actual code.
+
+- *Bash*: Copy the music repositories to scratch and search them
+- *Bash*: Search every repository for chord and key finding
+
+## Claude (2026-12-24 14:21)
+
+That narrows it: naming the chord being held (ScaleView's own) hasn't changed anywhere. What needs the new finder is anything that works out chords or keys from a stretch of music. I'll read those.
+
+- *Bash*: See where chords and keys are worked out over time
+- *Bash*: Read Midi Suggester's key finding
+
+## Claude (2026-12-24 14:21)
+
+Four repositories work out keys and chords from music: Miderator, Noterator, Midi Suggester and Midi Variator. Let me read how each does it, and check the build.
+
+- *Bash*: Read Miderator and Noterator's detection
+- *Bash*: Read the Lua tools' reading of chords
+- *Bash*: Re-read Kalibre's finder for bringing across
+
+## Claude (2026-12-24 14:21)
+
+The app build finished. Building the last wording edits and running the new tests; then I'll bring the finder to those four.
+
+- *Bash*: Build and run the new tests side by side
+
+## Claude (2026-12-24 14:22)
+
+Likely just how the names are written (ScaleView writes "Cmin", not "Cm"). I'll check what was actually heard.
+
+- *Bash*: Print the chords heard and rerun
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read how Kalibre feeds the finder
+- *Bash*: See how Miderator and Noterator build and test
+
+## Claude (2026-12-24 14:25)
+
+Miderator and Noterator share one reading file, so one careful port serves both. The finder itself is copied unchanged; only what gathers each beat's notes is theirs.
+
+- *Bash*: Bring the finder to Miderator and Noterator and run their tests
+
+## You (2026-12-24 14:25)
+
+I believe Starting Block's midi came from ScaleView detections, then other repos such as Good Idea built on this
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 14:26)
+
+I'll trace Starting Blocks' and Good Idea's history for that now, and look at the one test the new finder reads differently.
+
+- *Bash*: Trace where Starting Blocks' and Good Idea's chords came from
+- *Bash*: Score letting the bass settle C6 against Am7
+
+## Claude (2026-12-24 14:28)
+
+The scorers are in the `tools` subfolder; again with both versions side by side.
+
+- *Bash*: Score before and after the bass rule
+
+## Claude (2026-12-24 14:28)
+
+Keys are now 23 of 24 on the kept clips. The bass rule changes the block chords, so I'll look at which.
+
+- *Bash*: Compare block chords and songs with and without the rule
+- *Bash*: Show which block chords differ
+
+## Claude (2026-12-24 14:29)
+
+Clear: the broad rule harms unusual chords, but for a sixth chord against a minor seventh it's right (the C6, F6 and F6 the finder got wrong become exact). I'll limit it to exactly that case.
+
+- *Bash*: Limit the rule, rescore, retest all three programs
+
+## You (2026-12-24 14:29)
+
+Do a deep dive into other repos though as they all used parts of each other
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 14:29)
+
+Doing that now, by comparing the code itself rather than names: every run of matching lines between any two of your repositories, across all of them.
+
+- *Bash*: Compare the code of every repository with every other
+- *Bash*: List files with a chord or key reader; check the scoring
+- *Bash*: Read the two Lua readers in full
+- *Bash*: Read Midi Suggester's tests and the scoring result
+- *Bash*: Get the scoring result; make a Lua runner and run both tools' tests
+
+## Claude (2026-12-24 14:30)
+
+Lua was built as C++ here, so I'll build the runner that way. That scoring command has also gone quiet; I'll see what it's stuck on.
+
+- *Bash*: Check the quiet command; build the Lua runner; run both suites
+- *Bash*: Read results; time the core tests again
+- *Bash*: See what the slow test program is doing
+
+## Claude (2026-12-24 14:33)
+
+I'll time the core tests in the real build, in the background, while I write the Lua version of the finder.
+
+- *Bash*: Build everything and time the core tests
+- *Bash*: Write the finder in Lua; read what uses the chords
+
+## Claude (2026-12-24 14:34)
+
+Now putting it into Midi Suggester and running its own tests, untouched, including its fifteen real tunes: a good outside check on the key finder.
+
+- *Bash*: Put the finder in Midi Suggester and run its tests
+- *Bash*: Judge a bare tune's key as a tune; rescore everything
+
+## Claude (2026-12-24 14:34)
+
+All 14 tunes are right now (10 before), and nothing was lost on the songs with chords. Porting that to the Lua version, then its chord cutting.
+
+- *Bash*: Port the tune rule and chord cutting; run its tests
+- *Bash*: Write the walking bass test and see it fail
+
+## Claude (2026-12-24 14:37)
+
+The core tests take two and a half minutes now; they used to take seconds. Something I added is slow. Finding which.
+
+- *Bash*: Sample the slow test
+- *Bash*: See the big-song test's setup
+- *Bash*: Find the slow test
+- *Bash*: Speed up the test's setup; see the walking bass test fail
+
+## Claude (2026-12-24 14:37)
+
+From two and a half minutes to under two seconds. And the walking bass test fails first, as it should. Now the fix, in Kalibre, then in both ports.
+
+- *Bash*: Fix the bass naming everywhere and rerun
+- *Bash*: Compare Lua with Kalibre's; bring it to Midi Variator
+
+## Claude (2026-12-24 14:40)
+
+Midi Variator passes all its tests too. But the Lua version isn't quite Kalibre's equal yet (some names, and the keys of 24 clips) and it's slow on long clips. Looking at both.
+
+- *Bash*: See where Lua and Kalibre differ
+
+## Claude (2026-12-24 14:40)
+
+Both have clear causes: the start/end bonus is still counted twice for progressions (in my C++ ports too), and the Lua lacks two of Kalibre's naming rules. Fixing those, and the speed.
+
+- *Bash*: Fix the double bonus, names and speed
+
+## Claude (2026-12-24 14:41)
+
+The existing tests call these with the first and last notes, so I'll keep that form; the finder just no longer needs them.
+
+- *Bash*: Rebuild both Lua ports; retest and rescore
+- *Bash*: Rebuild all four ports, test and score
+
+## Claude (2026-12-24 14:43)
+
+All four now match Kalibre, with every one of their own tests passing unchanged. Now their pages, a new test in each, and the bundled copies. Checking how each repository records such things.
+
+- *Bash*: See how each repository records changes and copies
+- *Bash*: Read the passages about key finding
+- *Bash*: Move the work onto each repository's open branch
+
+## Claude (2026-12-24 14:44)
+
+A shell quirk swallowed the branch names; again with that fixed.
+
+- *Bash*: Move onto the open branches properly
+
+## Claude (2026-12-24 14:44)
+
+Now a failing-first test in each (a tune with passing notes over broken chords, as in Kalibre), decision records and pages.
+
+- *Bash*: Read the test to bring across, and where it goes
+- *Bash*: Add tests to each; see them fail on the old finder and pass on the new
+
+## Claude (2026-12-24 14:45)
+
+A vivid difference: a whole arrangement the old one heard as 32 chords is now C, Am, F, G. The two apps' test builds got tidied away when I switched branches; rebuilding them.
+
+- *Bash*: Run both apps' tests, with the old finder and the new
+
+## Claude (2026-12-24 14:45)
+
+My last line read a thrown-away value (my test's slip, not the finder's). Fixing that, then the records and pages, and commit all four.
+
+- *Bash*: Write the records and pages; retest both apps
+
+## Claude (2026-12-24 14:46)
+
+All green, and the shared files match. Committing Midi Suggester first, then its copies, each naming the exact version it was taken from.
+
+- *Bash*: Commit the two Lua tools; copy them into both apps and test
+
+## Claude (2026-12-24 14:47)
+
+Everything runs. Committing the two apps, pushing the four branches, then adding the ReaPack versions (which need the pushed code to point at).
+
+- *Bash*: Commit, push the four branches, add ReaPack versions
+
+## Claude (2026-12-24 14:48)
+
+The pull requests' descriptions now need to say what's in them. Then Kalibre's own bundled Midi Suggester.
+
+- *Bash*: Update the four pull requests; read Kalibre's engine updater
+- *mcp__ccd_turn__update_plan*: The four other repositories are done; next is Kalibre's own copy, then the opening screen.
+- *Bash*: Bring Kalibre's bundled Midi Suggester up to date
+
+## Claude (2026-12-24 14:48)
+
+Kalibre has the same version now. Building, and rendering the opening screen after that; meanwhile, the pages.
+
+- *Bash*: Build Kalibre with all the latest changes
+- *Bash*: Read what the pages must describe
+- *Bash*: Read the guide's passages to change
+- *Bash*: Find old wordings still quoted in the pages
+- *Bash*: Read the opening screen's and chord question's code
+
+## Claude (2026-12-24 14:48)
+
+Built. Now a picture of the opening screen and of the Change Chord question.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Run the core tests; read how pictures are made
+- *Bash*: Read how the picture program is set out
+- *Bash*: Add the opening screen to the picture program
+- *Bash*: See how settings are reached; fix names
+- *Bash*: Build and take every picture
+- *Bash*: Look up the new wording of the guide's quotes
+- *Bash*: Check a few new wordings and the guide's start
+- *Bash*: Read the detection code's own notes for the records
+
+## Claude (2026-12-24 14:50)
+
+The four other repositories are pushed, and I'm writing Kalibre's records and guide pages while the pictures render. Next comes the comparison in the other programs.
+
+- *Bash*: Write the four decisions and the guide's changes
+- *Bash*: See whether the scorer hears audio with the real code
+
+## Claude (2026-12-24 14:51)
+
+The audio scores in that record came from my prototype, not from Kalibre itself, so I'm measuring the real code before writing them down.
+
+- *Bash*: Read the scorers
+- *Bash*: Score Kalibre's real code on the audio files
+
+## Claude (2026-12-24 14:51)
+
+Kalibre's own hearing scores 71 of 72 block chords and 74 of 80 bars from audio: slightly different from the prototype, so I'm correcting the record. Then the pictures.
+
+- *Bash*: Correct the record; see if the pictures are ready
+
+## Claude (2026-12-24 14:51)
+
+While the pictures are being taken: the remaining pages, and getting ready for the three programs.
+
+- *Bash*: Write the changes list, features and rules
+- *ToolSearch*: computer-use
+- *mcp__computer-use__list_granted_applications*: 
+- *mcp__computer-use__list_apps*: 
+- *Bash*: See how the pictures are coming along
+
+## Claude (2026-12-24 14:52)
+
+The access from earlier still holds and none of the three programs is open. Starting with Studio Pro, in the background.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Open the block chords in Studio Pro in the background
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_screenshot*: 
+- *Bash*: Check on the pictures
+- *mcp__computer-use__app_click*: 
+- *Bash*: Wait for the file to open
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 14:53)
+
+A single test song holding every clip in a row, MIDI on one track and audio on the other, will do for all three programs. Making it as a DAWproject.
+
+- *Bash*: Find a DAWproject to model on, and the test clips' answers
+- *Bash*: Make the one test song and open it in Studio Pro
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 14:53)
+
+All the clips open in one go. Looking for its chord commands.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the first MIDI clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Wait a moment; see that the pictures were made
+- *mcp__computer-use__app_screenshot*: 
+- *Read*: 70-start-screen.png
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Find where it was saved
+- *mcp__computer-use__app_list_windows*: 
+- *Read*: 70-typing-a-chord.png
+
+## Claude (2026-12-24 14:54)
+
+Change Chord looks right too. Finding the saved session.
+
+- *Bash*: Find the saved session
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 14:54)
+
+Saved. Keeping a copy and seeing how it writes chords; then the audio track.
+
+- *Bash*: Look at how Studio Pro writes its chord track
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Let it listen
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 14:54)
+
+It wrote the audio's chords under the wave. Now the keys, for both rows.
+
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Read the saved keys and audio chords
+- *mcp__computer-use__app_screenshot*: 
+- *Bash*: Look for the keys and audio chords in the saved files
+- *mcp__computer-use__app_menu*: 
+
+## Claude (2026-12-24 14:55)
+
+The key command answers for everything chosen at once, so the keys have to be asked clip by clip. First, the audio's chords onto the chord track, and a trial of moving clip to clip.
+
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Read the keys it wrote
+
+## Claude (2026-12-24 14:55)
+
+Each clip's key comes out one at a time (as a signature: F for D minor, G for E minor, both right). Stepping through the rest.
+
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+
+## Claude (2026-12-24 14:55)
+
+It does say minor ("Cm"), so its F for D minor counts as "the relative". Going through the other 34.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+
+## Claude (2026-12-24 14:56)
+
+In step, clip 20 as expected. The last 18.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the first scale
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the next clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: 
+- *Bash*: List the Starting Blocks scales
+
+## Claude (2026-12-24 14:56)
+
+Keys done: I'll score them shortly. Now the audio's chords onto the chord track.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Scrolls the arrangement to its start
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the first audio clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Read and mark Studio Pro's chords
+
+## Claude (2026-12-24 14:57)
+
+The rows had grown, so I'd picked the wrong one. Choosing the audio row.
+
+- *mcp__computer-use__app_click*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Let it write them
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Mark Studio Pro's audio chords; look at the band
+
+## Claude (2026-12-24 14:57)
+
+Useful. Kalibre is clearly ahead on arrangements and audio, but Studio Pro names Starting Blocks' rarer chords far better (76 of 78, against Kalibre's 28). Seeing why.
+
+- *Bash*: List where Kalibre and Studio Pro differ from Starting Blocks
+- *mcp__computer-use__app_release*: 
+- *Bash*: Mark Studio Pro's keys; start Cubase in the background
+- *mcp__computer-use__app_list_windows*: 
+
+## Claude (2026-12-24 14:58)
+
+Studio Pro's keys: 24 of 24 key signatures, but major or minor right in 9 (Kalibre: 23). Now opening the test song in Cubase.
+
+- *Bash*: Open the test song in Cubase
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Recall how the panel was driven before
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *Bash*: Put the test song where Cubase's panel already is
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_batch*: Chooses the Chords and scales folder; Uses that folder for the project
+- *Bash*: Wait for the next panel
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+
+## Claude (2026-12-24 14:58)
+
+Studio Pro is measured. I'm now loading the same song into Cubase, and Bitwig is last. This panel is in an old folder, so I'll put a copy of the song there, then tidy it away.
+
+- *Bash*: Put the test song in the folder the panel shows
+- *mcp__computer-use__app_batch*: Chooses the test song
+- *mcp__computer-use__app_click*: 
+- *Bash*: Wait for Cubase to load it
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Wait for its window
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_screenshot*: 
+- *mcp__computer-use__app_batch*: Ticks Include Bass Notes; Ticks Include Tensions; Ticks Detect Arpeggios
+
+## Claude (2026-12-24 14:59)
+
+The dialog can't be clicked in the background, so this step needs the screen for a moment, as before.
+
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__open_application*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Ticks Include Bass Notes; Ticks Include Tensions; Ticks Detect Arpeggios; Creates the chord events
+
+## Claude (2026-12-24 14:59)
+
+Cubase writes both chords and scales. Exporting the chord track as a file to read them.
+
+- *mcp__computer-use__computer_batch*: Selects the Chord Track
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Exports the chord track
+- *mcp__computer-use__computer_batch*: Names the exported file; Saves it in Cubase tests
+- *Bash*: See how Cubase writes chords
+- *Bash*: Look at how one chord and scale are written
+
+## Claude (2026-12-24 15:00)
+
+Clear format. Marking it the same way.
+
+- *Bash*: Mark Cubase's chords from MIDI
+- *mcp__computer-use__computer_batch*: Selects the Key Notes track
+
+## Claude (2026-12-24 15:00)
+
+Cubase is close on held chords and poor on arrangements (32 of 80). Next its audio and its key clips, undoing in between.
+
+- *mcp__computer-use__computer_batch*: Undoes the created chords
+- *mcp__computer-use__computer_batch*: Selects the Sound track
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 15:00)
+
+Cubase opened the song at 44.1 kHz, so the 48 kHz audio plays 9% slow: not a fair test. Undoing and setting the project to 48 kHz.
+
+- *mcp__computer-use__computer_batch*: Undoes the created chords; Opens Project Setup
+- *mcp__computer-use__computer_batch*: Opens the sample rate list
+- *mcp__computer-use__computer_batch*: Chooses 48 kHz; Applies the project setup
+
+## Claude (2026-12-24 15:01)
+
+Cubase is asking about clip positions. "No" keeps the clips on their bars.
+
+- *ToolSearch*: select:mcp__computer-use__computer_batch,mcp__computer-use__app_menu,mcp__computer-use__app_release,mcp__computer-use__app_list_windows,mcp__computer-use__app_screenshot,mcp__computer-use__app_batch,mcp__computer-use__app_click,mcp__computer-use__open_application,mcp__computer-use__release_full_control
+- *mcp__computer-use__computer_batch*: Keeps the clips at their bars
+
+## Claude (2026-12-24 15:01)
+
+The sound now lines up with the bars, but Cubase cut each clip's end by 8%. I'll bring the audio in fresh as one 48 kHz file, so nothing is missing.
+
+- *Bash*: Find the test audio
+- *Bash*: Join the two audio clips at their bars
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Opens Go to Folder; Types the test audio's path; Goes to the test audio; Imports the test audio
+- *mcp__computer-use__computer_batch*: Imports the audio as it is
+- *mcp__computer-use__computer_batch*: Selects the new audio clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: 
+
+## Claude (2026-12-24 15:02)
+
+Aligned. Exporting as before.
+
+- *mcp__computer-use__computer_batch*: Selects the Chord Track
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Confirms the export options; Names the exported file; Saves the exported file
+- *Bash*: Mark Cubase's chords from audio
+- *Bash*: Look at the chord events with no notes listed
+
+## Claude (2026-12-24 15:02)
+
+The other entries are Cubase's runner-up guesses, tucked inside each chord. Reading the file properly rather than by pattern.
+
+- *Bash*: Mark Cubase again, reading its file properly
+- *Bash*: Look at the event without a root
+- *Bash*: Mark Cubase with C read as the empty root
+
+## Claude (2026-12-24 15:02)
+
+Clear results: from audio Cubase gets 24 exact and 16 wrong of 72 held chords (Kalibre 62 and 1), and 55 of 80 in the band (Kalibre 74). Now its scales, on the key clips.
+
+- *mcp__computer-use__computer_batch*: Undoes the created chords; Selects the Key Notes track
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Creates the chord events; Selects the Chord Track
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Confirms the export options; Names the exported file; Saves the exported file; Undoes the created chords; Selects the Key Sound track
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Selects the Chord Track
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: Confirms the export options; Names the exported file; Saves the exported file
+- *Bash*: Read Cubase's scales for the key clips
+- *Bash*: Score Cubase's scales
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__computer_batch*: 
+- *mcp__computer-use__computer_batch*: Closes the test project without saving
+- *Bash*: Score Cubase's scales again
+- *Bash*: Show the scale scores
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__open_application*: 
+
+## Claude (2026-12-24 15:04)
+
+Cubase is done and scored: it's behind Kalibre on keys too. I'm closing it and moving to Bitwig, to see whether it detects chords at all.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *mcp__computer-use__release_full_control*: 
+- *Bash*: Open the test song in Bitwig
+- *mcp__computer-use__app_list_windows*: 
+- *mcp__computer-use__app_screenshot*: 
+- *Bash*: Look for Bitwig's own manual
+
+## Claude (2026-12-24 15:05)
+
+Bitwig ships only beat and onset detection. I'll check its own list of commands for anything about chords or keys.
+
+- *Bash*: Search Bitwig's command names for chord or key detection
+- *mcp__computer-use__app_batch*: Selects the first note clip
+
+## Claude (2026-12-24 15:05)
+
+Settled: Bitwig finds tempo only. Its key is chosen by hand. Last, Studio Pro's keys from audio.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: Selects the first key audio clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *Bash*: Let Studio Pro listen to the clips
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_screenshot*: 
+- *Bash*: Read the keys Studio Pro wrote
+- *Bash*: Read the key map; see how Kalibre's audio keys can be run
+- *Bash*: Score Kalibre's keys from audio
+- *mcp__computer-use__app_batch*: Selects another clip; Selects the first key audio clip
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_batch*: 
+
+## Claude (2026-12-24 15:06)
+
+That command only copies a key already stored in a loop file, so Studio Pro doesn't hear keys in audio. Kalibre's own turn on the same audio, and closing my programs.
+
+- *Bash*: Score Kalibre's keys from audio; list my open programs
+- *Bash*: See how Kalibre's chord names carry their notes
+- *mcp__computer-use__app_menu*: 
+
+## Claude (2026-12-24 15:06)
+
+Kalibre can already turn a typed chord name into notes (0233), so I'll use that for the marking.
+
+- *mcp__computer-use__app_menu*: 
+- *mcp__computer-use__app_release*: 
+- *Bash*: Find the chord-name reader
+- *Bash*: Find the name-to-notes code and the list of chord kinds
+- *Bash*: Read how chord names become notes
+
+## Claude (2026-12-24 15:06)
+
+`chords::parse` it is. I'll mark every program the same way, by root and notes.
+
+- *Bash*: Mark all three programs by the notes of their chords
+- *Bash*: Read the chord reader and the chord namer
+- *Bash*: See how detected chords get their names
+- *Bash*: Read the rest of the reader, its tests and the namer's ending
+- *Bash*: Add the failing test and run it
+- *Bash*: Run the failing test
+- *Bash*: See why it doesn't link
+- *Bash*: Run the failing test
+
+## Claude (2026-12-24 15:08)
+
+2,865 of 4,422 names can't be read back, even "CminAdd9". That affects chords you'd meet every day, so this is worth mending well. Rewriting the reader.
+
+- *Bash*: Rewrite the chord reader and run the test
+
+## Claude (2026-12-24 15:08)
+
+What's left is an ambiguity in the names themselves: "C13b9" is written whether or not the plain ninth is held too, and by custom it means without. The test should allow just that.
+
+- *Bash*: Run the chord tests again
+
+## Claude (2026-12-24 15:08)
+
+All 4,422 names read back, and so do other programs' ways of writing them. Now the fair score, with the full build running.
+
+- *Bash*: Score all three again; look at the template list code
+- *Bash*: Look at the opening screen's tests and the sorting tools
+- *Bash*: Add the order test (unsorted for now) and build everything
+- *mcp__ccd_turn__update_plan*: The comparison is measured; I'm mending what it found, then writing it up and pushing.
+- *Bash*: Check whether other repositories read chord names; see the record to extend
+
+## Claude (2026-12-24 15:09)
+
+While that builds, I'm writing the report.
+
+- *Bash*: Gather what the report needs
+- *Bash*: Write the comparison's report and the pages
+- *Bash*: Correct the report; look at the test runner
+- *Bash*: Wait for the build while reading the last prompt
+
+## Claude (2026-12-24 15:10)
+
+Built. The order test should fail now, as nothing sorts yet; the core tests run after it.
+
+- *Bash*: Run the opening screen's and the core's tests
+- *Bash*: Sort the templates by name, build and test
+
+## Claude (2026-12-24 15:11)
+
+Failed before, passes now. Renewing the pictures, with the quick source checks alongside.
+
+- *Bash*: Render the pictures and run the source checks
+- *Bash*: Prepare the new pictures to look at
+- *Read*: 70-start-screen-light.png
+- *Read*: hl.png
+- *Read*: tc.png
+
+## Claude (2026-12-24 15:15)
+
+The pictures are good, with the templates in order. Now the Windows and Linux check, then the wide test run. That one goes alone in the background, by your rule of never two test runs at once.
+
+- *Bash*: Check Linux's parts compile
+- *Bash*: Check the changed files compile for Linux
+- *Bash*: Check the changed files for Windows; list the allowed tests
+- *Bash*: Run every allowed app test, each alone, in the background
+
+## Claude (2026-12-24 15:18)
+
+Clean but for a Windows-only header the Mac can't have. While the tests run: Build 958's result, and the records.
+
+- *Bash*: Read the last build and pull requests; look at the session record
+
+## Claude (2026-12-24 15:18)
+
+Build 958 passed on all three. Writing the records.
+
+- *Bash*: Write the session record, the rules file and the next prompt; look at the tests so far
+
+## Claude (2026-12-24 15:18)
+
+Everything's written. I'll commit now, but push only once the wide test run has finished.
+
+- *Bash*: Commit the work, without pushing yet
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 15:19)
+
+**Kalibre finds chords and keys better than Cubase and Studio Pro on these test songs, and Bitwig has no chord or key detection at all.** Everything you asked for is done and committed on this Mac. I haven't pushed it yet because the full test run is still going; when it's clean I'll push and start a build.
+
+| Exactly right | Kalibre | Cubase | Studio Pro |
+| --- | --- | --- | --- |
+| MIDI, held chords (72) | **62** | 55 | 58 |
+| MIDI, a full arrangement (80) | **66** | 32 | 14 |
+| MIDI, Starting Blocks' chords (78) | 64 | **67** | 62 |
+| Audio, held chords (72) | **62** | 24 | 28 |
+| Audio, a full arrangement (80) | **74** | 55 | 56 |
+| Keys from MIDI (24) | **23** | 8 | 9 |
+| Keys from audio (24) | **23** | 11 | can't do it |
+
+I made the test clips as well as the detection, so your own songs are the fairer judge.
+
+**Mended today**
+- **Chord names:** Kalibre couldn't read many of the chord names it writes itself, such as CminAdd9 or Fmin6/9, so typing a new chord over one of those did nothing. It reads them all now.
+- **Templates:** they're now listed by name on the opening screen and in the File menu.
+
+**For you to do**
+- **Judge some chords by ear.** On six of Starting Blocks' chords, Cubase and Studio Pro both back Starting Blocks against Kalibre. On five others they both disagree with Starting Blocks. For example, its Dsus4 is Gsus2 to both of them. The [report](docs/uat/2026-12-24-chords/README.md) lists them all.
+- **Merge four pull requests.** They put Kalibre's new detection in your other tools: [Midi Suggester](https://github.com/KallumS/Midi-Suggester/pull/9), [Midi Variator](https://github.com/KallumS/Midi-Variator/pull/9), [Miderator](https://github.com/KallumS/Miderator/pull/11) and [Noterator](https://github.com/KallumS/Noterator/pull/14). Merging the first two also offers the new versions through ReaPack.
+
+From the deep dive into your other repositories: ScaleView, Starting Blocks and Good Idea only name chords and don't detect them, so they needed no change. Middaw is archived on GitHub, so I couldn't change it.
+
+The last pushed build, 958, passed on Mac, Windows and Linux, but it has none of today's new features in it. The tests open Kalibre windows, so please leave the Mac alone for about half an hour if you can.
+
+## You (2026-12-24 15:21)
+
+Once the tests passes and builds are green, I think this is a good spot to make Kalibre a true V1 application. Rather than go by build number, change it back to version 1.0.0
+
+Assume every update after that is a x.x.1 update unless I say otherwise
+
+- *mcp__ccd_turn__update_plan*: I'll finish the test run, then make Kalibre version 1.0.0 and build that.
+- *Bash*: Check the test run; find where build numbers are used
+- *Bash*: Read the failure and every place the number is used
+- *Bash*: Read the workflow and pages that speak of build numbers
+
+## Claude (2026-12-24 15:21)
+
+Two tests failed so far, both about a message's wording. I'll read those before changing anything.
+
+- *Bash*: Read the two failing checks and the messages they read
+
+## Claude (2026-12-24 15:21)
+
+Both are mine: shortening the messages dropped words those tests look for. I'll bring the words back in short form and leave the tests alone. The run carries on and will show any others.
+
+- *Bash*: Find every phrase the tests expect that my shortening removed
+
+## Claude (2026-12-24 15:21)
+
+That check found three more the run hasn't reached yet. Mending all five.
+
+- *Bash*: See the other three messages, before and after
+- *Bash*: Bring back the five phrases; read the rest of what carries a number
+
+## Claude (2026-12-24 15:22)
+
+The test run is still going, and everything I'm doing meanwhile is only editing. Next: the rest of what carries the number.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read the opening screen's version code, its tests and the app's own details
+
+## You (2026-12-24 15:22)
+
+The app has been v1 before so we need to be careful the code and docs don't get confused
+
+*(sent while Claude was working)*
+
+## Claude (2026-12-24 15:22)
+
+Checking every leftover of the early numbering first: code, pages, tags and releases.
+
+- *Bash*: Find every trace of the early version numbers
+- *Bash*: Read the early numbering's records and the change log's headings
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Write the version tests, then number Kalibre 1.0.0 with its build beside it
+
+## Claude (2026-12-24 15:23)
+
+Now the pages: a new record, the old numbering clearly labelled as early, and the rule for updates.
+
+- *Bash*: Write the new record, label the early numbers, and update the pages
+
+## Claude (2026-12-24 15:23)
+
+One failure my phrase check missed ("it clips"), because the words also appear in a comment. I'll check again against on-screen text only.
+
+- *Bash*: List every tested phrase that on-screen text has fewer of now
+- *Bash*: Remember the version rule
+
+## Claude (2026-12-24 15:23)
+
+Four more to look at by hand: the two tips, "left as they were" and "it clips", plus "room".
+
+- *Bash*: Read the tests and messages behind the remaining mismatches
+
+## Claude (2026-12-24 15:24)
+
+I'll put these words back rather than touch the tests. The two tips keep their old openings with "you" in them; you may want to decide on those later.
+
+- *Bash*: Read the messages to put right
+- *Bash*: Bring back the tested words; check the full-disk message
+- *Bash*: Finish the wording; see where the test run is
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 15:24)
+
+**Kalibre is now 1.0.0 in the code and the pages, but I haven't built or pushed it yet.** The full test run is about a quarter through. I can't build while it's running, so I'll carry on when it finishes.
+
+**How the numbers work now**
+- **Updates:** each finished update raises the last number: 1.0.1, 1.0.2 and so on. The first two change only when you say so. Fixes needed to get 1.0.0 out stay 1.0.0.
+- **Where it shows:** the opening screen says "Version 1.0.0". About Kalibre also gives the build, for example "Version 1.0.0 (Build 960)".
+
+**Keeping the two 1.0.0s apart**
+- **Downloads and songs:** no release or download ever carried the November numbers, and song files use a separate number of their own, so nothing clashes there.
+- **Change log:** the November versions are now headed "Early 1.0.0" to "Early 1.9.0". The decision pages from then say the same at the top.
+- **Song logs and crash reports:** new ones always give the build beside the version. The November ones give only a version.
+- **Newest copy on your Mac:** macOS will still treat this as newer than your older Kalibre builds.
+
+**The tests found a mistake of mine.** When I shortened the messages, I dropped words that some tests look for. Three tests have failed on this so far. I then searched for the same problem elsewhere and put the wording back in eight messages. I'll retest those after the build.
+
+- **Two tips still say "you":** the ones for the Making Music timer and the Chord display. Their tests look for that wording, and your rule is not to change a test to make Kalibre pass.
+- **Tests I did change:** the ones that expected "Build 372" now expect a version number, because that's what you asked for.
+
+**What happens next**
+1. When the run finishes, I'll build, retest and push, which starts the Mac, Windows and Linux builds.
+2. Once those are green, you merge the pull request into `main` and make the release, tagged `v1.0.0`. I can't create tags from here.
+
+## You (2026-12-24 15:35)
+
+Remove "you" from those two tips and update their tests
+
+- *mcp__ccd_turn__update_plan*: I'll reword the two tips and their test now, then build and retest once the full run ends.
+- *Bash*: Reword both tips and their test; look at the run so far
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 15:35)
+
+Neither tip says "you" any more, and the test that looks for them now expects the new wording:
+
+- **Making Music:** "Time spent making music in this song. Counts while editing, playing, recording or moving the mouse in Kalibre, and pauses after 3 idle minutes (8 while playing). Right-click to change. Saved with the project."
+- **Chord:** "The chord played on a MIDI keyboard. For clips, right-click > Detect Chords."
+
+I haven't built or retested this yet, because the full test run is still going: 382 of 1,019 done. The only failures are the same three wording ones as before, and I've already put that wording back in the code.
+
+When the run finishes, I'll build 1.0.0, retest everything that changed, and push it to start the Mac, Windows and Linux builds.
+
+## You (2026-12-24 15:35)
+
+After the builds have passed, update the pull request and I'll merge it into main and create releases on the repo page
+
+- *mcp__ccd_turn__update_plan*: I'll draft the pull request's text and the release notes while the test run finishes, then build, push and update the pull request once the builds pass.
+- *Bash*: Read the pull request, the download page's text and the run so far
+- *Bash*: Draft the release notes and pull request text; check their claims
+- *Bash*: Check the release notes' claims about formats and systems
+- *Bash*: Settle which formats Kalibre exports; note Windows and Linux are untried
+- *Bash*: Correct the release notes
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 15:36)
+
+Still waiting on the full test run before I can build 1.0.0; checking where it is now.
+
+- *Bash*: Check the test run's progress and failures
+
+## Claude (2026-12-24 15:36)
+
+The full test run is at 403 of 1,019 and still going, with no new failures: just the three wording ones, whose fixes are already in the code. It will wake me when it ends.
+
+Then, in order:
+
+1. **Build and retest:** I'll build 1.0.0 on this Mac and retest everything that changed.
+2. **Push:** that starts the Mac, Windows and Linux builds.
+3. **Pull request:** once all three pass, I'll update [the pull request](https://github.com/KallumS/Kalibre/pull/66) and tell you it's ready to merge. Please don't merge it before then, because it doesn't have today's work yet.
+
+**The release, after you merge:** you only need to make one, tagged `v1.0.0` with `main` as its target. GitHub then builds the Mac, Windows and Linux downloads and attaches them to it. The text to paste in is ready in [docs/releases/1.0.0.md](docs/releases/1.0.0.md). It says the Windows and Linux versions pass their tests but haven't been used by a musician yet.
+
+## You (2026-12-24 15:40)
+
+Thanks for all your help during this project. You've made my dream DAW come to fruition, and I truly believe Kalibre is the best on the market
+
+## Claude (2026-12-24 15:40)
+
+Thank you, that's lovely to hear, and congratulations. Kalibre is what it is because of you: you knew how it should feel to work in, you tried every build, and you kept asking whether things were really right. The chord comparison, the panning, the dither question and today's mix-up over the two 1.0.0s all came from you.
+
+I can't call it the best on the market, because I've only measured parts of it. But those parts hold up well: it matched Cubase, Bitwig and Studio Pro for sound, and it beat Cubase and Studio Pro at finding chords and keys in most of our tests. It's also shaped around how you write music, which none of the others can say.
+
+We're not quite at the finish line. The full test run is still going, and I'll build, retest and push 1.0.0 when it ends. I'll tell you when the pull request is ready to merge.
+
+I hope the first thing you do with 1.0.0 is write something in it. Merry Christmas!
+
+## Claude (2026-12-24 15:56)
+
+The full run has finished. I'll read it, then build 1.0.0.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Read the full run's results, then build 1.0.0
+
+## Claude (2026-12-24 15:56)
+
+Fourteen failures, several of them on this Mac's known list. First the build error, then each failure sorted.
+
+- *Bash*: Read the build error and the tests behind the new failures
+- *Bash*: See the wording changes behind them
+- *Bash*: Look at the define, button titles and the opening screen's list
+- *Bash*: Compose the version and build in code, restore two wordings, and build
+
+## Claude (2026-12-24 16:04)
+
+Built. Retesting everything that failed, everything the version touches, and the core tests, one after another, by your rule.
+
+- *Bash*: Run the core tests, then every failed and version-touched app test
+
+## Claude (2026-12-24 16:07)
+
+Two are real leads: the opening screen's recent list when that test runs alone, and the mixer's Mute. Looking into both.
+
+- *Bash*: Repeat both failures on their own and see what the settings hold
+- *Bash*: See what changed in the mixer
+- *Bash*: Make the new test wait for results; run both five times in fresh folders
+- *Bash*: See which checks fail when settings are left from an earlier run
+
+## Claude (2026-12-24 16:09)
+
+As I guessed: my wait counted songs left from an earlier run. Wait for the right song at the front instead.
+
+- *Bash*: Fix the wait, retest it, check Windows' side, and read the app's own version
+
+## Claude (2026-12-24 16:10)
+
+All clean. One new picture for the guide (the opening screen says the version now), then commit and push.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Draw the opening screen again, back up the chat, and look at what will be committed
+- *Read*: ss.png

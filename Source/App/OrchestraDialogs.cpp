@@ -247,7 +247,7 @@ kf::ui::Question exportQueueWindow (const Controller& c)
 
 kf::ui::Question exportNotesWindow (const std::vector<kf::String>& notes)
 {
-    kf::ui::Question said ("Export Queue", "Exports finished, with notes:");
+    kf::ui::Question said ("Export Queue", "The exports are done, with notes:");
     said.addLines (notes, 10, 560, true);
     said.addButton ("OK", 0, kf::ui::Question::Key::returnKey);
     return said;

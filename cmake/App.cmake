@@ -659,7 +659,7 @@ target_link_libraries(KalibreApp
 target_compile_definitions(KalibreApp PUBLIC
     KALIBRE_HOSTS_ARA=$<IF:$<BOOL:${KALIBRE_ARA}>,1,0>   # Kalibre's own hosts host ARA (0199 layer 7)
     KALIBRE_BUILD=${KALIBRE_BUILD}
-    KALIBRE_VERSION="Build ${KALIBRE_BUILD}")
+    KALIBRE_VERSION="${PROJECT_VERSION}")
 
 #==============================================================================
 # The app, made by Kalibre's own CMake (0199 layer 7, piece 2), where and as
@@ -685,7 +685,10 @@ function(kalibre_program target)
 endfunction()
 
 set(KALIBRE_PLIST_VERSION ${PROJECT_VERSION})
-string(REPLACE "." "," KALIBRE_RC_VERSION "${PROJECT_VERSION}.0")
+# The Mac keeps the build in a number of its own (CFBundleVersion), which picks the newest of several copies:
+# it was 958.0.0 before 1.0.0 (0234), so it goes on from there. Windows takes it fourth.
+set(KALIBRE_PLIST_BUILD ${KALIBRE_BUILD})
+string(REPLACE "." "," KALIBRE_RC_VERSION "${PROJECT_VERSION}.${KALIBRE_BUILD}")
 add_executable(Kalibre WIN32 MACOSX_BUNDLE Source/App/Main.cpp)
 kalibre_program(Kalibre)
 if(APPLE)
@@ -771,8 +774,8 @@ if(KALIBRE_BUILD_TESTS)
         ${KALIBRE_VST3_SDK}/public.sdk/source/vst/vstinitiids.cpp)
     # Their version is the build's, as JUCE's made ones' (Build 894: "894.0.0"), in their code,
     # Info.plists and moduleinfo.json (made from Tests/Plugin/Own's, @KT_VERSION@ filled in).
-    set(KT_VERSION ${PROJECT_VERSION})
-    math(EXPR KT_VERSION_INT "${PROJECT_VERSION_MAJOR} * 65536 + ${PROJECT_VERSION_MINOR} * 256 + ${PROJECT_VERSION_PATCH}")
+    set(KT_VERSION ${KALIBRE_BUILD}.0.0)
+    math(EXPR KT_VERSION_INT "${KALIBRE_BUILD} * 65536")
     set(KT_MADE ${CMAKE_BINARY_DIR}/OwnTestPlugins)
     foreach(_kt_file Vst3Info.plist AraVst3Info.plist AuInfo.plist moduleinfo.json AraModuleinfo.json)
         configure_file(Tests/Plugin/Own/${_kt_file} ${KT_MADE}/${_kt_file} @ONLY)

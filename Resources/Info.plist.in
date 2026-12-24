@@ -27,7 +27,7 @@
     <key>CFBundleShortVersionString</key>
     <string>@KALIBRE_PLIST_VERSION@</string>
     <key>CFBundleVersion</key>
-    <string>@KALIBRE_PLIST_VERSION@</string>
+    <string>@KALIBRE_PLIST_BUILD@</string>
     <key>NSHumanReadableCopyright</key>
     <string></string>
     <key>CFBundleDocumentTypes</key>

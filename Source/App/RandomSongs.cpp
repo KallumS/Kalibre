@@ -12,6 +12,7 @@
 #include "DrumKit.h"
 #include "RandomSong.h"
 #include "Theme.h"
+#include "Version.h"
 
 namespace kal
 {
@@ -281,7 +282,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     history.clear();
     // The activity log says it began by chance, with what was made (0135).
     activityLog.clear();
-    logActivity (activity::Kind::New, "A new random song (the Random button), in Kalibre " + kf::String (KALIBRE_VERSION) + ": " + kf::String (made.summary));
+    logActivity (activity::Kind::New, "A new random song (the Random button), in Kalibre " + kf::String (KALIBRE_VERSION_AND_BUILD) + ": " + kf::String (made.summary));
     file = kf::File();
     dirty = true;
     focusTrack = project.tracks.front().id;
@@ -296,7 +297,7 @@ bool Controller::randomSong (const library::Index& sounds, unsigned seed, bool a
     const int gone = dropUnloaded (project, engine, every);
     if (gone > 0) syncEngine();
     sendChangeMessage();
-    say ("Random song: " + kf::String (made.summary) + ". Press Space to hear it; click Random again for another."
+    say ("New random song: " + kf::String (made.summary) + ". Press Space to hear it; click Random again for another."
          + (gone > 0 ? " (" + kf::String (gone) + (gone == 1 ? " plug-in couldn't be loaded and was left out.)" : " plug-ins couldn't be loaded and were left out.)") : kf::String()));
     lastRandomParts = made.parts;
     return true;

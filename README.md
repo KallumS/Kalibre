@@ -248,9 +248,8 @@ What's done and what isn't, feature by feature: **[docs/FEATURES.md](docs/FEATUR
 
 ## Get it
 
-**Numbered by build** (Build 372: the GitHub Actions run that made it,
-0151); what changed is in [docs/CHANGES.md](docs/CHANGES.md), and About
-Kalibre says which build you have.
+**Version 1.0.0**; what changed is in [docs/CHANGES.md](docs/CHANGES.md), and
+About Kalibre says which version and build you have.
 
 **Download it from [Releases](https://github.com/KallumS/Kalibre/releases)**:
 **Kalibre-macOS.dmg** for an Apple silicon Mac, **Kalibre-Windows.zip** for a
@@ -259,7 +258,9 @@ later and the like). Between releases, every push is built too: the latest
 **Build** run under **Actions** has all three as Artifacts.
 
 On the Mac, open the `.dmg`, drag Kalibre into Applications, and the first
-time right-click it and choose **Open**. On Windows, unzip it, keep
+time, if macOS says it can't check the app, choose **Open Anyway** in System
+Settings > Privacy & Security (on older systems, right-click it and choose
+**Open**). On Windows, unzip it, keep
 **Kalibre.exe** and its **Scripts** folder together, and double-click
 Kalibre.exe. On Linux, unpack it and run `./install.sh` in the Kalibre
 folder ([docs/INSTALL-LINUX.txt](docs/INSTALL-LINUX.txt)). Then **Plug-in

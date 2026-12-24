@@ -17,6 +17,7 @@
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "MainWindow.h"
 #include "SettingsWindow.h"
+#include "Version.h"
 #include "Window.h"
 #include <functional>
 #include <vector>
@@ -1027,9 +1028,13 @@ TEST ("window: View > Text Size offers 50%, 75%, 90%, 100%, 110%, 125%, 150% and
     }
 }
 
-TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 0151); About Kalibre, first in the Kalibre menu, says which")
+TEST ("window: Kalibre has a version of three numbers (0234), its build told beside it; About Kalibre, first in the Kalibre menu, says both")
 {
-    CHECK_EQ (String (KALIBRE_VERSION), "Build " + String (KALIBRE_BUILD));
+    CHECK (updates::isVersion (KALIBRE_VERSION));
+    CHECK (! updates::newer ("1.0.0", KALIBRE_VERSION));   // the numbering of 24 December 2026 starts at 1.0.0
+    // Where a copy has to be told from every other (crash reports, a song's activity log): the build too, as
+    // 1.0.0 to 1.9.0 were used once before, in November 2026.
+    CHECK_EQ (String (KALIBRE_VERSION_AND_BUILD), String (KALIBRE_VERSION) + " (Build " + String (KALIBRE_BUILD) + ")");
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
@@ -1042,8 +1047,8 @@ TEST ("window: Kalibre is numbered by its build (Build 372, CI's run number, 015
     const auto items = namesIn (app);
     CHECK (! items.isEmpty());
     if (! items.isEmpty()) CHECK_EQ (items[0], String ("About Kalibre"));
-    CHECK (MainView::aboutText().startsWith (String (KALIBRE_VERSION)));
-    CHECK (! MainView::aboutText().contains ("Version"));
+    CHECK (MainView::aboutText().startsWith ("Version " + String (KALIBRE_VERSION) + " ("));
+    if (KALIBRE_BUILD != 0) CHECK (MainView::aboutText().contains ("Build " + String (KALIBRE_BUILD)));
 }
 
 TEST ("stage 6 (0199, layer 7): About Kalibre says Kalibre's licence, and its Licences... button finds every library's licence beside the program")

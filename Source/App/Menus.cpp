@@ -16,6 +16,7 @@
 #include "MainView.h"
 #include "CrashReports.h"
 #include "OrchestraDialogs.h"
+#include "Version.h"
 
 namespace kal
 {
@@ -78,10 +79,10 @@ kf::File MainView::licencesFile()
 
 kf::String MainView::aboutText()
 {
-    // Which build (0151): CI's number, as its Actions list shows it; 0 when made elsewhere.
-    return kf::String (KALIBRE_VERSION) + (KALIBRE_BUILD == 0 ? " (made on this computer)" : "")
+    // The version (0234), and which build it is: CI's number, as its Actions list shows it; 0 when made elsewhere.
+    return "Version " + (KALIBRE_BUILD == 0 ? kf::String (KALIBRE_VERSION) + " (made on this computer)" : kf::String (KALIBRE_VERSION_AND_BUILD))
            + "\n\nA DAW for macOS, Windows and Linux. "
-             "What changed in each build is in docs/CHANGES.md, in Kalibre's repository."
+             "What changed in each version is in docs/CHANGES.md, in Kalibre's repository."
              "\n\nKalibre is free software under the GNU General Public License, version 3; "
              "its source is at github.com/KallumS/Kalibre. It's built with others' work, each under "
              "its own licence: Licences\xe2\x80\xa6 shows them all.";

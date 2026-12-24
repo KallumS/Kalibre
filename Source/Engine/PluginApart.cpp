@@ -26,6 +26,7 @@
 #include "PluginApartPlayed.h"
 #include "ChannelSet.h"
 #include "PluginManager.h"
+#include "Version.h"
 #include "Vst3Host.h"
 #include "LadspaHost.h"
 #include "AuHost.h"
@@ -1356,7 +1357,7 @@ int PluginApart::runHelper (int argc, char* argv[])
     std::vector<std::string> rest (args.begin() + 1, args.end());
     // Its crash written where Kalibre said, naming its plug-in (layer 4, 0073).
     for (size_t i = 0; i + 1 < rest.size(); ++i)
-        if (rest[i] == "--crash-report") crash::installForHelper (kf::File (kf::String (rest[i + 1])), KALIBRE_VERSION);
+        if (rest[i] == "--crash-report") crash::installForHelper (kf::File (kf::String (rest[i + 1])), KALIBRE_VERSION_AND_BUILD);
     const auto soundHanded = apart::handedOver (rest, soundLine, lineCount);
     const auto controlHanded = apart::handedOver (rest, controlLine, lineCount);
 

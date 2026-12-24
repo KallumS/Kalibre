@@ -1,5 +1,7 @@
 # 0141. Join, and the arrangement's drags as in Ableton
 
+> The numbers here are the **early** 1.0.0 to 1.9.0 of November 2026, not the ones since 24 December ([0234](0234-version-1.md)).
+
 ## Context
 
 Asked (26 November), testing Kalibre: a way to join several separate clips
