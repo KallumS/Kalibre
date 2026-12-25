@@ -341,6 +341,7 @@ public:
     // as it reads less of the format, and its times another way (0227).
     bool exportDawProject (const kf::File&, dawproject::Program = dawproject::Program::cubase);
     bool importDawProject (const kf::File&);
+    bool openMidiFile (const kf::File&);   // as a new song; one that can't be read leaves the song as it is
     // Its tracks added to this song, one undo step (0174); several files' at once, in one step,
     // their plug-ins turned off when asked (0188). What comes in isn't chosen, so with Load
     // Instruments Only When Needed its instruments wait unloaded.

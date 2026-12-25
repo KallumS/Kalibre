@@ -17,6 +17,9 @@ nothing to do with the versions since.
   and with Melodya, MIDIMutator and RapidComposer, which are now kept, hidden and silent, until Kalibre quits.
 - **Melodya opened a second time** no longer grows its window until macOS stops Kalibre.
 - **An AI agent is told when a message is open** in Kalibre, and changes nothing until it's closed.
+- **On Linux and Windows the menu bar's menus open from the start**: none did until something had been right-clicked.
+- **A MIDI file or a DAWproject opened from outside** (a file manager, a command line) opens as a new song, asking about unsaved changes first. Only `.kalibre` projects were taken before.
+- **Kalibre builds with GCC 16** on Linux.
 
 ## 1.0.0 (24 December 2026)
 

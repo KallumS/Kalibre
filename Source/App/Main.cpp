@@ -93,9 +93,7 @@ public:
         else if (lastStart)
             controller->say ("Kalibre quit unexpectedly. No crash report was found." + during
                              + " File > Open a Backup has backups up to 15 minutes old.", true);
-        const auto file = kf::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted());
-        if (commandLine.isNotEmpty() && file.hasFileExtension ("kalibre")) controller->open (file);
-        else if (MainView::startScreenWanted()) window->view().showStartScreen (updates::ask);   // 0230
+        if (! window->view().openFromOutside (commandLine) && MainView::startScreenWanted()) window->view().showStartScreen (updates::ask);   // 0230
     }
 
     void shutdown() override
@@ -122,9 +120,7 @@ public:
 
     void anotherInstanceStarted (const kf::String& commandLine) override
     {
-        const kf::File f (commandLine.unquoted());
-        if (f.hasFileExtension ("kalibre") && window)
-            window->view().checkSaved ([this, f] { controller->open (f); });
+        if (window) window->view().openFromOutside (commandLine);
     }
 
 private:

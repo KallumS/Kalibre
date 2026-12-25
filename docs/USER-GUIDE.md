@@ -75,7 +75,8 @@ What Kalibre opens with:
   Release…** to open its page. Nothing is downloaded by itself.
 
 Untick **Show at Start** to open straight into an empty project. **File > Start
-Screen** shows it at any time. A song opened from the Finder skips it.
+Screen** shows it at any time. A song, a MIDI file or a DAWproject
+opened from the Finder skips it; the last two open as a new song.
 
 ### The first few minutes
 
