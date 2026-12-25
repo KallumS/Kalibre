@@ -175,6 +175,8 @@ void system::runUntilQuit() { runLoop (-1); }
 void system::runFor (int milliseconds) { runLoop (milliseconds); }
 
 // Quit after what's waiting.
+bool system::messageOpen() { return false; }
+
 void system::stop()
 {
     if (detail::push (std::make_shared<QuitHere>())) wake();

@@ -4,7 +4,7 @@ cmake_policy(SET CMP0091 NEW)   # CMAKE_MSVC_RUNTIME_LIBRARY
 # Kalibre's version (decision 0234): raised here, and only here. The last number goes up with each
 # update unless the musician says otherwise; the other two only when they say so. Its release's tag
 # is the same with a v (v1.0.0). The 1.0.0 to 1.9.0 of November 2026 were an earlier numbering.
-set(KALIBRE_VERSION_NUMBER 1.0.0)
+set(KALIBRE_VERSION_NUMBER 1.0.1)
 
 # Which build of it this is (0151): CI's run number, as the Actions list numbers its runs. Nothing to
 # raise by hand. A build made on a computer of its own is 0.

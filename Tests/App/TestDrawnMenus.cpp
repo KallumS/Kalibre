@@ -1104,3 +1104,12 @@ TEST ("stage 6 (0199, layer 7): Kalibre's own menu bar (Windows and Linux) is JU
     }
     kf::ui::setLook (lookBefore);
 }
+
+// Linux after 1.0.1: the menu bar shows its menus itself, not through uikf::show, which was what made
+// the drawn menus ready: none opened until something had been right-clicked. Run on its own, no menu has been shown.
+TEST ("drawn menus: ready as Kalibre starts, before any menu is shown, so the menu bar's open at once")
+{
+    CHECK (DrawnMenu::system().pointer != nullptr);
+    CHECK (DrawnMenu::system().screenArea != nullptr);
+    CHECK (DrawnMenu::system().makeWindow != nullptr);
+}

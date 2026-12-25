@@ -315,7 +315,9 @@ Layer 2 gives the views their own kind (`kf::ui`):
   height is what the screen had free below it lately (`hadRoomBelow`, the Mac
   only), for `PluginView::onlyForBeingShrunk`: a plug-in shown shrunk to fit
   (`shownToFit`, the rack's) that asks of itself to be the size it's shown at,
-  or only as tall as the screen has room for, is refused. On the Mac it sits
+  or only as tall as the screen has room for, is refused. `stayBehind` (the Mac
+  only) hides it and leaves it in the window once no view holds it, for a plug-in
+  whose window can't be closed yet (`KeptViews`, 0235). On the Mac it sits
   in a clipping view of its own (cutting its layer too) whose bounds are
   scaled, so AppKit draws the plug-in's view smaller and hands it the mouse
   in its own points, and the view the plug-in is in keeps its own size, never

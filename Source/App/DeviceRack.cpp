@@ -5,6 +5,7 @@
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
 #include "DeviceRack.h"
+#include "KeptViews.h"
 #include "PluginViewEditor.h"
 #include "Uikf.h"
 #include "AudioFiles.h"
@@ -1204,6 +1205,7 @@ DeviceRack::~DeviceRack()
     DeviceInstance::setPanel<NoteSplitterProcessor> (nullptr);
     c.removeChangeListener (this);
     panels.clear();
+    KeptViews::closeAll();   // while they're still in the window
 }
 
 void DeviceRack::addMenu (Controller& c, Id track, const kf::ui::View* target)
@@ -1291,6 +1293,9 @@ void DeviceRack::rebuild()
     while (! panels.isEmpty())
     {
         std::unique_ptr<RackPanel> p (panels.removeAndReturn (panels.size() - 1));
+        // One that's going has its plug-in's window closed first, while it's still in this one (0186).
+        const auto here = [&p] (const auto& d) { return d.id == p->id; };
+        if (t == nullptr || std::none_of (t->devices.begin(), t->devices.end(), here)) p->dropEditor();
         strip.remove (*p);   // put back below if kept
         keep[p->id] = std::move (p);
     }

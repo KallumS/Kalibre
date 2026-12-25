@@ -4,10 +4,10 @@
 // ones kept.
 #include "AudioBuffer.h"
 
+#include <cstdint>   // on every system: GCC 16's other headers don't bring it in
+#include <cstring>
 #if defined (__APPLE__)
- #include <cstring>
-#include <cstdint>
-#include <Accelerate/Accelerate.h>
+ #include <Accelerate/Accelerate.h>
 #endif
 
 namespace kf::audio::vec

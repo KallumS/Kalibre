@@ -481,6 +481,25 @@ double Controller::tempoOfAudioFile (const kf::File& f)
     return audioFileTempo (f.getFileName(), r ? r->metadata : kf::audio::Metadata());
 }
 
+bool Controller::openMidiFile (const kf::File& f)
+{
+    {
+        kf::FileInputStream in (f);
+        kf::midi::MidiFile mf;
+        if (! in.openedOk() || ! mf.readFrom (in)) { say ("The MIDI file couldn't be read.", true); return false; }
+    }
+    newProject();
+    // Its first part goes on the new song's own track, called by the file's name unless it has several.
+    if (! importFile (f, 0, 0, [this, &f] (Project& p)
+        {
+            if (auto* t = p.track (focusTrack)) t->name = f.getFileNameWithoutExtension().toStdString();
+            return focusTrack;
+        })) return false;
+    say ("Opened " + f.getFileName() + " as a new song (save it to keep it).");
+    sendChangeMessage();
+    return true;
+}
+
 bool Controller::importFile (const kf::File& original, Id trackId, Tick at, std::function<Id (Project&)> makeTrack, const kf::String& label,
                              bool splitAtTransients, double sensitivity)
 {

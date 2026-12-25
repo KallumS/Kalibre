@@ -214,3 +214,77 @@ TEST ("start screen (0230): templates are in the order of their names, 2 before 
     for (auto& f : c.templatesFolder().findChildFiles (kf::File::findFiles, false, "*.kalibre"))
         if (std::find (before.begin(), before.end(), f) == before.end()) f.deleteFile();
 }
+
+// After 1.0.1: only .kalibre was taken, so any other file started Kalibre without it.
+TEST ("files from outside: a MIDI file or a DAWproject opens as a new song, the start screen gone; unsaved work is asked about first; anything else is left alone")
+{
+    Places at;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    MainWindow window (c, false);
+    MainView& view = window.view();
+    const auto quoted = [] (const kf::File& f) { return f.getFullPathName().quoted(); };   // as a system hands it over
+
+    // The files, written from a song of two parts.
+    c.newProject();
+    const auto fill = [&c] (const char* name, int pitch)
+    {
+        const Id t = edit::addTrack (c.project, TrackKind::Track, name);
+        const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
+        Note n; n.pitch = pitch; n.length = PPQ;
+        edit::addNote (c.project, clip, n);
+    };
+    c.project = Project();
+    fill ("Flute", 72);
+    const auto one = at.folder.getChildFile ("One Part.mid");
+    CHECK (c.exportMidi (one));
+    fill ("Cello", 48);
+    const auto two = at.folder.getChildFile ("Two Parts.MIDI");
+    CHECK (c.exportMidi (two));
+    const auto daw = at.folder.getChildFile ("From Bitwig.dawproject");
+    CHECK (c.exportDawProject (daw));
+    const auto names = [&c] { std::vector<std::string> out; for (auto& t : c.project.tracks) out.push_back (t.name); return out; };
+
+    // Kalibre just opened, its start screen up: the song's there, and the screen has gone.
+    for (const auto& f : { one, two, daw })
+    {
+        c.newProject();
+        view.showStartScreen();
+        CHECK (view.openFromOutside (quoted (f)));
+        CHECK (view.startScreen() == nullptr);
+        CHECK (c.file == kf::File());   // a new song: the file itself is never saved over
+        CHECK (c.dirty);
+        if (f == one) CHECK ((names() == std::vector<std::string> { "One Part" }));
+        else          CHECK ((names() == std::vector<std::string> { "Flute", "Cello" }));
+        CHECK (! c.project.tracks.empty() && c.project.tracks.front().clips().size() == 1);
+        view.hideStartScreen();
+    }
+
+    // Unsaved work: asked about first, and Cancel leaves the song as it was.
+    const auto before = names();
+    CHECK (view.openFromOutside (quoted (one)));
+    CHECK (uikf::askedOnScreen() != nullptr);
+    CHECK (names() == before);
+    if (auto* asked = uikf::askedOnScreen()) asked->answer (0);
+    waitUntil ([] { return uikf::askedOnScreen() == nullptr; });
+    CHECK (names() == before);
+
+    // A MIDI file that can't be read: said, and the song kept.
+    c.dirty = false;
+    const auto broken = at.folder.getChildFile ("Broken.mid");
+    broken.replaceWithText ("not a MIDI file");
+    CHECK (view.openFromOutside (quoted (broken)));
+    CHECK (names() == before);
+    CHECK (c.messageIsWarning);
+
+    // Nothing of Kalibre's: false, so the start screen shows as ever.
+    CHECK (! view.openFromOutside ({}));
+    CHECK (! view.openFromOutside (quoted (at.folder.getChildFile ("Notes.txt"))));
+    CHECK (names() == before);
+
+    // A project, as before.
+    const auto song = at.song ("Kept");
+    CHECK (view.openFromOutside (quoted (song)));
+    CHECK_EQ (c.file, song);
+}

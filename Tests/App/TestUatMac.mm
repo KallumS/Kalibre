@@ -25,6 +25,8 @@
 #include "Uikf.h"
 #include "Window.h"
 #include "NativeChild.h"
+#include "AgentTools.h"
+#include "Clock.h"
 
 #import <AppKit/AppKit.h>
 
@@ -417,4 +419,55 @@ TEST ("UAT 22 December: in the rack a plug-in asking to be only as tall as the s
     fake.shownToFit = false;
     CHECK (! fake.onlyForBeingShrunk (600, 420));
     root.remove (fake.area());
+}
+
+// Every plug-in opened in 1.0.0, 24 December: with Roland's "not authorised" message open (it holds
+// everything but itself), an agent took another Roland off its track, and Kalibre crashed.
+TEST ("after 1.0.0: while a plug-in's message is open nothing is taken out: an agent is told so, and a plug-in already taken off is deleted only once it's closed")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    c.refresh();
+    auto server = makeAgentServer (c);
+    const auto call = [&] (const char* tool, mcp::json args)
+    {
+        return mcp::json::parse (server->handle (mcp::json ({ { "jsonrpc", "2.0" }, { "id", 1 }, { "method", "tools/call" },
+                                                              { "params", { { "name", tool }, { "arguments", args } } } }).dump()))["result"];
+    };
+    Id t {}, a {}, b {};
+    PluginRef synth;
+    synth.name = "Kalibre Synth";
+    synth.format = "Kalibre";
+    synth.identifier = "synth";
+    c.apply ("Add", [&] (Project& p)
+    {
+        t = edit::addTrack (p, TrackKind::Track, "Synths");
+        a = edit::addDevice (p, t, synth, DeviceRole::Instrument);
+        b = edit::addDevice (p, t, synth, DeviceRole::Instrument);
+    });
+    engine.letGoOfOld (kf::time::msCounter() + 60000);
+    const auto before = engine.waitingToGo();
+    c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, a); });
+    CHECK_EQ (engine.waitingToGo(), before + 1);
+
+    NSPanel* message = [[NSPanel alloc] initWithContentRect: NSMakeRect (100, 100, 260, 120) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
+    message.releasedWhenClosed = NO;
+    NSModalSession open = [NSApp beginModalSessionForWindow: message];
+    const auto later = kf::time::msCounter() + 60000;
+    engine.letGoOfOld (later);
+    CHECK_EQ (engine.waitingToGo(), before + 1);   // kept while it's open
+    const auto refused = call ("remove_plugin", { { "device", b } });
+    CHECK (refused["isError"].get<bool>());
+    CHECK (kf::String (refused["content"][0]["text"].get<std::string>()).contains ("message"));
+    CHECK (c.project.device (b) != nullptr);
+    CHECK (! call ("get_song", mcp::json::object())["isError"].get<bool>());   // looking is fine
+    [NSApp endModalSession: open];
+    [message orderOut: nil];
+
+    CHECK (! call ("remove_plugin", { { "device", b } })["isError"].get<bool>());
+    CHECK (c.project.device (b) == nullptr);
+    engine.letGoOfOld (later);
+    CHECK_EQ (engine.waitingToGo(), before);
 }

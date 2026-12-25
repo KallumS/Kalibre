@@ -726,6 +726,7 @@ void setUpSystem()
 {
     static bool done = false;
     if (std::exchange (done, true)) return;
+    readyDrawnMenus();   // here, not at the first menu shown: the menu bar shows its own, and none opened until a right-click
     kf::ui::setClipboard (&kf::ui::systemClipboard());
     // While a system's Open or Save panel is open, a window of Kalibre's own gives
     // it the press and the keys, as JUCE's own windows did (0197 layer 7).

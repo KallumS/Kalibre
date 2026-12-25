@@ -236,3 +236,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0232. Chords and keys found anew, and from audio](0232-chords-and-keys-found-anew-and-from-audio.md)
 - [0233. A chord typed over a detected one changes the music](0233-a-chord-typed-over-changes-the-music.md)
 - [0234. Version 1.0.0](0234-version-1.md)
+- [0235. Plug-ins taken off their track safely](0235-plug-ins-taken-off-safely.md)

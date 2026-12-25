@@ -72,6 +72,11 @@ for (;;) kf::messages::runDispatchLoopUntil (1000);
 posted. `kf::messages::watchFile (fd, ready)` watches a file on Linux (false
 elsewhere, as JUCE's `LinuxEventLoop` was Linux's alone).
 
+`system::messageOpen()` says whether a message is open that holds everything but
+itself (the Mac's app-modal windows: a plug-in's own; always false elsewhere). The
+loop still runs under it, so posts and timers do too: nothing of a plug-in's is
+deleted then, and agents change nothing (0235).
+
 ## Threads
 
 `run`, `initialise`, `shutdown`, `systemRequestedQuit` and
