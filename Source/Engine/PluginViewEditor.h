@@ -15,6 +15,7 @@
 #pragma once
 
 #include "DevicePanel.h"
+#include "KeptViews.h"
 #include "Plugin.h"
 
 #include <algorithm>
@@ -51,7 +52,7 @@ public:
     {
         if (view == nullptr) return;
         view->onResized = nullptr;
-        view.reset();
+        if (! KeptViews::keep (device, view)) view.reset();
     }
 
     kf::plugins::PluginView& pluginView() { return *view; }

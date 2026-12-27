@@ -182,7 +182,10 @@ choices; recording, files, whole tracks and automation are in
   takes one away, copies or unloads it asks it first
   (`Controller::keepWhatGoes`, 0220).
 - Nothing that isn't a number goes on past the device that made it: each
-  plug-in's block is looked at in `TimedPlugin` and silenced (0220).
+  plug-in's block is looked at in `TimedPlugin` and silenced (0220). Nor does
+  anything 60 dB or more over full scale (`TimedPlugin::mostThatIsSound`, 0239).
+- A device that holds plug-ins passes `reset` on to them, or one that broke
+  inside it stays broken (0239).
 - A file isn't written until its writer says so: `Writer::finish`,
   `audiofile::writeWhole` (0220).
 - Where signals meet, they are added at 64 bits and rounded to float once

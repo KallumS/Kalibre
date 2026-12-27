@@ -220,7 +220,7 @@ grow and shrink with it.
 ![Split at Transients: Sensitivity, and how many clips it makes](docs/guide/split-at-transients.png)
 ![Song versions 1 and 2](docs/guide/song-versions.png)
 ![The Sounds tab's Drums: each sound's kind](docs/guide/sounds-drums.png)
-![View > Themes: eleven palettes](docs/guide/themes.png)
+![View > Themes: fifteen palettes](docs/guide/themes.png)
 ![The Plug-in Manager](docs/plugin-manager.png)
 ![The Articulation Manager: Cubase, Logic and Reaticulate maps imported, two articulations given delays](docs/articulation-manager.png)
 ![The Note Splitter: a chord's notes to Violins I, Violins II and Violas](docs/note-splitter.png)
@@ -248,7 +248,7 @@ What's done and what isn't, feature by feature: **[docs/FEATURES.md](docs/FEATUR
 
 ## Get it
 
-**Version 1.0.0**; what changed is in [docs/CHANGES.md](docs/CHANGES.md), and
+**Version 1.0.1**; what changed is in [docs/CHANGES.md](docs/CHANGES.md), and
 About Kalibre says which version and build you have.
 
 **Download it from [Releases](https://github.com/KallumS/Kalibre/releases)**:

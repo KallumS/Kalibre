@@ -733,11 +733,18 @@ void Controller::askForMenu()
 
 // ---- its window: its size and rules here, drawn by each system (View*.mm/.cpp) ----
 
+// For the tests (kalibreTest… below).
+static int viewsMade = 0, viewsIn = 0;     // windows made, and those put in the host's now
+static int closedOutside = 0;              // told they'd gone once they were in no window (0186)
+static int jobsDone = 0, jobsTooLate = 0;  // jobs of its own queued: run, and run once its window had gone
+static bool asksWhenStretched = false;     // its next window, stretched by the host's view, asks for more (Melodya)
+static int asksDeep = 0, asksDeepest = 0;  // how many such asks are inside one another
+
 class View final : public Com<IPlugView, IPlugViewContentScaleSupport>
 {
 public:
     explicit View (Controller& c) : controller (c), late (c.shared != nullptr && c.shared->plugin.sizeLate), wide (c.shared != nullptr && c.shared->plugin.staysWide) { controller.addRef(); controller.view = this; }
-    ~View() override { native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
+    ~View() override { if (native != nullptr) --viewsIn; native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
 
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
@@ -761,6 +768,16 @@ public:
         if (parent == nullptr || isPlatformTypeSupported (type) != kResultTrue || controller.shared == nullptr) return kResultFalse;
         frameLoop.emplace (frame);   // the run loop from the frame
         native = makeNativeView (parent, width, height, controller.shared->plugin);
+        if (native != nullptr) ++viewsIn;
+        if (native != nullptr && asksWhenStretched)
+            native->stretch ([this] (int w, int h)
+            {
+                if (frame == nullptr || inOnSize || asksDeep >= 20) return;   // stopped here: macOS stops the program
+                asksDeepest = std::max (asksDeepest, ++asksDeep);
+                ViewRect r (0, 0, w + 60, h + 40);
+                frame->resizeView (this, &r);
+                --asksDeep;
+            });
         if (late && frame != nullptr)   // its size told while it's being attached, as Kontakt 8 does
         {
             known = true;
@@ -769,7 +786,7 @@ public:
         }
         return native != nullptr ? kResultTrue : kResultFalse;
     }
-    tresult PLUGIN_API removed() override { native.reset(); frameLoop.reset(); return kResultTrue; }
+    tresult PLUGIN_API removed() override { if (native != nullptr) { --viewsIn; if (! native->inWindow()) ++closedOutside; } native.reset(); frameLoop.reset(); return kResultTrue; }
     tresult PLUGIN_API onWheel (float) override { return kResultFalse; }
     tresult PLUGIN_API onKeyDown (char16, int16, int16) override { return kResultFalse; }
     tresult PLUGIN_API onKeyUp (char16, int16, int16) override { return kResultFalse; }
@@ -785,7 +802,9 @@ public:
         if (r == nullptr) return kInvalidArgument;
         width = std::max (1, r->getWidth());
         height = std::max (1, r->getHeight());
+        inOnSize = true;
         if (native != nullptr) native->setSize (width, height);
+        inOnSize = false;
         return kResultTrue;
     }
     tresult PLUGIN_API onFocus (TBool) override { return kResultTrue; }
@@ -816,9 +835,8 @@ private:
     const bool late;       // note 125
     const bool wide;       // note 124
     bool known = false;    // late, and told
+    bool inOnSize = false;
 };
-
-static int viewsMade = 0;   // for the tests (kalibreTestViewsMade)
 
 IPlugView* PLUGIN_API Controller::createView (FIDString name)
 {
@@ -1349,6 +1367,17 @@ static int started = 0;
 KT_EXPORT int kalibreTestStarted() { return started; }
 // How many windows its plug-ins have made.
 KT_EXPORT int kalibreTestViewsMade() { return kaltest::viewsMade; }
+// How many of them are in the host's window now.
+KT_EXPORT int kalibreTestViewsIn() { return kaltest::viewsIn; }
+KT_EXPORT int kalibreTestClosedOutside() { return kaltest::closedOutside; }
+// A job for its window, run a moment later (Melodya resizes its window so): how many ran, and how
+// many only once no window of it was left, where Melodya crashes.
+KT_EXPORT void kalibreTestQueueJob() { kaltest::later ([] { ++kaltest::jobsDone; if (kaltest::viewsIn == 0) ++kaltest::jobsTooLate; }); }
+KT_EXPORT int kalibreTestJobsDone() { return kaltest::jobsDone; }
+KT_EXPORT int kalibreTestJobsTooLate() { return kaltest::jobsTooLate; }
+// Whether its next windows ask for more each time they're stretched, and how many asks have come inside one another.
+KT_EXPORT void kalibreTestAskWhenStretched (bool on) { kaltest::asksWhenStretched = on; kaltest::asksDeepest = 0; }
+KT_EXPORT int kalibreTestAsksDeepest() { return kaltest::asksDeepest; }
 
 #if defined (__APPLE__)
 KT_EXPORT bool bundleEntry (void*) { ++started; return true; }

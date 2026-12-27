@@ -44,6 +44,28 @@ namespace kal
 class Arrange;
 
 // Kalibre's own view (kf::ui, 0197, layer 2); its buttons and name JUCE's inside it.
+// The track headers' right edge (0236): dragged, they're wider or narrower; double-clicked, as they come.
+class HeaderEdge : public kf::ui::View
+{
+public:
+    HeaderEdge (Arrange&, Controller&);
+    void paint (kf::draw::Canvas&) override;
+    void mouseEnter (const kf::ui::Mouse&) override;
+    void mouseExit (const kf::ui::Mouse&) override;
+    void mouseDown (const kf::ui::Mouse&) override;
+    void mouseDrag (const kf::ui::Mouse&) override;
+    void mouseUp (const kf::ui::Mouse&) override;
+    void mouseDoubleClick (const kf::ui::Mouse&) override;
+
+private:
+    void to (int points);
+    Arrange& arrange;
+    Controller& c;
+    float from = 0;      // where the press was, across the screen: the edge moves under the mouse
+    int width = 0;       // how wide they were then
+    bool over = false, held = false;
+};
+
 class TrackHeader : public kf::ui::View
 {
 public:
@@ -150,7 +172,9 @@ public:
     void scrollDownTo (int y) { scrollY = kf::largest (0, y); layoutRows(); repaint(); }
     float xOfTick (Tick t) const { return xOf (t); }   // where a moment is, across the arrangement
     // The track headers: at small text sizes no narrower than 150 points, so names still fit beside the buttons.
-    int headerWidth() const { return kf::largest (150, theme::px (220)); }
+    // As wide as they were dragged (0236), leaving the music a third of the window.
+    int headerWidth() const;
+    HeaderEdge headerEdge;
     int rulerHeight() const;
     int sectionLaneHeight() const;
     int chordLaneHeight() const;

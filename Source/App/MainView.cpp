@@ -739,6 +739,21 @@ void MainView::openFile()
     });
 }
 
+bool MainView::openFromOutside (const kf::String& commandLine)
+{
+    if (commandLine.isEmpty()) return false;
+    const auto f = kf::File::getCurrentWorkingDirectory().getChildFile (commandLine.unquoted());
+    if (! f.hasFileExtension ("kalibre;mid;midi;dawproject")) return false;
+    checkSaved ([this, f]
+    {
+        const bool opened = f.hasFileExtension ("dawproject") ? c.importDawProject (f)
+                          : f.hasFileExtension ("mid;midi")   ? c.openMidiFile (f)
+                                                              : c.open (f);
+        if (opened) hideStartScreen();
+    });
+    return true;
+}
+
 void MainView::saveFile (std::function<void()> then)
 {
     if (c.file.existsAsFile())

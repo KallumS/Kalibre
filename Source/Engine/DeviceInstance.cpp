@@ -78,7 +78,8 @@ DevicePanel* DeviceInstance::createEditor()
     if (plugin != nullptr)
     {
         if (found != panels().end()) return plugin->hasWindow() ? found->second (*this) : nullptr;
-        auto v = plugin->openView();
+        auto v = KeptViews::back (*this);
+        if (v == nullptr) v = plugin->openView();
         return v != nullptr ? new PluginViewEditor (*this, std::move (v)) : nullptr;
     }
     return found != panels().end() ? found->second (*this) : nullptr;
@@ -101,6 +102,7 @@ void DeviceInstance::panelGone (DevicePanel* p) noexcept
 
 DeviceInstance::~DeviceInstance()
 {
+    KeptViews::close (*this);
     own->latencyChanged = nullptr;
     own->channelsAsked = nullptr;
     own->stateChanged = nullptr;

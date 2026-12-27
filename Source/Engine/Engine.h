@@ -122,7 +122,10 @@ public:
     std::string stateOf (Id device) const;
     // Its plug-in made afresh at the next sync, from the song's state (Load Again, 0192).
     void remake (Id device);
-    std::vector<Id> brokenDevices();   // those that put out what isn't a number since last asked (0220); quick when none has
+    // Those that put out what isn't a number (0220), or numbers far too big to be sound (0239),
+    // since last asked; quick when none has.
+    struct BrokenDevice { Id id = 0; bool tooLoud = false; };
+    std::vector<BrokenDevice> brokenDevices();
     Id deviceOf (const kf::audio::Processor* p) const;   // the song's device playing it, or 0
     Id deviceIdOf (const DeviceInstance*) const;
     std::string stateOf (Id device, Id version) const;

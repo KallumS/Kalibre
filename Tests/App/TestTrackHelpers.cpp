@@ -249,3 +249,48 @@ TEST ("track helpers (0224): a clip opened to look at suggests nothing until a n
     kf::messages::runDispatchLoopUntil (20);
     CHECK (roll.suggested().empty());
 }
+
+TEST ("track headers (0236): dragged by their right edge they're wider or narrower, the name with them, the music beside them; kept for next time; double-clicked, as they come")
+{
+    App a;
+    auto& c = a.c;
+    c.trackHeaderWidth = 0;
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Nucleus - 02 16Vlns + 10Vls 8va - Spiccato");
+    testing::Held<Arrange> view (c);
+    view.setSize (1400, 600);
+    c.refresh();
+    kf::messages::runDispatchLoopUntil (20);
+    auto& edge = view->headerEdge;
+    const int first = view->headerWidth();
+    CHECK_EQ (first, theme::px (220));
+    // Over the headers' right edge, all the way down, none of it on the lanes' first clip.
+    CHECK (edge.isVisible());
+    CHECK (edge.bounds().right() <= (float) first + 1.0f && edge.bounds().right() >= (float) first - 1.0f);
+    CHECK (edge.bounds().h >= (float) (600 - view->rulerHeight() - 1));
+    const auto at = [] (float x) { kf::ui::Mouse m; m.position = { 2.0f, 50.0f }; m.screenPosition = { x, 50.0f }; m.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton); return m; };
+    const auto drag = [&] (float by) { edge.mouseDown (at (500)); edge.mouseDrag (at (500 + by / 2)); edge.mouseDrag (at (500 + by)); edge.mouseUp (at (500 + by)); };
+    const float bar1 = view->xOfTick (0);
+    drag (180);
+    CHECK_EQ (view->headerWidth(), first + 180);
+    CHECK (std::abs (view->xOfTick (0) - bar1 - 180) < 0.5f);
+    CHECK (std::abs (edge.bounds().right() - (float) (first + 180)) <= 1.0f);
+    CHECK_EQ (c.history.size(), size_t (0));   // the window's, not the song's
+    CHECK (c.project.track (t) != nullptr);
+    {
+        Controller fresh (a.engine);
+        CHECK_EQ (fresh.trackHeaderWidth, c.trackHeaderWidth);
+        CHECK (fresh.trackHeaderWidth > 0);
+    }
+    drag (-2000);
+    CHECK_EQ (view->headerWidth(), 150);
+    drag (5000);
+    CHECK (view->headerWidth() <= 1400 * 2 / 3);
+    CHECK (view->headerWidth() > first + 180);
+    // A narrower window keeps the music in sight.
+    view.setSize (700, 600);
+    CHECK (view->headerWidth() <= 700 * 2 / 3);
+    view.setSize (1400, 600);
+    edge.mouseDoubleClick (at (500));
+    CHECK_EQ (view->headerWidth(), first);
+    CHECK_EQ (Controller (a.engine).trackHeaderWidth, 0);
+}

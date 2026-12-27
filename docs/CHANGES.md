@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.0.0** since 24 December 2026, and each update raises the last
+Kalibre is **1.0.2**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,24 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.0.2 (27 December 2026)
+
+- **The track headers can be made wider or narrower** (0236): drag their right edge; double-click it for the standard width. Kept for next time.
+- **Four more themes, making fifteen** (0238): Charcoal Pink, Olive Orchid, Bronze Teal and Sandstone Jade, a second light one. Kalibre's own devices follow them as they do the others.
+- **Opening or importing a DAWproject says which plug-ins have no settings in the file** (0237), and so open empty. Nothing said so.
+- **A plug-in's dangerously loud burst is silenced before it's heard** (0239), in exports too, and the message line says which plug-in it was. SINE Player's first moment can be one.
+- **A plug-in that breaks inside a Container or an X/Y Morph is put right** and plays again (0239). It stayed silent before.
+
+## 1.0.1 (24 December 2026)
+
+- **Taking a plug-in off its track no longer crashes Kalibre** in two cases found by opening every plug-in on the musician's Mac (0235): while another plug-in's message is open (Roland's "not authorised"),
+  and with Melodya, MIDIMutator and RapidComposer, which are now kept, hidden and silent, until Kalibre quits.
+- **Melodya opened a second time** no longer grows its window until macOS stops Kalibre.
+- **An AI agent is told when a message is open** in Kalibre, and changes nothing until it's closed.
+- **On Linux and Windows the menu bar's menus open from the start**: none did until something had been right-clicked.
+- **A MIDI file or a DAWproject opened from outside** (a file manager, a command line) opens as a new song, asking about unsaved changes first. Only `.kalibre` projects were taken before.
+- **Kalibre builds with GCC 16** on Linux.
 
 ## 1.0.0 (24 December 2026)
 

@@ -715,7 +715,7 @@ bool Controller::exportDawProject (const kf::File& f, dawproject::Program progra
 
 // A DAWproject read, its audio out of the zip beside it and its plug-ins matched to
 // this computer's: for Open a DAWproject… and Import DAWproject Tracks… (0174).
-std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmatched, std::vector<std::string>& leftOut)
+std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmatched, std::vector<std::string>& leftOut, std::map<std::string, int>& withoutSettings)
 {
     kf::ZipFile zip (f);
     auto entryText = [&zip] (const kf::String& name) -> std::string
@@ -791,6 +791,8 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
             if (auto it = r.states.find (d.id); it != r.states.end()) readState (it->second);
             if (auto it = r.kalibreStates.find (d.id); it != r.kalibreStates.end()) readState (it->second);
             if (d.plugin.format == "Kalibre") continue;
+            // Saved without them by the program that made it (0237); ones there but not readable are said above.
+            if (d.state.empty() && ! r.presets.contains (d.id)) ++withoutSettings[d.plugin.name];
             const kf::plugins::Description* best = nullptr;
             for (auto& desc : known)
             {
@@ -812,11 +814,25 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
     return std::move (p);
 }
 
+kf::String Controller::saidWithoutSettings (const std::map<std::string, int>& each)
+{
+    if (each.empty()) return {};
+    int n = 0;
+    std::vector<std::pair<int, std::string>> most;
+    for (auto& [name, count] : each) { n += count; most.emplace_back (-count, name); }
+    std::sort (most.begin(), most.end());   // those there are most of first
+    std::vector<kf::String> names;
+    for (size_t i = 0; i < most.size() && i < 3; ++i) names.push_back (kf::String (most[i].second));
+    if (most.size() > 3) names.push_back (kf::String ((int) most.size() - 3) + " more");
+    return " " + kf::String (n) + (n == 1 ? " plug-in has" : " plug-ins have") + " no settings in the file and " + (n == 1 ? "opens" : "open") + " empty: " + kf::join (names, ", ") + ".";
+}
+
 bool Controller::importDawProject (const kf::File& f)
 {
     int unmatched = 0;
     std::vector<std::string> leftOut;
-    auto read = readDawProject (f, unmatched, leftOut);
+    std::map<std::string, int> withoutSettings;
+    auto read = readDawProject (f, unmatched, leftOut, withoutSettings);
     if (! read) return false;
     auto& p = *read;
     if (edit::overTrackLimit (p)) { refuseTooManyTracks(); return false; }   // 0088
@@ -840,6 +856,7 @@ bool Controller::importDawProject (const kf::File& f)
     syncEngine();
     kf::String msg = "Opened " + f.getFileName() + " as a new song (save it to keep it).";
     if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";
+    msg << saidWithoutSettings (withoutSettings);
     if (! leftOut.empty())
     {
         std::vector<kf::String> left (leftOut.begin(), leftOut.end());
@@ -867,11 +884,12 @@ bool Controller::importDawProjectTracks (const std::vector<kf::File>& files, boo
     int unmatched = 0;
     std::set<std::string> leftOut;
     std::vector<kf::String> empty;
+    std::map<std::string, int> withoutSettings;
     for (auto& f : files)
     {
         int missing = 0;
         std::vector<std::string> left;
-        auto read = readDawProject (f, missing, left);
+        auto read = readDawProject (f, missing, left, withoutSettings);
         if (! read) continue;   // it said why
         std::vector<Track> tracks;
         for (auto& t : read->tracks) if (t.kind != TrackKind::Master && t.kind != TrackKind::Cue) tracks.push_back (t);
@@ -929,6 +947,7 @@ bool Controller::importDawProjectTracks (const std::vector<kf::File>& files, boo
         }
     if (unmatched > 0) msg << " " << unmatched << (unmatched == 1 ? " plug-in isn't" : " plug-ins aren't") << " on this " << ui::words().computer << ".";
     if (! empty.empty()) msg << " " << kf::join (empty, ", ") << (empty.size() == 1 ? " has" : " have") << " no tracks.";
+    msg << saidWithoutSettings (withoutSettings);
     if (! leftOut.empty())
     {
         std::vector<kf::String> left (leftOut.begin(), leftOut.end());

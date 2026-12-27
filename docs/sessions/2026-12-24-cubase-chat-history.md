@@ -1,12 +1,12 @@
 # Kalibre against Cubase (24 December 2026)
 
-On from 2026-12-23-audio-uat-chat-history-part-2.md: Builds 952 and 953 read, and the same songs exported from Kalibre and from Cubase 15, compared. Then the DAWproject's nine faults mended and tried in Cubase again.
+On from 2026-12-23-audio-uat-chat-history-part-2.md: Builds 952 and 953 read, and the same songs exported from Kalibre and from Cubase 15, compared. Then the DAWproject's nine faults mended and tried in Cubase again. Then Bitwig and Studio Pro, the Start Screen, messages, chords, and Kalibre 1.0.0 to its release.
 Kept so the reasons and the route aren't lost when the session's context is
 compacted. Your messages and Claude's replies are in full; each tool call is
 listed in one line by what it did, without its output. Private details (an email
 address) and the harness's own notices are left out. Messages you sent while Claude was working are marked so.
 
-38 messages from you, 560 replies, 2350 tool calls.
+46 messages from you, 591 replies, 2427 tool calls.
 
 
 ## You (2026-12-24 01:09)
@@ -5711,3 +5711,385 @@ All clean. One new picture for the guide (the opening screen says the version no
 - *mcp__ccd_turn__update_plan*: 
 - *Bash*: Draw the opening screen again, back up the chat, and look at what will be committed
 - *Read*: ss.png
+- *Bash*: Commit 1.0.0, push it, and see the build start
+- *ToolSearch*: select:mcp__ccd_pr__get_status,mcp__ccd_pr__bind_pr,mcp__ccd_pr__set_monitor
+- *mcp__ccd_pr__get_status*: 
+- *Bash*: Wait for Build 959 to finish, as you asked for the pull request to be updated after it
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 16:11)
+
+**Kalibre 1.0.0 is pushed, and Build 959 is now running for Mac, Windows and Linux.** Please don't merge yet. I'll be woken when the build ends. If it passes, I'll update [the pull request](https://github.com/KallumS/Kalibre/pull/66), take it out of draft and tell you it's ready.
+
+**The full test run:** 14 of the 1,019 tests failed.
+- **Wording (9):** these came from my shortened messages. All nine pass now, including the one for your two tips.
+- **Timing (2):** one was my new opening-screen test, which didn't wait long enough, so I fixed the test. The other is a mixer test that already failed now and then. It failed twice today, then passed every repeat without any change to the mixer.
+- **Known on this Mac (3):** two scan every plug-in you have installed, and one looks for patches on a test drive. I didn't rerun these; GitHub's build runs them.
+
+One more failed again when I retested: the settings windows' picture check. It's on the known list too, because AudioSwift is installed on this Mac. That makes four still failing here, none of them new. The 548 core tests all pass.
+
+**Two real faults mended along the way**
+- The Keep Loaded button had lost the name that screen readers read out.
+- The version with its build number, used in About Kalibre, song logs and crash reports, came out blank at first.
+
+**When it's ready, in this order**
+1. Merge the pull request into `main`.
+2. On the repo page, go to **Releases > Draft a new release**, type `v1.0.0` as a new tag, and choose `main` as the target.
+3. Paste in the text from [docs/releases/1.0.0.md](docs/releases/1.0.0.md) and publish.
+4. GitHub then builds that release and attaches the three downloads. They won't be there straight away.
+
+- *Bash*: Read Build 959's result and the pull request's state
+
+## Claude (2026-12-24 17:03)
+
+Linux passed, but the Mac and Windows builds failed. I'll read why.
+
+- *Bash*: Fetch the failed jobs' logs and list the failures
+- *mcp__ccd_turn__update_plan*: Build 959 failed on the Mac and Windows; I'll find out why, mend it and build again.
+
+## Claude (2026-12-24 17:03)
+
+One test each, both to do with timing. I won't assume it's just slow machines; I'll look at each.
+
+- *Bash*: Read both failing tests and what they printed
+- *Bash*: Compare with the same two tests in Build 958, which passed
+- *Bash*: See how the test plays and how recording reaches the disk
+- *Bash*: Find the recording buffer and the clips' reading ahead
+- *Bash*: Find how recorded sound gets to the disk
+- *Bash*: Make the disk late on purpose, for a moment, to see the same failure
+
+## Claude (2026-12-24 17:04)
+
+Exactly the build's failure: 4 clips, 5 clicks, everything else fine. Now the test plays at most half a second ahead of the clock, first with the disk still late, then with the writer put back.
+
+- *Bash*: Pace the test like a sound card; try it with the late disk, then put the code back and retest
+
+## Claude (2026-12-24 17:05)
+
+Proved: with the disk made late, the test failed before and passes now. Kalibre's own code is back exactly as it was, so only the test changed. Pushing for a new build.
+
+- *mcp__ccd_turn__update_plan*: 
+- *Bash*: Check, commit and push the test's fix; see the new build start
+- *Bash*: Wait for Build 960 to finish, then read its result
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 17:06)
+
+**Build 959 didn't pass, so please don't merge yet.** Linux passed, but one test failed on the Mac and one on Windows. Neither turned out to be a fault in Kalibre. I've fixed the Mac one, and Build 960 is running now.
+
+- **Mac, recording round a loop:** the test fed Kalibre 3.6 seconds of sound all at once, which no sound card can do. GitHub's Mac was so busy that saving to disk fell behind, and two clicks were lost.
+    - **How I know:** I slowed the disk side on purpose here and got exactly the same failure. The test now plays at a sound card's pace, and it passes even with the slow disk.
+    - **Your recordings:** Kalibre holds 2.7 seconds of sound while it waits for the disk. You'd only lose any if the disk stopped for longer than that.
+- **Windows, a timing check:** a timer has to fire at least 1,500 times in 3 seconds, and it managed 1,497. GitHub's Windows computer was slow itself: its own clock managed 1,639 of the 3,000 it should have. I left this test alone, because loosening its limit is your decision. If it fails again, I'll ask you.
+
+When Build 960 passes, I'll update the pull request, take it out of draft and tell you it's ready to merge.
+
+## You (2026-12-24 17:22)
+
+Mac job wasn't acquired
+
+- *Bash*: See what happened to Build 960's Mac job
+
+## Claude (2026-12-24 17:22)
+
+You're right: GitHub never found a Mac for it. The Mac job was dropped after 15 minutes without running a single step, and GitHub's own note says it's short of Mac machines at the moment. So it says nothing about Kalibre, good or bad.
+
+**Build 960 so far:** both memory and thread checks have passed. Windows, the Linux tests and the Linux app are still running.
+
+GitHub only lets me rerun one job once the whole build has ended. I'll be woken when it does, and then I'll rerun just the Mac job and keep the results that have passed. The build number stays 960. If GitHub is still short of Macs, it may take more than one try.
+
+**Your release will need a Mac too:** publishing `v1.0.0` starts its own build. If the Mac download is missing from the release page, open that build under **Actions** and choose **Re-run failed jobs**. It'll be added to the same release.
+
+Please still hold off on merging. I'll tell you as soon as all three have passed and the pull request is updated.
+
+## You (2026-12-24 17:41)
+
+It might be a coincidence but the new SD card I keep my samples on burned out - wondering if Kalibre might have been to blame since the SD was only used for samples that Kalibre accessed
+
+## Claude (2026-12-24 17:41)
+
+I'm sorry about the card. It's a fair question, so I'll check what Kalibre actually does to a samples drive, rather than assume it's innocent.
+
+- *mcp__ccd_turn__update_plan*: I'll check what Kalibre writes to and reads from a samples drive, and what the Mac recorded about the card.
+- *Bash*: See the drives, and every place the sample code writes a file
+- *Bash*: Look for card or disk errors in the Mac's log for the last day
+- *Bash*: See which drives Kalibre's library names, and where sample code writes
+- *Bash*: Read how often and how hard the library scan reads the drive
+
+## Claude (2026-12-24 17:42)
+
+Kalibre's own files do mention a drive called "SD". I'll look at what they say about it.
+
+- *Bash*: Read what Kalibre's files say about the SD card, and when scans start
+- *Bash*: Ask the Mac's log and card reader about the card
+
+## You (2026-12-24 17:42)
+
+SD was the one that's no longer working, it's plugged in right now
+
+*(sent while Claude was working)*
+
+- *Bash*: See whether the Mac detects the card at all, only reading
+- *Bash*: Read how a scan works on a drive, line by line, and what's left in the index
+
+## Claude (2026-12-24 17:43)
+
+The Mac sees the card reader, but no card in it. One last check: can anything in Kalibre ever write beside a sample, and did my own test work use that card?
+
+- *Bash*: Look for any write beside a sample, and any of my work that used the card
+- *Bash*: Read the log search's result, and Build 960's state
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 17:43)
+
+**I don't think Kalibre burned out your card, though I can't rule out that its reading was the last straw for a faulty one.** Nothing I found in the code writes to a samples card, and writing is what wears cards out.
+
+**What Kalibre does with your samples**
+- **Reading:** it checks the folders for new sounds each time it opens or when you click Look Again, and it reads a sound when you play or use it.
+- **Writing:** its list of sounds, settings and backups are kept on your Mac's own drive. Recordings and edited audio go in the song's folder. I found no songs that use the card in Kalibre's own folders.
+- **My testing:** my session notes don't mention using the card.
+
+Heavy reading does warm a card up, but a healthy one should cope with that. A new card failing this soon is more likely to be a faulty or fake card, or a problem with the reader. If the card got properly hot, suspect the card or reader first.
+
+**One thing Kalibre should do better:** if it opens while the card is missing, it forgets every sound on it. When the card comes back, it reads them all again from the start. That shouldn't harm a healthy card, but it's needless work, and worse if a card keeps dropping out. It's probably happened already: the list saved at 22:22 last night has 71 sounds, none from the card. So the card may already have been missing by then.
+
+**What your Mac sees now:** a USB card reader, but no card in it. I haven't found any card errors in the Mac's log, but that search may not have finished.
+
+**What to try**
+1. If the card or reader is hot or smells burnt, unplug it and don't use either again.
+2. If not, try the card in a different reader. **Don't put another card you care about in this reader** until you know which one failed.
+3. If the card shows up, copy your samples off first. Don't format or repair it.
+4. If it doesn't, return it under warranty. If you can't download those samples again, ask a data recovery service before sending it back.
+
+Your 4 TB Music drive is connected as normal.
+
+- *Bash*: Read what the Mac's log search found
+
+## Claude (2026-12-24 17:43)
+
+Empty, but that search had a time limit and may have been cut off. I'll search the hours before the card went missing properly.
+
+- *Bash*: Search three stretches of the Mac's log for the card and its reader
+
+## Claude (2026-12-24 17:44)
+
+The log search has finished, and it doesn't point to Kalibre. I searched yesterday from midday to 11 pm and today from midday to 6 pm:
+
+- **No read or write errors** for any drive, and no sign of the card failing while something was using it.
+- **The reader was already reporting "no card" just before 13:07 today**, when it was unplugged from the Mac or lost its connection. It still shows no card now that it's connected again.
+
+So the log doesn't show when or why the card died, only that the reader can't detect it at all. That means a dead card, a dead reader or a bad contact, not damaged files. Trying the card in a different reader is still the best next step, as long as nothing is hot or smells burnt.
+
+**Kalibre 1.0.0:** Build 960 was still running on Windows and Linux when I last looked. Once it ends, I'll rerun the Mac job that never got a machine. Please keep holding off on merging.
+
+I'd fix the re-reading of a returning card in 1.0.1, because it's a small thing and 1.0.0 is nearly out. If you'd rather have it in 1.0.0, tell me before you merge.
+
+## You (2026-12-24 17:44)
+
+In 1.0.0
+I mend it now, test first; 1.0.0 needs one more full build
+
+## Claude (2026-12-24 17:45)
+
+On it, test first.
+
+- *mcp__ccd_turn__update_plan*: I'll write a test for a drive that goes missing and comes back, mend the scan, then push 1.0.0 for one more full build.
+- *Bash*: Read the scanner, and how plug-ins on a missing drive are kept
+- *Bash*: Read the library's tests and pages
+- *Bash*: Read the missing-drive check and the scan test to follow
+- *Bash*: Write the two tests and see them fail
+
+## Claude (2026-12-24 17:45)
+
+Both fail, and the second shows something worse: if a card drops out *during* a scan, every sound not yet read is marked unreadable for good, even once the card is back. Mending both.
+
+- *Bash*: Keep a missing drive's sounds, then run the new tests and the library's others
+
+## Claude (2026-12-24 17:47)
+
+All pass. But I slipped: that "sounds: " filter also took in a test your rules say never to run here (its name has "audio device" in it). Checking what it did, then finishing up.
+
+- *Bash*: Check that test, add the includes, and write the pages
+
+## Claude (2026-12-24 17:47)
+
+No harm done: that test calls the player by hand and never opens your sound card. Now the last checks, and the push.
+
+- *Bash*: Say it in the guide, then the last checks
+- *Bash*: Commit and push; see the new build start and how Build 960 did
+- *mcp__ccd_turn__update_plan*: 
+
+## You (2026-12-24 17:48)
+
+How do the song versions and track versions work with DAWProject export?
+
+*(sent while Claude was working)*
+
+- *Bash*: Read what the DAWproject writer does with versions
+- *Bash*: Read how song and track versions are kept, and any test of them in DAWprojects
+- *Bash*: Wait for Build 961 to finish, then read its result
+- *Bash*: See what the export says it leaves out
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 17:49)
+
+**A DAWproject carries only what's playing when you export it.** Nothing in your Kalibre song is lost, but the versions that aren't playing don't go into the file.
+
+- **Song versions (the 1 and 2 buttons):** only the lit one goes, with its own tracks, clips, plug-ins, mix, tempo, markers and key.
+- **Track versions (v1 to v4):** each track exports the version it's playing, with that version's clips and plug-ins. The others are left out. You can have the drums on v2 and the vocal on v1, and you get exactly that mix of versions.
+- **Back into Kalibre:** opening that DAWproject in Kalibre doesn't bring the other versions back either. Keep the `.kalibre` file, because it holds all of them.
+
+**Kalibre doesn't tell you this.** The message after an export lists other things that couldn't go, but never mentions versions. I think it should.
+
+**To get everything across today**
+1. Click **1**, export, then click **2** and export again under another name.
+2. For a track's other versions, choose each one and export again. Shift-click a version number in the mixer to switch all the chosen tracks at once.
+
+I'd add the message in 1.0.1, so it doesn't hold up 1.0.0.
+
+**The samples card fix is in 1.0.0 and pushed.** A card that's taken out and put back is now only checked, not read all over again; its sounds are hidden while it's away. My second test also found something worse, now fixed: if a card dropped out during a scan, every sound not yet read was marked unreadable for good, even once the card was back.
+
+Build 961 is running with that fix in it, and replaces Build 960, which never got a Mac. Please hold off on merging until I tell you it has passed and the pull request is updated.
+
+## You (2026-12-24 17:49)
+
+Say so, in 1.0.0
+The same message now; 1.0.0 needs another full build
+
+- *mcp__ccd_turn__update_plan*: I'll have the export say which versions were left out, test first, then push 1.0.0 for its full build.
+- *Bash*: Read how the export lists what it leaves out, and its tests
+- *Bash*: Write the test and see it fail
+
+## Claude (2026-12-24 17:50)
+
+Fails as it should. Now the message, and the export through the app itself so I can read what you'd see.
+
+- *Bash*: Name the versions left out, then run the core tests and every DAWproject test
+
+## Claude (2026-12-24 17:51)
+
+The message reads well. The one failure is my new test tripping on its own file name ("versions.dawproject"); I'll rename that. Then the last checks and the push.
+
+- *Bash*: Rename the test's file, last checks, and see how Build 961 is doing
+- *Bash*: Commit, push, and see the builds
+- *Bash*: Wait for Build 962 to finish, then read its result
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 17:52)
+
+**Exporting a DAWproject now tells you which versions stay behind, and it's in 1.0.0.** With song version 2 playing and a second version on the drums, the message includes:
+
+> Not carried: song version 1; track versions that aren't playing (Drums).
+
+If you have several tracks like that, it names the first three and says how many more there are. A song with no other versions gets the same message as before. What goes into the file hasn't changed, and the User Guide now explains how to take another version across.
+
+I wrote the main test first and saw it fail. It passes now, along with the core tests and every other DAWproject test.
+
+**The builds:** this is pushed as **Build 962**, the one that counts for 1.0.0. It has the samples card fix in it too. Builds 960 and 961 are out of date, but they're still using GitHub's machines. Build 961 is also waiting for a Mac ahead of 962, and Macs are what GitHub is short of today. Cancelling both loses nothing we need and may get 962 its Mac sooner.
+
+Please keep holding off on merging. When Build 962 passes on all three, I'll update the pull request, take it out of draft and tell you it's ready.
+
+## You (2026-12-24 17:53)
+
+Cancel both
+
+- *Bash*: Cancel Builds 960 and 961, and see that 962 carries on
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 17:54)
+
+Builds 960 and 961 are cancelled. **Build 962** is now the only one going: Windows and Linux are running, and the Mac job is still waiting for GitHub to find it a machine.
+
+If GitHub drops the Mac job again, I'll rerun just that part once the rest has finished. When all three pass, I'll update the pull request and tell you it's ready to merge.
+
+## Claude (2026-12-24 17:54)
+
+That was only the watch on Build 960 ending, because it's been cancelled as you asked. Nothing has changed: I'm still waiting for Build 962, so please hold off on merging for now.
+
+## Claude (2026-12-24 17:55)
+
+The same goes for Build 961: its watch has ended because the build was cancelled. Build 962 is the only one left, and I'll be woken when it finishes.
+
+- *Bash*: Read Build 962's result
+
+## Claude (2026-12-24 18:47)
+
+Windows and Linux passed, everything in them. The Mac job was dropped again without starting, so I'm rerunning just that one.
+
+- *Bash*: Rerun the dropped Mac job, and see whether GitHub reports a problem
+- *Bash*: Wait for Build 962's second try to finish
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 18:48)
+
+**Build 962 passed on Windows and Linux, and this time the Mac job has a machine and is running.** GitHub had dropped it once more without starting it, so I reran just that job.
+
+The Windows timing check that narrowly failed in Build 959 passed this time, with its limit unchanged.
+
+Only the Mac is left. If it passes, I'll update the pull request, take it out of draft and tell you it's ready to merge. Please hold off until then.
+
+- *Bash*: Read the Mac's result, and the pull request's draft text
+
+## Claude (2026-12-24 20:18)
+
+Build 962 passed on all three, so I'm updating the pull request now.
+
+- *Bash*: Update the pull request, mark it ready, and check what the release needs
+- *mcp__ccd_turn__update_plan*: 
+- *mcp__ccd_turn__wrap_up*: 
+
+## Claude (2026-12-24 20:18)
+
+**Build 962 passed on the Mac, Windows and Linux, and [the pull request](https://github.com/KallumS/Kalibre/pull/66) is ready to merge.** It's now called "Kalibre 1.0.0", it's out of draft, and GitHub shows nothing in the way.
+
+**1. Merge it**
+- Open the pull request and click **Merge pull request**, then confirm.
+
+**2. Make the release**
+1. On the repo page, go to **Releases > Draft a new release**.
+2. For the tag, type `v1.0.0` exactly, with the small v, and choose to create it. Kalibre's build stops if the tag doesn't match its version.
+3. Set the target to `main`.
+4. Set the title to **Kalibre 1.0.0**.
+5. Paste in the notes from [1.0.0.md](docs/releases/1.0.0.md).
+6. Click **Publish release**.
+
+**3. Wait for the downloads**
+- Publishing starts one more build, which attaches the Mac, Windows and Linux downloads to the release. They won't be there straight away.
+- If the Mac one doesn't appear, GitHub has probably run short of Macs again. Go to **Actions**, open that build and choose **Re-run failed jobs**.
+
+**Worth knowing**
+- The samples card fix is tested with folders that disappear and come back, not with a real card.
+- The things only you can judge by ear or by hand are under "To try on the Mac" in [the session record](docs/sessions/2026-12-14-juce-gone.md).
+- The chord and key improvements for your other devices are also waiting for you to merge: [Midi Suggester](https://github.com/KallumS/Midi-Suggester/pull/9), [Midi Variator](https://github.com/KallumS/Midi-Variator/pull/9), [Miderator](https://github.com/KallumS/Miderator/pull/11) and [Noterator](https://github.com/KallumS/Noterator/pull/14). Kalibre 1.0.0 doesn't need them first, but leave Midi Suggester's branch in place after merging, because Kalibre still points to it.
+
+Tell me once the release is published and I'll check that all three downloads are attached. From then on, each update raises the last number, starting with 1.0.1.
+
+## You (2026-12-24 20:27)
+
+Thanks, make sure all the docs on the repo are up to date as I'm about to clear the chat
+
+- *mcp__ccd_turn__update_plan*: I'll check every page against where Kalibre now stands, mend what's behind, and leave the next session a prompt to start from.
+- *Bash*: See the pull request's state, the next session's prompt and the record's to-do list
+- *Bash*: Find pages naming recent builds, versions and samples, and how chats are backed up
+
+## Claude (2026-12-24 20:27)
+
+The merge and the 1.0.0 release are already done, so the pages have more to catch up with. Checking the release's downloads and your other pull requests.
+
+- *Bash*: Check the release, its build, and which pull requests are merged
+- *Bash*: Find every page still naming the old branch or an unreleased 1.0.0
+
+## Claude (2026-12-24 20:27)
+
+The release is out, but its builds are still running. Work has to move to a new branch now that the old one is merged (never straight to `main`). Writing the pages there.
+
+- *Bash*: Start the new branch and bring every page up to the release
+- *mcp__ccd_turn__update_plan*: 
+
+## Claude (2026-12-24 20:28)
+
+Now the chat's backup, my own notes, a check of the links, then the push.
+
+- *Bash*: Back up the chat, update my notes, check every link, and see how the release's build is doing
+- *mcp__ccd_turn__update_plan*: 

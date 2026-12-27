@@ -4,10 +4,10 @@
 // ones kept.
 #include "AudioBuffer.h"
 
+#include <cstdint>   // on every system: GCC 16's other headers don't bring it in
+#include <cstring>
 #if defined (__APPLE__)
- #include <cstring>
-#include <cstdint>
-#include <Accelerate/Accelerate.h>
+ #include <Accelerate/Accelerate.h>
 #endif
 
 namespace kf::audio::vec
@@ -59,6 +59,22 @@ bool allFinite (const float* from, int n) noexcept
         std::uint32_t bits;
         std::memcpy (&bits, from + i, sizeof (bits));
         bad |= (std::uint32_t) ((bits & 0x7f800000u) == 0x7f800000u);
+    }
+    return bad == 0;
+}
+
+bool allWithin (const float* from, int n, float most) noexcept
+{
+    // Without its sign, a float's bits are in the order of its size, with infinite and
+    // not-a-number above every number: one comparison of whole numbers for all three.
+    std::uint32_t limit;
+    std::memcpy (&limit, &most, sizeof (limit));
+    std::uint32_t bad = 0;
+    for (int i = 0; i < n; ++i)
+    {
+        std::uint32_t bits;
+        std::memcpy (&bits, from + i, sizeof (bits));
+        bad |= (std::uint32_t) ((bits & 0x7fffffffu) > limit);
     }
     return bad == 0;
 }

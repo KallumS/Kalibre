@@ -93,6 +93,9 @@ public:
     // Asks before throwing away unsaved work; `then` runs if it's fine to go on.
     void checkSaved (std::function<void()> then);
     void openFile();
+    // A file opened from outside (the Finder, a file manager, a command line): a project, or a
+    // MIDI file or a DAWproject as a new song. False: not one of Kalibre's, nothing done.
+    bool openFromOutside (const kf::String& commandLine);
     kf::String songName() const;
     void saveFile (std::function<void()> then = {});
     // Asks Record the Tail and Export the Second Pass (0097), then where the file goes.

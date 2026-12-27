@@ -1394,6 +1394,8 @@ TEST ("clap hosting (UAT 16 December): a CLAP's file stays loaded once its last 
 #include "Edit.h"
 #include "Engine.h"
 #include "MainWindow.h"
+#include "KeptViews.h"
+#include "PluginViewEditor.h"
 #include "TheLook.h"
 
 namespace
@@ -1634,6 +1636,160 @@ TEST ("UAT 23 December: choosing a track makes its plug-in's window once, not th
     rack->dock (dev);
     window.setVisible (false);
 }
+
+// Every plug-in opened in 1.0.0, 24 December: Melodya crashed Kalibre just after it was taken off its
+// track, a job it had queued for its window run once that was gone; and, opened again, by asking for a
+// bigger window from inside its last ask, over and over.
+#if KF_MAC
+namespace
+{
+// A main window with the test plug-in on its one track, its window in the rack.
+struct InTheRack
+{
+    kal::testing::TheLook look;
+    PluginManager plugins;
+    Engine engine { plugins };
+    Controller c { engine };
+    std::unique_ptr<MainWindow> window;
+    DeviceRack* rack = nullptr;
+    kf::plugins::Description d = testVst3();
+    kf::DynamicLibrary lib;
+    Id track {}, other {};
+
+    InTheRack()
+    {
+        c.project = Project();
+        other = edit::addTrack (c.project, TrackKind::Track, "Other");
+        track = edit::addTrack (c.project, TrackKind::Track, "Keys");
+        c.focusTrack = track;
+        c.selectedTracks = { track };
+        c.zoneTab = ZoneTab::Devices;
+        c.refresh();
+        window = std::make_unique<MainWindow> (c, false);
+        window->view().showLowerZone();
+        kf::messages::runDispatchLoopUntil (100);
+        rack = rackIn (window->view());
+        CHECK (rack != nullptr);
+        CHECK (d.name.isNotEmpty() && lib.open (insideTheTestVst3 (d).getFullPathName()));
+    }
+    ~InTheRack() { window->setVisible (false); }
+
+    template <typename F> F ask (const char* name) { auto* f = (F) lib.getFunction (name); CHECK (f != nullptr); return f; }
+    Id add()
+    {
+        auto ref = refOf (d);
+        ref.manufacturer.clear();
+        ref.uid = 0;
+        Id dev {};
+        c.apply ("Add", [&] (Project& p) { dev = edit::addDevice (p, track, ref, DeviceRole::Instrument); });
+        CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
+        kf::messages::runDispatchLoopUntil (100);
+        return dev;
+    }
+    void takeOut (Id dev) { c.apply ("Remove", [&] (Project& p) { edit::removeDevice (p, dev); }); }
+};
+} // namespace
+
+TEST ("after 1.0.0: a plug-in whose window can't be closed safely (Melodya) has it hidden and shown again, and taken off its track is kept until Kalibre quits; any other's is closed, in its window")
+{
+    InTheRack r;
+    if (r.rack == nullptr) return;
+    auto* queue = r.ask<void (*)()> ("kalibreTestQueueJob");
+    auto* done = r.ask<int (*)()> ("kalibreTestJobsDone");
+    auto* late = r.ask<int (*)()> ("kalibreTestJobsTooLate");
+    auto* in = r.ask<int (*)()> ("kalibreTestViewsIn");
+    auto* made = r.ask<int (*)()> ("kalibreTestViewsMade");
+    auto* outside = r.ask<int (*)()> ("kalibreTestClosedOutside");
+    if (queue == nullptr || done == nullptr || late == nullptr || in == nullptr || made == nullptr || outside == nullptr) return;
+    const int inBefore = in(), outsideBefore = outside();
+    const auto letGo = [&] { r.engine.letGoOfOld (kf::time::msCounter() + 60000); };
+    letGo();
+    const auto waiting = r.engine.waitingToGo();
+    const auto shown = [&] (Id dev) { return waitUntil ([&] { return r.rack->editorOf (dev) != nullptr; }); };
+
+    // Any other plug-in: closed as it's taken off, while it's still in the window, and let go of.
+    Id dev = r.add();
+    r.takeOut (dev);
+    CHECK (waitUntil ([&] { return in() == inBefore; }));
+    CHECK_EQ (outside(), outsideBefore);
+    kf::messages::runDispatchLoopUntil (100);
+    letGo();
+    CHECK_EQ (r.engine.waitingToGo(), waiting);
+
+    // One of Melodya's kind.
+    auto& makers = KeptViews::makers();
+    makers.push_back (r.d.manufacturerName.toStdString());
+    dev = r.add();
+    const int madeBefore = made(), doneBefore = done(), lateBefore = late();
+    const int wide = r.rack->editorOf (dev) != nullptr ? r.rack->editorOf (dev)->getWidth() : 0;
+    // Another track, and back: the same window.
+    queue();
+    r.c.focusOn (r.other);
+    CHECK (waitUntil ([&] { return r.rack->editorOf (dev) == nullptr; }));
+    r.c.focusOn (r.track);
+    CHECK (shown (dev));
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ (made(), madeBefore);
+    CHECK_EQ (in() - inBefore, 1);
+    if (auto* e = r.rack->editorOf (dev))
+    {
+        CHECK_EQ (e->getWidth(), wide);
+        const auto picture = pictures::grab (*e);
+        CHECK (picture.isValid() && ! pictures::looksBlank (picture));   // it's drawn there again
+    }
+    // A window of its own, and back.
+    r.rack->float_ (dev);
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ (made(), madeBefore);
+    if (auto* w = r.rack->floatingWindow (dev); w != nullptr && w->panel() != nullptr)
+    {
+        const auto picture = pictures::grab (*w->panel());
+        CHECK (picture.isValid() && ! pictures::looksBlank (picture));
+    }
+    r.rack->dock (dev);
+    CHECK (shown (dev));
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK_EQ (made(), madeBefore);
+    // Taken off: gone from the rack, its jobs find their window, and it's kept.
+    queue();
+    r.takeOut (dev);
+    CHECK (waitUntil ([&] { return done() - doneBefore == 2; }));
+    CHECK_EQ (late(), lateBefore);
+    CHECK (r.engine.deviceInstance (dev) == nullptr);
+    letGo();
+    CHECK_EQ (r.engine.waitingToGo(), waiting + 1);
+    CHECK_EQ (in() - inBefore, 1);
+    // Until the main window goes, as Kalibre quits.
+    r.window.reset();
+    CHECK_EQ (in(), inBefore);
+    CHECK_EQ (outside(), outsideBefore);
+    letGo();
+    CHECK_EQ (r.engine.waitingToGo(), waiting);
+    makers.pop_back();
+    r.window = std::make_unique<MainWindow> (r.c, false);
+}
+
+TEST ("after 1.0.0: a plug-in that asks for a bigger window from inside its last ask isn't followed for ever (Melodya, opened a second time, had macOS stop Kalibre)")
+{
+    InTheRack r;
+    if (r.rack == nullptr) return;
+    auto* stretched = r.ask<void (*)(bool)> ("kalibreTestAskWhenStretched");
+    auto* deepest = r.ask<int (*)()> ("kalibreTestAsksDeepest");
+    if (stretched == nullptr || deepest == nullptr) return;
+    stretched (true);
+    const Id dev = r.add();
+    auto* e = dynamic_cast<PluginViewEditor*> (r.rack->editorOf (dev));
+    CHECK (e != nullptr);
+    if (e != nullptr) e->setSize (500, 360);   // Kalibre's own: its view stretches, and it asks
+    kf::messages::runDispatchLoopUntil (100);
+    CHECK (deepest() >= 1);
+    CHECK (deepest() <= 2);
+    if (e != nullptr) CHECK (e->getWidth() < 800);
+    stretched (false);
+    r.takeOut (dev);
+    kf::messages::runDispatchLoopUntil (300);
+}
+#endif
 
 TEST ("UAT 23 December: a song just opened isn't Edited because its plug-ins say they've changed as they finish loading; it is once one's been turned by hand, or has settled")
 {

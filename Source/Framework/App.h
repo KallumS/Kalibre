@@ -100,6 +100,10 @@ namespace system
     void runFor (int milliseconds);
     // Made to quit: the loop returns (from the message thread or another).
     void stop();
+    // Whether a message of the system's is open that holds everything but itself (on the Mac,
+    // an app-modal window: a plug-in's own "not authorised", say). The loop still runs under it.
+    // Always false on Windows and Linux.
+    bool messageOpen();
     // Wakes the loop: something was posted.
     void wake();
     // A file watched on the loop (Linux's; elsewhere false).

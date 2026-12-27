@@ -54,7 +54,7 @@ struct Spec
     float hue, saturation;          // the greys' lean, and how strongly
     Colour accent, warnText;
     bool light = false;
-    float depth = 1.0f;             // how dark the darkest greys are (lower: darker)
+    float depth = 1.0f;             // how light a dark theme's grounds are (lower: darker); how far a light one's are from white
 };
 
 Palette build (const Spec& t)
@@ -85,16 +85,17 @@ Palette build (const Spec& t)
     }
     else
     {
-        p.roll = grey (0.985f, 1.0f);  p.rowWhite = grey (0.975f, 1.0f); p.rowBlack = grey (0.935f, 1.0f);
-        p.sunken = grey (0.945f, 1.0f); p.lane = grey (0.925f, 1.0f);    p.frameHover = grey (0.915f, 1.0f);
-        p.ground = grey (0.96f, 1.0f); p.raised = grey (0.995f, 0.5f);   p.rule = grey (0.80f, 0.8f);
+        const auto paper = [&t] (float l) { return 1.0f - (1.0f - l) * t.depth; };   // Porcelain's own, or further from white (0238)
+        p.roll = grey (paper (0.985f), 1.0f);  p.rowWhite = grey (paper (0.975f), 1.0f); p.rowBlack = grey (paper (0.935f), 1.0f);
+        p.sunken = grey (paper (0.945f), 1.0f); p.lane = grey (paper (0.925f), 1.0f);    p.frameHover = grey (paper (0.915f), 1.0f);
+        p.ground = grey (paper (0.96f), 1.0f); p.raised = grey (paper (0.995f), 0.5f);   p.rule = grey (0.80f - 0.08f * (t.depth - 1.0f), 0.8f);
         p.scrollGrab = grey (0.55f, 0.5f); p.edge = grey (0.50f, 0.4f);
         p.controlHeld = grey (0.72f, 0.4f); p.control = grey (0.82f, 0.4f); p.controlHover = grey (0.88f, 0.4f);
         p.ink = grey (0.10f, 0.5f);
         p.textSecondary = grey (0.32f, 0.3f); p.textOnRaised = grey (0.32f, 0.3f); p.text = grey (0.12f, 0.3f);
         p.playhead = grey (0.18f, 0.3f);
-        p.rowInScale = Colour::fromHSL (accentHue, 0.45f, 0.90f, 1.0f);
-        p.rowRoot = Colour::fromHSL (accentHue, 0.45f, 0.85f, 1.0f);
+        p.rowInScale = Colour::fromHSL (accentHue, 0.45f, paper (0.90f), 1.0f);
+        p.rowRoot = Colour::fromHSL (accentHue, 0.45f, paper (0.85f), 1.0f);
         p.warn = Colour (0xffD2483F);
         p.meterGreen = Colour (0xff2E9E52);
         p.meterAmber = Colour (0xffC98A10);
@@ -146,6 +147,11 @@ const std::vector<Palette>& palettes()
             { "Frostbite",     0.55f, 0.34f, Colour (0xff8FF3FF), Colour (0xffFFA99E) },
             { "Copper Tide",   0.47f, 0.38f, Colour (0xffFFA04D), Colour (0xffFFA9C9) },
             { "Plum Gold",     0.86f, 0.24f, Colour (0xffFFD166), Colour (0xffFFA99E) },
+            // Four more, making fifteen (0238): at the end, as the theme chosen is kept by its place.
+            { "Charcoal Pink",  0.92f, 0.02f, Colour (0xffFF6FB5), Colour (0xffFFD27A), false, 1.35f },
+            { "Olive Orchid",   0.17f, 0.48f, Colour (0xffE58CFF), Colour (0xffFFB08F), false, 0.90f },
+            { "Bronze Teal",    0.09f, 0.45f, Colour (0xff3FE6D0), Colour (0xffFF9E96), false, 1.10f },
+            { "Sandstone Jade", 0.11f, 0.55f, Colour (0xff38DB96), Colour (0xffA3261C), true, 1.8f },
         };
         for (auto& s : specs) v.push_back (build (s));
         return v;

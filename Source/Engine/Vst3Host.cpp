@@ -1666,6 +1666,9 @@ public:
         if (from == nullptr || size == nullptr || from != view.get()) return kInvalidArgument;
         int askedW = 0, askedH = 0;
         toPoints (*size, askedW, askedH);
+        // Asked again from inside its last ask, as its view was made that size: Melodya, its view
+        // stretched with its holder, asked for more each time, until macOS stopped Kalibre.
+        if (telling) return kResultFalse;
         if (onlyForBeingShrunk (askedW, askedH)) return kResultFalse;
         const kf::ScopedValueSetter<bool> resizing (inResize, true);
         const auto before = toPlugin (w, h);
@@ -1685,11 +1688,15 @@ private:
     IPtr<IPlugView> view;
     IPtr<IPlugViewContentScaleSupport> scale;
     std::atomic<uint32> refs { 1 };
-    bool attached = false, inResize = false, inOnSize = false, canResize = false;
+    bool attached = false, inResize = false, inOnSize = false, telling = false, canResize = false;
     int w = 10, h = 10;
     float nativeScale = 1.0f, userScale = 1.0f;
 
-    void tell() { if (onResized) onResized (w, h); }
+    void tell()
+    {
+        const kf::ScopedValueSetter<bool> now (telling, true);
+        if (onResized) onResized (w, h);
+    }
 
     ViewRect toPlugin (int width, int height) const
     {

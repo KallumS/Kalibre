@@ -228,8 +228,9 @@ void Controller::watchRecording()
 
 void Controller::watchBroken()
 {
-    for (const Id id : engine.brokenDevices())
+    for (const auto [device, tooLoud] : engine.brokenDevices())
     {
+        const Id id = device;
         Track* track = nullptr;
         const auto* d = project.device (id, &track);
         auto* inst = engine.deviceInstance (id);
@@ -242,7 +243,7 @@ void Controller::watchBroken()
         if (was != resetAt.end() && now - was->second < 10000)
         {
             was->second = 0;
-            sayWithAction (name + " keeps producing invalid audio and was silenced.", "Load Again", [this, id]
+            sayWithAction (name + (tooLoud ? " keeps producing dangerously loud audio and was silenced." : " keeps producing invalid audio and was silenced."), "Load Again", [this, id]
             {
                 storeDeviceStates();
                 engine.remake (id);
@@ -256,7 +257,7 @@ void Controller::watchBroken()
         inst->suspendProcessing (true);
         inst->reset();
         inst->suspendProcessing (false);
-        say (name + " produced invalid audio and was restarted.", true);
+        say (name + (tooLoud ? " produced a dangerously loud burst, which was silenced, and was restarted." : " produced invalid audio and was restarted."), true);
     }
 }
 

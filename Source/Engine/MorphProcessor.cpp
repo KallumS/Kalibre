@@ -151,24 +151,25 @@ private:
 };
 
 // Passes sound on until it has played so many samples, then puts out what isn't a number, as
-// a filter that has blown up does: until it's reset, or for good (0220).
+// a filter that has blown up does: until it's reset, or for good (0220). Or, `loud`, numbers
+// far too big to be sound, as SINE Player's first ones can be (0239).
 class BrokenTest : public LatencyTest
 {
 public:
-    BrokenTest (int samples, bool always) : LatencyTest (0), after (samples), forGood (always) {}
+    BrokenTest (int samples, bool always, bool loud) : LatencyTest (0), after (samples), forGood (always), tooLoud (loud) {}
     kf::String getName() const override { return "Broken Test"; }
     void processBlock (kf::audio::Buffer<float>& b, kf::midi::Buffer& m) override
     {
         LatencyTest::processBlock (b, m);
         for (int i = 0; i < b.getNumSamples(); ++i, ++played)
             if (played >= after && (forGood || ! mended))
-                for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, i, ch == 0 ? std::numeric_limits<float>::quiet_NaN() : std::numeric_limits<float>::infinity());
+                for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample (ch, i, tooLoud ? (ch == 0 ? 183586.0f : -4.86e30f) : ch == 0 ? std::numeric_limits<float>::quiet_NaN() : std::numeric_limits<float>::infinity());
     }
     void reset() override { if (played >= after) mended = true; }
 
 private:
     const int after;
-    const bool forGood;
+    const bool forGood, tooLoud;
     long long played = 0;
     bool mended = false;
 };
@@ -454,9 +455,9 @@ std::unique_ptr<DeviceInstance> makeBuiltIn (const PluginRef& ref, PluginManager
     if (ref.identifier == "hardware-insert") return held (std::make_unique<HardwareInsert>());
     if (kf::String (ref.identifier).startsWith ("test-gain:"))
         return held (std::make_unique<GainTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getFloatValue()));
-    if (kf::String (ref.identifier).startsWith ("test-broken:"))
+    if (kf::String (ref.identifier).startsWith ("test-broken:") || kf::String (ref.identifier).startsWith ("test-loud:"))
         return held (std::make_unique<BrokenTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getIntValue(),
-                                                   kf::String (ref.identifier).endsWith (":always")));
+                                                   kf::String (ref.identifier).endsWith (":always"), kf::String (ref.identifier).startsWith ("test-loud:")));
     if (kf::String (ref.identifier).startsWith ("test-busy:"))
         return held (std::make_unique<BusyTest> (kf::String (ref.identifier).fromFirstOccurrenceOf (":", false, false).getDoubleValue()));
     if (kf::String (ref.identifier).startsWith ("test-count:"))
@@ -644,6 +645,15 @@ void MorphProcessor::prepareToPlay (double sr, int bs)
 void MorphProcessor::releaseResources()
 {
     for (auto& c : corners) if (c.plugin) c.plugin->releaseResources();
+}
+
+// What its corners and the lines after them hold let go, or one that broke stays so (0239).
+void MorphProcessor::reset()
+{
+    const kf::ScopedLock sl (cornerLock);
+    for (auto& c : corners) if (c.plugin) c.plugin->reset();
+    for (auto& line : delayLines) line.clear();
+    for (auto& v : voices) v = Voice();
 }
 
 void MorphProcessor::renderSamples (kf::audio::Buffer<float>& out, const kf::midi::Buffer& midi, const std::array<float, 4>& w)

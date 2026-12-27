@@ -152,6 +152,7 @@ struct NativeChild::Native
     bool partTold = false;
     float shrunk = 1.0f;
     bool showing = false;
+    bool behind = false;         // stayBehind: left where it is, until it's placed again
 
     // Its OpenGL views looked at: often just after it's placed (a plug-in makes and
     // draws them in its own time), then once a second while it has any.
@@ -318,6 +319,8 @@ void NativeChild::resized()
 
 void NativeChild::hostIn (void* parent, draw::Rect r, bool showing)
 {
+    if (native->behind && parent == nullptr) return;
+    native->behind = false;
     KFNativeChildClip* c = native->clip;
     NSView* p = (__bridge NSView*) parent;
     if (p == nil)
@@ -338,6 +341,18 @@ void NativeChild::hostIn (void* parent, draw::Rect r, bool showing)
     native->layOut ({ bounds().w, bounds().h });
     native->placing = false;
     native->tellIfInWindow (*this);   // else once what it's in goes in a window (viewDidMoveToWindow)
+}
+
+bool NativeChild::stayBehind()
+{
+    if ([native->view window] == nil) return false;
+    native->showing = false;
+    [native->clip setHidden: YES];
+    cutTo (native->part, 1.0f);
+    native->stopWatching();
+    native->behind = true;
+    if (auto* p = parent()) p->remove (*this);
+    return true;
 }
 
 void NativeChild::setPixelsPerPoint (float s) { native->scale = s; }

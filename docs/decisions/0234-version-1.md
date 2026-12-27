@@ -17,8 +17,9 @@ the two.
 - **Each update raises the last number**: 1.0.1, 1.0.2 … 1.0.10. The first two
   change only when the musician says so. An update is a finished piece of
   work that changes the app and is built for the musician to download; commits
-  on the way, and pages, tests or the build alone, don't raise it. Until 1.0.0
-  is released, mends that get it there stay 1.0.0.
+  on the way, and pages, tests or the build alone, don't raise it. Mends
+  that got 1.0.0 there stayed 1.0.0; it was released on 24 December 2026, so
+  the next update is 1.0.1.
 - **The build's number stays beside it** where a copy must be told from every
   other: About Kalibre ("Version 1.0.0 (Build 960)"), crash reports and songs'
   activity logs (`KALIBRE_VERSION_AND_BUILD`). It's still GitHub's own number.

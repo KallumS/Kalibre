@@ -104,6 +104,7 @@ public:
     Description describe() const override;
     void prepareToPlay (double, int) override;
     void releaseResources() override;
+    void reset() override;
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     double getTailLengthSeconds() const override;
     bool acceptsMidi() const override { return false; }

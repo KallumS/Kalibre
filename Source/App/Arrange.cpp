@@ -521,10 +521,70 @@ void TrackHeader::mouseUp (const kf::ui::Mouse& m)
 void TrackHeader::mouseDoubleClick (const kf::ui::Mouse&) { name.showEditor(); }
 
 //==============================================================================
-Arrange::Arrange (Controller& ctrl) : c (ctrl)
+HeaderEdge::HeaderEdge (Arrange& a, Controller& ctrl) : arrange (a), c (ctrl)
+{
+    setMouseCursor (kf::ui::Cursor::Kind::leftRightResize);
+    setTooltip (theme::wrapTip ("Drag to make the track headers wider or narrower. Double-click for the standard width."));
+}
+
+void HeaderEdge::paint (kf::draw::Canvas& g)
+{
+    if (! over && ! held) return;
+    g.setColour (held ? theme::playhead : theme::edge);
+    g.fillRect ({ (float) getWidth() - 2.0f, 0.0f, 2.0f, (float) getHeight() });
+}
+
+void HeaderEdge::mouseEnter (const kf::ui::Mouse&) { over = true; repaint(); }
+void HeaderEdge::mouseExit (const kf::ui::Mouse&) { over = false; repaint(); }
+
+void HeaderEdge::mouseDown (const kf::ui::Mouse& m)
+{
+    if (m.mods.isPopupMenu()) return;
+    from = m.screenPosition.x;
+    width = arrange.headerWidth();
+    held = true;
+    repaint();
+}
+
+void HeaderEdge::mouseDrag (const kf::ui::Mouse& m)
+{
+    if (held) to (kf::roundToInt (((float) width + m.screenPosition.x - from) / theme::scale()));
+}
+
+void HeaderEdge::mouseUp (const kf::ui::Mouse& m)
+{
+    if (! std::exchange (held, false)) return;
+    repaint();
+    if (m.screenPosition.x != from) c.storeEditingChoices();
+}
+
+void HeaderEdge::mouseDoubleClick (const kf::ui::Mouse&)
+{
+    held = false;
+    to (0);
+    c.storeEditingChoices();
+}
+
+void HeaderEdge::to (int points)
+{
+    c.trackHeaderWidth = points == 0 ? 0 : kf::limit (Controller::narrowestHeaders, Controller::widestHeaders, points);
+    arrange.resized();
+    arrange.repaint();
+}
+
+int Arrange::headerWidth() const
+{
+    const int usual = kf::largest (150, theme::px (220));
+    if (c.trackHeaderWidth == 0) return usual;
+    return kf::limit (150, kf::largest (usual, getWidth() * 2 / 3), theme::px (c.trackHeaderWidth));
+}
+
+//==============================================================================
+Arrange::Arrange (Controller& ctrl) : headerEdge (*this, ctrl), c (ctrl)
 {
     headerColumn.setInterceptsMouseClicks (false, true);
     add (headerColumn);
+    add (headerEdge);   // over the headers
     add (vbar);
     add (hbar);
     vbar.setVisible (true);
@@ -668,6 +728,8 @@ void Arrange::layoutRows()
         if (! shown.count (headers[i]->id)) headers.remove (i);
     const int top = rulerHeight();
     headerColumn.setBounds (0.0f, (float) top, (float) headerWidth(), (float) kf::largest (0, getHeight() - top));
+    // Its edge to drag (0236), on the headers' own side: a clip at bar 1 keeps its own edge. Clear of their buttons.
+    headerEdge.setBounds ((float) (headerWidth() - theme::px (4)), (float) top, (float) theme::px (4), (float) kf::largest (0, getHeight() - top));
     std::unordered_map<Id, TrackHeader*> byTrack;
     for (auto* x : headers) byTrack[x->id] = x;
     std::unordered_map<Id, const Track*> trackById;

@@ -164,6 +164,8 @@ Controller::Controller (Engine& e) : engine (e)
         if (has ("chordTones")) showChordTones = kf::json::toBool (get ("chordTones"));
         if (has ("randomTrackNames")) randomTrackNames = kf::json::toBool (get ("randomTrackNames"));
         if (has ("tallerChosenTrack")) tallerChosenTrack = kf::json::toBool (get ("tallerChosenTrack"));
+        if (has ("trackHeaderWidth"))
+            if (const int w = kf::json::toInt (get ("trackHeaderWidth")); w > 0) trackHeaderWidth = kf::limit (narrowestHeaders, widestHeaders, w);
         if (has ("predictiveMidi")) predictiveMidi = kf::json::toBool (get ("predictiveMidi"));
         if (has ("cc1AsDynamics")) cc1AsDynamics = kf::json::toBool (get ("cc1AsDynamics"));
         if (has ("cleanMusicXml")) cleanMusicXml = kf::json::toBool (get ("cleanMusicXml"));
