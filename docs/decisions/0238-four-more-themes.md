@@ -28,9 +28,9 @@ from the ones there are, and carried over to Kalibre's own devices.
 - DAW Battle Pass's gold and the family's chosen buttons are held to the same
   measures in the new ones: Olive Orchid was made a little deeper for the first,
   Sandstone Jade's green a little livelier for the second.
-- The kept pictures of the devices' colours have the new themes' answers for the
-  Mac; Linux's and Windows' differ in their last bits and have to come from
-  those systems' own runs. Until then that one test fails there.
+- The kept pictures of the devices' colours have the new themes' answers for
+  each system: Linux's and Windows' differ from the Mac's in their last bits,
+  and are from their own runs (Build 967, where nothing else failed).
 - The scripts' own Theme menus, which only REAPER shows (0210), still have
   eleven. Those live in the scripts' repositories.
 - Tested: fifteen, by name and place; each of the four far from every other
