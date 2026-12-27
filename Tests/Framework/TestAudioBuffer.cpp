@@ -3,6 +3,8 @@
 #include "Check.h"
 #include "AudioBuffer.h"
 
+#include <cmath>
+#include <limits>
 #include <vector>
 
 using kf::audio::Buffer;
@@ -137,4 +139,20 @@ TEST ("audio buffer (0199, layer 3): its room reused for fewer channels but long
                     const auto* first = d.getReadPointer (0);
                     if (d.getReadPointer (c2 - 1) + n2 > first + d.samplesHeld()) { CHECK (false); return; }
                 }
+}
+
+// A plug-in's sound is looked at as it comes out: no sample infinite, not a number, or too big to be sound (0239).
+TEST ("audio buffer: whether every sample is within a limit, either side of nothing; what isn't a number never is")
+{
+    using namespace kf::audio;
+    std::vector<float> x (37, 0.5f);
+    CHECK (vec::allWithin (x.data(), 37, 1000.0f));
+    CHECK (vec::allWithin (x.data(), 0, 1000.0f));
+    const float over = std::nextafter (1000.0f, 2000.0f), inf = std::numeric_limits<float>::infinity(), nan = std::numeric_limits<float>::quiet_NaN();
+    for (std::size_t at : { std::size_t (0), std::size_t (17), std::size_t (36) })
+    {
+        for (float fine : { 1000.0f, -1000.0f, 0.0f, -0.0f, 1.0e-40f }) { x[at] = fine; CHECK (vec::allWithin (x.data(), 37, 1000.0f)); }
+        for (float bad : { over, -over, 4.86e30f, -4.86e30f, inf, -inf, nan, -nan }) { x[at] = bad; CHECK (! vec::allWithin (x.data(), 37, 1000.0f)); }
+        x[at] = 0.5f;
+    }
 }

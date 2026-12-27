@@ -4,6 +4,7 @@
 #include "AudioWriting.h"
 #include "BuiltinInstruments.h"
 #include "Check.h"
+#include "ContainerProcessor.h"
 #include "Controller.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
@@ -13,6 +14,7 @@
 #include "Folders.h"
 #include "Messages.h"
 #include "MidiFile.h"
+#include "MorphProcessor.h"
 #include "PluginManager.h"
 #include "ProjectFile.h"
 #include "Streams.h"
@@ -684,12 +686,14 @@ struct Broken
         in.clear();
         float loud = 0;
         const int blocks = (int) (seconds * 48000 / 512);
+        loudest = 0;
         for (int b = 0; b < blocks; ++b)
         {
             const float* ins[] { in.getReadPointer (0), in.getReadPointer (1) };
             float* outs[] { out.getWritePointer (0), out.getWritePointer (1) };
             engine.audioDeviceIOCallback (ins, 2, outs, 2, 512);
             for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < 512; ++i) if (! std::isfinite (out.getSample (ch, i))) return -1;
+            loudest = std::max ({ loudest, out.getMagnitude (0, 0, 512), out.getMagnitude (1, 0, 512) });
             if (b >= blocks - 10) loud = std::max (loud, out.getMagnitude (0, 0, 512));
             if (b % 8 == 7) kf::messages::runDispatchLoopUntil (5);
         }
@@ -700,6 +704,7 @@ struct Broken
     Card card;
     Controller c { engine };
     Id track = 0, good = 0, dev = 0;
+    float loudest = 0;   // anywhere in what was last played
 };
 } // namespace
 
@@ -745,6 +750,90 @@ TEST ("review (0220): an export goes on past a device that breaks, and has nothi
     CHECK (numbers);
     const float early = level (got, 4800, 9600), late = level (got, 120000, 9600);
     CHECK (std::abs (early - late) < early * 0.05f);
+}
+
+//==============================================================================
+// Numbers, but far too big to be sound: SINE Player's first block, now and then (0239).
+TEST ("loud bursts (0239): a burst no sound could be never leaves its plug-in; the song plays on, and it's said")
+{
+    Broken b ("test-loud:24000");
+    const float before = b.play (0.4);
+    CHECK (before > 0.1f);
+    const float after = b.play (1.0);
+    CHECK (b.loudest < 4.0f);
+    CHECK (std::abs (after - before) < before * 0.05f);   // both tracks again
+    CHECK (b.c.messageIsWarning);
+    CHECK (b.c.message.contains ("Bad Filter"));
+    CHECK (b.c.message.contains ("loud"));
+}
+
+TEST ("loud bursts (0239): one that keeps sending them stays silent, the rest going on, and Load Again is offered")
+{
+    Broken b ("test-loud:24000:always");
+    const float before = b.play (0.4);
+    const float after = b.play (1.5);
+    CHECK (b.loudest < 4.0f);
+    CHECK (after > before * 0.4f && after < before * 0.6f);   // the good track alone
+    CHECK (b.c.message.contains ("Bad Filter"));
+    CHECK (b.c.message.contains ("loud"));
+    CHECK_EQ (b.c.messageAction, String ("Load Again"));
+}
+
+TEST ("loud bursts (0239): an export has none in it, and goes on past it")
+{
+    Broken b ("test-loud:24000");
+    b.engine.stop();
+    const auto f = scratch().getChildFile ("loud.wav");
+    f.deleteFile();
+    Engine::RenderOptions o;
+    o.end = 3.0;
+    o.bitDepth = 32;
+    o.dither = false;
+    CHECK (b.c.exportAudio (f, o, false));
+    auto r = kf::audio::Reader::open (f);
+    CHECK (r != nullptr);
+    if (! r) return;
+    kf::audio::Buffer<float> got (2, (int) r->lengthInSamples);
+    r->read (got.getArrayOfWritePointers(), 2, 0, got.getNumSamples());
+    CHECK (got.getMagnitude (0, got.getNumSamples()) < 4.0f);
+    const float early = level (got, 4800, 9600), late = level (got, 120000, 9600);
+    CHECK (std::abs (early - late) < early * 0.05f);
+}
+
+TEST ("loud bursts (0239): sound that's only very hot, 40 dB over, is left alone")
+{
+    Broken b ("test-gain:40");
+    CHECK (b.play (0.6) > 10.0f);
+    CHECK (! b.c.messageIsWarning);
+}
+
+TEST ("loud bursts (0239): a plug-in inside a Container or an X/Y Morph that breaks is put right too, and plays again")
+{
+    for (const char* holder : { "container", "xy-morph" })
+        for (const char* inside : { "test-loud:24000", "test-broken:24000" })
+        {
+            Broken b (holder);
+            PluginRef ref;
+            ref.format = "Kalibre";
+            ref.identifier = inside;
+            ref.name = "Inside";
+            kf::String error;
+            auto* held = b.engine.deviceInstance (b.dev);
+            CHECK (held != nullptr);
+            if (held == nullptr) return;
+            // The device in its TimedPlugin's own, whichever it is.
+            auto* container = dynamic_cast<ContainerProcessor*> (&held->get());
+            auto* morph = dynamic_cast<MorphProcessor*> (&held->get());
+            CHECK (container != nullptr || morph != nullptr);
+            if (container != nullptr) { container->matchLoudness->setValueNotifyingHost (1.0f); CHECK (container->loadPlugin (0, ref, error)); }
+            else if (morph != nullptr) { morph->x->setValueNotifyingHost (0.0f); morph->y->setValueNotifyingHost (1.0f); CHECK (morph->loadPlugin (0, ref, error)); }
+            const float before = b.play (0.4);
+            CHECK (before > 0.7f);   // both tracks, so the one it is on is heard
+            const float after = b.play (2.0);
+            CHECK (b.loudest < 4.0f);
+            CHECK (std::abs (after - before) < before * 0.05f);
+            CHECK (b.c.message.contains ("restarted"));
+        }
 }
 
 TEST ("review (0220): a sound file with something in it that isn't a number doesn't reach the devices after it")

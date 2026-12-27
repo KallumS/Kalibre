@@ -842,14 +842,14 @@ void Engine::remake (Id device)
         if (vid.second == device) key.clear();   // no longer what the device is: made again, the old one let go
 }
 
-std::vector<Id> Engine::brokenDevices()
+std::vector<Engine::BrokenDevice> Engine::brokenDevices()
 {
-    std::vector<Id> broken;
+    std::vector<BrokenDevice> broken;
     const auto now = TimedPlugin::anyBroken.load (std::memory_order_acquire);
     if (now == brokenSeen) return broken;
     brokenSeen = now;
     for (auto& [id, node] : deviceNodes)
-        if (auto* t = node ? kfOf<TimedPlugin> (node->getProcessor()) : nullptr; t != nullptr && t->brokenBlocks.exchange (0) > 0) broken.push_back (id);
+        if (auto* t = node ? kfOf<TimedPlugin> (node->getProcessor()) : nullptr; t != nullptr && t->brokenBlocks.exchange (0) > 0) broken.push_back ({ id, t->brokeByLoudness.load() });
     return broken;
 }
 

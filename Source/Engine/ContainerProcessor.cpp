@@ -43,6 +43,9 @@ PluginRef containerRef()
 
 namespace
 {
+// Loudness no sound has is a plug-in in it breaking (0239): not to be matched.
+bool heardSound (double lufs) { return std::isfinite (lufs) && lufs < 60.0; }
+
 kf::String hz (float f) { return f >= 1000.0f ? ui::number (f / 1000.0f, f >= 10000.0f ? 0 : 1) + " kHz" : kf::String (kf::roundToInt (f)) + " Hz"; }
 
 kf::audio::Range<float> hzRange()
@@ -239,6 +242,21 @@ void ContainerProcessor::releaseResources()
     for (auto& s : slots) if (s.plugin) s.plugin->releaseResources();
 }
 
+// What its plug-ins and its own filters hold let go, or one that broke stays so (0239).
+void ContainerProcessor::reset()
+{
+    const kf::ScopedLock sl (slotLock);
+    for (auto& s : slots)
+    {
+        if (s.plugin) s.plugin->reset();
+        prepareSlot (s);
+    }
+    // Match Loudness carries on as it was, unless what it heard wasn't sound.
+    if (heardSound (inMeter.shortTerm()) && heardSound (outMeter.shortTerm())) return;
+    inMeter.reset();
+    outMeter.reset();
+}
+
 //==============================================================================
 void ContainerProcessor::processSlot (Slot& s, kf::audio::Buffer<float>& x, int n, bool active)
 {
@@ -352,7 +370,7 @@ void ContainerProcessor::processBlock (kf::audio::Buffer<float>& audio, kf::midi
     const bool on = matchLoudness->get();
     float target = compensationDb;
     if (! on) target = 0;
-    else if (in > -70 && out > -70) target = (float) kf::limit (-24.0, 24.0, in - out);
+    else if (in > -70 && out > -70 && heardSound (in) && heardSound (out)) target = (float) kf::limit (-24.0, 24.0, in - out);
     // Moved there over about a second, so it never pumps.
     const float before = compensationDb;
     compensationDb += (target - compensationDb) * (1.0f - std::exp (-(float) n / (float) rate));

@@ -43,6 +43,7 @@ void multiply (float*, float, int);                        void multiply (double
 void copyWithMultiply (float*, const float*, float, int);  void copyWithMultiply (double*, const double*, double, int);
 void addWithMultiply (float*, const float*, float, int);   void addWithMultiply (double*, const double*, double, int);
 bool allFinite (const float* from, int n) noexcept;                    // none of it infinite or not a number
+bool allWithin (const float* from, int n, float most) noexcept;        // and none of it further from nothing than `most` (above 0)
 } // namespace vec
 
 // The lowest and highest of some samples.

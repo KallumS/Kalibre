@@ -16,6 +16,8 @@ nothing to do with the versions since.
 - **The track headers can be made wider or narrower** (0236): drag their right edge; double-click it for the standard width. Kept for next time.
 - **Four more themes, making fifteen** (0238): Charcoal Pink, Olive Orchid, Bronze Teal and Sandstone Jade, a second light one. Kalibre's own devices follow them as they do the others.
 - **Opening or importing a DAWproject says which plug-ins have no settings in the file** (0237), and so open empty. Nothing said so.
+- **A plug-in's dangerously loud burst is silenced before it's heard** (0239), in exports too, and the message line says which plug-in it was. SINE Player's first moment can be one.
+- **A plug-in that breaks inside a Container or an X/Y Morph is put right** and plays again (0239). It stayed silent before.
 
 ## 1.0.1 (24 December 2026)
 

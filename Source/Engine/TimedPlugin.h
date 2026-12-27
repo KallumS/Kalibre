@@ -72,7 +72,12 @@ public:
     // does): silenced here, since a single one would stay in every filter, fader and meter
     // after it for good (0220). Counted for the app, which resets it and says so; `anyBroken`
     // is all of them together, so it needn't look at each.
+    // So are blocks with numbers far too big to be sound (0239): SINE Player's first can be
+    // whatever its memory held, 183,586 to 10 to the 33rd. The limit is 60 dB over full scale:
+    // well past what gains one after another come to, and under any of those.
+    static constexpr float mostThatIsSound = 1000.0f;
     std::atomic<int> brokenBlocks { 0 };
+    std::atomic<bool> brokeByLoudness { false };   // the last of them: numbers, but too big
     static inline std::atomic<std::uint32_t> anyBroken { 0 };
 
     // The track's tap, on the device whose MIDI is recorded when armed for MIDI (decision 0064).
@@ -228,9 +233,12 @@ private:
     void silenceIfBroken (kf::audio::Buffer<float>& audio, int n)
     {
         bool fine = true;
-        for (int ch = 0; ch < audio.getNumChannels(); ++ch) fine = fine && kf::audio::vec::allFinite (audio.getReadPointer (ch), n);
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch) fine = fine && kf::audio::vec::allWithin (audio.getReadPointer (ch), n, mostThatIsSound);
         if (fine) return;
+        bool numbers = true;
+        for (int ch = 0; ch < audio.getNumChannels(); ++ch) numbers = numbers && kf::audio::vec::allFinite (audio.getReadPointer (ch), n);
         audio.clear();
+        brokeByLoudness.store (numbers, std::memory_order_relaxed);
         brokenBlocks.fetch_add (1, std::memory_order_relaxed);
         anyBroken.fetch_add (1, std::memory_order_release);
         // An export doesn't wait for the app: put right here, and it goes on.

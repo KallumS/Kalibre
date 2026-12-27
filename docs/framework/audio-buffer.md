@@ -132,3 +132,6 @@ None yet: it's measured once the graph hands it to its nodes
   fader, meter, LV2, freeze and graph tests pass unchanged).
 - 23 December 2026 (0220): `vec::allFinite` (is every sample a number: not
   infinite, nor what a broken filter gives), looked at after every plug-in.
+- 27 December 2026 (0239): `vec::allWithin` (every sample within a limit; what
+  isn't a number never is), one comparison a sample, in its place after every
+  plug-in. `allFinite` then says which of the two it was.

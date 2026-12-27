@@ -2995,8 +2995,14 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
   the Plug-in Manager (**Only Turned Off**). After updating it, choose it and
   click **Scan Again**.
 - **A device goes quiet and the message line says it was silenced.** It sent out
-  something that isn't sound, which would have silenced the whole song. The
-  rest plays on; click **Load Again** to start that device afresh.
+  something that isn't sound, which would have silenced the whole song, or
+  something dangerously loud. The rest plays on; click **Load Again** to start
+  that device afresh.
+- **The message line says a device produced a dangerously loud burst.** Some
+  plug-ins, SINE Player among them, can send one as they start. Kalibre
+  silences it before it's heard, and in exports, and starts the device afresh;
+  there's nothing to do. Sound has to be 60 dB over full scale to be stopped,
+  so one that's only too loud isn't: turn it down.
 - **Kalibre crashed.** A crash report is written, naming the plug-in that was
   playing; you're told on the next start. **Help > Show Crash Reports**.
   Some plug-ins (often copy-protected ones) put their own crash handling in
