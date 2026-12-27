@@ -220,7 +220,7 @@ grow and shrink with it.
 ![Split at Transients: Sensitivity, and how many clips it makes](docs/guide/split-at-transients.png)
 ![Song versions 1 and 2](docs/guide/song-versions.png)
 ![The Sounds tab's Drums: each sound's kind](docs/guide/sounds-drums.png)
-![View > Themes: eleven palettes](docs/guide/themes.png)
+![View > Themes: fifteen palettes](docs/guide/themes.png)
 ![The Plug-in Manager](docs/plugin-manager.png)
 ![The Articulation Manager: Cubase, Logic and Reaticulate maps imported, two articulations given delays](docs/articulation-manager.png)
 ![The Note Splitter: a chord's notes to Violins I, Violins II and Violas](docs/note-splitter.png)

@@ -237,3 +237,6 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0233. A chord typed over a detected one changes the music](0233-a-chord-typed-over-changes-the-music.md)
 - [0234. Version 1.0.0](0234-version-1.md)
 - [0235. Plug-ins taken off their track safely](0235-plug-ins-taken-off-safely.md)
+- [0236. Track headers as wide as wanted](0236-track-headers-as-wide-as-wanted.md)
+- [0237. A DAWproject without its plug-ins' settings says so](0237-a-dawproject-without-plug-in-settings.md)
+- [0238. Four more themes, making fifteen](0238-four-more-themes.md)

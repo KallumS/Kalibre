@@ -270,7 +270,8 @@ window. The track names keep room enough to read, however small.
 **View > Themes** changes every colour in the window at once: Midnight
 Yellow (the one Kalibre starts with), Violet Lime, Crimson Night, Obsidian
 (nearly black), Porcelain (white, with dark words), Cobalt Flare, Emerald
-Glow, Ember Gold, Frostbite, Copper Tide and Plum Gold. The one chosen is
+Glow, Ember Gold, Frostbite, Copper Tide, Plum Gold, Charcoal Pink, Olive
+Orchid, Bronze Teal and Sandstone Jade (sand, with dark words). The one chosen is
 ticked and kept for next time. Track colours stay as they are, and every word
 stays easy to read in all of them. Kalibre's own devices follow it too, the
 family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
@@ -475,6 +476,9 @@ stutter on one beat.
 
 **⌥ Option-click** any header button to add the track to the choice instead
 of pressing the button.
+
+**Drag the headers' right edge** to make them wider, for long names, or
+narrower. Double-click it for the standard width. It's kept for next time.
 
 ### The I/O button
 
@@ -2463,7 +2467,7 @@ files, as before. ⌘I still imports audio or MIDI straight away.
 | | **MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
 | From Other Programs | **A DAWproject as a New Song…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
 | | **Final Cut XML…** | Clips placed as they were. |
-| | **DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. With **Bring Them In Turned Off** ticked (beside it; ticked at first, and kept as you leave it), their plug-ins come in off: nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them. Unticked, they come in as they are. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. |
+| | **DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. With **Bring Them In Turned Off** ticked (beside it; ticked at first, and kept as you leave it), their plug-ins come in off: nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them. Unticked, they come in as they are. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. The message line says how many plug-ins have no settings in the file: those open empty, and only the program that made the file can put their settings in it. |
 | Video | **Video…** | `.mov`, `.mp4`, `.m4v`, on the timeline at the cursor. **Remove the Video** stays in the File menu. |
 
 ### Export
@@ -2935,6 +2939,7 @@ These aren't in the Keys list: they belong to where you are.
 | Double-click the name | Rename. |
 | Right-click | The track menu. |
 | Drag onto a folder | Put it in the folder. |
+| Drag the headers' right edge | Make them wider or narrower. Double-click it for the standard width. |
 | ⌥ Option-click a button | Add the track to the choice instead. |
 | Arm: click / right-click / Shift-click / Shift-right-click | Audio / MIDI / both / MIDI input. |
 | Click **L** | Keep the track loaded (lit), or let it be unloaded and frozen as needed again. |

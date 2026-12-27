@@ -639,6 +639,9 @@ public:
     // is drawn twice the standard height (0223); how the notes being put in might go on is shown
     // in the piano roll (0224). Off until turned on, and kept.
     bool randomTrackNames = false, tallerChosenTrack = false, predictiveMidi = false;
+    // How wide the track headers were dragged, in points at 100% text (0236); 0: as they come. Kept.
+    static constexpr int narrowestHeaders = 150, widestHeaders = 800;
+    int trackHeaderWidth = 0;
     // The CC1 lane drawn as pp to ff and hairpins (decision 0159). Kept between songs.
     bool cc1AsDynamics = false;
     void setPredictiveMidi (bool);
@@ -760,7 +763,8 @@ private:
     bool takeChordScope();                 // false when nothing is chosen
     std::set<Id> chordClips() const;
     void playedChord();
-    std::optional<Project> readDawProject (const kf::File&, int& unmatched, std::vector<std::string>& leftOut);
+    std::optional<Project> readDawProject (const kf::File&, int& unmatched, std::vector<std::string>& leftOut, std::map<std::string, int>& withoutSettings);
+    static kf::String saidWithoutSettings (const std::map<std::string, int>&);   // plug-ins the file has no settings for (0237), or nothing
     std::optional<TempoMap> halfTimeTempo;
     void endHalfTime();
     void adaptiveTick();

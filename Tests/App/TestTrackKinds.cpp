@@ -21,6 +21,7 @@
 #include "PluginWindow.h"
 #include "AudioFiles.h"
 #include "Vst3Host.h"
+#include "Players.h"
 
 #include <array>
 #include <set>
@@ -2611,6 +2612,55 @@ TEST ("dawproject: several files' tracks imported at once, one undo step, turned
             if (d.role == DeviceRole::Instrument) { CHECK (d.active); CHECK (engine.deviceInstance (d.id) == nullptr); }
     }
     c.setAdaptiveLoading (false);
+}
+
+TEST ("dawproject (0237): plug-ins the file has no settings for are said, how many and which, opened or brought in; ones with settings aren't")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    // As a song from another program: two samplers saved without their settings, one plug-in's settings there.
+    const auto device = [] (const char* name, int id, bool state)
+    {
+        const std::string n = std::to_string (id);
+        return std::string ("<Vst3Plugin deviceName=\"") + name + "\" deviceRole=\"instrument\" deviceVendor=\"Somebody\" loaded=\"true\" id=\"d" + n + "\" name=\"" + name + "\"><Enabled value=\"true\" id=\"e" + n + "\"/>"
+               + (state ? "<State path=\"plugins/d" + n + ".vstpreset\" external=\"false\"/>" : "") + "</Vst3Plugin>";
+    };
+    std::string tracks;
+    int id = 1;
+    for (auto [name, state] : { std::pair { "Big Sampler", false }, { "Big Sampler", false }, { "Small Synth", true } })
+    {
+        const std::string n = std::to_string (id);
+        tracks += "<Track contentType=\"notes\" loaded=\"true\" id=\"t" + n + "\" name=\"T" + n + "\"><Channel role=\"regular\" id=\"c" + n + "\"><Devices>" + device (name, id, state) + "</Devices></Channel></Track>";
+        ++id;
+    }
+    const std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Project version=\"1.0\"><Application name=\"Another\" version=\"1\"/><Transport><Tempo unit=\"bpm\" value=\"120\" id=\"x1\"/></Transport><Structure>" + tracks + "</Structure></Project>";
+    const std::string settings = vst3::presetFromState (players::wrapVst3Component ("its settings"), String ("0123456789ABCDEF0123456789ABCDEF"));
+    CHECK (! settings.empty());
+    const auto f = folder().getChildFile ("without-settings.dawproject");
+    f.deleteFile();
+    {
+        kf::ZipFile::Builder zip;
+        zip.addEntry (xml, 9, "project.xml", kf::Time::now());
+        zip.addEntry (settings, 9, "plugins/d3.vstpreset", kf::Time::now());
+        kf::FileOutputStream out (f);
+        CHECK (zip.writeToStream (out, nullptr));
+    }
+    for (const bool asSong : { true, false })
+    {
+        c.project = Project();
+        edit::addTrack (c.project, TrackKind::Track, "Mine");
+        c.refresh();
+        CHECK (asSong ? c.importDawProject (f) : c.importDawProjectTracks (std::vector<kf::File> { f }, true));
+        std::printf ("    %s\n", c.message.toRawUTF8());
+        CHECK (c.message.contains ("2 plug-ins have no settings in the file"));
+        CHECK (c.message.contains ("Big Sampler"));
+        CHECK (! c.message.contains ("Small Synth"));
+        int with = 0, without = 0;
+        for (auto& t : c.project.tracks) for (auto& d : t.devices) (d.state.empty() ? without : with) += 1;
+        CHECK_EQ (with, 1);
+        CHECK_EQ (without, 2);
+    }
 }
 
 TEST ("multi-core: playing live through an audio device, the plan plays the blocks once JUCE's graph has had its one, and the sound is there (0078)")

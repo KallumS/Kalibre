@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.0.1**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.0.2**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,12 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.0.2 (27 December 2026)
+
+- **The track headers can be made wider or narrower** (0236): drag their right edge; double-click it for the standard width. Kept for next time.
+- **Four more themes, making fifteen** (0238): Charcoal Pink, Olive Orchid, Bronze Teal and Sandstone Jade, a second light one. Kalibre's own devices follow them as they do the others.
+- **Opening or importing a DAWproject says which plug-ins have no settings in the file** (0237), and so open empty. Nothing said so.
 
 ## 1.0.1 (24 December 2026)
 

@@ -107,10 +107,12 @@ TEST ("window: every grey leans blue (R < G < B)")
         CHECK (c.getRed() <= c.getGreen() && c.getGreen() <= c.getBlue() && c.getRed() < c.getBlue());
 }
 
-TEST ("themes: about ten, each with every word 7:1 on what it sits on, buttons' ink 7:1, edges 3:1; the first is the house colours, unchanged (0132)")
+TEST ("themes: fifteen, each with every word 7:1 on what it sits on, buttons' ink 7:1, edges 3:1; the first is the house colours, unchanged (0132)")
 {
     const auto& all = theme::palettes();
-    CHECK (all.size() >= 9 && all.size() <= 12);
+    CHECK_EQ (all.size(), size_t (15));   // 0238
+    // A song's settings, and the scripts' own lists, keep a theme by its place: new ones go at the end.
+    for (auto [at, name] : { std::pair { 4, "Porcelain" }, { 7, "Ember Gold" }, { 10, "Plum Gold" } }) CHECK_EQ (String (all[(size_t) at].name), String (name));
     CHECK_EQ (String (all[0].name), String ("Midnight Yellow"));
     CHECK (all[0].accent == theme::Colour (0xffFFF200) && all[0].ground == theme::Colour (0xff23272E) && all[0].text == theme::Colour (0xffDDE1E7));
     std::set<String> names;
@@ -140,6 +142,16 @@ TEST ("themes: about ten, each with every word 7:1 on what it sits on, buttons' 
     }
     CHECK_EQ (names.size(), all.size());   // each named once
     CHECK (light >= 1);                    // a light one among them
+    // No two looking alike: each ground, accent or lightness plainly another's.
+    for (size_t i = 0; i < all.size(); ++i)
+        for (size_t j = 0; j < i; ++j)
+        {
+            const auto apart = [] (theme::Colour a, theme::Colour b) { return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()); };
+            const int all3 = apart (all[i].ground, all[j].ground) + apart (all[i].accent, all[j].accent);
+            const int least = i > 10 ? 140 : 60;   // the four added later are for variety: far from every other (0238)
+            if (all3 < least) std::printf ("    %s and %s: %d apart\n", all[i].name, all[j].name, all3);
+            CHECK (all3 >= least);
+        }
 }
 
 TEST ("themes: names on a section, a clip or a note read at 7:1 in every theme, light ones too (0132)")

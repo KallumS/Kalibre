@@ -2013,8 +2013,6 @@ TEST ("family devices: Audio Gen listens to a drum loop dropped on its window: i
 
 TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue) and gfx's (Orchestration Helper): dark in Kalibre's first, light in a light one")
 {
-    int light = 0;
-    for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
     for (const char* id : { "midi-catalogue", "orchestration-helper" })
     {
         auto look = [&] (int palette)
@@ -2054,11 +2052,17 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             }
             return mean;
         };
-        const double first = look (0), lit = look (light);
+        // The first, the light ones, and those added later (0238).
+        for (int i = 0; i < (int) theme::palettes().size(); ++i)
+        {
+            const auto& p = theme::palettes()[(size_t) i];
+            if (i != 0 && ! p.light && i < 11) continue;
+            const double mean = look (i);
+            std::printf ("    %s: %s %.2f\n", id, p.name, mean);
+            if (p.light) CHECK (mean > 0.6);
+            else CHECK (mean >= 0 && mean < 0.35);
+        }
         theme::usePalette (0);
-        std::printf ("    %s: Midnight Yellow %.2f, %s %.2f\n", id, first, theme::palettes()[(size_t) light].name, lit);
-        CHECK (first >= 0 && first < 0.35);
-        CHECK (lit > 0.6);
     }
 }
 
@@ -2191,8 +2195,6 @@ TEST ("themes (0205): a script's sliders over its window change their names' col
 TEST ("devices (0205): no line under a chosen button, in Instant Virtual Instrument or the family's own scripts: its colour says it's chosen")
 {
     kal::testing::TheLook held;
-    int light = 0;
-    for (int i = 0; i < (int) theme::palettes().size(); ++i) if (theme::palettes()[(size_t) i].light) light = i;
     int withOneChosen = 0;
     auto accent = theme::accent;
     const auto look = [&] (testing::Made inst, const String& id, bool themed)
@@ -2214,8 +2216,9 @@ TEST ("devices (0205): no line under a chosen button, in Instant Virtual Instrum
         if (lines != 0) std::printf ("  a line under a chosen button in %s\n", id.toRawUTF8());
         CHECK_EQ (lines, 0);
     };
-    for (int palette : { 0, light })   // a dark theme and a light one
+    for (int palette = 0; palette < (int) theme::palettes().size(); ++palette)   // a dark theme, the light ones, and those added later (0238)
     {
+        if (palette != 0 && palette < 11 && ! theme::palettes()[(size_t) palette].light) continue;
         theme::usePalette (palette);
         accent = theme::deviceColour (theme::palettes().front().accent);
         look (makeInstantVirtualInstrument(), "instant-virtual-instrument", false);

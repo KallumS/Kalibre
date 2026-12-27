@@ -125,6 +125,7 @@ void Controller::storeEditingChoices()
     o["randomTrackNames"] = randomTrackNames;
     o["tallerChosenTrack"] = tallerChosenTrack;
     o["predictiveMidi"] = predictiveMidi;
+    o["trackHeaderWidth"] = trackHeaderWidth;
     o["cc1AsDynamics"] = cc1AsDynamics;
     o["cleanMusicXml"] = cleanMusicXml;
     o["importTurnedOff"] = importTurnedOff;
