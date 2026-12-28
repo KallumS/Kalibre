@@ -1,5 +1,7 @@
 # 0238. Four more themes, making fifteen
 
+**Superseded by [0243](0243-twenty-one-themes.md)**: the four are gone, and ten others came.
+
 ## Context
 
 The musician (27 December): four more themes, fifteen in all, quite different

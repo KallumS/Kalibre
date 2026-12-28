@@ -198,8 +198,8 @@ grow and shrink with it.
   CPU for each track.
 - **Files**: templates, collect and save, relink, archives, MP3 with the
   song's details, several exports at once, Final Cut XML; a **video** track.
-- **Every key changeable**, and saved **workspaces**. **Eleven themes**
-  (View > Themes), every word readable in each.
+- **Every key changeable**, and saved **workspaces**. **Twenty-one themes**
+  (View > Theme Manager…) and any you make, every word readable in each.
 - **Song versions 1 and 2**: two takes on the whole song, side by side in the
   top bar; the one not playing has its plug-ins unloaded.
 - **Humanise**: each note a little different by chance, in time and
@@ -220,7 +220,7 @@ grow and shrink with it.
 ![Split at Transients: Sensitivity, and how many clips it makes](docs/guide/split-at-transients.png)
 ![Song versions 1 and 2](docs/guide/song-versions.png)
 ![The Sounds tab's Drums: each sound's kind](docs/guide/sounds-drums.png)
-![View > Themes: fifteen palettes](docs/guide/themes.png)
+![The twenty-one themes](docs/guide/themes.png)
 ![The Plug-in Manager](docs/plugin-manager.png)
 ![The Articulation Manager: Cubase, Logic and Reaticulate maps imported, two articulations given delays](docs/articulation-manager.png)
 ![The Note Splitter: a chord's notes to Violins I, Violins II and Violas](docs/note-splitter.png)

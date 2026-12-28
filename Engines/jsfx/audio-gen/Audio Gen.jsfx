@@ -1,6 +1,6 @@
 desc:Audio Gen
 //author: kallums
-//version: 1.2
+//version: 1.3
 //tags: instrument synthesizer generator drum machine analysis resynthesis
 //about:
 //  # Audio Gen
@@ -15,7 +15,7 @@ slider1:-10<-60,12,0.1>Volume (dB)
 slider2:150<0,5000,1>Release (ms)
 slider3:0<0,1,1{Off,On}>Loop with Project
 slider4:0<0,1,1{Pads (notes 36-51),Chosen Sound}>MIDI Plays
-slider5:0<0,10,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Porcelain,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold}>-Theme
+slider5:0<0,20,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Porcelain,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold,Pebble Lemon,Graphite Tangerine,Gunmetal Blue,Slate Mint,Ink Azure,Chalk Apricot,Concrete Green,Steel Turquoise,Linen Meadow,Silver Lagoon}>-Theme
 slider6:0<0,1,1{On,Off}>-Fades
 
 in_pin:left input

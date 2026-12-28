@@ -584,11 +584,8 @@ kf::ui::Menu MainView::viewMenu()
     for (int s : theme::textSizes())
         sizes.addItem (item (kf::String (s) + "%", [this, s] { setTextSize ((float) s / 100.0f); }, s == 100 ? k ("actualSize") : kf::String(), true, kf::roundToInt (theme::scale() * 100) == s));
     m.addSubMenu ("Text Size", sizes);
-    // Themes (0132): the window's colours, every one of them.
-    kf::ui::Menu themes;
-    for (int i = 0; i < (int) theme::palettes().size(); ++i)
-        themes.addItem (item (theme::palettes()[(size_t) i].name, [this, i] { setTheme (i); }, {}, true, theme::currentPalette() == i));
-    m.addSubMenu ("Themes", themes);
+    // Every theme, and the user's own (0132, 0244).
+    m.addItem (item (kf::String::fromUTF8 ("Theme Manager\xe2\x80\xa6"), [this] { showThemes(); }));
     return m;
 }
 

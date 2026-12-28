@@ -248,7 +248,7 @@ TEST ("ui (0197, layer 2): the keys the musician chose are kept in Keys.json as 
 }
 
 
-// As a theme is chosen (View > Themes, 0132): every view in the main window hears of
+// As a theme is chosen (View > Theme Manager, 0132): every view in the main window hears of
 // it, those inside others too, so what keeps a colour of its own takes the new one.
 // JUCE told them while it carried them (its sendLookAndFeelChange, from JuceLook's
 // palette watcher); in Kalibre's own window, the main view tells them.

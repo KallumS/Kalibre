@@ -244,3 +244,5 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0240. An empty Kontakt is given the instrument its track is named after](0240-kontakt-by-track-name.md)
 - [0241. SINE Players from a DAWproject play, and renamed plug-ins are found](0241-sine-and-renamed-plug-ins-from-a-dawproject.md)
 - [0242. A SINE Player isn't left on a combined articulation with nothing in it](0242-sine-never-left-on-an-empty-articulation.md)
+- [0243. Twenty-one themes, each unlike the others](0243-twenty-one-themes.md)
+- [0244. The Theme Manager, and themes of one's own](0244-theme-manager.md)

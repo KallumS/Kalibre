@@ -107,12 +107,12 @@ TEST ("window: every grey leans blue (R < G < B)")
         CHECK (c.getRed() <= c.getGreen() && c.getGreen() <= c.getBlue() && c.getRed() < c.getBlue());
 }
 
-TEST ("themes: fifteen, each with every word 7:1 on what it sits on, buttons' ink 7:1, edges 3:1; the first is the house colours, unchanged (0132)")
+TEST ("themes: twenty-one, each with every word 7:1 on what it sits on, buttons' ink 7:1, edges 3:1; the first is the house colours, unchanged (0132)")
 {
     const auto& all = theme::palettes();
-    CHECK_EQ (all.size(), size_t (15));   // 0238
+    CHECK_EQ (all.size(), size_t (21));   // 0243
     // A song's settings, and the scripts' own lists, keep a theme by its place: new ones go at the end.
-    for (auto [at, name] : { std::pair { 4, "Porcelain" }, { 7, "Ember Gold" }, { 10, "Plum Gold" } }) CHECK_EQ (String (all[(size_t) at].name), String (name));
+    for (auto [at, name] : { std::pair { 4, "Porcelain" }, { 7, "Ember Gold" }, { 10, "Plum Gold" }, { 11, "Pebble Lemon" }, { 20, "Silver Lagoon" } }) CHECK_EQ (String (all[(size_t) at].name), String (name));
     CHECK_EQ (String (all[0].name), String ("Midnight Yellow"));
     CHECK (all[0].accent == theme::Colour (0xffFFF200) && all[0].ground == theme::Colour (0xff23272E) && all[0].text == theme::Colour (0xffDDE1E7));
     std::set<String> names;
@@ -142,16 +142,41 @@ TEST ("themes: fifteen, each with every word 7:1 on what it sits on, buttons' in
     }
     CHECK_EQ (names.size(), all.size());   // each named once
     CHECK (light >= 1);                    // a light one among them
-    // No two looking alike: each ground, accent or lightness plainly another's.
+    // No two looking alike (0243): grounds, buttons and accents told apart as the eye does (CIE Lab).
+    const auto lab = [] (theme::Colour c)
+    {
+        const auto lin = [] (double v) { return v <= 0.04045 ? v / 12.92 : std::pow ((v + 0.055) / 1.055, 2.4); };
+        const auto f = [] (double v) { return v > 0.008856 ? std::cbrt (v) : 7.787 * v + 16.0 / 116.0; };
+        const double r = lin (c.getFloatRed()), g = lin (c.getFloatGreen()), b = lin (c.getFloatBlue());
+        const double x = f ((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = f (0.2126 * r + 0.7152 * g + 0.0722 * b), z = f ((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+        return std::array<double, 3> { 116 * y - 16, 500 * (x - y), 200 * (y - z) };
+    };
+    const auto apart = [&lab] (theme::Colour a, theme::Colour b)
+    {
+        const auto p = lab (a), q = lab (b);
+        return std::sqrt ((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]));
+    };
+    double closest = 1000, grounds = 1000;
     for (size_t i = 0; i < all.size(); ++i)
         for (size_t j = 0; j < i; ++j)
         {
-            const auto apart = [] (theme::Colour a, theme::Colour b) { return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()); };
-            const int all3 = apart (all[i].ground, all[j].ground) + apart (all[i].accent, all[j].accent);
-            const int least = i > 10 ? 140 : 60;   // the four added later are for variety: far from every other (0238)
-            if (all3 < least) std::printf ("    %s and %s: %d apart\n", all[i].name, all[j].name, all3);
-            CHECK (all3 >= least);
+            const double ground = apart (all[i].ground, all[j].ground), button = apart (all[i].control, all[j].control), on = apart (all[i].accent, all[j].accent);
+            closest = std::min (closest, ground + button + on);
+            grounds = std::min (grounds, ground);
+            if (ground < 9 || ground + button + on < 60) std::printf ("    %s and %s: grounds %.0f apart, buttons %.0f, accents %.0f\n", all[i].name, all[j].name, ground, button, on);
+            CHECK (ground >= 8.0);
+            CHECK (ground + button + on >= 55.0);
         }
+    std::printf ("    the closest two: %.0f apart in all; their grounds %.1f\n", closest, grounds);
+}
+
+TEST ("themes: the one chosen is kept by its name; one kept by its place before that is the same one, or the first if it's since gone (0243)")
+{
+    const auto& all = theme::palettes();
+    for (int i = 0; i < (int) all.size(); ++i) CHECK_EQ (theme::paletteKept (all[(size_t) i].name, 0), i);
+    for (int i = 0; i < 11; ++i) CHECK_EQ (theme::paletteKept ({}, i), i);
+    for (int i : { 11, 12, 13, 14, 15, -1, 99 }) CHECK_EQ (theme::paletteKept ({}, i), 0);
+    CHECK_EQ (theme::paletteKept ("Olive Orchid", 12), 0);
 }
 
 TEST ("themes: names on a section, a clip or a note read at 7:1 in every theme, light ones too (0132)")
@@ -211,7 +236,7 @@ TEST ("themes: the family's devices (their JSFX and Lua tools) follow the theme:
     CHECK (theme::deviceColour (ground.withAlpha (0.5f)).getAlpha() == ground.withAlpha (0.5f).getAlpha());
 }
 
-TEST ("themes: View > Themes sets every colour and the window's look, and draws it again; kept for next time (0132)")
+TEST ("themes: choosing one sets every colour and the window's look, and draws it again; kept for next time (0132)")
 {
     theme::LookAndFeel look;
     {
@@ -232,17 +257,12 @@ TEST ("themes: View > Themes sets every colour and the window's look, and draws 
         CHECK_EQ (windowGround(), theme::ground.getARGB());
         CHECK_EQ (menuGround(), theme::raised.getARGB());
         CHECK (theme::luminance (theme::ground) > theme::luminance (theme::text));   // dark words on a light ground
-        // The View menu lists them, the one in use ticked.
+        // The View menu leads to them all (0244).
         const auto view = w->menuFor (5);
-        const auto* themes = subMenuOf (view, "Themes");
-        CHECK (themes != nullptr);
-        if (themes)
-        {
-            int count = 0, ticked = -1;
-            for (auto& item : themes->items()) { if (item.ticked) ticked = count; ++count; }
-            CHECK_EQ (count, (int) theme::palettes().size());
-            CHECK_EQ (ticked, light);
-        }
+        CHECK (subMenuOf (view, "Themes") == nullptr);
+        int managers = 0;
+        for (auto& item : view.items()) managers += item.text == String::fromUTF8 ("Theme Manager\xe2\x80\xa6");
+        CHECK_EQ (managers, 1);
         w->setTheme (0);
         CHECK (theme::ground == theme::Colour (0xff23272E));
         CHECK_EQ (windowGround(), (uint32_t) 0xff23272E);

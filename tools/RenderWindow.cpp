@@ -392,6 +392,18 @@ int main (int argc, char** argv)
             render::writePng (sheet, out.getChildFile ("themes.png"));
         }
         window->setTheme (0);
+        // The Theme Manager, and the Theme Creator with a colour or two picked (0244).
+        {
+            auto& themes = window->showThemes();
+            render::writePng (themes.snapshot (scale), out.getChildFile ("theme-manager.png"));
+            themes.view().newTheme();
+            themes.view().setColour (theme::Colour (0xff1D3340), true);
+            themes.view().choose (theme::Making::highlight);
+            themes.view().setColour (theme::Colour (0xffFF7FB0), true);
+            render::writePng (themes.snapshot (scale), out.getChildFile ("theme-creator.png"));
+            themes.view().cancel();
+            themes.setVisible (false);
+        }
         shoot ("2-piano-roll");
         // Ideas from the orchestral DAW (decisions 0157-0161): chord tones on notes, notes coloured by
         // velocity and by pitch, a viola's range dimmed, a run, chords typed on the harmony
