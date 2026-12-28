@@ -7,6 +7,7 @@
 #include "Theme.h"
 #include "Edit.h"
 #include "McpServer.h"
+#include "Threads.h"
 
 #include <sstream>
 #include <thread>
@@ -162,6 +163,45 @@ TEST ("agents: a request Kalibre can't get to in time is answered so, and doesn'
     const auto next = json::parse (reply, nullptr, false);
     CHECK (! next.is_discarded() && next["id"] == 2 && ! next.contains ("error"));
     server.configure (false, port);
+}
+
+TEST ("agents: a big song's reply arrives whole, to an agent slow to read it (0240)")
+{
+    Studio s;
+    for (int i = 0; i < 1500; ++i) edit::addTrack (s.c.project, TrackKind::Track, "Nucleus - 02 Strings - Full Ens - Spiccato " + std::to_string (i));
+    McpServer server (s.c);
+    const int port = 47393;
+    server.configure (true, port);
+    const std::string body = R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_song","arguments":{}}})";
+    std::string raw;
+    whilePumping ([&]
+    {
+        kf::StreamingSocket sock;
+        if (! sock.connect ("127.0.0.1", port, 2000)) return;
+        const std::string request = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: " + std::to_string (body.size()) + "\r\n\r\n" + body;
+        sock.write (request.data(), (int) request.size());
+        if (sock.waitUntilReady (true, 20000) != 1) return;
+        kf::Thread::sleep (500);   // the reply has filled what's between them by now
+        std::vector<char> buf (65536);
+        while (sock.waitUntilReady (true, 5000) == 1)
+        {
+            const int n = sock.read (buf.data(), (int) buf.size(), false);
+            if (n <= 0) break;
+            raw.append (buf.data(), (size_t) n);
+        }
+    });
+    server.configure (false, port);
+    const auto head = raw.find ("\r\n\r\n");
+    CHECK (head != std::string::npos);
+    if (head == std::string::npos) return;
+    const std::string name = "Content-Length: ";
+    const auto at = raw.find (name);
+    CHECK (at != std::string::npos && at < head);
+    if (at == std::string::npos || at > head) return;
+    const int said = std::atoi (raw.c_str() + at + name.size());
+    CHECK (said > 300000);
+    CHECK_EQ ((int) (raw.size() - head - 4), said);
+    CHECK (! json::parse (raw.substr (head + 4), nullptr, false).is_discarded());
 }
 
 TEST ("agents: Kalibre listens on this Mac only when switched on; a web page is refused; the bridge passes messages through (0099)")

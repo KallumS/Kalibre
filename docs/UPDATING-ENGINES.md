@@ -51,7 +51,7 @@ Its checks:
 ## By kind
 
 **JSFX** (Midi Evolver, Transient Shuffler, Reese Basser, Reverberator,
-Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer, Filter Drawer, EQ Drawer, Waveshape Drawer, Audio Gen). Usually a copy. Legato Creator, Audio Drawer, the three Drawers and Audio Gen come from their repositories' working branches until those are merged into `main` (the Drawers' and Audio Gen's `main` hold only the licence): then set `ref` back to `main` in `engines.json`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
+Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer, Filter Drawer, EQ Drawer, Waveshape Drawer, Audio Gen). Usually a copy. Legato Creator and Audio Drawer have no `main`: their `ref` in `engines.json` is the branch GitHub shows first, `ccr-e1aa53e4-3cytjx` and `ccr-b3194c5b-duj9aq`. Starting Blocks and Starting Blocks Notation come from `plugin`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
 sliders at the end are safe; moving or removing one changes what saved songs
 mean. Midular's importer and MIDI Production Center's loaders are REAPER
 scripts run by `Source/App/ReaperScripts.cpp`, which answers about sixty
@@ -116,5 +116,5 @@ sample by sample. When its model changes:
 
 A bug in an engine is fixed in its own repository first, then copied in
 (`CLAUDE.md`'s rule). Until it's merged there, Kalibre can take it from the
-fix's branch: set `ref` in `engines.json` to the branch (MIDI Production
-Center does now, `fix-pad-stride-case`), and back to `main` once merged.
+fix's branch: set `ref` in `engines.json` to the branch (Midi
+Suggester does now, `claude/automatic-checks`, its pull request 9), and back to `main` once merged.

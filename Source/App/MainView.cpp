@@ -91,7 +91,8 @@ MainView::MainView (Controller& ctrl) : c (ctrl), top (ctrl), transport (ctrl), 
         c.followPages = s->getBoolValue ("followPages", false);
         c.engine.setParallel (s->getBoolValue ("everyCore", true));   // decision 0078
         setTextSize ((float) s->getDoubleValue ("textSize", 1.0));
-        theme::usePalette (s->getIntValue ("theme", 0));   // View > Themes (0132)
+        theme::setOwnThemes (themefiles::load());
+        theme::usePalette (theme::paletteKept (s->getValue ("themeName"), s->getIntValue ("theme", 0)));   // 0132, 0243
     }
     browser.setVisible (browserShown);
     lower.setVisible (lowerShown);
@@ -120,6 +121,9 @@ MainView::~MainView()
     pluginWindow.reset();
     articulationWindow.reset();
     libraryWindow.reset();
+    if (themeWindow && themeWindow->view().changed()) themeWindow->view().save();   // quitting while one's being made keeps it
+    if (themeWindow) themeWindow->view().cancel();
+    themeWindow.reset();
     browser.closeMaps();
     c.removeChangeListener (this);
     if (auto* s = settings())
@@ -143,7 +147,8 @@ MainView::~MainView()
         s->setValue ("followPages", c.followPages);
         s->setValue ("everyCore", c.engine.isParallel());
         s->setValue ("textSize", (double) theme::scale());
-        s->setValue ("theme", theme::currentPalette());
+        s->setValue ("theme", theme::currentPalette() < theme::builtIn() ? theme::currentPalette() : 0);   // for a Kalibre before 1.1.0
+        s->setValue ("themeName", kf::String (theme::palettes()[(size_t) theme::currentPalette()].name));
         settingsFile().reset();   // saved as it goes
     }
     if (menuBar) remove (*menuBar);
@@ -293,7 +298,19 @@ void MainView::showArticulationManager()
     articulationWindow->toFront (true);
 }
 
-void MainView::setTheme (int index)
+ThemeManagerWindow& MainView::showThemes()
+{
+    if (! themeWindow)
+    {
+        themeWindow = std::make_unique<ThemeManagerWindow> ([this] (int place, bool said) { setTheme (place, said); }, [this] (kf::String words) { c.say (words); });
+        centre (*themeWindow);
+    }
+    themeWindow->setVisible (true);
+    themeWindow->toFront (true);
+    return *themeWindow;
+}
+
+void MainView::setTheme (int index, bool said)
 {
     theme::usePalette (index);
     // Every view told, so what keeps a colour of its own takes the new one (JUCE told
@@ -302,7 +319,7 @@ void MainView::setTheme (int index)
     resized();
     repaint();
     settingsChanged();
-    c.say ("Theme: " + kf::String (theme::palettes()[(size_t) theme::currentPalette()].name) + ".");
+    if (said) c.say ("Theme: " + kf::String (theme::palettes()[(size_t) theme::currentPalette()].name) + ".");
 }
 
 void MainView::setTextSize (float s)
@@ -324,7 +341,7 @@ void MainView::tellEveryView()
 void MainView::settingsChanged()
 {
     for (SettingsWindow* w : { (SettingsWindow*) pluginWindow.get(), (SettingsWindow*) articulationWindow.get(), (SettingsWindow*) libraryWindow.get(),
-                               (SettingsWindow*) studioWindow.get(), (SettingsWindow*) keysWindow.get() })
+                               (SettingsWindow*) studioWindow.get(), (SettingsWindow*) keysWindow.get(), (SettingsWindow*) themeWindow.get() })
         if (w != nullptr) w->themeChanged();
     browser.mapsThemeChanged();
     // And the devices in windows of their own (0205).

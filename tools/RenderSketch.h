@@ -220,7 +220,7 @@ inline void drawSketches (PluginManager& plugins, const kf::File& out, float sca
         render::writePng (window.picture (scale), out.getChildFile ("70-start-screen.png"));
         const int was = theme::currentPalette();
         for (int i = 0; i < (int) theme::palettes().size(); ++i)
-            if (kf::String (theme::palettes()[(size_t) i].name) == kf::String ("Porcelain"))
+            if (kf::String (theme::palettes()[(size_t) i].name) == kf::String ("Silver Lagoon"))
             {
                 window->setTheme (i);
                 turn (300);

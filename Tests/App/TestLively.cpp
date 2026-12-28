@@ -928,11 +928,77 @@ TEST ("devices (0210): a script's own theme and fades are left to Kalibre: no pa
             for (int y = 0; y < p.getHeight(); y += 2) for (int x = 0; x < p.getWidth(); x += 2) ground += p.pixel (x, y) == want.getARGB();
             const double part = ground * 4.0 / (p.getWidth() * p.getHeight());
             std::printf ("    %s: %.0f%% its ground\n", id, part * 100);
-            CHECK (part > 0.15);   // Porcelain's would leave none
+            CHECK (part > 0.15);   // the light one's would leave none
         }
 }
 
-// What someone sees in REAPER is what they see in Kalibre: the script's own Porcelain and Ember Gold beside Kalibre's.
+// Each script carries its own table of the themes, which nothing in Kalibre reads: a change to Theme.cpp must reach them all.
+TEST ("devices (0243): every script's own table of themes is Kalibre's: every theme by name, in its place, colour for colour")
+{
+    testing::TheLook look;
+    const auto& all = theme::palettes();
+    // A script's greys: each theme's own of the first one's ten, by brightness. One out of its order
+    // (a light theme's ground, lighter than its panels) is between those either side, as Kalibre has it.
+    theme::Colour theme::Palette::* const roles[] { &theme::Palette::roll, &theme::Palette::sunken, &theme::Palette::lane, &theme::Palette::ground, &theme::Palette::rule,
+                                                          &theme::Palette::scrollGrab, &theme::Palette::edge, &theme::Palette::textSecondary, &theme::Palette::text, &theme::Palette::playhead };
+    std::vector<std::vector<theme::Colour>> want (all.size());   // the accent, then the ten
+    for (size_t i = 1; i < all.size(); ++i)
+    {
+        const auto end = [&] (bool top) { return theme::Colour (top == all[i].light ? 0xff000000u : 0xffffffffu); };
+        std::vector<std::pair<double, theme::Colour>> ramp { { 0.0, end (false) } };
+        for (auto role : roles)
+        {
+            const double was = theme::luminance (ramp.back().second), is = theme::luminance (all[i].*role);
+            if (ramp.size() == 1 || (all[i].light ? is <= was : is >= was)) ramp.push_back ({ theme::luminance (all.front().*role), all[i].*role });
+        }
+        ramp.push_back ({ 1.0, end (true) });
+        want[i].push_back (all[i].accent);
+        std::printf ("    %s%s:", all[i].name, all[i].light ? " (light)" : "");
+        for (auto role : roles)
+        {
+            const double y = theme::luminance (all.front().*role);
+            size_t k = 1;
+            while (k + 1 < ramp.size() && ramp[k].first < y) ++k;
+            want[i].push_back (ramp[k - 1].second.interpolatedWith (ramp[k].second, (float) ((y - ramp[k - 1].first) / (ramp[k].first - ramp[k - 1].first))));
+        }
+        for (auto c : want[i]) std::printf (" 0x%06X", (unsigned) (c.getARGB() & 0xffffffu));
+        std::printf ("\n");
+    }
+    int tables = 0;
+    for (auto& f : File (KALIBRE_SOURCE_DIR).getChildFile ("Engines").findChildFiles (File::findFiles, true))
+    {
+        const bool lua = f.hasFileExtension ("lua");
+        if (! lua && ! f.hasFileExtension ("jsfx;jsfx-inc")) continue;
+        auto text = f.loadFileAsString().toStdString();
+        text.erase (std::remove (text.begin(), text.end(), '\r'), text.end());   // Windows' git checks them out with its own line ends
+        const auto table = lua ? text.find ("local THEMES = {") : text.find ("function kt_pick(n)");
+        if (table == std::string::npos) continue;
+        ++tables;
+        size_t at = table;
+        int wrong = 0;
+        for (size_t i = 1; i < all.size(); ++i)
+        {
+            // JSFX: "( // Name", then its colours. Lua: "accent = 0x..., -- Name", then black, its greys and white.
+            const auto line = text.find (std::string (lua ? "-- " : "( // ") + all[i].name + "\n", at);
+            if (line == std::string::npos) { ++wrong; continue; }
+            size_t from = lua ? text.rfind ("accent", line) : line;
+            for (size_t k = 0; k < want[i].size(); ++k)
+            {
+                from = text.find ("0x", from + 1);
+                if (lua && k == 1) from = text.find ("0x", from + 1);   // black (white in a light one)
+                const theme::Colour has (from == std::string::npos ? 0u : (std::uint32_t) std::strtoul (text.substr (from, 8).c_str(), nullptr, 16)), w = want[i][k];
+                wrong += from == std::string::npos || std::max ({ std::abs (has.getRed() - w.getRed()), std::abs (has.getGreen() - w.getGreen()), std::abs (has.getBlue() - w.getBlue()) }) > 1;
+            }
+            at = line;
+        }
+        if (wrong) std::printf ("  %s: %d wrong\n", f.getFileName().toRawUTF8(), wrong);
+        CHECK_EQ (wrong, 0);
+    }
+    std::printf ("    %d tables\n", tables);
+    CHECK (tables >= 20);
+}
+
+// What someone sees in REAPER is what they see in Kalibre: some of the script's own themes beside Kalibre's.
 TEST ("devices (0210): in REAPER, a script's own themes show it as Kalibre's do")
 {
     testing::TheLook look;
@@ -943,7 +1009,7 @@ TEST ("devices (0210): in REAPER, a script's own themes show it as Kalibre's do"
     for (auto& t : luaTools()) if (sections.count (t.id)) all.push_back ({ t.id, [&t] { return testing::Made (makeLuaTool (luaToolRef (t))); } });
     CHECK (all.size() >= 19);
     for (auto& [id, make] : all)
-        for (const int theme : { 4, 7 })
+        for (const int theme : { 4, 7, 11, 14, 19 })   // a pale blue, Ember Gold; and a mid grey, a slate and a cream (0243)
         {
             kf::draw::Image kalibres, own;
             {
@@ -993,8 +1059,13 @@ TEST ("devices (0210): in REAPER, a script's own themes show it as Kalibre's do"
             const double part = 100.0 * apart / (own.getWidth() * own.getHeight());
             std::printf ("    %s: %.2f%% apart\n", name.toRawUTF8(), part);
             // A see-through fill is turned before it's laid on by the script, after by Kalibre: a shade apart
-            // over AutoCC's curve and Midular's notes, and Midular has a button for its themes.
-            CHECK (part < (id == "autocc" ? 20.0 : id == "midular" ? 12.0 : 4.0));
+            // over AutoCC's curve, Midular's notes and MIDI Production Center's slices (which keep their own
+            // colours there), and Midular has a button for its themes. More of it shows in the stronger
+            // colours of 0243: every theme's own colours are held exactly by the test above.
+            // Silver Lagoon's blue grounds show it most: Reverberator's rings and meters, the slices, and the
+            // soft edges of Legato Creator MIDI's few words (looked at, 0245).
+            const bool blue = theme == 4;
+            CHECK (part < (id == "midular" ? 30.0 : id == "autocc" ? 20.0 : id == "midi-production-center" ? (blue ? 20.0 : 12.0) : blue ? 6.0 : 4.0));
         }
 }
 

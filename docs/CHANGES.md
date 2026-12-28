@@ -1,7 +1,7 @@
 # What changed, version by version
 
-Kalibre is **1.0.2**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
-number (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
+Kalibre is **1.1.0**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
 records (`docs/decisions/`) say why.
@@ -10,6 +10,36 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.0 (28 December 2026)
+
+- **View > Theme Manager…** has every theme as a small picture of Kalibre; click one to use it (0244). It's in place of the Themes submenu.
+- **Make a theme of your own** (0244): New Theme… in the Theme Manager. Pick the backgrounds, buttons, highlight, text and ten other colours, name it and save it. Words stay
+  readable whatever is picked, and Kalibre's own devices and DAW Battle Pass follow it.
+- **Ten new themes, making twenty** (0243, 0245): Pebble Lemon, Graphite Tangerine, Gunmetal Blue, Slate Mint, Ink Azure, Chalk Apricot, Concrete Green, Steel Turquoise,
+  Linen Meadow and Silver Lagoon. Charcoal Pink, Olive Orchid, Bronze Teal, Sandstone Jade and Porcelain are gone; a Kalibre set to one opens in Midnight Yellow.
+- **The earlier themes are easier to tell apart** (0243): stronger colours, and buttons of each theme's own colour. Midnight Yellow is as it was.
+- **The words in text boxes follow Text Size** (0244).
+
+## 1.0.5 (28 December 2026)
+
+- **A SINE Player set to a combined articulation with nothing in it starts on one with samples** (0242), so it isn't silent. "Sustains + LEG" in some DAWprojects doesn't
+  say which articulations it's made of. Songs imported before are put right too.
+
+## 1.0.4 (28 December 2026)
+
+- **SINE Players from a DAWproject no longer stay silent** (0241). Settings for instruments with combined articulations, such as "Shorts length CC", lacked a word SINE needs.
+  Songs imported before are put right too, as each SINE Player loads.
+- **An empty SINE Player gets the instrument its track is named after** (0241), as a DAWproject is opened or imported, when it's switched on, or as a waiting track is chosen.
+  One whose samples aren't on the computer is left empty, and the message names its library.
+- **A plug-in another program renamed is found** (0241): Studio Pro calls a second SINE Player "SINE Player 2".
+
+## 1.0.3 (28 December 2026)
+
+- **An empty Kontakt gets the instrument its track is named after** when it's switched on (0240): with Activate Plug-ins, with its own Activate, or as a waiting track is chosen.
+  DAWprojects often have no settings for Kontakt, only the tracks' names. What isn't found, or is in more than one library, is named and left empty.
+- **Loading a big Kontakt instrument no longer crashes Kalibre** (0240). It was dropped on Kontakt again while Kontakt was still loading it.
+- **An AI agent gets the whole of a big song** from Kalibre: long replies were cut short.
 
 ## 1.0.2 (27 December 2026)
 

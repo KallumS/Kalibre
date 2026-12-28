@@ -494,6 +494,7 @@ add_library(KalibreApp STATIC
     Source/App/LibraryView.cpp
     Source/App/LibraryFolders.cpp
     Source/App/StartScreen.cpp
+    Source/App/ThemeManager.cpp
     Source/App/GalaxyMap.cpp
     Source/App/MainView.cpp
     Source/App/MainWindow.cpp
@@ -726,7 +727,7 @@ if(KALIBRE_BUILD_TESTS)
         target_link_options(KalibreAppTests PRIVATE /STACK:8388608)
     endif()
     kalibre_program(KalibreAppTests)
-    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestLively.cpp Tests/App/TestGalaxyMap.cpp Tests/App/TestDeclared.cpp Tests/App/TestStartScreen.cpp Tests/App/TestHearing.cpp Tests/App/TestPerNote.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
+    target_sources(KalibreAppTests PRIVATE Tests/App/TestEngine.cpp Tests/App/TestWindow.cpp Tests/App/TestLively.cpp Tests/App/TestGalaxyMap.cpp Tests/App/TestDeclared.cpp Tests/App/TestStartScreen.cpp Tests/App/TestThemeManager.cpp Tests/App/TestHearing.cpp Tests/App/TestPerNote.cpp Tests/App/TestSurfaces.cpp Tests/App/TestBattlePass.cpp
     Tests/App/TestFiles.cpp Tests/App/TestPlugins.cpp Tests/App/TestTrackKinds.cpp Tests/App/TestContainer.cpp Tests/App/TestTools.cpp Tests/App/TestFamilyDevices.cpp
     Tests/App/TestNeutral.cpp Tests/App/TestOrchestra.cpp Tests/App/TestPatches.cpp Tests/App/TestLibrary.cpp Tests/App/TestAgents.cpp Tests/App/TestRandom.cpp Tests/App/TestDrums.cpp Tests/App/TestDrumPads.cpp Tests/App/TestNetworkMidi.cpp
     Tests/App/TestUatFound.cpp Tests/App/TestUat23.cpp Tests/App/TestNotepad.cpp Tests/App/TestResampling.cpp Tests/App/TestAudioUat.cpp Tests/App/TestAudioUatTwo.cpp Tests/App/TestTrackHelpers.cpp

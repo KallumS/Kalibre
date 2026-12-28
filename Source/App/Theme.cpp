@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include "OwnTypes.h"
 #include "Uikf.h"
@@ -33,12 +34,13 @@ float scale() { return textScale; }
 // Themes (decision 0132).
 namespace
 {
-int paletteNow = 0;
+int paletteNow = 0, paletteTurn = 0;   // the turn: another each time one is used, the same one with other colours too
 
 // A colour moved lighter or darker, its hue kept, until it reads at `ratio` on `bg`.
 Colour reach (Colour fg, Colour bg, double ratio)
 {
-    const bool up = luminance (fg) >= luminance (bg);
+    bool up = luminance (fg) >= luminance (bg);
+    if (contrast (up ? Colour (0xffffffffu) : Colour (0xff000000u), bg) < ratio) up = ! up;   // a mid grey: there's room one way only (0243)
     float h = fg.getHue(), s = fg.getSaturation(), l = fg.getLightness();
     for (int i = 0; i < 200 && contrast (fg, bg) < ratio; ++i)
     {
@@ -54,58 +56,15 @@ struct Spec
     float hue, saturation;          // the greys' lean, and how strongly
     Colour accent, warnText;
     bool light = false;
-    float depth = 1.0f;             // how light a dark theme's grounds are (lower: darker); how far a light one's are from white
+    float depth = 1.0f;             // how light a dark theme's grounds are (lower: darker)
+    Colour control {};              // its buttons
 };
 
-Palette build (const Spec& t)
+// Every word moved until it reads, and what's pointed at or held, from the accent.
+Palette readable (Palette p)
 {
-    Palette p {};
-    p.name = t.name;
-    p.light = t.light;
-    auto grey = [&t] (float l, float satShare) { return Colour::fromHSL (t.hue, kf::limit (0.0f, 1.0f, t.saturation * satShare), kf::limit (0.0f, 1.0f, l), 1.0f); };
-    const float accentHue = t.accent.getHue();
-    if (! t.light)
-    {
-        const float d = t.depth;
-        p.roll = grey (0.075f * d, 1.0f);   p.rowBlack = grey (0.085f * d, 1.0f);   p.rowWhite = grey (0.105f * d, 1.0f);
-        p.sunken = grey (0.115f * d, 1.0f); p.lane = grey (0.135f * d, 1.0f);       p.frameHover = grey (0.15f * d, 1.0f);
-        p.ground = grey (0.16f * d, 1.0f);  p.raised = grey (0.195f * d, 0.9f);     p.rule = grey (0.26f * d, 0.8f);
-        p.scrollGrab = grey (0.47f, 0.5f);  p.edge = grey (0.58f, 0.4f);
-        p.controlHeld = grey (0.60f, 0.25f); p.control = grey (0.70f, 0.25f);       p.controlHover = grey (0.78f, 0.25f);
-        p.ink = grey (0.09f, 0.5f);
-        p.textSecondary = grey (0.73f, 0.2f); p.textOnRaised = grey (0.78f, 0.2f);  p.text = grey (0.88f, 0.2f);
-        p.playhead = grey (0.955f, 0.2f);
-        p.rowInScale = Colour::fromHSL (accentHue, 0.25f, 0.15f * d + 0.02f, 1.0f);
-        p.rowRoot = Colour::fromHSL (accentHue, 0.25f, 0.19f * d + 0.03f, 1.0f);
-        p.warn = Colour (0xffD2483F);
-        p.meterGreen = Colour (0xff7FD29A);
-        p.meterAmber = Colour (0xffF2C46D);
-        p.armAudio = Colour (0xffFF8577);
-        p.armMidi = Colour (0xff7DB4E6);
-    }
-    else
-    {
-        const auto paper = [&t] (float l) { return 1.0f - (1.0f - l) * t.depth; };   // Porcelain's own, or further from white (0238)
-        p.roll = grey (paper (0.985f), 1.0f);  p.rowWhite = grey (paper (0.975f), 1.0f); p.rowBlack = grey (paper (0.935f), 1.0f);
-        p.sunken = grey (paper (0.945f), 1.0f); p.lane = grey (paper (0.925f), 1.0f);    p.frameHover = grey (paper (0.915f), 1.0f);
-        p.ground = grey (paper (0.96f), 1.0f); p.raised = grey (paper (0.995f), 0.5f);   p.rule = grey (0.80f - 0.08f * (t.depth - 1.0f), 0.8f);
-        p.scrollGrab = grey (0.55f, 0.5f); p.edge = grey (0.50f, 0.4f);
-        p.controlHeld = grey (0.72f, 0.4f); p.control = grey (0.82f, 0.4f); p.controlHover = grey (0.88f, 0.4f);
-        p.ink = grey (0.10f, 0.5f);
-        p.textSecondary = grey (0.32f, 0.3f); p.textOnRaised = grey (0.32f, 0.3f); p.text = grey (0.12f, 0.3f);
-        p.playhead = grey (0.18f, 0.3f);
-        p.rowInScale = Colour::fromHSL (accentHue, 0.45f, paper (0.90f), 1.0f);
-        p.rowRoot = Colour::fromHSL (accentHue, 0.45f, paper (0.85f), 1.0f);
-        p.warn = Colour (0xffD2483F);
-        p.meterGreen = Colour (0xff2E9E52);
-        p.meterAmber = Colour (0xffC98A10);
-        p.armAudio = Colour (0xffFF8577);
-        p.armMidi = Colour (0xff7DB4E6);
-    }
-    p.accent = t.accent;
-    p.accentHover = t.accent.interpolatedWith (Colour (0xffffffffu), 0.15f);   // toward white
-    p.accentHeld = t.accent.darker (0.25f);
-    p.warnText = t.warnText;
+    p.accentHover = p.accent.interpolatedWith (Colour (0xffffffffu), 0.15f);   // toward white
+    p.accentHeld = p.accent.darker (0.25f);
     // Every word 7:1 on what it sits on; things to see and grab 3:1 (0023's rule, every theme).
     for (auto bg : { p.ground, p.sunken, p.roll, p.raised, p.lane }) p.text = reach (p.text, bg, 7.2);
     for (auto bg : { p.ground, p.sunken, p.lane }) p.textSecondary = reach (p.textSecondary, bg, 7.1);
@@ -121,6 +80,94 @@ Palette build (const Spec& t)
     return p;
 }
 
+Palette build (const Spec& t)
+{
+    Palette p {};
+    p.name = t.name;
+    p.light = t.light;
+    auto grey = [&t] (float l, float satShare) { return Colour::fromHSL (t.hue, kf::limit (0.0f, 1.0f, t.saturation * satShare), kf::limit (0.0f, 1.0f, l), 1.0f); };
+    const float accentHue = t.accent.getHue();
+    if (! t.light)
+    {
+        const float d = t.depth;
+        p.roll = grey (0.075f * d, 1.0f);   p.rowBlack = grey (0.085f * d, 1.0f);   p.rowWhite = grey (0.105f * d, 1.0f);
+        p.sunken = grey (0.115f * d, 1.0f); p.lane = grey (0.135f * d, 1.0f);       p.frameHover = grey (0.15f * d, 1.0f);
+        p.ground = grey (0.16f * d, 1.0f);  p.raised = grey (0.195f * d, 0.9f);     p.rule = grey (0.26f * d, 0.8f);
+        p.scrollGrab = grey (0.47f, 0.5f);  p.edge = grey (0.58f, 0.4f);
+        p.ink = grey (0.09f, 0.5f);
+        p.textSecondary = grey (0.73f, 0.2f); p.textOnRaised = grey (0.78f, 0.2f);  p.text = grey (0.88f, 0.2f);
+        p.playhead = grey (0.955f, 0.2f);
+        p.rowInScale = Colour::fromHSL (accentHue, 0.25f, 0.15f * d + 0.02f, 1.0f);
+        p.rowRoot = Colour::fromHSL (accentHue, 0.25f, 0.19f * d + 0.03f, 1.0f);
+        p.warn = Colour (0xffD2483F);
+        p.meterGreen = Colour (0xff7FD29A);
+        p.meterAmber = Colour (0xffF2C46D);
+        p.armAudio = Colour (0xffFF8577);
+        p.armMidi = Colour (0xff7DB4E6);
+    }
+    else
+    {
+        p.roll = grey (0.985f, 1.0f);  p.rowWhite = grey (0.975f, 1.0f); p.rowBlack = grey (0.935f, 1.0f);
+        p.sunken = grey (0.945f, 1.0f); p.lane = grey (0.925f, 1.0f);    p.frameHover = grey (0.915f, 1.0f);
+        p.ground = grey (0.96f, 1.0f); p.raised = grey (0.995f, 0.5f);   p.rule = grey (0.80f, 0.8f);
+        p.scrollGrab = grey (0.55f, 0.5f); p.edge = grey (0.50f, 0.4f);
+        p.ink = grey (0.10f, 0.5f);
+        p.textSecondary = grey (0.32f, 0.3f); p.textOnRaised = grey (0.32f, 0.3f); p.text = grey (0.12f, 0.3f);
+        p.playhead = grey (0.18f, 0.3f);
+        p.rowInScale = Colour::fromHSL (accentHue, 0.45f, 0.90f, 1.0f);
+        p.rowRoot = Colour::fromHSL (accentHue, 0.45f, 0.85f, 1.0f);
+        p.warn = Colour (0xffD2483F);
+        p.meterGreen = Colour (0xff2E9E52);
+        p.meterAmber = Colour (0xffC98A10);
+        p.armAudio = Colour (0xffFF8577);
+        p.armMidi = Colour (0xff7DB4E6);
+    }
+    p.control = t.control;
+    p.controlHover = p.control.interpolatedWith (Colour (0xffffffffu), 0.35f);
+    p.controlHeld = p.control.interpolatedWith (Colour (0xff000000u), 0.15f);
+    p.accent = t.accent;
+    p.warnText = t.warnText;
+    return readable (p);
+}
+
+// A theme whose greys are chosen one by one, not made from a hue (0243).
+struct Drawn
+{
+    const char* name;
+    bool light;
+    std::uint32_t roll, sunken, lane, ground, raised, rule, edge, control, textSecondary, text, playhead, accent, warnText;
+};
+
+Palette build (const Drawn& d)
+{
+    const auto c = [] (std::uint32_t rgb) { return Colour (0xff000000u | rgb); };
+    const Colour white (0xffffffffu), black (0xff000000u);
+    Palette p {};
+    p.name = d.name;
+    p.light = d.light;
+    p.roll = c (d.roll); p.sunken = c (d.sunken); p.lane = c (d.lane); p.ground = c (d.ground); p.raised = c (d.raised);
+    p.rule = c (d.rule); p.edge = c (d.edge); p.scrollGrab = p.edge;
+    p.frameHover = p.lane.interpolatedWith (p.ground, 0.5f);
+    p.rowWhite = d.light ? p.roll : p.roll.interpolatedWith (p.sunken, 0.8f);
+    p.rowBlack = d.light ? p.roll.interpolatedWith (p.rule, 0.18f) : p.roll.interpolatedWith (p.sunken, 0.2f);
+    p.control = c (d.control);
+    p.controlHover = p.control.interpolatedWith (white, 0.35f);
+    p.controlHeld = p.control.interpolatedWith (black, 0.15f);
+    p.accent = c (d.accent);
+    p.rowInScale = p.rowWhite.interpolatedWith (p.accent, d.light ? 0.13f : 0.10f);
+    p.rowRoot = p.rowWhite.interpolatedWith (p.accent, d.light ? 0.24f : 0.17f);
+    p.ink = p.ground.interpolatedWith (black, d.light ? 0.9f : 0.75f);
+    p.text = c (d.text); p.textSecondary = p.textOnRaised = c (d.textSecondary);
+    p.playhead = c (d.playhead);
+    p.warn = Colour (0xffD2483F);
+    p.meterGreen = d.light ? Colour (0xff2E9E52) : Colour (0xff7FD29A);
+    p.meterAmber = d.light ? Colour (0xffC98A10) : Colour (0xffF2C46D);
+    p.armAudio = Colour (0xffFF8577);
+    p.armMidi = Colour (0xff7DB4E6);
+    p.warnText = c (d.warnText);
+    return readable (p);
+}
+
 // The first, as Kalibre has always looked: these very values.
 Palette house()
 {
@@ -131,35 +178,142 @@ Palette house()
 }
 } // namespace
 
-const std::vector<Palette>& palettes()
+namespace
 {
-    static const std::vector<Palette> all = []
+std::vector<Palette>& everyPalette()
+{
+    static std::vector<Palette> all = []
     {
         std::vector<Palette> v { house() };
         const Spec specs[] {
-            { "Violet Lime",   0.77f, 0.32f, Colour (0xff9BFF5A), Colour (0xffFFB08F) },
-            { "Crimson Night", 0.99f, 0.40f, Colour (0xffFF7E6E), Colour (0xffFFD27A) },
-            { "Obsidian",      0.70f, 0.08f, Colour (0xffC9B6FF), Colour (0xffFF9E96), false, 0.45f },
-            { "Porcelain",     0.60f, 0.10f, Colour (0xff7CC6FF), Colour (0xffA3261C), true },
-            { "Cobalt Flare",  0.62f, 0.42f, Colour (0xffFF8A70), Colour (0xffFFD86E) },
-            { "Emerald Glow",  0.38f, 0.32f, Colour (0xff6CFF8E), Colour (0xffFFA796) },
-            { "Ember Gold",    0.03f, 0.34f, Colour (0xffFFCB45), Colour (0xffFF9E96) },
-            { "Frostbite",     0.55f, 0.34f, Colour (0xff8FF3FF), Colour (0xffFFA99E) },
-            { "Copper Tide",   0.47f, 0.38f, Colour (0xffFFA04D), Colour (0xffFFA9C9) },
-            { "Plum Gold",     0.86f, 0.24f, Colour (0xffFFD166), Colour (0xffFFA99E) },
-            // Four more, making fifteen (0238): at the end, as the theme chosen is kept by its place.
-            { "Charcoal Pink",  0.92f, 0.02f, Colour (0xffFF6FB5), Colour (0xffFFD27A), false, 1.35f },
-            { "Olive Orchid",   0.17f, 0.48f, Colour (0xffE58CFF), Colour (0xffFFB08F), false, 0.90f },
-            { "Bronze Teal",    0.09f, 0.45f, Colour (0xff3FE6D0), Colour (0xffFF9E96), false, 1.10f },
-            { "Sandstone Jade", 0.11f, 0.55f, Colour (0xff38DB96), Colour (0xffA3261C), true, 1.8f },
+            { "Violet Lime",   0.760f, 0.46f, Colour (0xff9BFF5A), Colour (0xffFFB08F), false, 1.00f, Colour (0xffC9B0E8) },
+            { "Crimson Night", 0.985f, 0.54f, Colour (0xffFF7E6E), Colour (0xffFFD27A), false, 1.00f, Colour (0xffE8B4B4) },
+            { "Obsidian",      0.710f, 0.20f, Colour (0xffC9B6FF), Colour (0xffFF9E96), false, 0.40f, Colour (0xffA9A6BC) },
+            { "Cobalt Flare",  0.625f, 0.62f, Colour (0xffFF8A70), Colour (0xffFFD86E), false, 1.15f, Colour (0xffA9BFF5) },
+            { "Emerald Glow",  0.370f, 0.46f, Colour (0xff6CFF8E), Colour (0xffFFA796), false, 1.00f, Colour (0xffD8D9A4) },
+            { "Ember Gold",    0.065f, 0.55f, Colour (0xffFFCB45), Colour (0xffFF9E96), false, 1.00f, Colour (0xffE3BE96) },
+            { "Frostbite",     0.525f, 0.66f, Colour (0xff8FF3FF), Colour (0xffFFA99E), false, 0.85f, Colour (0xffD3E4EA) },
+            { "Copper Tide",   0.455f, 0.56f, Colour (0xffFFA04D), Colour (0xffFFA9C9), false, 1.00f, Colour (0xff8FD0BC) },
+            { "Plum Gold",     0.890f, 0.46f, Colour (0xffFFD166), Colour (0xffFFA99E), false, 1.15f, Colour (0xffF0B0D4) },
+        };
+        const Drawn drawn[] {
+            //                             roll      sunken    lane      ground    raised    rule      edge      control   secondary text      playhead  accent    warning
+            { "Pebble Lemon",       true,  0xD4CDB6, 0xD0C8AF, 0xCCC3A7, 0xC7BEA0, 0xDFDAC9, 0xA39462, 0x685E3D, 0xF0ECDD, 0x2E2A1E, 0x0D0C0A, 0x201E18, 0xFFE100, 0x8C1010 },
+            { "Graphite Tangerine", false, 0x1E1C1A, 0x242220, 0x292624, 0x332F2C, 0x3E3A36, 0x4F4944, 0x9D958E, 0xC9C4BE, 0xC9C5C2, 0xE9E8E7, 0xF5F5F5, 0xFF7A00, 0xFFA9C9 },
+            { "Gunmetal Blue",      false, 0x292C47, 0x2F3353, 0x35395C, 0x3D426B, 0x494F80, 0x5C63A0, 0x959AC2, 0xBFC6F0, 0xCACCDD, 0xE9EAEE, 0xF6F6F8, 0x78A0FF, 0xFFC08F },
+            { "Slate Mint",         false, 0x273831, 0x2A3D36, 0x2F443D, 0x344B43, 0x3F5B50, 0x507467, 0x7EA597, 0xBFD9CC, 0xC7D5D0, 0xEAEDEC, 0xF6F8F7, 0xB4F5A8, 0xFFB8A6 },
+            { "Ink Azure",          false, 0x070F1B, 0x091323, 0x0A1526, 0x0B192D, 0x0F213C, 0x163159, 0x5B8CD6, 0x8FB8EE, 0xA6BDE0, 0xDBE2EC, 0xF1F4F8, 0x3DB8FF, 0xFFA796 },
+            { "Chalk Apricot",      true,  0xFBF3EE, 0xF8E9E1, 0xF6E2D7, 0xF3DBCD, 0xFCF7F4, 0xE6B294, 0xC1632D, 0xF2C6A8, 0x5D361F, 0x231913, 0x38271D, 0xFF9F5C, 0x8F1030 },
+            { "Concrete Green",     true,  0xBACEB7, 0xB3C9B0, 0xADC5AA, 0xA8C1A4, 0xC6D6C3, 0x6E9868, 0x435D3F, 0xDDE8DA, 0x1D261C, 0x090B09, 0x151915, 0x74F000, 0x7A0C0C },
+            { "Steel Turquoise",    false, 0x193043, 0x1C374C, 0x203E56, 0x22425C, 0x295070, 0x35668F, 0x71A2CA, 0x9CC6E8, 0xBED1E1, 0xE7ECF0, 0xF5F7F9, 0x3FDCC8, 0xFFB08F },
+            { "Linen Meadow",       true,  0xFAF9F2, 0xF5F3E9, 0xF1EEE1, 0xECE9D8, 0xDCE4F9, 0xB9B59F, 0x5F7FB0, 0xB7CBF5, 0x2C3C62, 0x14161C, 0x0A3FB8, 0x78DC4A, 0xA3261C },
+            { "Silver Lagoon",      true,  0xF5F8FC, 0xE1EBF5, 0xD5E3F1, 0xC4D8EB, 0xE9F0F8, 0x84ADD6, 0x3B76B1, 0xA9C9EE, 0x22384F, 0x10151A, 0x232F3B, 0x58A8F8, 0x9A1C1C },
         };
         for (auto& s : specs) v.push_back (build (s));
+        for (auto& d : drawn) v.push_back (build (d));   // at the end, as the theme chosen is kept by its place (0243)
+        std::rotate (v.begin() + 4, v.end() - 1, v.end());   // Silver Lagoon, where Porcelain was, so every other keeps its place (0245)
+        v.reserve (v.size() + (size_t) mostOwn);   // what's there stays where it is as the user's own come and go
         return v;
     }();
     return all;
 }
+std::vector<Making> ownNow;
+const char* keptName (const kf::String& n)   // a palette's name, for as long as Kalibre runs
+{
+    static std::set<std::string> all;
+    return all.insert (n.toStdString()).first->c_str();
+}
+} // namespace
+
+const std::vector<Palette>& palettes() { return everyPalette(); }
+int builtIn()
+{
+    static const int n = (int) everyPalette().size();
+    return n;
+}
+
+const Making::Said& Making::said (int role)
+{
+    static const Said all[] {
+        { "window",     "Window",          "Behind the track names, the bars and the panels." },
+        { "editors",    "Editors",         "Behind the clips and the notes." },
+        { "menus",      "Menus",           "Behind menus, tips and raised panels." },
+        { "lines",      "Lines",           "Bar lines, and the lines between panels." },
+        { "buttons",    "Buttons",         "A button that's off." },
+        { "highlight",  "Highlight",       "Whatever is on or chosen." },
+        { "text",       "Text",            "Names, numbers and other main words." },
+        { "quietText",  "Second Text",     "Labels and other small words." },
+        { "warnings",   "Warning Text",    "Words that warn." },
+        { "playhead",   "Playhead",        "The line that shows where the song is." },
+        { "recording",  "Recording",       "The record button, and a meter that clips." },
+        { "armAudio",   "Audio Armed",     "A track ready to record audio." },
+        { "armMidi",    "MIDI Armed",      "A track ready to record MIDI." },
+        { "meter",      "Meters",          "A meter at a safe level." },
+        { "loud",       "Loud Meters",     "A meter close to its top." },
+    };
+    static_assert (std::size (all) == (size_t) count);
+    return all[(size_t) kf::limit (0, (int) count - 1, role)];
+}
+
+Palette made (const Making& m)
+{
+    const auto of = [&m] (Making::Role r) { return m.colours[(size_t) r].withAlpha (1.0f); };
+    const auto rgb = [] (Colour c) { return (std::uint32_t) (c.getARGB() & 0xffffffu); };
+    const Colour white (0xffffffffu), black (0xff000000u);
+    // Dark words or light ones, whichever read better on the window; and every ground then far enough from them.
+    const bool light = contrast (black, of (Making::window)) >= contrast (white, of (Making::window));
+    const auto behind = [&] (Colour c)
+    {
+        const Colour words = light ? black : white, far = light ? white : black;
+        for (int i = 0; i < 100 && contrast (words, c) < 8.0; ++i) c = c.interpolatedWith (far, 0.04f);
+        return c;
+    };
+    const Colour ground = behind (of (Making::window)), roll = behind (of (Making::editors));
+    const Drawn d { keptName (m.name), light, rgb (roll), rgb (behind (roll.interpolatedWith (ground, 0.35f))), rgb (behind (roll.interpolatedWith (ground, 0.6f))),
+                    rgb (ground), rgb (behind (of (Making::menus))), rgb (of (Making::lines)), rgb (ground.interpolatedWith (of (Making::words), 0.5f)), rgb (of (Making::buttons)),
+                    rgb (of (Making::quietWords)), rgb (of (Making::words)), rgb (of (Making::line)), rgb (of (Making::highlight)), rgb (of (Making::warnings)) };
+    Palette p = build (d);
+    p.playhead = p.focusRing = reach (reach (p.playhead, p.roll, 4.6), p.ground, 4.6);
+    p.warn = of (Making::recording);
+    p.armAudio = of (Making::armAudio); p.armMidi = of (Making::armMidi);
+    p.meterGreen = of (Making::meter); p.meterAmber = of (Making::loud);
+    p = readable (p);
+    p.focusRing = p.playhead;
+    // A chosen row is filled with the lines' colour, and has words on it.
+    for (int i = 0; i < 100 && contrast (p.text, p.rule) < 7.1; ++i) p.rule = p.rule.interpolatedWith (light ? white : black, 0.04f);
+    return p;
+}
+
+Making makingOf (const Palette& p)
+{
+    Making m;
+    m.name = p.name;
+    m.colours = { p.ground, p.roll, p.raised, p.rule, p.control, p.accent, p.text, p.textSecondary, p.warnText, p.playhead, p.warn, p.armAudio, p.armMidi, p.meterGreen, p.meterAmber };
+    return m;
+}
+
+const std::vector<Making>& ownThemes() { return ownNow; }
+void setOwnThemes (std::vector<Making> all)
+{
+    const int kalibres = builtIn();
+    if ((int) all.size() > mostOwn) all.resize ((size_t) mostOwn);
+    ownNow = std::move (all);
+    auto& v = everyPalette();
+    v.resize ((size_t) kalibres);
+    for (auto& m : ownNow) v.push_back (made (m));
+    if (paletteNow >= (int) v.size()) paletteNow = 0;
+    ++paletteTurn;
+}
 
 int currentPalette() { return paletteNow; }
+
+int paletteKept (const kf::String& name, int place)
+{
+    const auto& all = palettes();
+    for (size_t i = 0; i < all.size(); ++i) if (name == all[i].name) return (int) i;
+    // Places 11 to 14 were four themes since taken out: not the ones there now.
+    return name.isEmpty() && place > 0 && place < 11 ? place : 0;
+}
 
 Colour fade (Colour c, float depth)
 {
@@ -175,7 +329,7 @@ Colour themedForDevice (Colour c, bool keepGolds)
     const auto& now = palettes()[(size_t) paletteNow];
     // Nothing is swapped for the theme's colour of the same name: a grey is a button's
     // fill in one tool and words in another (Orchestration Helper writes its families in
-    // Kalibre's control grey), and Porcelain's light accent wants dark words where the
+    // Kalibre's control grey), and a light theme's light accent wants dark words where the
     // ramp makes them light. The ramp keeps every pair as far apart as they were.
     // The ramp: the house greys by brightness, each standing for the same in the theme now;
     // past its ends, toward black and white (swapped in a light theme).
@@ -215,7 +369,7 @@ Colour themedForDevice (Colour c, bool keepGolds)
     float dh = std::abs (h - house.accent.getHue());
     dh = std::min (dh, 1.0f - dh);
     // All the way or not at all: part of the way round the wheel is a hue neither
-    // chose (Reverberator's orange came out olive in Porcelain, on its way to blue).
+    // chose (Reverberator's orange came out olive in a light theme, on its way to blue).
     // The family's highlights run from Kalibre's yellow to Reverberator's orange.
     // And no brighter than the theme's accent is: yellow is nearly as bright as white, so at its
     // brightness another accent was washed out to nothing (Crimson Night's coral came out a pale
@@ -227,10 +381,13 @@ Colour themedForDevice (Colour c, bool keepGolds)
         now.accent.getHSL (ah, asat, al);
         h = ah;
         sat *= asat;
-        target = now.light ? std::max (target, 0.13) : std::min (target, luminance (now.accent));
+        // The words on it are the theme's lightest ground: over a greyer one, darker still (0243).
+        const double clear = std::min (0.13, (luminance (now.roll) + 0.05) / 4.7 - 0.05);
+        target = now.light ? std::max (target, clear) : std::min (target, luminance (now.accent));
     }
     // A gold kept gold, in a light theme: as dark as it was bright, it was nearly black.
-    else if (keepGolds && now.light && dh < 0.06f && sat >= 0.3f) target = 0.13 + target * 0.5;
+    // In a dark one, no paler than it was: with lighter words it would be cream (0243).
+    else if (keepGolds && dh < 0.06f && sat >= 0.3f) target = now.light ? 0.13 + target * 0.5 : std::min (target, y);
     float a = 0, b = 1;
     for (int k = 0; k < 20; ++k)
     {
@@ -246,17 +403,17 @@ Colour themedForDevice (Colour c, bool keepGolds)
 struct DeviceColours
 {
     bool keepGolds = false;
-    int palette = -1;
+    int turn = -1;
     std::unordered_map<std::uint32_t, std::uint32_t> made;
     // In front of it, a table of the last colour met at each of 64K places (a frame
     // meets the same few thousand over and over): most pixels found in one look.
     std::vector<std::uint64_t> quick = std::vector<std::uint64_t> (65536, 0);
     void fresh()
     {
-        if (palette == paletteNow) return;
+        if (turn == paletteTurn) return;
         made.clear();
         std::fill (quick.begin(), quick.end(), 0);
-        palette = paletteNow;
+        turn = paletteTurn;
     }
     std::uint32_t get (std::uint32_t argb)   // opaque
     {
@@ -425,6 +582,7 @@ void usePalette (int index)
     const auto& all = palettes();
     index = kf::limit (0, (int) all.size() - 1, index);
     paletteNow = index;
+    ++paletteTurn;
     const auto& p = all[(size_t) index];
     accent = p.accent; control = p.control; ground = p.ground; ink = p.ink;
     controlHover = p.controlHover; controlHeld = p.controlHeld; accentHover = p.accentHover; accentHeld = p.accentHeld;
@@ -1098,7 +1256,7 @@ void LookAndFeel::drawTextBoxOutline (kf::draw::Canvas& c, const kf::ui::TextBox
 }
 
 // A text box's own font: 14 high (not 14 points).
-kf::draw::Font LookAndFeel::textBoxFont() { return kf::draw::ofHeight (14.0f); }
+kf::draw::Font LookAndFeel::textBoxFont() { return kf::draw::ofHeight (14.0f * scale()); }
 
 // A text box's colours: sunken, the theme's text, its edge, the focus ring; chosen words on
 // the rule in the theme's text; no shadow.

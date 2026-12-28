@@ -66,6 +66,15 @@ std::string sineJson (const std::string& stateBytes);
 // The instruments a SINE state holds, in order. Empty when it holds none or isn't SINE's.
 std::vector<SineInstrument> sineInstruments (const std::string& stateBytes);
 
+// A SINE state whose combined articulations ("Shorts length CC") have lost SINE's word for them,
+// "poly", with it put back (0241): without it SINE takes them for ones with samples of their own,
+// finds none, and the whole instrument is silent. One left on a combined articulation that says none
+// of the others it's made of starts on its first with samples instead (0242). In the shape it came; empty when nothing's wrong.
+std::string sineMended (const std::string& stateBytes);
+
+// Whether it's SINE's own state, with no instrument in it.
+bool sineEmpty (const std::string& stateBytes);
+
 // The articulation map those instruments make: every articulation, in SINE's order, with its
 // keyswitch; with more than one instrument, each on its own channel. Named after them, ending
 // " (SINE)", which is how Kalibre knows a map SINE made. Nothing when they have no keyswitches.

@@ -30,6 +30,7 @@
 #include "ArticulationManagerView.h"
 #include "LibraryFolders.h"
 #include "SettingsWindows.h"
+#include "ThemeManager.h"
 #include "BattlePass.h"
 #include "Surfaces.h"
 #include "TopBar.h"
@@ -117,7 +118,8 @@ public:
     void importVideo();
     void songDetails();
     void setTextSize (float);
-    void setTheme (int index);   // View > Themes (decision 0132)
+    void setTheme (int index, bool said = true);   // View > Theme Manager (decisions 0132, 0244); `said`: in the message line
+    ThemeManagerWindow& showThemes();
     void tellEveryView();        // each view's themeChanged: a new theme or text size
     void settingsChanged();      // the settings windows drawn again in the theme's colours and size
     void showBrowser (Browser::Tab);
@@ -176,6 +178,7 @@ private:
     std::unique_ptr<LibraryFoldersWindow> libraryWindow;
     std::unique_ptr<StudioWindow> studioWindow;
     std::unique_ptr<KeysWindow> keysWindow;
+    std::unique_ptr<ThemeManagerWindow> themeWindow;
     std::unique_ptr<StartScreen> start;
     std::function<void()> pluginsBack;   // plug-ins' windows, aside while it's shown
     kf::File songFile;                   // as last seen: another is remembered among the recent ones

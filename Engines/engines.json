@@ -5,7 +5,7 @@
       "name": "Good Idea",
       "repo": "KallumS/Good-Idea",
       "ref": "main",
-      "commit": "9d190d10fc29b9cae093e9e55d52d289a2b939a2",
+      "commit": "7eb51789601e3bed355396d7ab25f53d593804ba",
       "kind": "lua-window",
       "decision": "0062, 0093",
       "files": {
@@ -30,7 +30,7 @@
       "name": "Midi Evolver",
       "repo": "KallumS/Midi-Evolver",
       "ref": "main",
-      "commit": "1881e4017906b5f7d9f87df6cf5d3c3bc6eef814",
+      "commit": "559839ba16ddef43a32d0c458d3230d6d5438b67",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -46,7 +46,7 @@
       "name": "Transient Shuffler",
       "repo": "KallumS/Transient-Shuffler",
       "ref": "main",
-      "commit": "b9878bb07b31c646d8567f743e8849f7a92c6df6",
+      "commit": "49195ff98618dec79d5a5e0ce566749291d41e2d",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -57,7 +57,7 @@
       "name": "Reese Basser",
       "repo": "KallumS/Reese-Basser",
       "ref": "main",
-      "commit": "649cce0395f27b8a9a6df4ede0f80a8789872a88",
+      "commit": "e65a4e4df67eddf3ea9889eb43a1055644e2ee48",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -68,7 +68,7 @@
       "name": "Reverberator",
       "repo": "KallumS/Reverberator",
       "ref": "main",
-      "commit": "145dfb001b58f94e0e79c148008506c6cefe9007",
+      "commit": "7c65544cb0581ca4a44fd1bde4b98bf40956bfd8",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -79,7 +79,7 @@
       "name": "Instrument Creator",
       "repo": "KallumS/Instrument-Creator",
       "ref": "main",
-      "commit": "6c235a6f4dfaed39a01cd38d52247fa869b5e6db",
+      "commit": "6e558fe03f4ae62b530e24632ee6fc5269097af1",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -90,7 +90,7 @@
       "name": "Midular",
       "repo": "KallumS/Midular",
       "ref": "main",
-      "commit": "6b02dd365f90e87cb313b81e3f17cd39f3147bfb",
+      "commit": "c8064752deeaea124f587196e72826779270aa29",
       "kind": "jsfx",
       "decision": "0093",
       "files": {
@@ -107,7 +107,7 @@
       "name": "MIDI Production Center",
       "repo": "KallumS/MIDI-Production-Center",
       "ref": "main",
-      "commit": "9c7f649a8070982654bfb87dff337dc23b5c43ac",
+      "commit": "1e1a3dd8891a8685cae226b8d34355c6ecb90e5c",
       "kind": "jsfx",
       "decision": "0093",
       "note": "Taken from its fix-pad-stride-case branch until that is merged; then set ref to main.",
@@ -126,7 +126,7 @@
       "name": "AutoCC",
       "repo": "KallumS/AutoCC",
       "ref": "main",
-      "commit": "8e000ed3156886b33ef6c4dc62cad37b35977d8b",
+      "commit": "be8a36219969fb67d3855052264ed46a584f105b",
       "kind": "jsfx",
       "decision": "0147",
       "files": {
@@ -149,7 +149,7 @@
       "name": "Legato Creator",
       "repo": "KallumS/Legato-Creator",
       "ref": "ccr-e1aa53e4-3cytjx",
-      "commit": "8ac067ec76fd0420998ffefac2056b2e1a4e9032",
+      "commit": "e24a52f7e1793d9ca0933985de8c2f18f3f98c6e",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -171,7 +171,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "7ee25c54504fbf573beb8600d469f75aeab142c1",
+      "commit": "0f39791a50bd7967275166ca30d5a44affec36f5",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -199,7 +199,7 @@
       "name": "Filter Drawer",
       "repo": "KallumS/Filter-Drawer",
       "ref": "main",
-      "commit": "028879d2c7ad90806061491d0101f243cdc2f52a",
+      "commit": "158fc51f8c894d3fd2b771e145bb6d2b666aa596",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -227,7 +227,7 @@
       "name": "EQ Drawer",
       "repo": "KallumS/EQ-Drawer",
       "ref": "main",
-      "commit": "8aa57426a2f0b7d6f370395d3ef0d761be5cc271",
+      "commit": "fa17baf942f6af8164bf5f3dfbe4f156f6e2d683",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -258,7 +258,7 @@
       "name": "Waveshape Drawer",
       "repo": "KallumS/Waveshape-Drawer",
       "ref": "main",
-      "commit": "34c6983f208e37d67e56d92c014076ea79e2761b",
+      "commit": "397181eeab33af573ba9b63f947d295d92a13bca",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -287,7 +287,7 @@
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
       "ref": "main",
-      "commit": "6ef53f2ce47d438abc0559a59186ea6ec28f34e8",
+      "commit": "ec6007be8e43bf432d13238268d3b1ced2dc9708",
       "kind": "jsfx",
       "decision": "0156",
       "files": {
@@ -318,7 +318,7 @@
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",
-      "commit": "7a8e0d4d515c167829109adc89845c3bdeb90b12",
+      "commit": "32237c574da53a70215bd6333fa385d74f2ec95b",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -345,7 +345,7 @@
       "name": "Starting Blocks Notation",
       "repo": "KallumS/Starting-Blocks-Notation",
       "ref": "plugin",
-      "commit": "eb1aa61e8e4efdf3dec964d18680a54383689873",
+      "commit": "2392803ba323acab8a59d02ca46c52c99d764864",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -375,7 +375,7 @@
       "name": "Midi Catalogue",
       "repo": "KallumS/Midi-Catalogue",
       "ref": "main",
-      "commit": "950ec3f070e75e523ff78a062dd5d5357ff9df4c",
+      "commit": "41feb4f66370a356243137a2120fd5bb049ea7c2",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -395,7 +395,7 @@
       "name": "Orchestration Helper",
       "repo": "KallumS/Orchestration-Helper",
       "ref": "main",
-      "commit": "b5a89c0ae726e4f95401b9ac0c09ca53cce8b46b",
+      "commit": "56f70f1271b03e7d4da201b976659a1f838ea1be",
       "kind": "lua-gfx",
       "decision": "0068",
       "files": {
@@ -483,7 +483,7 @@
       "name": "DAW Battle Pass",
       "repo": "KallumS/DAW-Battle-Pass",
       "ref": "main",
-      "commit": "b8811fe3149e3f6aed92a3978a556145866cbdcb",
+      "commit": "c2f60f9d876e7a1ce30762d7531ea1389d2cc5e8",
       "kind": "lua-window",
       "decision": "0111, 0112",
       "files": {

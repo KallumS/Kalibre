@@ -2153,6 +2153,13 @@ bool needsRescanning (const kf::plugins::Description& d)
 
 bool stillExists (const kf::plugins::Description& d) { return kf::File (d.fileOrIdentifier).exists(); }
 
+int uidOf (const kf::String& text)
+{
+    if (text.length() != 32) return 0;
+    const auto id = VST3::UID::fromString (text.toStdString());
+    return id ? idHash (fourWords (id->data())) : 0;
+}
+
 kf::String classId (const kf::plugins::Description& d)
 {
     if (! mightBe (d.fileOrIdentifier)) return {};

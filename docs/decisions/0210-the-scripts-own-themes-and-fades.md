@@ -32,7 +32,8 @@ REAPER has none of it. The animations go too, as far as REAPER lets a script.
 ## Consequences
 
 - A change to the themes in `Theme.cpp` has to be made in the scripts too: the
-  second test below finds it.
+  second test below finds it, and "devices (0243)" for every theme and colour. Done for
+  the twenty-one on 28 December (0243).
 - A see-through fill is turned before it's laid on by the script, after by
   Kalibre, so AutoCC's curve is a shade apart in Porcelain. Everything else is the same but for
   the edges of a few lines and letters.

@@ -13,7 +13,7 @@
     Text is at least 7:1 on what it sits on. Red is for marking (the record
     button, clipping) and never for words, which take warnText.
 
-    Themes (View > Themes, decision 0132): the colours below are the first
+    Themes (View > Theme Manager, decisions 0132, 0244): the colours below are the first
     theme's; choosing another sets every one of them, the window's look with
     them, and everything is drawn again. Each theme keeps the same roles and
     the same contrast (every word 7:1); its greys lean towards its own hue.
@@ -23,6 +23,7 @@
 
 #include "Maths.h"
 
+#include <array>
 #include <cassert>
 #include <vector>
 
@@ -125,8 +126,29 @@ struct Palette
            rowWhite, rowBlack, rowInScale, rowRoot;
     bool light = false;   // dark words on a light ground
 };
+// Kalibre's own, then those the user made (0244), in their places from builtIn() on.
 const std::vector<Palette>& palettes();
+int builtIn();
 int currentPalette();
+
+// A theme as it's made in the Theme Creator (0244): the colours chosen, each a role; every other
+// one follows from them, and what's too close to read is moved until it does (7:1, 0023).
+struct Making
+{
+    enum Role { window, editors, menus, lines, buttons, highlight, words, quietWords, warnings, line, recording, armAudio, armMidi, meter, loud, count };
+    struct Said { const char* key; const char* name; const char* tip; };
+    static const Said& said (int role);
+    kf::String name;
+    std::array<Colour, (size_t) count> colours {};
+    bool operator== (const Making&) const = default;
+};
+Palette made (const Making&);
+Making makingOf (const Palette&);              // to begin one from another
+const std::vector<Making>& ownThemes();
+void setOwnThemes (std::vector<Making>);       // up to mostOwn; the one in use is then to be used again
+inline constexpr int mostOwn = 200;
+// The one a settings file keeps: by its name, or, from before names were kept (0243), its place among the first eleven.
+int paletteKept (const kf::String& name, int place);
 // Sets every colour, the window's look, and draws everything again. Not kept: the window keeps it.
 void usePalette (int index);
 // A track or section colour as a fill that `text` reads on at 7:1: `depth` of its brightness in dark

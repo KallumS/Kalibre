@@ -5,7 +5,7 @@ in a track, every control, and how what it makes gets into your song.
 
 Most of these come from the family's own projects (KallumS on GitHub), built
 into Kalibre unchanged: the same code, the same sound, the same window, its
-colours turned into the theme you've chosen in View > Themes (0198). Where
+colours turned into the theme you've chosen in View > Theme Manager… (0198). Where
 a device was made for REAPER, this manual says what's different in Kalibre.
 Each section ends with what has been tried and what hasn't.
 

@@ -571,7 +571,7 @@ TEST ("galaxy map (0213): its galaxies are in the theme's own colours, between i
         firsts.insert (theme::galaxyColour (0).getARGB());
     }
     CHECK (firsts.size() >= theme::palettes().size() - 1);
-    // An open one, as View > Themes tells the browser.
+    // An open one, as the Theme Manager tells the browser.
     theme::usePalette (0);
     BrowserRig r;
     r.b().onNewWindow = [] (SettingsWindow&) {};

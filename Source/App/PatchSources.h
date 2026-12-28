@@ -33,6 +33,7 @@
 #include "Model.h"
 
 
+#include <memory>
 #include <optional>
 
 namespace kal
@@ -61,6 +62,27 @@ Found scan (const std::vector<std::string>& mapFolders);
 kf::File keptFile (const Controller&);
 std::optional<Found> loadKept (const Controller&, const std::vector<std::string>& mapFolders);
 void keep (const Controller&, const Found&, const std::vector<std::string>& mapFolders);
+
+// Kontakt's or SINE's instruments alone (0240, 0241): from what's kept, else read from its own list.
+std::shared_ptr<const patches::InstrumentNames> instruments (const Controller&, patches::Player);
+
+// SINE Players holding nothing, each to be given the instrument its track is named after (0241):
+// their settings, ready to give them, and the names of those left empty.
+struct SineByName
+{
+    std::vector<std::pair<Id, std::string>> states;   // device -> its settings, as the song keeps them
+    std::vector<kf::String> several, notFound;
+    std::vector<kf::String> away;                     // libraries whose samples aren't on this computer
+    void give (Project&) const;                       // the settings, put in the song
+    kf::String said() const;                          // in words, for the message line; empty when there were none
+};
+// Whether a SINE instrument's samples are there, by its id, as SINE's own list says where: SINE lists
+// ones it can't find too, and opens them hollow (0241). A test puts its own in.
+extern std::function<bool (const std::string& sineId)> sineSamplesThere;
+// Whether it's a SINE Player with no instrument in the song.
+bool isEmptySine (const Device&);
+// For those of `devices` that are empty SINE Players, by their tracks' names in `project`.
+SineByName sineByName (const Controller&, const Project&, const std::vector<Id>& devices);
 
 // The links between patches and maps, and the maps folders (0184): Patch Maps.json, beside the
 // plug-in list.

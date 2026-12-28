@@ -2052,7 +2052,7 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             }
             return mean;
         };
-        // The first, the light ones, and those added later (0238).
+        // The first, the light ones, and those added later (0243).
         for (int i = 0; i < (int) theme::palettes().size(); ++i)
         {
             const auto& p = theme::palettes()[(size_t) i];
@@ -2060,7 +2060,7 @@ TEST ("themes: the family's Lua tools follow the theme, ImGui's (Midi Catalogue)
             const double mean = look (i);
             std::printf ("    %s: %s %.2f\n", id, p.name, mean);
             if (p.light) CHECK (mean > 0.6);
-            else CHECK (mean >= 0 && mean < 0.35);
+            else CHECK (mean >= 0 && mean < p.ground.getPerceivedBrightness() + 0.2);   // some dark ones are lighter than others (0243)
         }
         theme::usePalette (0);
     }
@@ -2216,7 +2216,7 @@ TEST ("devices (0205): no line under a chosen button, in Instant Virtual Instrum
         if (lines != 0) std::printf ("  a line under a chosen button in %s\n", id.toRawUTF8());
         CHECK_EQ (lines, 0);
     };
-    for (int palette = 0; palette < (int) theme::palettes().size(); ++palette)   // a dark theme, the light ones, and those added later (0238)
+    for (int palette = 0; palette < (int) theme::palettes().size(); ++palette)   // a dark theme, the light ones, and those added later (0243)
     {
         if (palette != 0 && palette < 11 && ! theme::palettes()[(size_t) palette].light) continue;
         theme::usePalette (palette);

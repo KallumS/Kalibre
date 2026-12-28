@@ -1,3 +1,4 @@
+#include "Players.h"
 #include "DeviceInstance.h"
 #include "DevicePanel.h"
 #include "PluginViewEditor.h"
@@ -117,6 +118,18 @@ void DeviceInstance::listenToParameters (bool listen)
 }
 
 //==============================================================================
+void DeviceInstance::setStateInformation (const void* data, int size)
+{
+    auto bytes = std::string_view (static_cast<const char*> (data), (std::size_t) (size > 0 ? size : 0));
+    // SINE's settings from another program can hold what makes it silent (0241).
+    std::string mended;
+    if (! bytes.empty() && plugin != nullptr && plugin->describePlugin().name.startsWithIgnoreCase ("SINE Player"))
+        if (mended = players::sineMended (std::string (bytes)); ! mended.empty()) bytes = mended;
+    own->setState (reinterpret_cast<const std::uint8_t*> (bytes.data()), bytes.size());
+    own->wake();
+    ++stirred;
+}
+
 kf::plugins::Description DeviceInstance::getPluginDescription() const
 {
     if (plugin != nullptr) return plugin->describePlugin();

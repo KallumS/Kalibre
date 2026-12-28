@@ -267,20 +267,44 @@ window. The track names keep room enough to read, however small.
 
 ### Themes
 
-**View > Themes** changes every colour in the window at once: Midnight
-Yellow (the one Kalibre starts with), Violet Lime, Crimson Night, Obsidian
-(nearly black), Porcelain (white, with dark words), Cobalt Flare, Emerald
-Glow, Ember Gold, Frostbite, Copper Tide, Plum Gold, Charcoal Pink, Olive
-Orchid, Bronze Teal and Sandstone Jade (sand, with dark words). The one chosen is
-ticked and kept for next time. Track colours stay as they are, and every word
-stays easy to read in all of them. Kalibre's own devices follow it too, the
-family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
+**View > Theme Manager…** has every theme, each a small picture of Kalibre in its
+colours. Click one to use it at once, or go through them with the arrow keys. The one in use has a
+ring and a tick, and is kept for next time.
+
+![The Theme Manager](guide/theme-manager.png)
+
+There are twenty. Kalibre starts with Midnight Yellow; Silver Lagoon, Pebble Lemon, Chalk
+Apricot, Concrete Green and Linen Meadow are light, with dark words, and
+the others dark. Every word stays easy to read in all of them. Kalibre's own devices
+follow the theme too, the family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
 Orchestration Helper...): their grounds and words take the theme's, light in
 a light theme, and what's chosen in them the theme's accent (0198, 0205). A
 device in a window of its own changes at once too, and so does DAW Battle
 Pass, whose coins stay gold.
 
 ![Every theme: the arrangement and the piano roll in each](guide/themes.png)
+
+#### A theme of your own
+
+1. Use the theme nearest to what you want, then click **New Theme…**.
+2. Give it a name.
+3. Click a part of Kalibre on the left, such as **Window**, **Editors**, **Buttons**, **Highlight**
+   (whatever is on or chosen) or **Text**.
+4. Drag in the square for the shade and along the strip for the hue, or type a colour's **Code** (`#23272E`).
+   The preview follows; let go, and all of Kalibre does. With the keyboard, the arrow keys move the shade,
+   and with Shift the hue.
+5. Click **Save**. **Cancel**, or Esc, puts everything back.
+
+![The Theme Creator](guide/theme-creator.png)
+
+Your themes are at the top of the Theme Manager, under **Your Themes**. Double-click one, or
+choose it and click **Edit…**, to change it; **Delete…** takes it away. Kalibre's own can't be
+changed, so New Theme… makes a copy to change instead.
+
+Where words would be hard to read on the colours you pick, Kalibre moves the shades until they
+aren't. Each theme is a small file in the **Themes** folder beside Kalibre's settings
+(on a Mac, `~/Library/Application Support/Kalibre/Themes`). Copy one to the same folder on another computer,
+and it's there when Kalibre is next opened.
 
 ### Workspaces
 
@@ -549,7 +573,7 @@ little see-through (20%), so the bar lines show through them, as while you drag 
 change it, right-click the track > **Colour** (sixteen, with the grey). Its notes
 in the lower zone wear it too, hits in Drums, Steps and the Euclidean sequencer among them.
 In a dark theme the colours are lighter, and notes, waveforms and note names on them
-are black; in the light theme they're deeper, and what's on them is white. A track
+are black; in a light theme they're deeper, and what's on them is white. A track
 keeps its colour's place in the sixteen when you change theme.
 
 ### Making clips
@@ -1982,7 +2006,7 @@ in. From far off each is a star; closer, you can read them.
 | Find one | Type in **Search**: what's found stands out and the rest dims. Return goes to each in turn. |
 | Go to the next one along | The arrow keys. |
 
-The map's in the theme's colours (View > Themes), and follows the tab: with **By Developer** on, a galaxy for each maker;
+The map's in the theme's colours (View > Theme Manager…), and follows the tab: with **By Developer** on, a galaxy for each maker;
 with **★ Only**, just your favourites (they're the bigger stars). Esc or ⌘W
 shuts it. To drag something onto a track, use the list: nothing can be
 dragged from one window to another.
@@ -2250,6 +2274,32 @@ Kontakt loads a patch the first time by dropping the .nki on its window
 none), which takes a few seconds; after that, the same .nki loads at once.
 The message line says whether Kontakt took it.
 
+**A track named after its Kontakt instrument** can fill itself. Another
+program's DAWproject often says a track has Kontakt but not what's in it. Switch
+such a track's plug-ins on (**Track > Activate Plug-ins**, or Activate on Kontakt itself),
+and Kalibre finds the instrument of that name in the Patches tab's list and loads
+it, one track after another. With **Load Instruments Only When Needed** on, a
+track that waited unloaded does the same when you choose it.
+
+- It's the library's own instrument, without changes you'd made to it elsewhere.
+- Capitals and punctuation don't matter, but the whole name does.
+- When two libraries have one of that name, Kalibre goes by the folders the track is in: one
+  named after the library decides it. Otherwise it's left empty.
+- The message line names what wasn't found. After installing a library, click **Look Again** first.
+- A Kontakt with an instrument in it is never touched.
+- The first load of each works on the Mac only, for now, as below.
+
+**An empty SINE Player fills itself the same way**, by its track's name. It's quicker than
+Kontakt, so it happens as you open or import a DAWproject too, as well as when you
+switch SINE Player on or choose a track that was waiting unloaded. If the name isn't in the Patches tab, or is in more than one
+library, SINE Player stays empty and the message line says so when you switch it on. The
+same goes for a library whose samples aren't on the computer: download it in SINE (or connect its drive), then switch the track's SINE Player
+off and on.
+
+**An articulation made of others can arrive empty** ("Sustains + LEG" in some DAWproject files): the
+file doesn't say which ones it's made of. SINE Player then starts on its first articulation with
+samples, "Sustains vib + LEG" for one, so the track isn't silent. Choose another in SINE's window.
+
 Engine Player's patches come from Engine's own list of its libraries; a
 library on a drive that isn't connected is left out, and the message line
 says so.
@@ -2467,7 +2517,7 @@ files, as before. ⌘I still imports audio or MIDI straight away.
 | | **MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
 | From Other Programs | **A DAWproject as a New Song…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
 | | **Final Cut XML…** | Clips placed as they were. |
-| | **DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. With **Bring Them In Turned Off** ticked (beside it; ticked at first, and kept as you leave it), their plug-ins come in off: nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them. Unticked, they come in as they are. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. The message line says how many plug-ins have no settings in the file: those open empty, and only the program that made the file can put their settings in it. |
+| | **DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. With **Bring Them In Turned Off** ticked (beside it; ticked at first, and kept as you leave it), their plug-ins come in off: nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them. Unticked, they come in as they are. A Kontakt that comes in empty is given the instrument its track is named after when it's switched on. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. The message line says how many plug-ins have no settings in the file: those open empty, and only the program that made the file can put their settings in it. |
 | Video | **Video…** | `.mov`, `.mp4`, `.m4v`, on the timeline at the cursor. **Remove the Video** stays in the File menu. |
 
 ### Export
@@ -2623,7 +2673,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 
 | Item | Key | Does |
 | --- | --- | --- |
-| About Kalibre | | Which version of Kalibre this is, and its build (Version 1.0.0 (Build 372): the build is the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. It says Kalibre's licence (the GNU General Public License, version 3) and where its source is; **Licences…** opens Licences.txt, every library Kalibre is built with and its licence in full (in Kalibre.app's Resources on the Mac, beside Kalibre.exe or Kalibre on Windows and Linux). |
+| About Kalibre | | Which version of Kalibre this is, and its build (Version 1.1.0 (Build 974): the build is the GitHub Actions run that made it, the number its Actions list shows). What changed is in `docs/CHANGES.md`. It says Kalibre's licence (the GNU General Public License, version 3) and where its source is; **Licences…** opens Licences.txt, every library Kalibre is built with and its licence in full (in Kalibre.app's Resources on the Mac, beside Kalibre.exe or Kalibre on Windows and Linux). |
 | Audio and MIDI Settings… | ⌘, | The browser's Audio tab. |
 | Plug-in Manager… | | [Section 14](#the-plug-in-manager). |
 | Library Folders… | | The folders the Sounds tab looks in ([Section 14](#the-sounds-tab)). |
@@ -2771,7 +2821,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | Zoom to Fit | F |
 | Workspaces ▸ | |
 | Text Size ▸ (50% to 200%) | ⌘0 for 100%, ⌘= bigger, ⌘- smaller |
-| Themes ▸ | |
+| Theme Manager… | |
 
 ### Scripts
 

@@ -2,6 +2,9 @@
 #include "KontaktLoad.h"
 #include "OwnTypes.h"
 #include "Controller.h"
+#include "Messages.h"
+#include "Patches.h"
+#include "PatchSources.h"
 #include "Players.h"
 #include "Editors.h"
 #include "SettingsWindow.h"
@@ -55,8 +58,8 @@ struct HiddenWindow
 class Loader : private kf::Timer
 {
 public:
-    Loader (Controller& c_, Id device_, kf::File nki_, Way way_)
-        : c (c_), device (device_), nki (std::move (nki_)), way (way_) {}
+    Loader (Controller& c_, Id device_, kf::File nki_, Way way_, std::function<void (bool)> then_ = {})
+        : c (c_), device (device_), nki (std::move (nki_)), way (way_), then (std::move (then_)) {}
 
     void start()
     {
@@ -82,9 +85,11 @@ private:
     Id device;
     kf::File nki;
     Way way;
+    std::function<void (bool loaded)> then;   // one of several (0240): told, in place of the message line
     kf::String format;
     std::string baseline, last;
     double began = 0, droppedAt = 0;
+    bool dropping = false;
     int stable = 0, ticks = 0, drops = 0, shownAt = 0;
     kf::WeakReference<DevicePanel> target;   // the window dropped on
     enum class Phase { Wrap, Opening, Settling } phase = Phase::Wrap;
@@ -155,7 +160,12 @@ private:
     bool dropOn (DevicePanel& ed)
     {
         kf::String said;   // the window is JUCE's
-        if (! dropFile (ed, nki, { 0.75f, 0.5f }, said)) { dropNote = own (said); return false; }
+        // Kontakt loads it before this returns, a big one under a loading window that keeps the
+        // timers going: none of them is to drop it again meanwhile (0240: dropped until it crashed).
+        dropping = true;
+        const bool took = dropWith (ed, nki, { 0.75f, 0.5f }, said);
+        dropping = false;
+        if (! took) { dropNote = own (said); return false; }
         ++drops;
         dropNote = own (said);
         droppedAt = kf::time::msCounterHiRes();
@@ -164,6 +174,7 @@ private:
 
     void timerCallback() override
     {
+        if (dropping) return;
         auto* p = plugin();
         if (! p) { stopTimer(); return finish ("Kontakt went while it was loading."); }
         ++ticks;
@@ -270,15 +281,125 @@ private:
 
 std::unique_ptr<Loader> running;
 
+void afterOne (Controller&);
+
 void Loader::finish (const kf::String& message, bool warning)
 {
     closeHidden();
-    c.say (message, warning);
+    if (! then) c.say (message, warning);
     c.sendChangeMessage();
     // Let go of this loader once its own call has returned.
-    kf::messages::post ([] { running = nullptr; });
+    kf::messages::post ([after = then, loaded = anyLoaded, &controller = c]
+    {
+        running = nullptr;
+        if (after) after (loaded);
+        else afterOne (controller);   // several may be waiting for it (0240)
+    });
 }
+
+//==============================================================================
+// Several Kontakts, each to be given the instrument its track is named after (0240).
+struct Batch
+{
+    struct Job { Id device; std::string name; kf::File nki; };
+    std::vector<Job> jobs;
+    size_t next = 0;
+    int loaded = 0;
+    std::vector<kf::String> failed, notFound, several, away;
+};
+std::unique_ptr<Batch> batch;
+
+// The first three, and how many more.
+kf::String someOf (const std::vector<kf::String>& names)
+{
+    std::vector<kf::String> shown (names.begin(), names.begin() + (std::ptrdiff_t) std::min<size_t> (3, names.size()));
+    if (names.size() == 4) shown.push_back (names[3]);
+    else if (names.size() > 4) shown.push_back (kf::String ((int) names.size() - 3) + " more");
+    return kf::join (shown, ", ");
+}
+
+void sayBatch (Controller& c)
+{
+    const auto done = std::move (batch);
+    kf::String msg;
+    if (done->loaded == 1 && done->jobs.size() == 1) msg << "Kontakt loaded " << kf::String (done->jobs.front().name) << ", found by its track's name.";
+    else if (done->loaded > 0) msg << "Kontakt loaded " << done->loaded << (done->loaded == 1 ? " instrument" : " instruments") << ", found by the tracks' names.";
+    auto add = [&msg] (const char* what, const std::vector<kf::String>& names)
+    {
+        if (! names.empty()) msg << (msg.isEmpty() ? "" : " ") << what << someOf (names) << ".";
+    };
+    add ("Not in the Patches tab, so left empty: ", done->notFound);
+    add ("In more than one library, so left empty (choose it in the Patches tab): ", done->several);
+    add ("Files not found (is their drive connected?): ", done->away);
+    add ("Kontakt didn't load: ", done->failed);
+    const bool wrong = ! (done->notFound.empty() && done->several.empty() && done->away.empty() && done->failed.empty());
+    if (msg.isNotEmpty()) c.say (msg, wrong);
+}
+
+void nextOfBatch (Controller& c)
+{
+    while (batch != nullptr && batch->next < batch->jobs.size())
+    {
+        const auto job = batch->jobs[batch->next++];
+        // Still there, on, and the same track's: an undo or another song may have come between.
+        Track* track = nullptr;
+        const auto* d = c.project.device (job.device, &track);
+        if (d == nullptr || track == nullptr || ! d->active || track->name != job.name
+            || ! kf::String (d->plugin.name).containsIgnoreCase ("Kontakt")) continue;
+        if (c.parked.count (track->id) > 0) continue;   // unloaded meanwhile (0167): given it when it's chosen again
+        if (c.engine.deviceInstance (job.device) == nullptr) { batch->failed.push_back (kf::String (job.name)); continue; }
+        kf::String msg = "Loading " + kf::String (job.name) + " into Kontakt";
+        if (batch->jobs.size() > 1) msg << " (" << (int) batch->next << " of " << (int) batch->jobs.size() << ")";
+        c.say (msg + kf::String::fromUTF8 ("\xe2\x80\xa6"), false, false, false);
+        running = std::make_unique<Loader> (c, job.device, job.nki, Way::Drop, [&c, name = job.name, device = job.device] (bool loaded)
+        {
+            if (batch == nullptr) return;
+            if (loaded) ++batch->loaded;
+            else if (Track* t = nullptr; c.project.device (device, &t) != nullptr && t != nullptr && c.parked.count (t->id) == 0) batch->failed.push_back (kf::String (name));
+            nextOfBatch (c);
+        });
+        running->start();
+        return;
+    }
+    if (batch != nullptr) sayBatch (c);
+}
+
+void afterOne (Controller& c) { if (batch != nullptr && running == nullptr) nextOfBatch (c); }
 } // namespace
+
+bool isEmptyKontakt (const Device& d)
+{
+    // Turned on with nothing in it and off again, it has settings all the same: some 8,000
+    // characters, where the least of 80 with an instrument had 63,000.
+    return d.role == DeviceRole::Instrument && d.state.size() < 20000 && kf::String (d.plugin.name).containsIgnoreCase ("Kontakt");
+}
+
+void loadByTrackName (Controller& c, const std::vector<Id>& devices, bool asked)
+{
+    if (devices.empty()) return;
+    const auto list = patchsources::instruments (c, patches::Player::Kontakt);
+    const bool going = batch != nullptr;
+    if (! going) batch = std::make_unique<Batch>();
+    for (const Id id : devices)
+    {
+        Track* track = nullptr;
+        if (c.project.device (id, &track) == nullptr || track == nullptr) continue;
+        std::vector<std::string> folders;
+        for (const auto* f = c.project.track (track->parent); f != nullptr && folders.size() < 64; f = c.project.track (f->parent)) folders.push_back (f->name);
+        const auto found = list->named (track->name, folders);
+        const kf::String name (track->name);
+        if (! asked && (found.size() != 1 || ! kf::File (kf::String (found.front().file)).existsAsFile())) continue;
+        if (found.empty()) batch->notFound.push_back (name);
+        else if (found.size() > 1) batch->several.push_back (name);
+        else if (const kf::File nki (kf::String (found.front().file)); ! nki.existsAsFile()) batch->away.push_back (name);
+        else batch->jobs.push_back ({ id, track->name, nki });
+    }
+    if (going || running != nullptr) return;   // carried on with as the one before ends
+    // Once the edit that turned them on is all done.
+    kf::messages::post ([&c] { afterOne (c); });
+}
+
+std::function<bool (DevicePanel&, const kf::File&, kf::draw::Point, kf::String&)> dropWith = dropFile;
 
 Id kontaktOn (const Controller& c, Id track)
 {
@@ -289,11 +410,11 @@ Id kontaktOn (const Controller& c, Id track)
     return 0;
 }
 
-bool busy() { return running != nullptr; }
+bool busy() { return running != nullptr || batch != nullptr; }
 
 void load (Controller& c, Id track, const kf::File& nki, Way way)
 {
-    if (running) return c.say ("An .nki is still loading.", true);
+    if (busy()) return c.say ("An .nki is still loading.", true);
     const auto device = kontaktOn (c, track);
     if (device == 0) return c.say ("Add Kontakt to the track first.", true);
     if (! nki.existsAsFile()) return c.say ("The .nki wasn't found.", true);

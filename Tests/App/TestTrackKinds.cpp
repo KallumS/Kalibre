@@ -22,6 +22,9 @@
 #include "AudioFiles.h"
 #include "Vst3Host.h"
 #include "Players.h"
+#include "PatchMaps.h"
+#include "PatchSources.h"
+#include "Base64.h"
 
 #include <array>
 #include <set>
@@ -2661,6 +2664,97 @@ TEST ("dawproject (0237): plug-ins the file has no settings for are said, how ma
         CHECK_EQ (with, 1);
         CHECK_EQ (without, 2);
     }
+}
+
+TEST ("dawproject (0241): a plug-in the other program renamed (\"SINE Player 2\") is found by its id, or without its number; a SINE without settings gets its track's instrument")
+{
+    // SINE Player's own class id, and the number the musician's Mac has it by.
+    CHECK_EQ (vst3::uidOf ("5653545933353573696E6520706C6179"), 984409619);
+    CHECK_EQ (vst3::uidOf ("not an id"), 0);
+    CHECK_EQ (vst3::uidOf (""), 0);
+
+    const auto lists = folder().getChildFile ("RenamedPlugins");
+    lists.deleteRecursively();
+    lists.createDirectory();
+    PluginManager plugins (lists);
+    const auto known = [&plugins] (const char* name, const char* format, int uid)
+    {
+        kf::plugins::Description d;
+        d.name = name;
+        d.pluginFormatName = format;
+        d.manufacturerName = "Somebody";
+        d.fileOrIdentifier = "/nowhere/" + String (name) + "." + format;
+        d.uniqueId = d.deprecatedUid = uid;
+        d.isInstrument = true;
+        plugins.known().addType (d);
+    };
+    known ("SINE Player", "VST3", 984409619);
+    known ("Small Synth", "VST3", 77);
+    known ("Synth 2", "VST3", 78);
+    known ("Synth", "VST3", 79);
+    patchmaps::Kept list;
+    patches::Patch harp;
+    harp.player = patches::Player::Sine;
+    harp.name = "Concert Harp";
+    harp.sineId = "455";
+    list.patches.push_back (harp);
+    harp.name = "Celesta";
+    harp.library = "Taken Off";
+    harp.sineId = "9";
+    list.patches.push_back (harp);
+    const auto usual = patchsources::sineSamplesThere;
+    patchsources::sineSamplesThere = [] (const std::string& id) { return id != "9"; };
+    lists.getChildFile ("Patches.json").replaceWithText (String (patchmaps::saveKept (list)));
+
+    Engine engine (plugins);
+    Controller c (engine);
+    std::string tracks;
+    int id = 1;
+    for (auto [track, name, classId] : { std::tuple { "Concert Harp", "SINE Player 2", "5653545933353573696E6520706C6179" }, { "Kazoo", "Orchestra", "5653545933353573696E6520706C6179" },
+                                         { "Lead", "Small Synth 12", "" }, { "Bass", "Synth 2", "" }, { "Pad", "Not Here 2", "" }, { "Celesta", "SINE Player", "" } })
+    {
+        const std::string n = std::to_string (id++);
+        tracks += "<Track contentType=\"notes\" loaded=\"true\" id=\"t" + n + "\" name=\"" + track + "\"><Channel role=\"regular\" id=\"c" + n + "\"><Devices><Vst3Plugin deviceID=\"" + classId
+                + "\" deviceName=\"" + name + "\" deviceRole=\"instrument\" loaded=\"true\" id=\"d" + n + "\"><Enabled value=\"true\" id=\"e" + n + "\"/></Vst3Plugin></Devices></Channel></Track>";
+    }
+    const auto f = folder().getChildFile ("renamed.dawproject");
+    f.deleteFile();
+    {
+        kf::ZipFile::Builder zip;
+        zip.addEntry ("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Project version=\"1.0\"><Application name=\"Another\" version=\"1\"/><Transport><Tempo unit=\"bpm\" value=\"120\" id=\"x1\"/></Transport><Structure>" + tracks
+                      + "</Structure></Project>", 9, "project.xml", kf::Time::now());
+        kf::FileOutputStream out (f);
+        CHECK (zip.writeToStream (out, nullptr));
+    }
+    for (const bool asSong : { true, false })
+    {
+        c.project = Project();
+        edit::addTrack (c.project, TrackKind::Track, "Mine");
+        c.refresh();
+        CHECK (asSong ? c.importDawProject (f) : c.importDawProjectTracks (std::vector<kf::File> { f }, true));
+        std::printf ("    %s\n", c.message.toRawUTF8());
+        const auto on = [&c] (const char* track) -> const Device*
+        {
+            for (auto& t : c.project.tracks) if (t.name == track && ! t.devices.empty()) return &t.devices.front();
+            return nullptr;
+        };
+        for (auto [track, name] : { std::pair { "Concert Harp", "SINE Player" }, { "Kazoo", "SINE Player" }, { "Lead", "Small Synth" }, { "Bass", "Synth 2" }, { "Pad", "Not Here 2" } })
+        {
+            CHECK (on (track) != nullptr);
+            if (on (track) != nullptr) CHECK_EQ (on (track)->plugin.name, std::string (name));
+        }
+        std::string state;
+        CHECK (on ("Concert Harp") != nullptr && kf::base64::blockFromText (String (on ("Concert Harp")->state.str()), state));
+        const auto in = players::sineInstruments (state);
+        CHECK (in.size() == 1 && in.front().id == "455");
+        CHECK (on ("Kazoo") != nullptr && on ("Kazoo")->state.empty());
+        CHECK (c.message.contains ("5 plug-ins have no settings"));
+        CHECK (c.message.contains ("1 plug-in isn't"));
+        CHECK (! c.message.contains ("SINE Player 2"));
+        CHECK (on ("Celesta") != nullptr && on ("Celesta")->state.empty());
+        CHECK (c.message.contains ("Taken Off"));
+    }
+    patchsources::sineSamplesThere = usual;
 }
 
 TEST ("multi-core: playing live through an audio device, the plan plays the blocks once JUCE's graph has had its one, and the sound is there (0078)")
