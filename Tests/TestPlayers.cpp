@@ -3,6 +3,7 @@
 #include "Players.h"
 #include "Edit.h"
 
+#include <nlohmann/json.hpp>
 #include <string>
 
 using namespace kal;
@@ -211,6 +212,41 @@ TEST ("players: a SINE state whose combined articulations lost their kind has it
     CHECK (sineMended (sineComponent (json (articulation ("legato", "Legato", 24)))).empty());   // says nothing of its samples: not judged
     CHECK (sineMended ("").empty());
     CHECK (sineMended ("anything else").empty());
+}
+
+TEST ("players: a SINE left on a combined articulation that names no others starts on its first with samples; one that does stays (0242)")
+{
+    // As the orchestral DAW writes it, then as SINE saves it once 1.0.4 has put its kind back.
+    const auto art = [] (const char* id, bool active, bool samples, const char* more = "")
+    {
+        return std::string ("{") + more + "\"id\": \"" + id + "\", \"title\": \"" + id + "\", \"active\": \"" + (active ? "true" : "false") + "\""
+             + (samples ? ", \"dynamicsOptions\": {\"dynamicLayers\": [{\"title\": \"p\"}]}" : "") + "}";
+    };
+    const char* const bare = "\"dynamicsOptions\": {\"niente\": \"false\"}, ";
+    const char* const saved = "\"tag\": \"poly\", \"subArticulations\": \"\", ";
+    const char* const whole = "\"tag\": \"poly\", \"subArticulations\": [{\"id\": \"vib\"}], ";
+    const char* const unsaid = "\"tag\": \"poly\", ";
+    const auto state = [] (const std::string& arts) { return sineComponent ("{\"instanceName\": \"SINE Player\", \"instruments\": [" + instrument ("5520", "Flutes a2", 1, 0, arts) + "]}"); };
+    const auto active = [] (const std::string& bytes)
+    {
+        std::string on;
+        const auto j = nlohmann::json::parse (sineJson (bytes), nullptr, false);
+        if (j.is_object()) for (auto& a : j["instruments"][0]["articulations"]) if (a["active"] == "true") on += a["id"].get<std::string>() + " ";
+        return on;
+    };
+    for (const char* kind : { bare, saved })
+    {
+        const auto mended = sineMended (state (art ("leg", true, false, kind) + ", " + art ("soft", false, false, kind) + ", " + art ("vib", false, true) + ", " + art ("novib", false, true)));
+        CHECK_EQ (active (mended), std::string ("vib "));
+        CHECK (sineMended (mended).empty());   // right now
+    }
+    CHECK (sineMended (state (art ("leg", true, false, whole) + ", " + art ("vib", false, true))).empty());    // made of others: the musician's choice
+    CHECK_EQ (active (sineMended (state (art ("leg", true, false, "\"subArticulations\": [{\"id\": \"vib\"}], \"dynamicsOptions\": {}, ") + ", " + art ("vib", false, true)))), std::string ("leg "));   // its kind lost, not what it's made of
+    CHECK (sineMended (state (art ("leg", true, false, unsaid) + ", " + art ("vib", false, true))).empty());   // not known to be empty
+    CHECK (sineMended (state (art ("leg", false, false, saved) + ", " + art ("vib", true, true))).empty());    // on one with samples
+    CHECK (sineMended (state (art ("leg", true, false, saved))).empty());                                      // nothing to go to
+    // Its first with samples switched off in SINE: the next.
+    CHECK_EQ (active (sineMended (state (art ("leg", true, false, saved) + ", " + art ("vib", false, true, "\"enabled\": \"false\", ") + ", " + art ("novib", false, true)))), std::string ("novib "));
 }
 
 TEST ("players: a SINE with no instrument is told from one that has some, and from what isn't SINE's (0241)")

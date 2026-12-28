@@ -2272,6 +2272,10 @@ library, SINE Player stays empty and the message line says so when you switch it
 same goes for a library whose samples aren't on the computer: download it in SINE (or connect its drive), then switch the track's SINE Player
 off and on.
 
+**An articulation made of others can arrive empty** ("Sustains + LEG" in some DAWproject files): the
+file doesn't say which ones it's made of. SINE Player then starts on its first articulation with
+samples, "Sustains vib + LEG" for one, so the track isn't silent. Choose another in SINE's window.
+
 Engine Player's patches come from Engine's own list of its libraries; a
 library on a drive that isn't connected is left out, and the message line
 says so.

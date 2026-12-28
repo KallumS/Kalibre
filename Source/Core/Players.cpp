@@ -194,17 +194,39 @@ std::string sineMended (const std::string& stateBytes)
     for (auto& in : j["instruments"])
     {
         if (! in.is_object() || ! in.contains ("articulations") || ! in["articulations"].is_array()) continue;
-        for (auto& art : in["articulations"])
+        auto& arts = in["articulations"];
+        nlohmann::ordered_json* hollow = nullptr;   // the chosen one, when it's made of others and says none
+        nlohmann::ordered_json* sampled = nullptr;  // the first with samples of its own
+        for (auto& art : arts)
         {
+            if (! art.is_object()) continue;
+            const auto is = [&art] (const char* key, const char* value) { return art.contains (key) && art[key] == value; };
+            const bool chosen = is ("active", "true");
+            const bool named = art.contains ("subArticulations") && ! is ("subArticulations", "") && ! art["subArticulations"].empty();
+            const bool says = art.contains ("dynamicsOptions") && art["dynamicsOptions"].is_object();
+            if (says && art["dynamicsOptions"].contains ("dynamicLayers") && ! art["dynamicsOptions"]["dynamicLayers"].empty())
+            {
+                if (sampled == nullptr && ! is ("enabled", "false")) sampled = &art;
+                continue;
+            }
             // One made of others has no samples, so no layers of loudness of its own.
-            if (! art.is_object() || ! art.contains ("dynamicsOptions") || ! art["dynamicsOptions"].is_object()) continue;
-            const auto& dynamics = art["dynamicsOptions"];
-            if (dynamics.contains ("dynamicLayers") && ! dynamics["dynamicLayers"].empty()) continue;
-            if (art.contains ("tag") && art["tag"] != "single") continue;
-            nlohmann::ordered_json made;
-            made["tag"] = "poly";   // first, as SINE writes it
-            for (auto& [key, value] : art.items()) if (key != "tag") made[key] = value;
-            art = std::move (made);
+            if (says && (! art.contains ("tag") || is ("tag", "single")))
+            {
+                nlohmann::ordered_json made;
+                made["tag"] = "poly";   // first, as SINE writes it
+                for (auto& [key, value] : art.items()) if (key != "tag") made[key] = value;
+                art = std::move (made);
+                changed = true;
+                if (chosen && ! named) hollow = &art;
+            }
+            else if (chosen && ! named && is ("tag", "poly") && art.contains ("subArticulations"))
+                hollow = &art;   // as SINE saves it afterwards
+        }
+        // Left on it, the track would be silent (0242).
+        if (hollow != nullptr && sampled != nullptr)
+        {
+            (*hollow)["active"] = "false";
+            (*sampled)["active"] = "true";
             changed = true;
         }
     }

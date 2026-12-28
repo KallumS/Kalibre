@@ -243,3 +243,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0239. A loud burst never leaves its plug-in](0239-loud-bursts-silenced.md)
 - [0240. An empty Kontakt is given the instrument its track is named after](0240-kontakt-by-track-name.md)
 - [0241. SINE Players from a DAWproject play, and renamed plug-ins are found](0241-sine-and-renamed-plug-ins-from-a-dawproject.md)
+- [0242. A SINE Player isn't left on a combined articulation with nothing in it](0242-sine-never-left-on-an-empty-articulation.md)

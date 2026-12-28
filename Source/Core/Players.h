@@ -68,7 +68,8 @@ std::vector<SineInstrument> sineInstruments (const std::string& stateBytes);
 
 // A SINE state whose combined articulations ("Shorts length CC") have lost SINE's word for them,
 // "poly", with it put back (0241): without it SINE takes them for ones with samples of their own,
-// finds none, and the whole instrument is silent. In the shape it came; empty when nothing's wrong.
+// finds none, and the whole instrument is silent. One left on a combined articulation that says none
+// of the others it's made of starts on its first with samples instead (0242). In the shape it came; empty when nothing's wrong.
 std::string sineMended (const std::string& stateBytes);
 
 // Whether it's SINE's own state, with no instrument in it.
