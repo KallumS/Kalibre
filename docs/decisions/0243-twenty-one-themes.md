@@ -1,5 +1,7 @@
 # 0243. Twenty-one themes, each unlike the others
 
+**Amended by [0245](0245-porcelain-out.md)**: Porcelain is gone, so there are twenty.
+
 ## Context
 
 The musician (28 December) didn't like 0238's four themes: out with them, and

@@ -246,3 +246,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0242. A SINE Player isn't left on a combined articulation with nothing in it](0242-sine-never-left-on-an-empty-articulation.md)
 - [0243. Twenty-one themes, each unlike the others](0243-twenty-one-themes.md)
 - [0244. The Theme Manager, and themes of one's own](0244-theme-manager.md)
+- [0245. Porcelain out, making twenty themes](0245-porcelain-out.md)

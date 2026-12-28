@@ -189,7 +189,6 @@ std::vector<Palette>& everyPalette()
             { "Violet Lime",   0.760f, 0.46f, Colour (0xff9BFF5A), Colour (0xffFFB08F), false, 1.00f, Colour (0xffC9B0E8) },
             { "Crimson Night", 0.985f, 0.54f, Colour (0xffFF7E6E), Colour (0xffFFD27A), false, 1.00f, Colour (0xffE8B4B4) },
             { "Obsidian",      0.710f, 0.20f, Colour (0xffC9B6FF), Colour (0xffFF9E96), false, 0.40f, Colour (0xffA9A6BC) },
-            { "Porcelain",     0.750f, 0.50f, Colour (0xffFF8FCB), Colour (0xff9C1F16), true, 1.00f, Colour (0xffD9C8F2) },
             { "Cobalt Flare",  0.625f, 0.62f, Colour (0xffFF8A70), Colour (0xffFFD86E), false, 1.15f, Colour (0xffA9BFF5) },
             { "Emerald Glow",  0.370f, 0.46f, Colour (0xff6CFF8E), Colour (0xffFFA796), false, 1.00f, Colour (0xffD8D9A4) },
             { "Ember Gold",    0.065f, 0.55f, Colour (0xffFFCB45), Colour (0xffFF9E96), false, 1.00f, Colour (0xffE3BE96) },
@@ -212,6 +211,7 @@ std::vector<Palette>& everyPalette()
         };
         for (auto& s : specs) v.push_back (build (s));
         for (auto& d : drawn) v.push_back (build (d));   // at the end, as the theme chosen is kept by its place (0243)
+        std::rotate (v.begin() + 4, v.end() - 1, v.end());   // Silver Lagoon, where Porcelain was, so every other keeps its place (0245)
         v.reserve (v.size() + (size_t) mostOwn);   // what's there stays where it is as the user's own come and go
         return v;
     }();
@@ -329,7 +329,7 @@ Colour themedForDevice (Colour c, bool keepGolds)
     const auto& now = palettes()[(size_t) paletteNow];
     // Nothing is swapped for the theme's colour of the same name: a grey is a button's
     // fill in one tool and words in another (Orchestration Helper writes its families in
-    // Kalibre's control grey), and Porcelain's light accent wants dark words where the
+    // Kalibre's control grey), and a light theme's light accent wants dark words where the
     // ramp makes them light. The ramp keeps every pair as far apart as they were.
     // The ramp: the house greys by brightness, each standing for the same in the theme now;
     // past its ends, toward black and white (swapped in a light theme).
@@ -369,7 +369,7 @@ Colour themedForDevice (Colour c, bool keepGolds)
     float dh = std::abs (h - house.accent.getHue());
     dh = std::min (dh, 1.0f - dh);
     // All the way or not at all: part of the way round the wheel is a hue neither
-    // chose (Reverberator's orange came out olive in Porcelain, on its way to blue).
+    // chose (Reverberator's orange came out olive in a light theme, on its way to blue).
     // The family's highlights run from Kalibre's yellow to Reverberator's orange.
     // And no brighter than the theme's accent is: yellow is nearly as bright as white, so at its
     // brightness another accent was washed out to nothing (Crimson Night's coral came out a pale

@@ -107,12 +107,13 @@ TEST ("window: every grey leans blue (R < G < B)")
         CHECK (c.getRed() <= c.getGreen() && c.getGreen() <= c.getBlue() && c.getRed() < c.getBlue());
 }
 
-TEST ("themes: twenty-one, each with every word 7:1 on what it sits on, buttons' ink 7:1, edges 3:1; the first is the house colours, unchanged (0132)")
+TEST ("themes: twenty, each with every word 7:1 on what it sits on, buttons' ink 7:1, edges 3:1; the first is the house colours, unchanged (0132)")
 {
     const auto& all = theme::palettes();
-    CHECK_EQ (all.size(), size_t (21));   // 0243
-    // A song's settings, and the scripts' own lists, keep a theme by its place: new ones go at the end.
-    for (auto [at, name] : { std::pair { 4, "Porcelain" }, { 7, "Ember Gold" }, { 10, "Plum Gold" }, { 11, "Pebble Lemon" }, { 20, "Silver Lagoon" } }) CHECK_EQ (String (all[(size_t) at].name), String (name));
+    CHECK_EQ (all.size(), size_t (20));   // 0243, 0245
+    // A song's settings, and the scripts' own lists, keep a theme by its place: new ones go at the end, and one
+    // taken out has the last put in its place (0245).
+    for (auto [at, name] : { std::pair { 4, "Silver Lagoon" }, { 7, "Ember Gold" }, { 10, "Plum Gold" }, { 11, "Pebble Lemon" }, { 19, "Linen Meadow" } }) CHECK_EQ (String (all[(size_t) at].name), String (name));
     CHECK_EQ (String (all[0].name), String ("Midnight Yellow"));
     CHECK (all[0].accent == theme::Colour (0xffFFF200) && all[0].ground == theme::Colour (0xff23272E) && all[0].text == theme::Colour (0xffDDE1E7));
     std::set<String> names;
@@ -177,6 +178,8 @@ TEST ("themes: the one chosen is kept by its name; one kept by its place before 
     for (int i = 0; i < 11; ++i) CHECK_EQ (theme::paletteKept ({}, i), i);
     for (int i : { 11, 12, 13, 14, 15, -1, 99 }) CHECK_EQ (theme::paletteKept ({}, i), 0);
     CHECK_EQ (theme::paletteKept ("Olive Orchid", 12), 0);
+    CHECK_EQ (theme::paletteKept ("Porcelain", 4), 0);   // 0245
+    for (auto& p : all) CHECK (String (p.name) != String ("Porcelain"));
 }
 
 TEST ("themes: names on a section, a clip or a note read at 7:1 in every theme, light ones too (0132)")

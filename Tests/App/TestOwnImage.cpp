@@ -524,7 +524,8 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a picture of Kalibre's own turn
         theme::usePalette (palette);
         auto a = mine;
         theme::deviceColours (a);
-        ours.push_back ("theme " + std::to_string (palette) + " " + fingerprintOf (a));
+        // Silver Lagoon was the twenty-first when its answers were recorded, and the line is what's kept (0245).
+        ours.push_back ("theme " + std::to_string (palette == 4 ? 20 : palette) + " " + fingerprintOf (a));
     }
     theme::usePalette (before);
     CHECK_EQ (mine.pixel (0, 0), first);   // its copies were turned, not it

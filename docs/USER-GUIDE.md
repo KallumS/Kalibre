@@ -273,8 +273,8 @@ ring and a tick, and is kept for next time.
 
 ![The Theme Manager](guide/theme-manager.png)
 
-There are twenty-one. Kalibre starts with Midnight Yellow; Porcelain, Pebble Lemon, Chalk
-Apricot, Concrete Green, Linen Meadow and Silver Lagoon are light, with dark words, and
+There are twenty. Kalibre starts with Midnight Yellow; Silver Lagoon, Pebble Lemon, Chalk
+Apricot, Concrete Green and Linen Meadow are light, with dark words, and
 the others dark. Every word stays easy to read in all of them. Kalibre's own devices
 follow the theme too, the family's JSFX and tools included (Reverberator, the Drawers, Midi Catalogue,
 Orchestration Helper...): their grounds and words take the theme's, light in

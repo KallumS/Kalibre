@@ -185,7 +185,7 @@ TEST ("theme manager (0244): every theme's a picture, told to a screen reader; a
     auto* lagoon = called (v, "Silver Lagoon", kf::ui::Role::radio);
     CHECK (lagoon != nullptr);
     if (lagoon) { press (*lagoon, { 20, 20 }); CHECK_EQ (lagoon->tickState(), 1); }
-    CHECK_EQ (theme::currentPalette(), 20);
+    CHECK_EQ (theme::currentPalette(), 4);
     keep (s.window.snapshot (2.0f), "theme-manager-light");
     CHECK (button (v, "Edit\xe2\x80\xa6") != nullptr && ! button (v, "Edit\xe2\x80\xa6")->isEnabled());   // Kalibre's own stay
     CHECK (button (v, "Delete\xe2\x80\xa6") != nullptr && ! button (v, "Delete\xe2\x80\xa6")->isEnabled());
@@ -195,14 +195,14 @@ TEST ("theme manager (0244): every theme's a picture, told to a screen reader; a
     CHECK (v.making());
     CHECK (! v.changed());
     CHECK_EQ (theme::currentPalette(), theme::builtIn());
-    CHECK (theme::ground == theme::palettes()[20].ground);
+    CHECK (theme::ground == theme::palettes()[4].ground);
     // The window's colour, picked: all of Kalibre follows once it's let go.
     auto* picker = called (v, "Colour Picker", kf::ui::Role::group);
     CHECK (picker != nullptr && picker->getWidth() > 150 && picker->getHeight() > 150);
     if (picker == nullptr) return;
     press (*picker, { (float) picker->getWidth() * 0.6f, (float) picker->getHeight() * 0.65f });
     CHECK (v.changed());
-    CHECK (v.beingMade()->colours[Making::window] != theme::palettes()[20].ground);
+    CHECK (v.beingMade()->colours[Making::window] != theme::palettes()[4].ground);
     CHECK (theme::ground == theme::palettes()[(size_t) theme::builtIn()].ground);
     CHECK (theme::contrast (theme::text, theme::ground) >= 7.0);
     const auto before = theme::accent;

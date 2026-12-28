@@ -928,7 +928,7 @@ TEST ("devices (0210): a script's own theme and fades are left to Kalibre: no pa
             for (int y = 0; y < p.getHeight(); y += 2) for (int x = 0; x < p.getWidth(); x += 2) ground += p.pixel (x, y) == want.getARGB();
             const double part = ground * 4.0 / (p.getWidth() * p.getHeight());
             std::printf ("    %s: %.0f%% its ground\n", id, part * 100);
-            CHECK (part > 0.15);   // Porcelain's would leave none
+            CHECK (part > 0.15);   // the light one's would leave none
         }
 }
 
@@ -1009,7 +1009,7 @@ TEST ("devices (0210): in REAPER, a script's own themes show it as Kalibre's do"
     for (auto& t : luaTools()) if (sections.count (t.id)) all.push_back ({ t.id, [&t] { return testing::Made (makeLuaTool (luaToolRef (t))); } });
     CHECK (all.size() >= 19);
     for (auto& [id, make] : all)
-        for (const int theme : { 4, 7, 11, 14, 19 })   // Porcelain, Ember Gold; and a mid grey, a slate and a cream (0243)
+        for (const int theme : { 4, 7, 11, 14, 19 })   // a pale blue, Ember Gold; and a mid grey, a slate and a cream (0243)
         {
             kf::draw::Image kalibres, own;
             {
@@ -1062,7 +1062,10 @@ TEST ("devices (0210): in REAPER, a script's own themes show it as Kalibre's do"
             // over AutoCC's curve, Midular's notes and MIDI Production Center's slices (which keep their own
             // colours there), and Midular has a button for its themes. More of it shows in the stronger
             // colours of 0243: every theme's own colours are held exactly by the test above.
-            CHECK (part < (id == "midular" ? 30.0 : id == "autocc" ? 20.0 : id == "midi-production-center" ? 12.0 : 4.0));
+            // Silver Lagoon's blue grounds show it most: Reverberator's rings and meters, the slices, and the
+            // soft edges of Legato Creator MIDI's few words (looked at, 0245).
+            const bool blue = theme == 4;
+            CHECK (part < (id == "midular" ? 30.0 : id == "autocc" ? 20.0 : id == "midi-production-center" ? (blue ? 20.0 : 12.0) : blue ? 6.0 : 4.0));
         }
 }
 

@@ -47,7 +47,7 @@ MENUACT = CTLP + 2400; // action code per menu item, 1-based
 // A click's change fades in over a sixth of a second (kt_begin, kt_end): what
 // was shown is laid over what is, less of it each frame. A drag is never faded.
 // kt_host is 1 in a host that does both itself (Kalibre).
-KT_THEMES = 21;
+KT_THEMES = 20;
 
 function kt_pick(n)
 (
@@ -63,9 +63,9 @@ function kt_pick(n)
     kt_a = 0xC9B6FF; kt_1 = 0x070609; kt_2 = 0x0B090E; kt_3 = 0x0C0B11; kt_4 = 0x0F0D14; kt_5 = 0x18161F;
     kt_6 = 0x726C84; kt_7 = 0x908B9C; kt_8 = 0xB9B7BD; kt_9 = 0xE0DFE2; kt_10 = 0xF3F3F4;
   )
-  : n == 4 ? ( // Porcelain
-    kt_a = 0xFF8FCB; kt_1 = 0xFBF9FD; kt_2 = 0xF1EAF8; kt_3 = 0xECE2F5; kt_4 = 0xE8DCF2; kt_5 = 0xCCB8E0;
-    kt_6 = 0x8C70A9; kt_7 = 0x806699; kt_8 = 0x503A64; kt_9 = 0x1F1A23; kt_10 = 0x0C0A0D;
+  : n == 4 ? ( // Silver Lagoon
+    kt_a = 0x58A8F8; kt_1 = 0xF5F8FC; kt_2 = 0xE1EBF5; kt_3 = 0xD5E3F1; kt_4 = 0xC4D8EB; kt_5 = 0x84ADD6;
+    kt_6 = 0x3B76B1; kt_7 = 0x3B76B1; kt_8 = 0x22384F; kt_9 = 0x10151A; kt_10 = 0x06080A;
   )
   : n == 5 ? ( // Cobalt Flare
     kt_a = 0xFF8A70; kt_1 = 0x080F24; kt_2 = 0x0D1737; kt_3 = 0x0F1B40; kt_4 = 0x12204C; kt_5 = 0x263972;
@@ -126,12 +126,8 @@ function kt_pick(n)
   : n == 19 ? ( // Linen Meadow
     kt_a = 0x78DC4A; kt_1 = 0xFAF9F2; kt_2 = 0xF5F3E9; kt_3 = 0xF1EEE1; kt_4 = 0xECE9D8; kt_5 = 0xB9B59F;
     kt_6 = 0x5F7FB0; kt_7 = 0x5F7FB0; kt_8 = 0x2C3C62; kt_9 = 0x14161C; kt_10 = 0x07080A;
-  )
-  : n == 20 ? ( // Silver Lagoon
-    kt_a = 0x58A8F8; kt_1 = 0xF5F8FC; kt_2 = 0xE1EBF5; kt_3 = 0xD5E3F1; kt_4 = 0xC4D8EB; kt_5 = 0x84ADD6;
-    kt_6 = 0x3B76B1; kt_7 = 0x3B76B1; kt_8 = 0x22384F; kt_9 = 0x10151A; kt_10 = 0x06080A;
   );
-  kt_light = n == 4 || n == 11 || n == 16 || n == 17 || n == 19 || n == 20;
+  kt_light = n == 4 || n == 11 || n == 16 || n == 17 || n == 19;
   kt_0 = kt_light ? 0xFFFFFF : 0; kt_11 = kt_light ? 0 : 0xFFFFFF;
   kt_n = n;
 );
@@ -209,6 +205,7 @@ function kt_copy(from, to) local(x, y, a, d, m)
 // First in @gfx: the theme, and a press or a release heard.
 function kt_begin() local(down)
 (
+  slider5 > KT_THEMES - 0.5 ? slider5 = 4;   // Silver Lagoon, which was the last before 28 December 2026
   kt_pick(kt_host ? 0 : min(KT_THEMES - 1, max(0, floor(slider5 + 0.5))));
   down = mouse_cap & 3;
   down != kt_down ? (
@@ -578,7 +575,7 @@ function menu_view()
     m_item(slider5 == 1 ? "!" : "", "Violet Lime", A_THEME + 1);
     m_item(slider5 == 2 ? "!" : "", "Crimson Night", A_THEME + 2);
     m_item(slider5 == 3 ? "!" : "", "Obsidian", A_THEME + 3);
-    m_item(slider5 == 4 ? "!" : "", "Porcelain", A_THEME + 4);
+    m_item(slider5 == 4 ? "!" : "", "Silver Lagoon", A_THEME + 4);
     m_item(slider5 == 5 ? "!" : "", "Cobalt Flare", A_THEME + 5);
     m_item(slider5 == 6 ? "!" : "", "Emerald Glow", A_THEME + 6);
     m_item(slider5 == 7 ? "!" : "", "Ember Gold", A_THEME + 7);
@@ -593,8 +590,7 @@ function menu_view()
     m_item(slider5 == 16 ? "!" : "", "Chalk Apricot", A_THEME + 16);
     m_item(slider5 == 17 ? "!" : "", "Concrete Green", A_THEME + 17);
     m_item(slider5 == 18 ? "!" : "", "Steel Turquoise", A_THEME + 18);
-    m_item(slider5 == 19 ? "!" : "", "Linen Meadow", A_THEME + 19);
-    m_item(slider5 == 20 ? "!<" : "<", "Silver Lagoon", A_THEME + 20);
+    m_item(slider5 == 19 ? "!<" : "<", "Linen Meadow", A_THEME + 19);
     m_item(slider6 < 0.5 ? "!" : "", "Fades", A_FADES);
   );
 );
@@ -606,7 +602,7 @@ A_GENERATE = 1; A_VARY = 2; A_GEN_SOUND = 3; A_PLAY_SOUND = 4; A_PLAY_LOOP = 5; 
 A_INSERT_LOOP = 7; A_INSERT_SOUND = 8; A_CAPTURE = 9; A_CAPTURE_CANCEL = 10; A_UNDO = 11; A_REDO = 12;
 A_KEEP = 13; A_ADD_SINE = 14; A_REMOVE_SINE = 15; A_STEPS16 = 16; A_STEPS32 = 17; A_CLEAR_STEPS = 18;
 A_TEXT100 = 20; A_TEXT125 = 21; A_TEXT150 = 22; A_TEXT200 = 23; A_TEXT_BIGGER = 24; A_TEXT_SMALLER = 25;
-A_THEME = 900; // to 920
+A_THEME = 900; // to 919
 A_FADES = 920;
 A_LINE_UP = 60; A_LINE_DOWN = 61; A_STOP = 62; A_PREV = 63; A_NEXT = 64; A_MAKES = 65;
 A_SOUND1 = 100;     // 100..115: choose a sound

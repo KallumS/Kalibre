@@ -2,7 +2,7 @@ Midnight Yellow ff2a2f37 ffdde1e7 ff3a404a ff8a919c ff1a1d23 ff3a404a 00000000 0
 Violet Lime ff341d46 ffe1dee3 ff452a5b ff9680a8 ff1f102b ff452a5b 00000000 00000000 00000000 ff1f102b ffe1dee3 ff9680a8 fff4f2f5 ff452a5b ffe1dee3 ffe1dee3 00000000 ffe1dee3 ff1f102b ff452a5b 66c9b0e8
 Crimson Night ff4a1a1e ffe4ddde ff5f262b ffab7d81 ff2d0d10 ff5f262b 00000000 00000000 00000000 ff2d0d10 ffe4ddde ffab7d81 fff5f2f3 ff5f262b ffe4ddde ffe4ddde 00000000 ffe4ddde ff2d0d10 ff5f262b 66e8b4b4
 Obsidian ff121017 ffe0dfe2 ff18161f ff908b9c ff0b090e ff18161f 00000000 00000000 00000000 ff0b090e ffe0dfe2 ff908b9c fff3f3f4 ff18161f ffe0dfe2 ffe0dfe2 00000000 ffe0dfe2 ff0b090e ff18161f 66a9a6bc
-Porcelain fffefdfe ff1f1a23 ffccb8e0 ff806699 fff1eaf8 ffccb8e0 00000000 00000000 00000000 fff1eaf8 ff1f1a23 ff806699 ff2e2735 ffccb8e0 ff1f1a23 ff1f1a23 00000000 ff1f1a23 fff1eaf8 ffccb8e0 66d9c8f2
+Silver Lagoon ffe9f0f8 ff10151a ff84add6 ff3b76b1 ffe1ebf5 ff84add6 00000000 00000000 00000000 ffe1ebf5 ff10151a ff3b76b1 ff232f3b ff84add6 ff10151a ff10151a 00000000 ff10151a ffe1ebf5 ff84add6 66a9c9ee
 Cobalt Flare ff192959 ffdddfe4 ff263972 ff7987ae ff0d1737 ff263972 00000000 00000000 00000000 ff0d1737 ffdddfe4 ff7987ae fff2f3f5 ff263972 ffdddfe4 ffdddfe4 00000000 ffdddfe4 ff0d1737 ff263972 66a9bff5
 Emerald Glow ff1d4626 ffdee3df ff2a5b35 ff80a889 ff102b16 ff2a5b35 00000000 00000000 00000000 ff102b16 ffdee3df ff80a889 fff2f5f3 ff2a5b35 ffdee3df ffdee3df 00000000 ffdee3df ff102b16 ff2a5b35 66d8d9a4
 Ember Gold ff4a2c19 ffe4e0dd ff5f3c25 ffab8f7c ff2d1a0d ff5f3c25 00000000 00000000 00000000 ff2d1a0d ffe4e0dd ffab8f7c fff5f3f2 ff5f3c25 ffe4e0dd ffe4e0dd 00000000 ffe4e0dd ff2d1a0d ff5f3c25 66e3be96
@@ -18,4 +18,3 @@ Chalk Apricot fffcf7f4 ff231913 ffe6b294 ffc5581a fff8e9e1 ffe6b294 00000000 000
 Concrete Green ffc6d6c3 ff090b09 ff6e9868 ff435d3f ffb3c9b0 ff6e9868 00000000 00000000 00000000 ffb3c9b0 ff090b09 ff435d3f ff151915 ff6e9868 ff090b09 ff090b09 00000000 ff090b09 ffb3c9b0 ff6e9868 66dde8da
 Steel Turquoise ff295070 ffedeeef ff35668f ff71a2ca ff1c374c ff35668f 00000000 00000000 00000000 ff1c374c ffedeeef ff71a2ca fff5f7f9 ff35668f ffedeeef ffedeeef 00000000 ffedeeef ff1c374c ff35668f 669cc6e8
 Linen Meadow ffdce4f9 ff14161c ffb9b59f ff5f7fb0 fff5f3e9 ffb9b59f 00000000 00000000 00000000 fff5f3e9 ff14161c ff5f7fb0 ff0a3fb8 ffb9b59f ff14161c ff14161c 00000000 ff14161c fff5f3e9 ffb9b59f 66b7cbf5
-Silver Lagoon ffe9f0f8 ff10151a ff84add6 ff3b76b1 ffe1ebf5 ff84add6 00000000 00000000 00000000 ffe1ebf5 ff10151a ff3b76b1 ff232f3b ff84add6 ff10151a ff10151a 00000000 ff10151a ffe1ebf5 ff84add6 66a9c9ee
