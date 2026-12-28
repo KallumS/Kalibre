@@ -110,6 +110,10 @@ struct FakeInstance : public kf::plugins::Plugin
     };
     // "Kontakt Test" has one too, to load an .nki into (0187).
     bool hasWindow() const override { return desc.name == "Painter" || desc.name == "Kontakt Test"; }
+    // And keeps the settings it's given, as Kontakt does (0240): "empty" until then.
+    std::vector<std::uint8_t> getState() const override { return { settings.begin(), settings.end() }; }
+    void setState (const std::uint8_t* d, std::size_t n) override { settings.assign (d, d + n); }
+    std::string settings = "empty";
     kf::plugins::Description desc;
     int outputs;
 };

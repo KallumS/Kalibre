@@ -46,6 +46,41 @@ TEST ("patches: a search finds every word, anywhere, case ignored")
     CHECK (! matches (p, "gut sine"));
 }
 
+TEST ("patches: a Kontakt instrument found by its track's name; several of that name told apart by the folders it's in, never guessed (0240)")
+{
+    auto made = [] (const char* library, const char* name, const char* file, Player who = Player::Kontakt)
+    {
+        Patch p;
+        p.player = who;
+        p.library = library;
+        p.name = name;
+        p.file = file;
+        return p;
+    };
+    const KontaktNames names ({ made ("Nucleus", "Nucleus - 02 Strings - Full Ens - Spiccato", "/n/spic.nki"),
+                                made ("Nucleus", "00 Nucleus Designer", "/n/designer.nki"),
+                                made ("LASS 3", "Basses A", "/l/a.nki"), made ("LASS 3", "Basses A", "/l/a.nki"),
+                                made ("MSS", "Basses A", "/m/a.nki"),
+                                made ("Twice", "Oboe", "/t/1.nki"), made ("Twice", "Oboe", "/t/2.nki"),
+                                made ("Engine", "Harp", "/e/harp.epi", Player::Engine), made ("Odd", " - ", "/o/dash.nki") });
+    auto files = [&] (const char* track, std::vector<std::string> folders = {})
+    {
+        std::string out;
+        for (auto& p : names.named (track, folders)) out += (out.empty() ? "" : " ") + p.file;
+        return out;
+    };
+    CHECK_EQ (files ("Nucleus - 02 Strings - Full Ens - Spiccato"), std::string ("/n/spic.nki"));
+    CHECK_EQ (files ("nucleus 02 strings  full ens. SPICCATO "), std::string ("/n/spic.nki"));
+    CHECK_EQ (files ("Nucleus - 02 Strings - Full Ens"), std::string());   // part of a name isn't it
+    CHECK_EQ (files ("Basses A"), std::string ("/l/a.nki /m/a.nki"));      // each file once
+    CHECK_EQ (files ("Basses A", { "Basses", "mss" }), std::string ("/m/a.nki"));
+    CHECK_EQ (files ("Basses A", { "Strings" }), std::string ("/l/a.nki /m/a.nki"));
+    CHECK_EQ (files ("Oboe", { "Twice" }), std::string ("/t/1.nki /t/2.nki"));
+    CHECK_EQ (files ("Harp"), std::string());   // another player's
+    CHECK_EQ (files ("..."), std::string());
+    CHECK_EQ (files (""), std::string());
+}
+
 TEST ("patches: listed by player, library and group, each group in the order it came")
 {
     std::vector<Patch> list {

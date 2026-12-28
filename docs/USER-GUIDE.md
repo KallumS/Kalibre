@@ -2250,6 +2250,21 @@ Kontakt loads a patch the first time by dropping the .nki on its window
 none), which takes a few seconds; after that, the same .nki loads at once.
 The message line says whether Kontakt took it.
 
+**A track named after its Kontakt instrument** can fill itself. Another
+program's DAWproject often says a track has Kontakt but not what's in it. Switch
+such a track's plug-ins on (**Track > Activate Plug-ins**, or Activate on Kontakt itself),
+and Kalibre finds the instrument of that name in the Patches tab's list and loads
+it, one track after another. With **Load Instruments Only When Needed** on, a
+track that waited unloaded does the same when you choose it.
+
+- It's the library's own instrument, without changes you'd made to it elsewhere.
+- Capitals and punctuation don't matter, but the whole name does.
+- When two libraries have one of that name, Kalibre goes by the folders the track is in: one
+  named after the library decides it. Otherwise it's left empty.
+- The message line names what wasn't found. After installing a library, click **Look Again** first.
+- A Kontakt with an instrument in it is never touched.
+- The first load of each works on the Mac only, for now, as below.
+
 Engine Player's patches come from Engine's own list of its libraries; a
 library on a drive that isn't connected is left out, and the message line
 says so.
@@ -2467,7 +2482,7 @@ files, as before. ⌘I still imports audio or MIDI straight away.
 | | **MusicXML…** | `.musicxml`, `.xml`, `.mxl`: each part becomes a track, with the tempo and key. |
 | From Other Programs | **A DAWproject as a New Song…** | A song from Bitwig, Studio One, Cubase or another program, as a new song: tracks, folders, returns, the mix, sends, tempo, time signatures, markers, clips, plug-ins by name, automation and warping. |
 | | **Final Cut XML…** | Clips placed as they were. |
-| | **DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. With **Bring Them In Turned Off** ticked (beside it; ticked at first, and kept as you leave it), their plug-ins come in off: nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them. Unticked, they come in as they are. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. The message line says how many plug-ins have no settings in the file: those open empty, and only the program that made the file can put their settings in it. |
+| | **DAWproject Tracks…** | Another program's song added to the one that's open: its tracks, folders and returns, with their clips, plug-ins, sends and automation, after this song's tracks. Choose several files at once (Shift- or ⌘-click) to bring them all in, one after another. With **Bring Them In Turned Off** ticked (beside it; ticked at first, and kept as you leave it), their plug-ins come in off: nothing loaded, their settings kept; choose tracks and **Track > Activate Plug-ins** to hear them. Unticked, they come in as they are. A Kontakt that comes in empty is given the instrument its track is named after when it's switched on. Either way they aren't chosen, so with **Load Instruments Only When Needed** on, an instrument with nothing to play waits unloaded until you choose its track. Its clips land on the same bars and beats; this song's tempo, key, markers and master stay (if the tempos differ, the message line says so: audio that isn't warped may not line up). Its returns come in as its own, even one with a name this song has. A folder this song already has by name, where it would go (Strings, or Strings > Divisi), takes its tracks: import several songs and their strings all land in one Strings folder, at its end. One undo step. The message line says how many plug-ins have no settings in the file: those open empty, and only the program that made the file can put their settings in it. |
 | Video | **Video…** | `.mov`, `.mp4`, `.m4v`, on the timeline at the cursor. **Remove the Video** stays in the File menu. |
 
 ### Export

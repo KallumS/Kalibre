@@ -107,6 +107,46 @@ bool matches (const Patch& p, const std::string& search)
     return true;
 }
 
+// Letters and numbers alone, a space for whatever's between them; bytes past ASCII as they are.
+static std::string bareName (const std::string& name)
+{
+    std::string out;
+    for (const char ch : lower (name))
+    {
+        const auto u = (unsigned char) ch;
+        if (u >= 0x80 || (u >= 'a' && u <= 'z') || (u >= '0' && u <= '9')) out += ch;
+        else if (! out.empty() && out.back() != ' ') out += ' ';
+    }
+    while (! out.empty() && out.back() == ' ') out.pop_back();
+    return out;
+}
+
+KontaktNames::KontaktNames (std::vector<Patch> all)
+{
+    for (auto& p : all)
+    {
+        if (p.player != Player::Kontakt || p.file.empty()) continue;
+        auto& same = byName[bareName (p.name)];
+        if (std::none_of (same.begin(), same.end(), [&] (const Patch& o) { return o.file == p.file; })) same.push_back (std::move (p));
+    }
+}
+
+std::vector<Patch> KontaktNames::named (const std::string& track, const std::vector<std::string>& folders) const
+{
+    const auto name = bareName (track);
+    const auto it = byName.find (name);
+    if (name.empty() || it == byName.end()) return {};
+    if (it->second.size() > 1)
+        for (auto& folder : folders)
+        {
+            std::vector<Patch> there;
+            for (auto& p : it->second) if (bareName (p.library) == bareName (folder)) there.push_back (p);
+            if (there.size() == 1) return there;
+            if (! there.empty()) break;
+        }
+    return it->second;
+}
+
 std::string developerFromPath (const std::string& path)
 {
     std::vector<std::string> parts;

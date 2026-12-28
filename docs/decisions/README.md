@@ -241,3 +241,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0237. A DAWproject without its plug-ins' settings says so](0237-a-dawproject-without-plug-in-settings.md)
 - [0238. Four more themes, making fifteen](0238-four-more-themes.md)
 - [0239. A loud burst never leaves its plug-in](0239-loud-bursts-silenced.md)
+- [0240. An empty Kontakt is given the instrument its track is named after](0240-kontakt-by-track-name.md)

@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.0.2**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.0.3**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,13 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.0.3 (28 December 2026)
+
+- **An empty Kontakt gets the instrument its track is named after** when it's switched on (0240): with Activate Plug-ins, with its own Activate, or as a waiting track is chosen.
+  DAWprojects often have no settings for Kontakt, only the tracks' names. What isn't found, or is in more than one library, is named and left empty.
+- **Loading a big Kontakt instrument no longer crashes Kalibre** (0240). It was dropped on Kontakt again while Kontakt was still loading it.
+- **An AI agent gets the whole of a big song** from Kalibre: long replies were cut short.
 
 ## 1.0.2 (27 December 2026)
 

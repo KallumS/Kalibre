@@ -1,3 +1,4 @@
+#include "KontaktLoad.h"
 #include "Base64.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -255,15 +256,21 @@ void Controller::syncEngine()
     // Loading as needed (0167): instruments on tracks with nothing to play wait unloaded,
     // their settings kept in the song first.
     const auto park = tracksToPark();
+    std::vector<Id> emptyKontakts;
     if (park != parked)
     {
         bool newlyParked = false;
         for (auto id : park) newlyParked = newlyParked || ! parked.count (id);
         if (newlyParked) storeDeviceStates();
+        // Kontakts that waited with no instrument, loaded now: given the one their track's named after (0240).
+        for (auto id : parked)
+            if (const auto* t = park.count (id) == 0 ? project.track (id) : nullptr)
+                for (auto& d : t->devices) if (d.active && kontakt::isEmptyKontakt (d)) emptyKontakts.push_back (d.id);
         parked = park;
     }
     if (parked.empty()) engine.sync (project, focusTrack, projectFolder());
     else engine.sync (syncCopy(), focusTrack, projectFolder());
+    kontakt::loadByTrackName (*this, emptyKontakts, false);
     const double ls = project.tempo.secondsAt (project.loop.start), le = project.tempo.secondsAt (project.loop.end);
     engine.setLoop (project.loop.on, ls, le);
     engine.setCountIn (project.metronome.countIn ? project.tempo.secondsAt (project.tempo.barStart (project.metronome.countInBars)) : 0.0);
@@ -1488,8 +1495,11 @@ void Controller::setDeviceActive (Id device, bool active)
     auto* inst = active ? nullptr : engine.deviceInstance (device);
     const int latency = inst ? inst->getLatencySamples() : 0;
     const double rate = engine.sampleRate();
+    const auto* d = project.device (device);
+    const bool empty = active && d != nullptr && ! d->active && kontakt::isEmptyKontakt (*d);
     apply (active ? "Activate Plug-in" : "Deactivate Plug-in", [=] (Project& p) { edit::setDeviceActive (p, device, active, state, latency, rate); });
     if (! active) say ("Plug-in unloaded. Its settings are kept.");
+    if (empty) kontakt::loadByTrackName (*this, { device });   // 0240
 }
 
 void Controller::setChosenPluginsActive (bool active)
@@ -1498,11 +1508,13 @@ void Controller::setChosenPluginsActive (bool active)
     if (chosen.empty() && focusTrack != 0) chosen.push_back (focusTrack);
     struct Change { Id device; std::string state; int latency; };
     std::vector<Change> changes;
+    std::vector<Id> emptyKontakts;   // to be given their instruments (0240)
     for (auto id : chosen)
         if (const auto* t = project.track (id))
             for (auto& d : t->devices)
             {
                 if (d.active == active || edit::isFixed (*t, d)) continue;
+                if (active && kontakt::isEmptyKontakt (d)) emptyKontakts.push_back (d.id);
                 auto* inst = active ? nullptr : engine.deviceInstance (d.id);
                 changes.push_back ({ d.id, active ? std::string() : engine.stateOf (d.id), inst ? inst->getLatencySamples() : 0 });
             }
@@ -1518,6 +1530,7 @@ void Controller::setChosenPluginsActive (bool active)
     });
     say (kf::String ((int) changes.size()) + (changes.size() == 1 ? " plug-in " : " plug-ins ")
          + (active ? "switched on." : "switched off: unloaded, their settings kept."), false, true);
+    kontakt::loadByTrackName (*this, emptyKontakts);
 }
 
 bool Controller::chosenHavePlugins (bool active) const

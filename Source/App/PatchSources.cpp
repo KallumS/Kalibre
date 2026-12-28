@@ -583,6 +583,22 @@ std::optional<Found> loadKept (const Controller& c, const std::vector<std::strin
     return f;
 }
 
+std::shared_ptr<const patches::KontaktNames> kontaktInstruments (const Controller& c)
+{
+    // Read once (some 9 MB on the musician's Mac), and again when it's changed.
+    static std::shared_ptr<const patches::KontaktNames> last;
+    static kf::String lastFrom;
+    const auto file = keptFile (c);
+    const auto from = file.existsAsFile() ? file.getFullPathName() + " " + kf::String ((std::int64_t) file.getLastModificationTime()) : kf::String();
+    if (last != nullptr && from.isNotEmpty() && from == lastFrom) return last;
+    std::vector<Patch> all;
+    if (auto kept = patchmaps::loadKept (keptFile (c).loadFileAsString().toStdString()))
+        for (auto& p : kept->patches) if (p.player == Player::Kontakt) all.push_back (std::move (p));
+    if (all.empty()) readKontakt (all);
+    lastFrom = from;
+    return last = std::make_shared<const patches::KontaktNames> (std::move (all));
+}
+
 void keep (const Controller& c, const Found& f, const std::vector<std::string>& mapFolders)
 {
     patchmaps::Kept k;

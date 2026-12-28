@@ -35,10 +35,19 @@ bool readSome (kf::StreamingSocket& s, std::string& into, const std::function<bo
 bool writeAll (kf::StreamingSocket& s, const std::string& text)
 {
     size_t done = 0;
+    bool waited = false;
     while (done < text.size())
     {
         const int n = s.write (text.data() + done, (int) (text.size() - done));
-        if (n <= 0) return false;
+        if (n <= 0)
+        {
+            // Full for now, not gone (reading leaves the socket not waiting): a big song's reply was
+            // cut short here. Ready and still not taken, it's gone.
+            if (waited || s.waitUntilReady (false, 10000) != 1) return false;
+            waited = true;
+            continue;
+        }
+        waited = false;
         done += (size_t) n;
     }
     return true;

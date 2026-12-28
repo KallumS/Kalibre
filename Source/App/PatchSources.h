@@ -33,6 +33,7 @@
 #include "Model.h"
 
 
+#include <memory>
 #include <optional>
 
 namespace kal
@@ -61,6 +62,9 @@ Found scan (const std::vector<std::string>& mapFolders);
 kf::File keptFile (const Controller&);
 std::optional<Found> loadKept (const Controller&, const std::vector<std::string>& mapFolders);
 void keep (const Controller&, const Found&, const std::vector<std::string>& mapFolders);
+
+// Kontakt's instruments alone (0240): from what's kept, else read from Kontakt's own list.
+std::shared_ptr<const patches::KontaktNames> kontaktInstruments (const Controller&);
 
 // The links between patches and maps, and the maps folders (0184): Patch Maps.json, beside the
 // plug-in list.

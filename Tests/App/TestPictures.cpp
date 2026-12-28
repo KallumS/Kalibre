@@ -6,6 +6,7 @@
 #include "Messages.h"
 #include "MadeDevice.h"
 
+#include "Base64.h"
 #include "Browser.h"
 #include "Controller.h"
 #include "DeviceRack.h"
@@ -24,6 +25,8 @@
 #include "PluginPictures.h"
 #include "ProjectFile.h"
 #include "Theme.h"
+
+#include <utility>
 
 using kf::String;
 using kf::File;
@@ -755,6 +758,159 @@ TEST ("patches: a Kontakt patch dropped on the window the rack opens for its new
             if (inst) CHECK (testing::activeWindow (*inst) == inRack);
         }
         DeviceRack::pluginsNeedAWindow = needed;
+    }
+}
+
+// Kontakt 8 loads a big .nki inside the drop, under a loading window of its own that keeps Kalibre's
+// timers going: Kalibre dropped it again each time round, until it crashed (0240).
+TEST ("patches (0240): an .nki that takes a while is dropped on Kontakt once, though its loading keeps the message loop turning")
+{
+    theme::LookAndFeel look;
+    {
+        const auto folder = listFolder ("KontaktLongDrop");
+        const auto nki = folder.getChildFile ("Long Strings.nki");
+        nki.replaceWithText ("hsin, as an .nki is");
+        PluginManager plugins (folder);
+        Engine engine (plugins);
+        Controller c (engine);
+        const auto kontakt = fake ("Kontakt Test");
+        plugins.known().addType (kontakt);
+        c.project = Project();
+        const Id t = edit::addTrack (c.project, TrackKind::Track, "Strings");
+        c.refresh();
+        c.addPlugin (t, kontakt);
+        const Id dev = c.project.track (t)->devices.front().id;
+        int drops = 0;
+        const auto usual = std::exchange (kontakt::dropWith, [&] (DevicePanel&, const kf::File&, kf::draw::Point, kf::String& said)
+        {
+            if (++drops > 3) return true;   // enough to tell
+            const auto until = kf::time::msCounter() + 1500;
+            while (kf::time::msCounter() < until) kf::messages::runDispatchLoopUntil (20);
+            const std::string state (40000, 'n');
+            engine.deviceInstance (dev)->setStateInformation (state.data(), (int) state.size());
+            said = "dropped";
+            return true;
+        });
+        kontakt::load (c, t, nki, kontakt::Way::Drop);
+        runFor (30000, [] { return ! kontakt::busy(); });
+        kontakt::dropWith = usual;
+        CHECK_EQ (drops, 1);
+        CHECK (! kontakt::busy());
+        CHECK (c.project.device (dev)->state.size() > 40000);
+        runFor (50);
+    }
+}
+
+// A DAWproject often says only that a track has Kontakt, not what's in it: the track is named
+// after its instrument, and Kontakt's own list has where that is (0240).
+TEST ("patches (0240): an empty Kontakt turned on gets the instrument its track is named after; one with settings keeps them; what isn't found is said")
+{
+    theme::LookAndFeel look;
+    {
+        const auto folder = listFolder ("KontaktByName");
+        PluginManager plugins (folder);
+        const auto kontakt = fake ("Kontakt Test");
+        plugins.known().addType (kontakt);
+        // Three instruments in Kontakt's list, two of them of one name in two libraries; each
+        // loaded before, so its settings are kept (the drop itself is the Mac's own test).
+        patchmaps::Kept list;
+        auto add = [&] (const char* library, const char* name)
+        {
+            const auto dir = folder.getChildFile (library);
+            dir.createDirectory();
+            const auto nki = dir.getChildFile (String (name) + ".nki");
+            nki.replaceWithText ("hsin, as an .nki is");
+            patches::Patch p;
+            p.player = patches::Player::Kontakt;
+            p.name = name;
+            p.library = library;
+            p.file = nki.getFullPathName().toStdString();
+            list.patches.push_back (p);
+            const auto kept = kontakt::keptStateFor (folder.getChildFile ("Kontakt States"), nki, "Fake");
+            kept.getParentDirectory().createDirectory();
+            kept.replaceWithText (String (library) + " / " + name);
+        };
+        add ("Nucleus", "Nucleus - 02 Strings - Full Ens - Spiccato");
+        add ("LA Scoring Strings 3", "Basses A");
+        add ("Modern Scoring Strings", "Basses A");
+        folder.getChildFile ("Patches.json").replaceWithText (String (patchmaps::saveKept (list)));
+
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        const auto ref = PluginManager::refFor (kontakt);
+        std::vector<Id> tracks, devices;
+        auto track = [&] (const char* name, const std::string& state, Id parent = 0)
+        {
+            tracks.push_back (edit::addTrack (c.project, TrackKind::Track, name, 0, parent));
+            devices.push_back (edit::addDevice (c.project, tracks.back(), ref, DeviceRole::Instrument));
+            auto* d = c.project.device (devices.back());
+            d->active = false;
+            d->state = state;
+        };
+        const Id modern = edit::addTrack (c.project, TrackKind::Folder, "Modern Scoring Strings");
+        const std::string own (40000, 'o');   // the musician's own, as big as an instrument's
+        track ("Nucleus - 02 Strings - Full Ens - Spiccato", {});
+        track ("Basses A", {}, modern);           // its folder says which library
+        track ("Basses A", {});                   // nothing says which: not guessed
+        track ("Shreddage 3.5 Abyss", {});        // not in the list
+        track ("Nucleus - 02 Strings - Full Ens - Spiccato", kf::base64::blockToText (own.data(), own.size()));
+        const std::string wasEmpty (6000, 'e');   // on once before with nothing in it, and off again
+        track ("Nucleus - 02 Strings - Full Ens - Spiccato", kf::base64::blockToText (wasEmpty.data(), wasEmpty.size()));
+        c.refresh();
+        c.selectedTracks = tracks;
+        c.focusTrack = tracks.front();
+        c.setChosenPluginsActive (true);
+        runFor (10000, [&] { return c.message.contains ("Shreddage"); });
+        runFor (10000, [] { return ! kontakt::busy(); });
+
+        auto holds = [&] (size_t i)
+        {
+            auto* d = engine.deviceInstance (devices[i]);
+            if (d == nullptr) return std::string ("nothing");
+            const auto s = d->getStateInformation();
+            return std::string (s.begin(), s.end());
+        };
+        CHECK_EQ (holds (0), std::string ("Nucleus / Nucleus - 02 Strings - Full Ens - Spiccato"));
+        CHECK_EQ (holds (1), std::string ("Modern Scoring Strings / Basses A"));
+        CHECK_EQ (holds (2), std::string ("empty"));
+        CHECK_EQ (holds (3), std::string ("empty"));
+        CHECK (holds (4) == own);
+        CHECK_EQ (holds (5), std::string ("Nucleus / Nucleus - 02 Strings - Full Ens - Spiccato"));
+        CHECK (! c.project.device (devices[0])->state.empty());   // in the song too, so it's saved with it
+        CHECK (c.message.contains ("3 instruments"));
+        CHECK (c.message.contains ("Shreddage 3.5 Abyss"));
+        CHECK (c.message.contains ("Basses A"));
+
+        // One turned on by its own button does the same.
+        c.setDeviceActive (devices[3], false);
+        c.apply ("Rename", [&] (Project& p) { p.track (tracks[3])->name = "nucleus  02 strings, full ens. spiccato"; p.device (devices[3])->state = {}; });
+        c.setDeviceActive (devices[3], true);
+        runFor (10000, [&] { return holds (3) != "empty"; });
+        CHECK_EQ (holds (3), std::string ("Nucleus / Nucleus - 02 Strings - Full Ens - Spiccato"));
+        runFor (10000, [] { return ! kontakt::busy(); });
+        runFor (50);
+
+        // Load Instruments Only When Needed (0167): one that waits unloaded gets its instrument
+        // as its track's chosen; nothing's said of one with no instrument of its name.
+        track ("Basses A", {}, modern);
+        track ("Shreddage 3.5 Abyss", {});
+        for (const size_t i : { size_t (6), size_t (7) }) c.project.device (devices[i])->active = true;
+        c.adaptiveLoading = true;
+        c.refresh();
+        runFor (200);
+        CHECK_EQ (holds (6), std::string ("nothing"));
+        c.selectedTracks = { tracks[6] };
+        c.focusOn (tracks[6]);
+        runFor (10000, [&] { return holds (6) != "empty"; });
+        CHECK_EQ (holds (6), std::string ("Modern Scoring Strings / Basses A"));
+        runFor (10000, [] { return ! kontakt::busy(); });
+        c.selectedTracks = { tracks[7] };
+        c.focusOn (tracks[7]);
+        runFor (300);
+        CHECK_EQ (holds (7), std::string ("empty"));
+        CHECK (! c.message.contains ("Shreddage"));
+        c.adaptiveLoading = false;
     }
 }
 

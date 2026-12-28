@@ -20,9 +20,12 @@
 
 #pragma once
 
+#include <functional>
 #include "Model.h"
 #include "Files.h"
 #include "Draw.h"
+
+#include <vector>
 
 
 namespace kal
@@ -44,11 +47,21 @@ Id kontaktOn (const Controller&, Id track);
 void load (Controller&, Id track, const kf::File& nki, Way);
 bool busy();
 
+// Kontakts just loaded that hold nothing (0240): each given the instrument its track is named
+// after, from Kontakt's own list, one after another, and what was loaded, and what wasn't found, said
+// at the end. A DAWproject often has no settings for Kontakt, only the track's name.
+// `asked`: they were turned on. Else a chosen track's plug-ins were loaded, having waited (0167), and
+// one with no instrument of its name is left as it is, nothing said.
+void loadByTrackName (Controller&, const std::vector<Id>& devices, bool asked = true);
+// Whether it's a Kontakt with no instrument in the song: no settings, or an empty one's.
+bool isEmptyKontakt (const Device&);
+
 // The state kept for an .nki loaded by a drop before, in `folder`: its file, whether there is one or not.
 kf::File keptStateFor (const kf::File& folder, const kf::File& nki, const kf::String& pluginFormat);
 
 // A file handed to a plug-in's window as if dropped on it, at `where` (0-1 across and down).
 // Says what it did in `said`. False where nothing in the window takes files (and off the Mac).
 bool dropFile (DevicePanel&, const kf::File&, kf::draw::Point where, kf::String& said);
+extern std::function<bool (DevicePanel&, const kf::File&, kf::draw::Point, kf::String&)> dropWith;   // dropFile, but in a test
 
 } // namespace kal::kontakt
