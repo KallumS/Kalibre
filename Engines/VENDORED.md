@@ -50,8 +50,6 @@ Midular's importer and MIDI Production Center's loaders (`scripts/`, decision
 0093) are run by `Source/App/ReaperScripts.cpp`, with a `reaper` that answers
 about the song in Kalibre.
 
-MIDI Production Center comes from its `fix-pad-stride-case` branch until that
-is merged: EEL2's names ignore case, and the pad stride (`P_ST`) was the
-stutter switch (`p_st`), so every pad was one empty pad; two functions mixed a
-region's `S, E` with a note's `s, e` the same way (its ADR 0010). Once merged,
-take it from `main`.
+MIDI Production Center's empty pads were mended in its own repository (its ADR
+0010): EEL2's names ignore case, and the pad stride (`P_ST`) was the stutter
+switch (`p_st`), so every pad was one empty pad.

@@ -17,7 +17,7 @@ nothing to do with the versions since.
 - **Make a theme of your own** (0244): New Theme… in the Theme Manager. Pick the backgrounds, buttons, highlight, text and ten other colours, name it and save it. Words stay
   readable whatever is picked, and Kalibre's own devices and DAW Battle Pass follow it.
 - **Ten new themes, making twenty** (0243, 0245): Pebble Lemon, Graphite Tangerine, Gunmetal Blue, Slate Mint, Ink Azure, Chalk Apricot, Concrete Green, Steel Turquoise,
-  Linen Meadow and Silver Lagoon. Charcoal Pink, Olive Orchid, Bronze Teal and Sandstone Jade and Porcelain are gone; a Kalibre set to one opens in Midnight Yellow.
+  Linen Meadow and Silver Lagoon. Charcoal Pink, Olive Orchid, Bronze Teal, Sandstone Jade and Porcelain are gone; a Kalibre set to one opens in Midnight Yellow.
 - **The earlier themes are easier to tell apart** (0243): stronger colours, and buttons of each theme's own colour. Midnight Yellow is as it was.
 - **The words in text boxes follow Text Size** (0244).
 
