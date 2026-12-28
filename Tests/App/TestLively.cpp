@@ -969,7 +969,8 @@ TEST ("devices (0243): every script's own table of themes is Kalibre's: every th
     {
         const bool lua = f.hasFileExtension ("lua");
         if (! lua && ! f.hasFileExtension ("jsfx;jsfx-inc")) continue;
-        const auto text = f.loadFileAsString().toStdString();
+        auto text = f.loadFileAsString().toStdString();
+        text.erase (std::remove (text.begin(), text.end(), '\r'), text.end());   // Windows' git checks them out with its own line ends
         const auto table = lua ? text.find ("local THEMES = {") : text.find ("function kt_pick(n)");
         if (table == std::string::npos) continue;
         ++tables;
