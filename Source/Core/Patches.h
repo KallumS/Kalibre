@@ -55,13 +55,13 @@ struct Patch
 // Whether every word of `search` is in the patch's name, library, group or player, case ignored.
 bool matches (const Patch&, const std::string& search);
 
-// Kontakt's instruments by name, for a track named after its own (0240): letters and numbers
-// compared, case, spaces and punctuation ignored.
-class KontaktNames
+// A player's instruments by name, for a track named after its own (0240, and SINE's 0241): letters
+// and numbers compared, case, spaces and punctuation ignored.
+class InstrumentNames
 {
 public:
-    explicit KontaktNames (std::vector<Patch>);
-    // Those of that name, each file once. More than one: only the one in a library named as one of
+    InstrumentNames (std::vector<Patch>, Player);
+    // Those of that name, each file (SINE's: each id) once. More than one: only the one in a library named as one of
     // `folders` (those the track is in, the nearest first), if there's just one there; else all of
     // them, for the musician to choose from.
     std::vector<Patch> named (const std::string& track, const std::vector<std::string>& folders) const;

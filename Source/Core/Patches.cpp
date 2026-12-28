@@ -121,17 +121,17 @@ static std::string bareName (const std::string& name)
     return out;
 }
 
-KontaktNames::KontaktNames (std::vector<Patch> all)
+InstrumentNames::InstrumentNames (std::vector<Patch> all, Player player)
 {
     for (auto& p : all)
     {
-        if (p.player != Player::Kontakt || p.file.empty()) continue;
+        if (p.player != player || (p.file.empty() && p.sineId.empty())) continue;
         auto& same = byName[bareName (p.name)];
-        if (std::none_of (same.begin(), same.end(), [&] (const Patch& o) { return o.file == p.file; })) same.push_back (std::move (p));
+        if (std::none_of (same.begin(), same.end(), [&] (const Patch& o) { return o.file == p.file && o.sineId == p.sineId; })) same.push_back (std::move (p));
     }
 }
 
-std::vector<Patch> KontaktNames::named (const std::string& track, const std::vector<std::string>& folders) const
+std::vector<Patch> InstrumentNames::named (const std::string& track, const std::vector<std::string>& folders) const
 {
     const auto name = bareName (track);
     const auto it = byName.find (name);

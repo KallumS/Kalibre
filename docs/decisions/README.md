@@ -242,3 +242,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0238. Four more themes, making fifteen](0238-four-more-themes.md)
 - [0239. A loud burst never leaves its plug-in](0239-loud-bursts-silenced.md)
 - [0240. An empty Kontakt is given the instrument its track is named after](0240-kontakt-by-track-name.md)
+- [0241. SINE Players from a DAWproject play, and renamed plug-ins are found](0241-sine-and-renamed-plug-ins-from-a-dawproject.md)

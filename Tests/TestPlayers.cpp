@@ -171,3 +171,53 @@ TEST ("players: a SINE track's map follows its state, and leaves the musician's 
     CHECK (followSine (p, t3, toJuceBase64 ("hsin...")).empty());
     CHECK_EQ (p.track (t3)->articulationMap, Id (0));
 }
+
+TEST ("players: a SINE state whose combined articulations lost their kind has it put back, all else as it was; one that's right is left alone (0241)")
+{
+    const auto art = [] (const char* tag, const char* id, bool samples)
+    {
+        return std::string ("{") + tag + "\"id\": \"" + id + "\", \"title\": \"T\\u00e9\", \"mainOptions\": {\"switchValue\": \"24\"}, \"dynamicsOptions\": {\"niente\": \"false\""
+             + (samples ? ", \"dynamicLayers\": [{\"title\": \"pp\"}]" : "") + "}}";
+    };
+    const auto json = [&] (const std::string& arts) { return "{\"instanceName\": \"SINE Player\", \"instruments\": [" + instrument ("5105", "Harp", 1, 0, arts) + "]}"; };
+    // As the orchestral DAW writes it (no kinds), and as SINE writes it once it's loaded that (all "single").
+    for (const char* tag : { "", "\"tag\": \"single\", " })
+    {
+        const auto component = sineComponent (json (art (tag, "sustains", true) + ", " + art (tag, "shorts_length_cc", false)));
+        for (const bool wrapped : { false, true })
+        {
+            const auto mended = sineMended (wrapped ? wrapVst3Component (component) : component);
+            CHECK (! mended.empty());
+            CHECK_EQ (mended.compare (0, 4, "VC2!") == 0, wrapped);
+            const auto own = vst3Component (mended);
+            const auto text = sineJson (mended);
+            const auto poly = text.find ("poly");
+            CHECK (poly != std::string::npos && text.find ("poly", poly + 1) == std::string::npos);   // the one alone
+            CHECK (poly > text.find ("sustains"));
+            auto wanted = sineInstruments (component);
+            CHECK (wanted.size() == 1 && wanted.front().articulations.size() == 2);
+            wanted.front().articulations.back().poly = true;   // the kind it lost, nothing else
+            CHECK (sineInstruments (mended) == wanted);
+            // Its bank's own sizes, and what follows the JSON.
+            const auto size = [&own] (size_t at) { std::uint32_t v = 0; for (size_t i = 0; i < 4; ++i) v = v << 8 | (unsigned char) own[at + i]; return (size_t) v; };
+            CHECK_EQ (size (20), own.size() - 24);
+            CHECK_EQ (size (172), own.size() - 176);
+            CHECK (own.ends_with (component.substr (component.find (std::string (8, '\0') + "JUCEPrivateData"))));
+            CHECK (sineMended (mended).empty());   // right now
+            if (wrapped) CHECK (vst3Component (mended).size() > component.size());
+        }
+    }
+    CHECK (sineMended (sineComponent (json (art ("", "sustains", true)))).empty());
+    CHECK (sineMended (sineComponent (json (articulation ("legato", "Legato", 24)))).empty());   // says nothing of its samples: not judged
+    CHECK (sineMended ("").empty());
+    CHECK (sineMended ("anything else").empty());
+}
+
+TEST ("players: a SINE with no instrument is told from one that has some, and from what isn't SINE's (0241)")
+{
+    CHECK (sineEmpty (wrapVst3Component (sineComponent ("{\"fileFormatVersion\": \"1.0\", \"instanceName\": \"SINE Player\", \"preloader\": {}}"))));
+    CHECK (sineEmpty (sineComponent ("{\"instanceName\": \"SINE Player\", \"instruments\": []}")));
+    CHECK (! sineEmpty (sineComponent ("{\"instanceName\": \"SINE Player\", \"instruments\": [" + instrument ("1", "Harp", 1, 0, articulation ("a", "A", 24)) + "]}")));
+    CHECK (! sineEmpty ("anything else"));
+    CHECK (! sineEmpty (""));
+}

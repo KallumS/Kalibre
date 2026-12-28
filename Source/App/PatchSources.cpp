@@ -5,6 +5,7 @@
 #include "Base64.h"
 #include "Url.h"
 #include "Zip.h"
+#include <map>
 #include <set>
 #include "Controller.h"
 #include "KontaktLoad.h"
@@ -583,20 +584,104 @@ std::optional<Found> loadKept (const Controller& c, const std::vector<std::strin
     return f;
 }
 
-std::shared_ptr<const patches::KontaktNames> kontaktInstruments (const Controller& c)
+std::shared_ptr<const patches::InstrumentNames> instruments (const Controller& c, Player player)
 {
     // Read once (some 9 MB on the musician's Mac), and again when it's changed.
-    static std::shared_ptr<const patches::KontaktNames> last;
+    static std::map<Player, std::shared_ptr<const patches::InstrumentNames>> last;
     static kf::String lastFrom;
     const auto file = keptFile (c);
     const auto from = file.existsAsFile() ? file.getFullPathName() + " " + kf::String ((std::int64_t) file.getLastModificationTime()) : kf::String();
-    if (last != nullptr && from.isNotEmpty() && from == lastFrom) return last;
+    if (const auto it = last.find (player); it != last.end() && from.isNotEmpty() && from == lastFrom) return it->second;
+    last.clear();
     std::vector<Patch> all;
-    if (auto kept = patchmaps::loadKept (keptFile (c).loadFileAsString().toStdString()))
-        for (auto& p : kept->patches) if (p.player == Player::Kontakt) all.push_back (std::move (p));
-    if (all.empty()) readKontakt (all);
+    if (auto kept = patchmaps::loadKept (keptFile (c).loadFileAsString().toStdString())) all = std::move (kept->patches);
+    for (const auto one : { Player::Kontakt, Player::Sine })
+    {
+        std::vector<Patch> its;
+        for (auto& p : all) if (p.player == one) its.push_back (p);
+        if (its.empty() && one == player) { if (one == Player::Kontakt) readKontakt (its); else readSine (its); }
+        else if (its.empty()) continue;   // read from the player's own list if it's asked for
+        last[one] = std::make_shared<const patches::InstrumentNames> (std::move (its), one);
+    }
     lastFrom = from;
-    return last = std::make_shared<const patches::KontaktNames> (std::move (all));
+    return last[player];
+}
+
+std::function<bool (const std::string&)> sineSamplesThere = [] (const std::string& id)
+{
+    bool listed = false, there = false;
+#if KALIBRE_SQLITE
+    const auto file = sineDatabase();
+    if (! file.existsAsFile() || id.empty() || id.find_first_not_of ("0123456789") != std::string::npos) return true;
+    Database db (file);
+    kf::String error;
+    // The file is named inside its samples' own (".otmeta/….otmf"), so the one round it is looked for.
+    db.rows (kf::String ("SELECT m.filePath FROM t_micPosition m JOIN t_instrument i ON i.instrument_key = m.micposition_instrument "
+                         "WHERE m.filePath <> '' AND i.instrument_id = '" + id + "'").toRawUTF8(),
+             [&] (const std::vector<std::string>& r)
+             {
+                 listed = true;
+                 there = there || kf::File (kf::String::fromUTF8 (r[0].c_str())).getParentDirectory().exists();
+             }, error);
+#else
+    (void) id;
+#endif
+    return there || ! listed;
+};
+
+bool isEmptySine (const Device& d)
+{
+    if (d.role != DeviceRole::Instrument || d.plugin.format == "AudioUnit" || ! kf::String (d.plugin.name).startsWithIgnoreCase ("SINE Player")) return false;
+    std::string bytes;
+    return d.state.empty() || (kf::base64::blockFromText (kf::String (d.state.str()), bytes) && players::sineEmpty (bytes));
+}
+
+SineByName sineByName (const Controller& c, const Project& p, const std::vector<Id>& devices)
+{
+    SineByName out;
+    std::shared_ptr<const patches::InstrumentNames> list;
+    for (auto& track : p.tracks)
+        for (auto& d : track.devices)
+        {
+            if (std::find (devices.begin(), devices.end(), d.id) == devices.end() || ! isEmptySine (d)) continue;
+            if (list == nullptr) list = instruments (c, Player::Sine);
+            if (list == nullptr) return out;
+            std::vector<std::string> folders;
+            for (const auto* f = p.track (track.parent); f != nullptr && folders.size() < 64; f = p.track (f->parent)) folders.push_back (f->name);
+            const auto found = list->named (track.name, folders);
+            if (found.empty()) out.notFound.push_back (kf::String (track.name));
+            else if (found.size() > 1) out.several.push_back (kf::String (track.name));
+            else if (! sineSamplesThere (found.front().sineId))
+            {
+                // Hollow if given now, and still so once its samples are there: left for then.
+                if (const kf::String library (found.front().library); std::find (out.away.begin(), out.away.end(), library) == out.away.end()) out.away.push_back (library);
+            }
+            else out.states.emplace_back (d.id, base64 (players::wrapVst3Component (patches::sineState (found.front().sineId, found.front().name))).toStdString());
+        }
+    return out;
+}
+
+void SineByName::give (Project& p) const
+{
+    for (auto& [device, state] : states)
+        if (auto* d = p.device (device)) { d->state = state; ++d->stateVersion; }
+}
+
+kf::String SineByName::said() const
+{
+    kf::String msg;
+    if (! states.empty()) msg << "SINE Player given " << (int) states.size() << (states.size() == 1 ? " instrument" : " instruments") << ", found by the tracks' names.";
+    const auto add = [&msg] (const char* what, const std::vector<kf::String>& names)
+    {
+        if (names.empty()) return;
+        std::vector<kf::String> shown (names.begin(), names.begin() + (std::ptrdiff_t) std::min<size_t> (3, names.size()));
+        if (names.size() > 3) shown.push_back (kf::String ((int) names.size() - 3) + " more");
+        msg << (msg.isEmpty() ? "" : " ") << what << kf::join (shown, ", ") << ".";
+    };
+    add ("SINE instruments not in the Patches tab, so left empty: ", notFound);
+    add ("SINE libraries whose samples aren't found (download them in SINE, or connect their drive), so left empty: ", away);
+    add ("In more than one SINE library, so left empty (choose it in the Patches tab): ", several);
+    return msg;
 }
 
 void keep (const Controller& c, const Found& f, const std::vector<std::string>& mapFolders)

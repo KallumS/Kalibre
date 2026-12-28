@@ -155,7 +155,7 @@ struct FakeFormat : public PluginFormat
         const auto& d = own;
         if (d.name == "Riffer") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 2));
         if (d.name == "Arp") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 0));
-        if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 2));
+        if (d.name == "Knobs" || d.name == "Painter" || d.name == "Kontakt Test" || d.name == "SINE Player") return std::make_unique<DeviceInstance> (std::make_unique<FakeInstance> (d, 2));
         error = "Fake plug-ins don't make sound.";
         return nullptr;
     }

@@ -139,21 +139,95 @@ std::string wrapVst3Component (const std::string& component)
 }
 
 //==============================================================================
+namespace
+{
+// Where the JSON is in SINE's own part of the state.
+bool sineJsonAt (const std::string& component, size_t& from, size_t& size)
+{
+    if (! fxChunk (component, from, size)) { from = 0; size = component.size(); }
+    // The JSON, then perhaps JUCE's own trailer ("JUCEPrivateData") in the same chunk.
+    const auto chunk = std::string_view (component).substr (from, size);
+    const auto open = chunk.find ('{');
+    if (open == std::string_view::npos) return false;
+    const auto end = chunk.find ("JUCEPrivateData", open);
+    const auto close = chunk.rfind ('}', end);
+    if (close == std::string_view::npos || close < open) return false;
+    from += open;
+    size = close - open + 1;
+    return true;
+}
+
+void setBe32 (std::string& s, size_t at, size_t v)
+{
+    for (size_t i = 0; i < 4; ++i) s[at + i] = (char) ((v >> (8 * (3 - i))) & 0xff);
+}
+} // namespace
+
 std::string sineJson (const std::string& stateBytes)
 {
     const auto component = vst3Component (stateBytes);
-    std::string json;
-    if (size_t from = 0, size = 0; fxChunk (component, from, size)) json = component.substr (from, size);
-    else json = component;
-    // The JSON, then perhaps JUCE's own trailer ("JUCEPrivateData") in the same chunk.
-    const auto open = json.find ('{');
-    if (open == std::string::npos) return {};
-    auto end = json.find ("JUCEPrivateData", open);
-    const auto close = json.rfind ('}', end == std::string::npos ? std::string::npos : end);
-    if (close == std::string::npos || close < open) return {};
-    json = json.substr (open, close - open + 1);
+    size_t from = 0, size = 0;
+    if (! sineJsonAt (component, from, size)) return {};
+    auto json = component.substr (from, size);
     if (json.find ("\"instruments\"") == std::string::npos) return {};
     return json;
+}
+
+bool sineEmpty (const std::string& stateBytes)
+{
+    const auto component = vst3Component (stateBytes);
+    size_t from = 0, size = 0;
+    if (! sineJsonAt (component, from, size)) return false;
+    const auto j = nlohmann::json::parse (component.substr (from, size), nullptr, false);
+    if (! j.is_object() || text (j, "instanceName").rfind ("SINE", 0) != 0) return false;
+    return ! j.contains ("instruments") || (j.at ("instruments").is_array() && j.at ("instruments").empty());
+}
+
+std::string sineMended (const std::string& stateBytes)
+{
+    auto component = vst3Component (stateBytes);
+    size_t from = 0, size = 0;
+    if (! sineJsonAt (component, from, size)) return {};
+    auto j = nlohmann::ordered_json::parse (component.substr (from, size), nullptr, false);
+    if (! j.is_object() || ! j.contains ("instruments") || ! j["instruments"].is_array()) return {};
+    bool changed = false;
+    for (auto& in : j["instruments"])
+    {
+        if (! in.is_object() || ! in.contains ("articulations") || ! in["articulations"].is_array()) continue;
+        for (auto& art : in["articulations"])
+        {
+            // One made of others has no samples, so no layers of loudness of its own.
+            if (! art.is_object() || ! art.contains ("dynamicsOptions") || ! art["dynamicsOptions"].is_object()) continue;
+            const auto& dynamics = art["dynamicsOptions"];
+            if (dynamics.contains ("dynamicLayers") && ! dynamics["dynamicLayers"].empty()) continue;
+            if (art.contains ("tag") && art["tag"] != "single") continue;
+            nlohmann::ordered_json made;
+            made["tag"] = "poly";   // first, as SINE writes it
+            for (auto& [key, value] : art.items()) if (key != "tag") made[key] = value;
+            art = std::move (made);
+            changed = true;
+        }
+    }
+    if (! changed) return {};
+    const auto json = j.dump (4, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
+    size_t chunkFrom = 0, chunkSize = 0;
+    const bool inBank = fxChunk (component, chunkFrom, chunkSize);
+    const size_t bank = inBank ? component.find ("CcnK") : 0;
+    component.replace (from, size, json);
+    if (inBank)
+    {
+        setBe32 (component, chunkFrom - 4, chunkSize - size + json.size());
+        setBe32 (component, bank + 4, be32 (component, bank + 4) - size + json.size());
+    }
+    if (! startsWith (stateBytes, 0, "VC2!")) return component;
+    // Back in its wrapping, the rest of that as it was.
+    const std::string open = "<IComponent>", close = "</IComponent>";
+    const auto at = stateBytes.find (open), end = stateBytes.find (close);
+    if (at == std::string::npos || end == std::string::npos || end < at) return {};
+    auto out = stateBytes.substr (0, at + open.size()) + toJuceBase64 (component) + stateBytes.substr (end);
+    const auto length = le32 (stateBytes, 4) + (out.size() - stateBytes.size());
+    for (size_t i = 0; i < 4; ++i) out[4 + i] = (char) ((length >> (8 * i)) & 0xff);
+    return out;
 }
 
 std::vector<SineInstrument> sineInstruments (const std::string& stateBytes)

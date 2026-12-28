@@ -57,12 +57,13 @@ TEST ("patches: a Kontakt instrument found by its track's name; several of that 
         p.file = file;
         return p;
     };
-    const KontaktNames names ({ made ("Nucleus", "Nucleus - 02 Strings - Full Ens - Spiccato", "/n/spic.nki"),
+    const std::vector<Patch> list ({ made ("Nucleus", "Nucleus - 02 Strings - Full Ens - Spiccato", "/n/spic.nki"),
                                 made ("Nucleus", "00 Nucleus Designer", "/n/designer.nki"),
                                 made ("LASS 3", "Basses A", "/l/a.nki"), made ("LASS 3", "Basses A", "/l/a.nki"),
                                 made ("MSS", "Basses A", "/m/a.nki"),
                                 made ("Twice", "Oboe", "/t/1.nki"), made ("Twice", "Oboe", "/t/2.nki"),
                                 made ("Engine", "Harp", "/e/harp.epi", Player::Engine), made ("Odd", " - ", "/o/dash.nki") });
+    const InstrumentNames names (list, Player::Kontakt);
     auto files = [&] (const char* track, std::vector<std::string> folders = {})
     {
         std::string out;
@@ -79,6 +80,29 @@ TEST ("patches: a Kontakt instrument found by its track's name; several of that 
     CHECK_EQ (files ("Harp"), std::string());   // another player's
     CHECK_EQ (files ("..."), std::string());
     CHECK_EQ (files (""), std::string());
+}
+
+TEST ("patches: a SINE instrument found by its track's name, by its id: two of one name are told apart by the folder, or not at all (0241)")
+{
+    auto made = [] (const char* library, const char* name, const char* id)
+    {
+        Patch p;
+        p.player = Player::Sine;
+        p.library = library;
+        p.name = name;
+        p.sineId = id;
+        return p;
+    };
+    Patch kontakt;
+    kontakt.player = Player::Kontakt;
+    kontakt.name = "Timpani";
+    kontakt.file = "/k/timpani.nki";
+    const InstrumentNames names ({ made ("Inspire 1", "Concert Harp", "455"), made ("Inspire 1", "Strings", "1"), made ("Inspire 2", "Strings", "2"), kontakt }, Player::Sine);
+    CHECK_EQ (names.named ("concert harp", {}).size(), size_t (1));
+    CHECK_EQ (names.named ("concert harp", {}).front().sineId, std::string ("455"));
+    CHECK_EQ (names.named ("Strings", { "Berlin" }).size(), size_t (2));
+    CHECK_EQ (names.named ("Strings", { "Inspire 2" }).front().sineId, std::string ("2"));
+    CHECK (names.named ("Timpani", {}).empty());   // Kontakt's
 }
 
 TEST ("patches: listed by player, library and group, each group in the order it came")

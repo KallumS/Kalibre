@@ -2265,6 +2265,13 @@ track that waited unloaded does the same when you choose it.
 - A Kontakt with an instrument in it is never touched.
 - The first load of each works on the Mac only, for now, as below.
 
+**An empty SINE Player fills itself the same way**, by its track's name. It's quicker than
+Kontakt, so it happens as you open or import a DAWproject too, as well as when you
+switch SINE Player on or choose a track that was waiting unloaded. If the name isn't in the Patches tab, or is in more than one
+library, SINE Player stays empty and the message line says so when you switch it on. The
+same goes for a library whose samples aren't on the computer: download it in SINE (or connect its drive), then switch the track's SINE Player
+off and on.
+
 Engine Player's patches come from Engine's own list of its libraries; a
 library on a drive that isn't connected is left out, and the message line
 says so.

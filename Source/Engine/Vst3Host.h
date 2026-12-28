@@ -63,6 +63,8 @@ bool stillExists (const kf::plugins::Description&);
 // from its moduleinfo.json or else its file, loaded and asked (none if it can't be); and its
 // settings as the standard's preset file (.vstpreset), from the state songs keep and back.
 kf::String classId (const kf::plugins::Description&);
+// The number the plug-in list knows it by (its uniqueId), from its class id; 0 when that isn't one (0241).
+int uidOf (const kf::String& classId);
 std::string presetFromState (const std::string& state, const kf::String& classId);
 std::string stateFromPreset (const std::string& preset);
 

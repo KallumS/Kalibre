@@ -19,6 +19,7 @@
 #include "PluginApart.h"
 #include "PluginWindow.h"
 #include "PatchSources.h"
+#include "Players.h"
 #include "PluginManagerView.h"
 #include "Files.h"
 #include "Image.h"
@@ -799,6 +800,121 @@ TEST ("patches (0240): an .nki that takes a while is dropped on Kontakt once, th
         CHECK (c.project.device (dev)->state.size() > 40000);
         runFor (50);
     }
+}
+
+// SINE Player with no settings in the file, its track named after its instrument; and settings
+// that would play nothing (0241).
+TEST ("patches (0241): an empty SINE gets the instrument its track is named after, turned on, chosen or brought in; one with an instrument keeps it; what isn't found is said")
+{
+    theme::LookAndFeel look;
+    const auto folder = listFolder ("SineByName");
+    PluginManager plugins (folder);
+    const auto sine = fake ("SINE Player");
+    plugins.known().addType (sine);
+    patchmaps::Kept list;
+    auto add = [&] (const char* library, const char* name, const char* id)
+    {
+        patches::Patch p;
+        p.player = patches::Player::Sine;
+        p.name = name;
+        p.library = library;
+        p.sineId = id;
+        list.patches.push_back (p);
+    };
+    add ("Inspire 1", "Concert Harp", "455");
+    add ("Inspire 1", "Strings", "1");
+    add ("Inspire 2", "Strings", "2");
+    add ("Taken Off", "Celesta", "9");     // SINE knows of it, but its samples are gone
+    const auto usual = patchsources::sineSamplesThere;
+    patchsources::sineSamplesThere = [] (const std::string& id) { return id != "9"; };
+    folder.getChildFile ("Patches.json").replaceWithText (String (patchmaps::saveKept (list)));
+
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const auto ref = PluginManager::refFor (sine);
+    const auto text = [] (const std::string& component) { const auto b = players::wrapVst3Component (component); return kf::base64::blockToText (b.data(), b.size()).toStdString(); };
+    std::vector<Id> tracks, devices;
+    auto track = [&] (const char* name, const std::string& state, Id parent = 0)
+    {
+        tracks.push_back (edit::addTrack (c.project, TrackKind::Track, name, 0, parent));
+        devices.push_back (edit::addDevice (c.project, tracks.back(), ref, DeviceRole::Instrument));
+        auto* d = c.project.device (devices.back());
+        d->active = false;
+        d->state = state;
+    };
+    const Id second = edit::addTrack (c.project, TrackKind::Folder, "Inspire 2");
+    track ("concert harp", {});
+    track ("Strings", {}, second);
+    track ("Strings", {});                 // two of them: not guessed
+    track ("Kazoo", {});
+    track ("Concert Harp", text (patches::sineState ("744", "Violins I")));
+    track ("Concert Harp", text ("{\"instanceName\": \"SINE Player\", \"preloader\": {}}"));   // on once with nothing in it
+    track ("Celesta", {});
+    c.refresh();
+    c.selectedTracks = tracks;
+    c.focusTrack = tracks.front();
+    auto holds = [&] (size_t i)
+    {
+        auto* d = engine.deviceInstance (devices[i]);
+        if (d == nullptr) return std::string ("nothing");
+        const auto s = d->getStateInformation();
+        const auto in = players::sineInstruments (std::string (s.begin(), s.end()));
+        return in.empty() ? std::string ("empty") : in.front().id;
+    };
+    const auto loaded = [&] (size_t i) { runFor (10000, [&] { return holds (i) != "nothing"; }); };
+    c.setChosenPluginsActive (true);
+    for (size_t i = 0; i < 7; ++i) loaded (i);
+    CHECK_EQ (holds (0), std::string ("455"));
+    CHECK_EQ (holds (1), std::string ("2"));
+    CHECK_EQ (holds (2), std::string ("empty"));
+    CHECK_EQ (holds (3), std::string ("empty"));
+    CHECK_EQ (holds (4), std::string ("744"));
+    CHECK_EQ (holds (5), std::string ("455"));
+    std::printf ("    %s\n", c.message.toRawUTF8());
+    CHECK (c.message.contains ("3 instruments"));
+    CHECK_EQ (holds (6), std::string ("empty"));
+    CHECK (c.message.contains ("Taken Off"));
+    CHECK (c.message.contains ("Kazoo"));
+    CHECK (c.message.contains ("Strings"));
+    c.undo();   // one step, the switching on and the instruments
+    CHECK (c.project.device (devices[0])->state.empty());
+    CHECK (! c.project.device (devices[0])->active);
+
+    c.setDeviceActive (devices[0], true);   // by its own button
+    loaded (0);
+    CHECK_EQ (holds (0), std::string ("455"));
+
+    // Waiting unloaded (0167), then chosen.
+    track ("Concert Harp", {});
+    track ("Kazoo", {});
+    for (const size_t i : { size_t (7), size_t (8) }) c.project.device (devices[i])->active = true;
+    c.adaptiveLoading = true;
+    c.refresh();
+    runFor (200);
+    c.focusOn (tracks[0]);
+    CHECK_EQ (holds (7), std::string ("nothing"));
+    c.selectedTracks = { tracks[7] };
+    c.focusOn (tracks[7]);
+    loaded (7);
+    CHECK_EQ (holds (7), std::string ("455"));
+    c.selectedTracks = { tracks[8] };
+    c.focusOn (tracks[8]);
+    loaded (8);
+    CHECK_EQ (holds (8), std::string ("empty"));
+
+    // Settings with a combined articulation gone wrong are put right as SINE's given them, and only SINE.
+    const std::string wrong = "{\"instanceName\": \"SINE Player\", \"instruments\": [{\"id\": \"5105\", \"title\": \"Harp\", \"articulations\": ["
+                              "{\"id\": \"shorts_length_cc\", \"title\": \"Shorts\", \"dynamicsOptions\": {\"niente\": \"false\"}}]}]}";
+    auto* d = engine.deviceInstance (devices[8]);
+    CHECK (d != nullptr);
+    if (d != nullptr)
+    {
+        d->setStateInformation (wrong.data(), (int) wrong.size());
+        const auto s = d->getStateInformation();
+        CHECK (std::string (s.begin(), s.end()).find ("poly") != std::string::npos);
+    }
+    patchsources::sineSamplesThere = usual;
 }
 
 // A DAWproject often says only that a track has Kontakt, not what's in it: the track is named

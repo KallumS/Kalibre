@@ -5,6 +5,7 @@
 */
 
 #include "Maths.h"
+#include "PatchSources.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Base64.h"
 #include "Streams.h"
@@ -768,6 +769,7 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
     // Plug-ins by name, as this Mac has them; Kalibre's own states from the file.
     const auto known = engine.plugins().known().getTypes();
     unmatched = 0;
+    std::vector<Id> bare;   // with no settings in the file
     auto fixDevices = [&] (Track& t)
     {
         for (auto& d : t.devices)
@@ -792,14 +794,22 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
             if (auto it = r.kalibreStates.find (d.id); it != r.kalibreStates.end()) readState (it->second);
             if (d.plugin.format == "Kalibre") continue;
             // Saved without them by the program that made it (0237); ones there but not readable are said above.
-            if (d.state.empty() && ! r.presets.contains (d.id)) ++withoutSettings[d.plugin.name];
+            if (d.state.empty() && ! r.presets.contains (d.id)) bare.push_back (d.id);
             const kf::plugins::Description* best = nullptr;
+            const kf::String name (d.plugin.name), format (d.plugin.format);
             for (auto& desc : known)
             {
-                if (! desc.name.equalsIgnoreCase (kf::String (d.plugin.name))) continue;
-                if (desc.pluginFormatName == kf::String (d.plugin.format)) { best = &desc; break; }
+                if (! desc.name.equalsIgnoreCase (name)) continue;
+                if (desc.pluginFormatName == format) { best = &desc; break; }
                 if (! best) best = &desc;
             }
+            // Named by the other program (Studio Pro's second is "SINE Player 2"): by its own id, else without the number (0241).
+            if (const int uid = best != nullptr ? 0 : format == "VST3" ? vst3::uidOf (kf::String (d.plugin.identifier))
+                                                    : format == "CLAP" && ! d.plugin.identifier.empty() ? clap::idNumber (d.plugin.identifier.c_str()) : 0; uid != 0)
+                for (auto& desc : known) if (best == nullptr && desc.uniqueId == uid && desc.pluginFormatName == format) best = &desc;
+            if (const auto number = name.fromLastOccurrenceOf (" ", false, false); best == nullptr && number.isNotEmpty() && number.containsOnly ("0123456789"))
+                for (auto& desc : known)
+                    if (best == nullptr && desc.pluginFormatName == format && desc.name.equalsIgnoreCase (name.upToLastOccurrenceOf (" ", false, false).trim())) best = &desc;
             if (best) d.plugin = PluginManager::refFor (*best);
             else ++unmatched;
         }
@@ -810,7 +820,13 @@ std::optional<Project> Controller::readDawProject (const kf::File& f, int& unmat
         fixDevices (t);
     }
     fixDevices (p.master);
+    // SINE Players named after their tracks' instruments get them (0241); the rest open empty.
+    const auto sines = patchsources::sineByName (*this, p, bare);
+    sines.give (p);
+    for (auto id : bare)
+        if (const auto* d = p.device (id); d != nullptr && d->state.empty()) ++withoutSettings[d->plugin.name];
     leftOut = r.leftOut;
+    for (auto& library : sines.away) leftOut.push_back ("SINE's " + library.toStdString() + " (its samples aren't found)");
     return std::move (p);
 }
 

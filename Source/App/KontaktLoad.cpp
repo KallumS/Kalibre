@@ -377,7 +377,7 @@ bool isEmptyKontakt (const Device& d)
 void loadByTrackName (Controller& c, const std::vector<Id>& devices, bool asked)
 {
     if (devices.empty()) return;
-    const auto list = patchsources::kontaktInstruments (c);
+    const auto list = patchsources::instruments (c, patches::Player::Kontakt);
     const bool going = batch != nullptr;
     if (! going) batch = std::make_unique<Batch>();
     for (const Id id : devices)

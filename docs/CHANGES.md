@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.0.3**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.0.4**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,14 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.0.4 (28 December 2026)
+
+- **SINE Players from a DAWproject no longer stay silent** (0241). Settings for instruments with combined articulations, such as "Shorts length CC", lacked a word SINE needs.
+  Songs imported before are put right too, as each SINE Player loads.
+- **An empty SINE Player gets the instrument its track is named after** (0241), as a DAWproject is opened or imported, when it's switched on, or as a waiting track is chosen.
+  One whose samples aren't on the computer is left empty, and the message names its library.
+- **A plug-in another program renamed is found** (0241): Studio Pro calls a second SINE Player "SINE Player 2".
 
 ## 1.0.3 (28 December 2026)
 

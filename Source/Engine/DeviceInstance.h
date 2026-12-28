@@ -180,12 +180,7 @@ public:
     void setCurrentProgram (int i) { own->setCurrentProgram (i); own->wake(); ++stirred; }
     kf::String getProgramName (int i) const { return own->getProgramName (i); }
     std::vector<std::uint8_t> getStateInformation() const { return own->getState(); }
-    void setStateInformation (const void* data, int size)
-    {
-        own->setState (static_cast<const std::uint8_t*> (data), (std::size_t) (size > 0 ? size : 0));
-        own->wake();
-        ++stirred;
-    }
+    void setStateInformation (const void* data, int size);
 
     // Whether its settings may be other than when they were last known (0220): a plug-in's can
     // take long to give (a SINE Player's 23 ms), so an edit asks only those of which something's
