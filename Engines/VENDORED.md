@@ -18,7 +18,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `jsfx/` | KallumS/Transient-Shuffler | 49195ff | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
 | `jsfx/` | KallumS/Reese-Basser | e65a4e4 | Reese Basser.jsfx (ReeseBasser.jsfx) |
 | `jsfx/` | KallumS/Reverberator | 7c65544 | Reverberator.jsfx |
-| `jsfx/` | KallumS/Instrument-Creator | d29c0b1 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
+| `jsfx/` | KallumS/Instrument-Creator | 90953d3 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | c806475 | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `main` (its fix branch merged in) | 1e1a3dd | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
 | `jsfx/` | KallumS/AutoCC | be8a362 | AutoCC.jsfx (decision 0147) |
