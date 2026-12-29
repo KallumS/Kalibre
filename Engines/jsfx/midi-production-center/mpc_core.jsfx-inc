@@ -39,16 +39,23 @@ function mpc_consts()
   PF_FX = 12; PF_CHAN = 13; PF_S = 14; PF_E = 15;
   MODE_ONESHOT = 0; MODE_GATE = 1; MODE_LOOP = 2; MODE_TOGGLE = 3;
   // voices, each with a private (warped) copy of its slice's play list
-  MAX_V = 32; V_ST = 32; VL_MAX = 4096;
+  MAX_V = 32; V_ST = 32; VL_MAX = MAX_NOTES;
   V_ON = 0; V_PAD = 1; V_T = 2; V_POS = 3; V_IDX = 4; V_N = 5; V_L = 6; V_LOOP = 7;
   V_VEL = 8; V_NOTE = 9; V_LO = 10; V_HI = 11; V_STUT = 12; V_SPOS = 13; V_SSTART = 14;
   V_SIDX = 15; V_SREP = 16; V_END = 17; V_AGE = 18; V_FX = 19; V_REV = 20; V_SLICE = 21;
-  V_S = 22; V_HELD = 23; V_SDONE = 24;
+  V_S = 22; V_HELD = 23; V_SDONE = 24; V_MODE = 25;
   // output scheduler
   MAX_Q = 8192; Q_ST = 8;
   // event types; owner = voice index, +TAIL for FX tails (delay repeats),
   // which releasing or choking a pad must not cut
   QT_ON = 1; QT_OFF = 2; QT_RAW = 3; TAIL = 64;
+  OWN_THRU = 128;                       // SOUND owner: a note passed through
+  Q_KEEP = 256;                         // slots kept free for note-offs and thru
+  // what a held key was used for, so its release goes to the same place
+  KEY_THRU = 1; KEY_PAD = 2; KEY_STUT = 3; KEY_NONE = 4;
+  AUD_KEY = 4096;                       // pads clicked in the panel: "keys" from here
+  // the instances running now, in shared memory: token, instance ID, time seen
+  REG = 62000; REG_N = 256; REG_ST = 3; REG_OLD = 5;
   MAX_CAND = 8192;
 
   SRC     = 1024;
@@ -70,7 +77,8 @@ function mpc_consts()
   PADHIT  = CAND + MAX_CAND * 2;                 // last trigger time per pad
   TBL     = PADHIT + MAX_PADS;                   // lookup tables, below
   CTL     = TBL + 512;                           // panel controls
-  MEM_END = CTL + 256 * 24;
+  INKEY   = CTL + 256 * 24;                      // held keys (channel x 128 + note): KEY_*
+  MEM_END = INKEY + 2048;
 
   // value tables for enum sliders
   GRIDV = TBL;        // chop grid (beats; bars resolved at use)

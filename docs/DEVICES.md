@@ -1003,8 +1003,8 @@ pad's range), Thru Other Notes, output channel, level.
 **Out** (notes sent). An empty pad shows "-": click Transfer to Pads. An
 instrument must come after it on the same track.
 
-*Untried on your Mac yet. Kalibre carries a fix for its pads that's on its
-own branch, not yet merged into MIDI Production Center itself.*
+*Untried on your Mac yet. Kalibre carries fixes for stuck and lost notes that
+are on their own branch, not yet merged into MIDI Production Center itself.*
 
 ### AutoCC
 

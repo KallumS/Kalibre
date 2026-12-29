@@ -106,11 +106,11 @@
     {
       "name": "MIDI Production Center",
       "repo": "KallumS/MIDI-Production-Center",
-      "ref": "main",
-      "commit": "1e1a3dd8891a8685cae226b8d34355c6ecb90e5c",
+      "ref": "fix/stuck-and-lost-notes",
+      "commit": "2831ba52500a47f9493710c27b9a1166b2dc4f38",
       "kind": "jsfx",
       "decision": "0093",
-      "note": "Taken from its fix-pad-stride-case branch until that is merged; then set ref to main.",
+      "note": "Taken from its fix/stuck-and-lost-notes branch until that is merged; then set ref to main.",
       "files": {
         "Effects/MIDI Production Center/MIDI_Production_Center.jsfx": "Engines/jsfx/midi-production-center/MIDI_Production_Center.jsfx",
         "Effects/MIDI Production Center/mpc_core.jsfx-inc": "Engines/jsfx/midi-production-center/mpc_core.jsfx-inc",
