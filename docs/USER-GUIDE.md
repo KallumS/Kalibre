@@ -2499,7 +2499,8 @@ autosave or a backup doesn't write it either; only a save does.
 ### Files and folders
 
 - **Collect All Files and Save**: copies every file the song uses into its
-  folder.
+  folder, for both versions of the song. Then the folder can be moved, or
+  copied to another computer, and the song finds its audio.
 - **Relink Missing Files…**: choose the folder they're in now (folders inside
   it are searched too).
 - **Archive the Project…**: the song and all its files in one `.zip`.

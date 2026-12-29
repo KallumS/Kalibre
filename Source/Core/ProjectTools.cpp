@@ -1,10 +1,12 @@
 #include "ProjectTools.h"
+#include "ProjectFile.h"
 
 #include <algorithm>
 #include <cmath>
 #include <set>
 #include <sstream>
 #include <cstdio>
+#include <memory>
 
 namespace kal::projecttools
 {
@@ -68,15 +70,58 @@ std::string pathUrl (const std::string& path)
 }
 } // namespace
 
-std::vector<std::string> referencedFiles (const Project& project)
+namespace
 {
-    std::vector<std::string> out;
-    std::set<std::string> seen;
-    auto& p = const_cast<Project&> (project);
-    forEachFile (p, [&] (std::string& f)
+using Files = std::vector<std::string>;
+
+void listFiles (const Project& project, Files& out)
+{
+    std::set<std::string> seen (out.begin(), out.end());
+    forEachFile (const_cast<Project&> (project), [&] (std::string& f)
     {
         if (! f.empty() && seen.insert (f).second) out.push_back (f);
     });
+}
+
+// The song's other version waits as text (0103), and its files are the song's too (0247). Every
+// undo step shares that text, and a menu asks each time it opens, so the last answer's kept.
+const Files& filesOfOther (const StoredSong& stored)
+{
+    thread_local std::shared_ptr<const std::string> asked;
+    thread_local Files files;
+    if (stored.json != asked)
+    {
+        files.clear();
+        if (stored.json) if (const auto other = file::load (*stored.json)) listFiles (*other, files);
+        asked = stored.json;
+    }
+    return files;
+}
+
+StoredSong replacedIn (const StoredSong& stored, const std::map<std::string, std::string>& map)
+{
+    const auto& files = filesOfOther (stored);
+    if (std::none_of (files.begin(), files.end(), [&map] (const std::string& f) { return map.count (f) > 0; })) return stored;
+    thread_local StoredSong before, after;
+    thread_local std::map<std::string, std::string> with;
+    if (before.json == stored.json && with == map) return after;   // the same steps' again
+    auto other = file::load (*stored.json);
+    if (! other) return stored;
+    replaceFiles (*other, map);
+    before = stored;
+    with = map;
+    after = { std::make_shared<const std::string> (file::save (*other)) };
+    return after;
+}
+} // namespace
+
+std::vector<std::string> referencedFiles (const Project& project)
+{
+    Files out;
+    listFiles (project, out);
+    if (! project.otherVersion.empty())
+        for (auto& f : filesOfOther (project.otherVersion))
+            if (std::find (out.begin(), out.end(), f) == out.end()) out.push_back (f);
     return out;
 }
 
@@ -86,6 +131,7 @@ void replaceFiles (Project& p, const std::map<std::string, std::string>& map)
     {
         if (auto it = map.find (f); it != map.end()) f = it->second;
     });
+    if (! p.otherVersion.empty()) p.otherVersion = replacedIn (p.otherVersion, map);
 }
 
 std::string fileNameOf (const std::string& path)
@@ -109,6 +155,8 @@ Project asTemplate (const Project& source, bool keepMusic)
     Project p = source;
     p.name = "Untitled";
     if (keepMusic) return p;
+    p.otherVersion = {};   // its music, all of it (0247)
+    p.songVersion = 0;
     for (auto& t : p.tracks)
     {
         TrackVersion v;

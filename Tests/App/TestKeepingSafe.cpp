@@ -358,3 +358,154 @@ TEST ("kept safe (0246): a sound is brought to another rate a part at a time to 
         CHECK (one == two);
     }
 }
+
+TEST ("kept safe (0247): a song's folder can be moved: the audio in it is found where it is now, collected or not")
+{
+    Place at ("moved");
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const auto here = at.in ("Here"), there = at.in ("There");
+    here.createDirectory();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Vox");
+    // As a recording's: in the song's own Audio folder, by its whole path.
+    edit::addClip (c.project, t, clipOf (tone (here.getChildFile ("Audio").getChildFile ("Take 1.wav"))));
+    CHECK (c.saveAs (here.getChildFile ("Song.kalibre")));
+    for (const bool collected : { false, true })
+    {
+        if (collected) CHECK (c.collectAndSave());
+        if (collected) CHECK_EQ (c.project.track (t)->clips()[0].audio.file, std::string ("Audio/Take 1.wav"));
+        CHECK (here.moveFileTo (there));
+        CHECK (c.open (there.getChildFile ("Song.kalibre")));
+        CHECK (c.missingFiles().empty());
+        CHECK (! c.dirty);
+        CHECK (c.exportAudio (at.in ("Mix.wav"), aSecond(), false));
+        CHECK (there.moveFileTo (here));
+        CHECK (c.open (here.getChildFile ("Song.kalibre")));
+    }
+}
+
+TEST ("kept safe (0247): two sounds of one name and one size are both kept when a song's files are collected")
+{
+    Place at ("alike");
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Vox");
+    const auto one = tone (at.in ("x").getChildFile ("Take 1.wav")), two = at.in ("y").getChildFile ("Take 1.wav");
+    two.getParentDirectory().createDirectory();
+    {
+        kf::audio::Buffer<float> quiet (2, 48000);
+        quiet.clear();
+        auto w = audiofile::floatWav (two, 48000, 2);
+        CHECK (w != nullptr && audiofile::writeWhole (*w, quiet, 0, 48000));
+    }
+    CHECK_EQ (one.getSize(), two.getSize());
+    std::string first, second;
+    CHECK (one.loadFileAsData (first) && two.loadFileAsData (second));
+    CHECK (first != second);
+    edit::addClip (c.project, t, clipOf (one));
+    edit::addClip (c.project, t, clipOf (two, PPQ * 4));
+    at.in ("Song").createDirectory();
+    CHECK (c.saveAs (at.in ("Song").getChildFile ("Song.kalibre")));
+    CHECK (c.collectAndSave());
+    std::string a, b;
+    CHECK (c.resolve (c.project.track (t)->clips()[0].audio.file).loadFileAsData (a));
+    CHECK (c.resolve (c.project.track (t)->clips()[1].audio.file).loadFileAsData (b));
+    CHECK (a == first);
+    CHECK (b == second);
+}
+
+TEST ("kept safe (0247): opening a song that isn't there says so, and the song that's open stays")
+{
+    Place at ("gone");
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    CHECK (c.saveAs (at.in ("Song.kalibre")));
+    CHECK (! c.open (at.in ("Gone.kalibre")));
+    CHECK (c.message.contains ("Gone.kalibre"));
+    CHECK (c.message.contains ("found"));
+    CHECK (c.messageIsWarning);
+    CHECK (c.file == at.in ("Song.kalibre"));
+}
+
+TEST ("kept safe (0247): a template with the music in it has its audio too, made from a song whose files were collected")
+{
+    Place at ("template");
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Vox");
+    edit::addClip (c.project, t, clipOf (tone (at.in ("Vocal.wav"))));
+    at.in ("Song").createDirectory();
+    CHECK (c.saveAs (at.in ("Song").getChildFile ("Song.kalibre")));
+    CHECK (c.collectAndSave());
+    CHECK (c.saveTemplate ("Kept Safe", true));
+    const auto made = c.templates();
+    const auto it = std::find_if (made.begin(), made.end(), [] (const File& f) { return f.getFileNameWithoutExtension() == "Kept Safe"; });
+    CHECK (it != made.end());
+    if (it == made.end()) return;
+    CHECK (c.newFromTemplate (*it));
+    CHECK (c.missingFiles().empty());
+    it->deleteFile();
+}
+
+TEST ("kept safe (0247): a template of the same name isn't replaced without asking")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    MainWindow window (c, false);
+    const auto f = c.templateFile ("Kept Safe Twice");
+    f.deleteFile();
+    window.view().saveTemplateAs ("Kept Safe Twice", false);
+    CHECK (f.existsAsFile());
+    CHECK (uikf::askedOnScreen() == nullptr);
+    const auto first = f.loadFileAsString();
+    c.apply ("Rename", [] (Project& p) { p.tracks.front().name = "Another"; });
+    for (const int answer : { 0, 1 })
+    {
+        window.view().saveTemplateAs ("Kept Safe Twice", false);
+        wait();
+        CHECK (uikf::askedOnScreen() != nullptr);
+        CHECK (f.loadFileAsString() == first);
+        if (auto* asked = uikf::askedOnScreen()) asked->answer (answer);
+        wait();
+        CHECK ((f.loadFileAsString() == first) == (answer == 0));
+    }
+    f.deleteFile();
+}
+
+TEST ("kept safe (0247): a song whose file is deleted or moved while it's open is still that song, with its audio, and Save puts it back")
+{
+    Place at ("deleted");
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    MainWindow window (c, false);
+    const auto song = at.in ("Song").getChildFile ("Song.kalibre");
+    song.getParentDirectory().createDirectory();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Vox");
+    edit::addClip (c.project, t, clipOf (tone (at.in ("Vocal.wav"))));
+    CHECK (c.saveAs (song));
+    CHECK (c.collectAndSave());
+    song.deleteFile();
+    c.apply ("Rename", [t] (Project& p) { p.track (t)->name = "Lead"; });
+    CHECK (c.missingFiles().empty());
+    CHECK (c.exportAudio (at.in ("Mix.wav"), aSecond(), false));
+    window.view().saveFile();
+    wait();
+    CHECK (uikf::heldFilePanel() == nullptr);
+    CHECK (song.existsAsFile());
+    CHECK (! c.dirty);
+    if (uikf::heldFilePanel() != nullptr) uikf::answerHeldFilePanel ({});
+    // Its folder gone too: asked where, by its name.
+    song.getParentDirectory().deleteRecursively();
+    c.apply ("Rename", [t] (Project& p) { p.track (t)->name = "Back"; });
+    window.view().saveFile();
+    wait();
+    CHECK (uikf::heldFilePanel() != nullptr);
+    if (auto* held = uikf::heldFilePanel()) CHECK_EQ (held->start.getFileName(), String ("Song.kalibre"));
+    if (uikf::heldFilePanel() != nullptr) uikf::answerHeldFilePanel ({});
+}

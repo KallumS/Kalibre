@@ -88,3 +88,31 @@ TEST ("project tools: Final Cut XML places each audio clip in frames")
     const auto win = projecttools::fcpXml (p, [] (const std::string&) { return 10.0; }, 25);
     CHECK (win.find ("file:///C:/Media/My%20Vocal.wav") != std::string::npos);
 }
+
+TEST ("project tools (0247): the song's other version's files are the song's too, and a template without the music has no other version")
+{
+    Project p;
+    const auto clipFrom = [] (const char* file) { Clip c; c.kind = Clip::Kind::Audio; c.length = PPQ; c.audio.file = file; return c; };
+    const Id t = edit::addTrack (p, TrackKind::Track, "Vox");
+    edit::addClip (p, t, clipFrom ("/old/First.wav"));
+    CHECK (edit::newSongVersion (p));   // version 2 plays now; 1 waits
+    p.track (t)->clips()[0].audio.file = "/old/Second.wav";
+    const auto files = projecttools::referencedFiles (p);
+    CHECK_EQ (files.size(), size_t (2));
+    CHECK (std::find (files.begin(), files.end(), "/old/First.wav") != files.end());
+    projecttools::replaceFiles (p, { { "/old/First.wav", "Audio/First.wav" }, { "/old/Second.wav", "Audio/Second.wav" } });
+    CHECK_EQ (p.track (t)->clips()[0].audio.file, std::string ("Audio/Second.wav"));
+    Project other = p;
+    CHECK (edit::selectSongVersion (other, 0));
+    CHECK_EQ (other.track (t)->clips()[0].audio.file, std::string ("Audio/First.wav"));
+    // One left as it was doesn't change with the copy.
+    Project copy = p;
+    projecttools::replaceFiles (copy, { { "Audio/First.wav", "Elsewhere/First.wav" } });
+    CHECK_EQ (projecttools::referencedFiles (copy).size(), size_t (2));
+    CHECK (edit::selectSongVersion (p, 0));
+    CHECK_EQ (p.track (t)->clips()[0].audio.file, std::string ("Audio/First.wav"));
+
+    CHECK_EQ (projecttools::asTemplate (copy, true).songVersions(), 2);
+    CHECK_EQ (projecttools::asTemplate (copy, false).songVersions(), 1);
+    CHECK_EQ (projecttools::asTemplate (copy, false).songVersion, 0);
+}

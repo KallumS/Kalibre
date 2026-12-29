@@ -171,7 +171,7 @@ void MainView::changeListenerCallback (kf::ChangeBroadcaster*)
             hideStartScreen();   // a project opened some other way
         }
     }
-    if (onTitle) onTitle (own ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : kf::String())));
+    if (onTitle) onTitle (own ((c.file != kf::File() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled")) + (c.dirty ? ui::u8 (" \xe2\x80\x94 Edited") : kf::String())));
     resized();
 }
 
@@ -740,6 +740,15 @@ void MainView::checkSaved (std::function<void()> then)
     });
 }
 
+void MainView::saveTemplateAs (const kf::String& name, bool withMusic)
+{
+    if (! c.templateFile (name).existsAsFile()) { c.saveTemplate (name, withMusic); return; }
+    kf::ui::Question w ("Replace " + name.quoted() + "?", "There's already a template with that name.");
+    w.addButton ("Replace", 1);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, name, withMusic] (int r, const kf::ui::Question&) { if (r == 1) c.saveTemplate (name, withMusic); });
+}
+
 void MainView::offerAutosave (const Controller::Autosaved& a)
 {
     kf::ui::Question w ("Restore unsaved changes?", a.name.quoted() + " was autosaved on " + a.when.toString (true, true, false) + ", before Kalibre quit.");
@@ -754,7 +763,7 @@ void MainView::offerAutosave (const Controller::Autosaved& a)
 }
 
 // What an export's called to start with: the song's file's name.
-kf::String MainView::songName() const { return c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song"); }
+kf::String MainView::songName() const { return c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("Song"); }
 
 void MainView::openFile()
 {
@@ -786,7 +795,7 @@ bool MainView::openFromOutside (const kf::String& commandLine)
 
 void MainView::saveFile (std::function<void()> then)
 {
-    if (c.file.existsAsFile())
+    if (c.hasPlace())
     {
         if (c.save() && then) then();
         return;
@@ -843,7 +852,7 @@ void MainView::exportAudio (bool stems, double loudnessTarget)
 
 void MainView::exportAudioTo (bool stems, double loudnessTarget, bool ringOut, bool secondPass, int bits)
 {
-    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
+    chooser.open ({ kf::ui::FilePanel::Kind::save, kf::String (stems ? "Export every track" : "Export the mix"), own (c.projectFolder().getChildFile ((c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix")) + ".wav")), "*.wav;*.aiff;*.flac;*.mp3" },
                           [this, stems, loudnessTarget, ringOut, secondPass, bits] (const kf::ui::FilePanel::Chosen& fc)
     {
         auto f = fc.getResult();
@@ -952,7 +961,7 @@ void MainView::exportBatch()
         chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose where the exports go", own (c.projectFolder()) }, [this, b] (const kf::ui::FilePanel::Chosen& fc)
         {
             if (! fc.getResult().isDirectory()) return;
-            const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix");
+            const kf::String song = c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("Mix");
             c.say ("Exporting" + ui::u8 ("\xe2\x80\xa6"));
             c.exportBatch (fc.getResult().getChildFile (song + " " + kf::Time::now().formatted ("%Y-%m-%d %H.%M")), b);
         });

@@ -156,13 +156,13 @@ kf::ui::Menu MainView::fileMenu()
     m.addItem (item (ui::u8 ("Save as Template\xe2\x80\xa6"), [this]
     {
         kf::ui::Question w ("Save as Template", "Keeps the project's tracks, plug-ins and routing for new projects.");
-        w.addText ("name", own (c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("My Template")));
+        w.addText ("name", own (c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("My Template")));
         w.addButton ("Tracks and Plug-ins", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("With the Music Too", 2);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
         {
-            if (r > 0) c.saveTemplate (asked.text ("name").trim(), r == 2);
+            if (r > 0) saveTemplateAs (asked.text ("name").trim(), r == 2);
         });
     }));
     m.addSubMenu ("Track Presets", orchestra::trackPresetsMenu (c));   // decision 0162
@@ -172,7 +172,7 @@ kf::ui::Menu MainView::fileMenu()
     studio.addItem (item (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"), [this] { showStudio(); }));
     studio.addItem (item (ui::u8 ("AI Agents\xe2\x80\xa6"), [this] { showAgents(); }));
     m.addSubMenu ("Studio", studio);
-    m.addItem (item ("Collect All Files and Save", [this] { if (! c.file.existsAsFile()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
+    m.addItem (item ("Collect All Files and Save", [this] { if (! c.hasPlace()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
     m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this]
     {
         chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folder the missing files are in (folders inside it are searched too)", own (kf::File::getSpecialLocation (kf::File::userHomeDirectory)) }, [this] (const kf::ui::FilePanel::Chosen& fc)
@@ -182,7 +182,7 @@ kf::ui::Menu MainView::fileMenu()
     }, {}, ! c.missingFiles().empty()));
     m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this]
     {
-        const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
+        const kf::String song = c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
         chooser.open ({ kf::ui::FilePanel::Kind::save, "Archive the project and its files", own (c.projectFolder().getParentDirectory().getChildFile (song + ".zip")), "*.zip" }, [this] (const kf::ui::FilePanel::Chosen& fc)
         {
             if (fc.getResult() != kf::File()) c.archive (fc.getResult().withFileExtension (".zip"));

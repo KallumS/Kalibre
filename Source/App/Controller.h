@@ -362,6 +362,10 @@ public:
     Project aloneInCopy (Id track, const std::set<Id>& onlyClips, bool instrumentsOnly) const;
 
     // A project's files (decision 0041; ProjectFiles.cpp).
+    void findBesideSong();   // what's missing, in the song's own folder: it was moved (0247)
+    // Saved before, and its folder's there: that song, though its file was deleted or moved meanwhile (0247).
+    bool hasPlace() const { return file != kf::File() && file.getParentDirectory().isDirectory(); }
+    kf::File templateFile (const kf::String& name) const;   // where one of that name is kept
     kf::File resolve (const std::string& path) const;   // absolute, or from the project's folder
     std::vector<std::string> missingFiles() const;
     int relinkFrom (const kf::File& folder);             // returns how many were found

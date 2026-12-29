@@ -100,6 +100,7 @@ public:
     kf::String songName() const;
     void saveFile (std::function<void()> then = {});
     void saveFileAs (std::function<void()> then = {});   // asks where; the song's where it was till it's answered
+    void saveTemplateAs (const kf::String& name, bool withMusic);   // asks before it takes one's place (0247)
     // After a crash: what it hadn't saved is offered (0246).
     void offerAutosave (const Controller::Autosaved&);
     // Asks Record the Tail and Export the Second Pass (0097), then where the file goes.

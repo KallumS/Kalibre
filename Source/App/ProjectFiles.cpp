@@ -43,6 +43,22 @@ std::vector<std::string> Controller::missingFiles() const
     return out;
 }
 
+// A song's folder moved, or copied to another computer: its audio is in the song's own folder still,
+// but not where it was (0247). Looked for under the same end of its path, "Audio/Take 1.wav".
+void Controller::findBesideSong()
+{
+    const auto folder = projectFolder();
+    std::map<std::string, std::string> found;
+    for (auto& path : missingFiles())
+    {
+        if (! kf::File::isAbsolutePath (path)) continue;
+        const kf::File was (path);
+        for (const auto& name : { was.getParentDirectory().getFileName() + "/" + was.getFileName(), "Audio/" + was.getFileName(), was.getFileName() })
+            if (folder.getChildFile (name).existsAsFile()) { found[path] = name.toStdString(); break; }
+    }
+    if (! found.empty()) projecttools::replaceFiles (project, found);
+}
+
 int Controller::relinkFrom (const kf::File& folder)
 {
     const auto missing = missingFiles();
@@ -62,9 +78,28 @@ int Controller::relinkFrom (const kf::File& folder)
     return (int) found.size();
 }
 
+namespace
+{
+// Two files that hold the same, byte for byte.
+bool sameInside (const kf::File& a, const kf::File& b)
+{
+    if (a.getSize() != b.getSize()) return false;
+    kf::FileInputStream x (a), y (b);
+    if (! x.openedOk() || ! y.openedOk()) return false;
+    std::vector<char> one (1 << 20), other (1 << 20);
+    for (;;)
+    {
+        const int n = x.read (one.data(), (int) one.size());
+        if (n != y.read (other.data(), (int) other.size())) return false;
+        if (n <= 0) return true;
+        if (! std::equal (one.begin(), one.begin() + n, other.begin())) return false;
+    }
+}
+} // namespace
+
 bool Controller::collectAndSave()
 {
-    if (! file.existsAsFile()) { say ("Save the project first."); return false; }
+    if (! hasPlace()) { say ("Save the project first."); return false; }
     const auto folder = projectFolder();
     const auto audio = folder.getChildFile ("Audio");
     audio.createDirectory();
@@ -73,10 +108,15 @@ bool Controller::collectAndSave()
     for (auto& f : projecttools::referencedFiles (project))
     {
         const auto src = resolve (f);
-        if (src.isAChildOf (folder)) continue;   // already with the project
+        if (src.isAChildOf (folder))   // with the project already: from its folder on, so that can move (0247)
+        {
+            if (const auto from = src.getRelativePathFrom (folder).replace ("\\", "/").toStdString(); from != f) moved[f] = from;
+            continue;
+        }
         if (! src.existsAsFile()) { ++missing; continue; }
         auto dest = audio.getChildFile (src.getFileName());
-        if (dest.existsAsFile() && dest.getSize() != src.getSize()) dest = audio.getNonexistentChildFile (src.getFileNameWithoutExtension(), src.getFileExtension());
+        // One of that name there: the same sound, or another that happens to be as long (0247).
+        if (dest.existsAsFile() && ! sameInside (src, dest)) dest = audio.getNonexistentChildFile (src.getFileNameWithoutExtension(), src.getFileExtension());
         if (! dest.existsAsFile() && ! src.copyFileTo (dest)) { say ("Couldn't copy " + src.getFileName() + ".", true); return false; }
         moved[f] = ("Audio/" + dest.getFileName()).toStdString();
         ++copied;
@@ -106,7 +146,7 @@ bool Controller::archive (const kf::File& zip)
         files.push_back ({ src, name });
     }
     projecttools::replaceFiles (copy, inside);
-    const kf::String song = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
+    const kf::String song = hasPlace() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
     kf::ZipFile::Builder builder;
     copy.workSeconds = workClock.active;
     builder.addEntry (file::save (copy), 9, song + "/" + song + ".kalibre", kf::Time::now());
@@ -136,11 +176,18 @@ std::vector<kf::File> Controller::templates() const
     return out;
 }
 
+kf::File Controller::templateFile (const kf::String& name) const { return own (templatesFolder()).getChildFile (kf::File::createLegalFileName (name) + ".kalibre"); }
+
 bool Controller::saveTemplate (const kf::String& name, bool keepMusic)
 {
     storeDeviceStates();
-    const auto t = projecttools::asTemplate (project, keepMusic);
-    const auto f = own (templatesFolder()).getChildFile (kf::File::createLegalFileName (name) + ".kalibre");
+    auto t = projecttools::asTemplate (project, keepMusic);
+    // It's kept away from the song: what's beside the song is found by its whole path (0247).
+    std::map<std::string, std::string> whole;
+    for (auto& path : projecttools::referencedFiles (t))
+        if (! kf::File::isAbsolutePath (path)) whole[path] = resolve (path).getFullPathName().toStdString();
+    projecttools::replaceFiles (t, whole);
+    const auto f = templateFile (name);
     if (! f.replaceWithText (kf::String (file::save (t)))) { say ("The template couldn't be saved.", true); return false; }
     say ("Saved the template " + name.quoted() + ".");
     return true;
@@ -255,7 +302,7 @@ bool Controller::importXml (const kf::File& f)
 bool Controller::exportBatch (const kf::File& folder, const Batch& b)
 {
     folder.createDirectory();
-    const kf::String song = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Mix");
+    const kf::String song = hasPlace() ? file.getFileNameWithoutExtension() : kf::String ("Mix");
     Engine::RenderOptions o;
     o.start = project.loop.on ? project.tempo.secondsAt (project.loop.start) : 0.0;
     o.end = project.loop.on ? project.tempo.secondsAt (project.loop.end) : project.tempo.secondsAt (project.songEnd());

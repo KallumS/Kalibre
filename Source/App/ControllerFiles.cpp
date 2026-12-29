@@ -102,7 +102,7 @@ void Controller::anotherSong()
 
 kf::File Controller::projectFolder() const
 {
-    return file.existsAsFile() ? file.getParentDirectory()
+    return hasPlace() ? file.getParentDirectory()
                                : kf::folders::music();
 }
 
@@ -214,6 +214,7 @@ bool Controller::openAutosave (const Autosaved& a)
     // It's that song as it was: saved where the song is, not over the autosave.
     file = a.song;
     if (file == kf::File()) unsavedName = a.copy.getFileNameWithoutExtension();
+    findBesideSong();
     dirty = true;
     syncEngine();
     const auto missing = missingFiles().size();
@@ -225,14 +226,14 @@ bool Controller::openAutosave (const Autosaved& a)
 
 kf::File Controller::backupsFolder() const
 {
-    if (file.existsAsFile()) return file.getParentDirectory().getChildFile ("Backups");
+    if (hasPlace()) return file.getParentDirectory().getChildFile ("Backups");
     const auto root = backupsRoot != kf::File() ? backupsRoot : scriptsFolder().getParentDirectory().getChildFile ("Backups");
     return root.getChildFile ("Untitled");
 }
 
 std::vector<kf::File> Controller::backups() const
 {
-    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
+    const auto stem = hasPlace() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
     auto found = backupsFolder().findChildFiles (kf::File::findFiles, false, stem + " 2???-??-?? *.kalibre");
     // Newest first: their names are when they were made, to the millisecond.
     std::sort (found.begin(), found.end(), [] (const kf::File& a, const kf::File& b) { return a.getFileName() > b.getFileName(); });
@@ -247,7 +248,7 @@ bool Controller::backup()
     if (text == lastBackupText) return false;
     auto folder = backupsFolder();
     folder.createDirectory();
-    const auto stem = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
+    const auto stem = hasPlace() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
     // Named by when it was made, so they sort by name; never two the same.
     auto when = kf::Time::now();
     auto nameAt = [&] (kf::Time t) { return folder.getChildFile (stem + " " + t.formatted ("%Y-%m-%d %H.%M.%S.") + kf::String (t.getMilliseconds()).paddedLeft ('0', 3) + ".kalibre"); };
@@ -270,6 +271,7 @@ bool Controller::openBackup (const kf::File& f)
     if (! open (f)) return false;
     // It's this song as it was: saved where the song is, not over the backup.
     file = keep;
+    findBesideSong();
     dirty = true;
     syncEngine();
     say ("Opened the backup from " + kf::Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it.");
@@ -313,6 +315,7 @@ void refileEffects (Project& p, const PluginManager& plugins)
 
 bool Controller::open (const kf::File& f)
 {
+    if (! f.existsAsFile()) { say (f.getFileName() + " couldn't be found. It may have been moved, or be on a drive that isn't connected.", true); return false; }
     std::string error;
     auto loaded = file::load (f.loadFileAsString().toStdString(), &error);
     if (! loaded) { say (kf::String (error), true); return false; }
@@ -324,6 +327,7 @@ bool Controller::open (const kf::File& f)
     refileEffects (project, engine.plugins());
     history.clear();
     file = f;
+    findBesideSong();
     dirty = false;
     activityLog.clear();
     logActivity (activity::Kind::Open, "Opened " + f.getFileNameWithoutExtension() + " in Kalibre " + kf::String (KALIBRE_VERSION_AND_BUILD));
@@ -819,7 +823,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
 {
     auto options = given;
     options.metadata = project.metadata;   // the song's details go into the file (decision 0041)
-    if (options.metadata.title.empty() && file.existsAsFile()) options.metadata.title = file.getFileNameWithoutExtension().toStdString();
+    if (options.metadata.title.empty() && hasPlace()) options.metadata.title = file.getFileNameWithoutExtension().toStdString();
     storeDeviceStates();
     kf::String error;   // filled by the engine
     bool ok = true;

@@ -20,6 +20,13 @@ nothing to do with the versions since.
 - **Save As, cancelled, leaves the song where it was** (0246), and saving to another folder keeps the audio collected beside the song.
 - **Long exports use far less memory** (0246): about 1 MB more for ten minutes, where it was 220 MB. Stems that add up too, now over an hour long as well.
 - **A frozen track plays once its song's files are collected** (0246). It was silent.
+- **A song's folder can be moved or copied to another computer and still find its audio** (0247). Its recordings went missing before.
+- **Collect All Files keeps two different sounds with the same name** (0247). Two as long as each other became one, and the wrong sound played.
+- **The audio of a song's other version is kept too** (0247), by Collect All Files, Archive, Relink, Save As and a moved folder. Only the version playing was.
+- **A template of Tracks and Plug-ins has no music left in it** (0247): the other song version's was.
+- **A template made with the music keeps its audio** (0247), and saving one with a name that's taken asks first.
+- **A song whose file is deleted while it's open keeps its name and audio** (0247), and Save puts it back.
+- **Opening a song that isn't there says so** (0247), not that its file is empty.
 
 ## 1.1.0 (28 December 2026)
 
