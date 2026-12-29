@@ -30,7 +30,7 @@ both files for a while: that's said if there isn't any.
 saved by when it was begun, the newest 12 kept. File > Open an Autosave lists them, in place of Open the Last Autosave. One opens as its own song, edited, so Save
 puts it where it belongs.
 
-**After a crash, the newest autosave that wasn't saved since is offered**, over the Start Screen: Restore, or Don't Restore, which leaves it in the menu.
+**After a crash, the newest autosave that wasn't saved since is offered**, over the Start Screen: Restore, or Don't Restore, which leaves it in the menu. On Linux it could be missed: file times were read there in whole seconds, so one written in the same second as the song's save looked no newer (found by GitHub's tests). They're read to the millisecond now, as on the Mac and Windows.
 
 **Save As changes nothing until it has worked**: cancelled or failed, the song keeps its file, name and log. Files kept beside the song are found where they are
 from its new place, after Undo too.

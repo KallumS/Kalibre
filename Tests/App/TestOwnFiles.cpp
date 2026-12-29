@@ -358,6 +358,15 @@ TEST ("files (0194, layer 3): a folder tree made by chance is seen, listed and s
     }
     std::vector<std::string> juces;
     const auto ours = trees<Kalibre> (root, folders, rng);
+    // A time that's set is read back to the millisecond, on every system (0246).
+    const auto timed = root.getChildFile ("timed.txt");
+    CHECK (timed.replaceWithText ("x"));
+    for (auto ms : { (std::int64_t) 1700000000123, (std::int64_t) 1700000000999, (std::int64_t) 1700000001000 })
+    {
+        CHECK (timed.setLastModificationTime (ms));
+        CHECK_EQ (timed.getLastModificationTime(), ms);
+    }
+    timed.deleteFile();
     // When each was made: this computer's own, as the disk says, and as JUCE says while it's here.
     const auto all = root.findChildFiles (kf::File::findFilesAndDirectories, true);
     std::printf ("  a tree of %d files and folders\n", (int) all.size());
@@ -373,8 +382,8 @@ TEST ("files (0194, layer 3): a folder tree made by chance is seen, listed and s
            #if KF_MAC
             const auto disk = (std::int64_t) st.st_mtimespec.tv_sec * 1000 + st.st_mtimespec.tv_nsec / 1000000;
            #else
-            // To the second on Linux, as JUCE reads it there (Build 909).
-            const auto disk = (std::int64_t) st.st_mtim.tv_sec * 1000;
+            // To the millisecond on Linux too, where JUCE read whole seconds (0246).
+            const auto disk = (std::int64_t) st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000;
            #endif
             same (ms == disk, "getLastModificationTime: the disk's", f.getFullPathName().toStdString(), std::to_string (disk));
         }

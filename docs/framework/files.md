@@ -119,8 +119,9 @@ Foundation and AppKit, reached from C++ through `objc_msgSend`; Windows
 links `shell32`; Linux opens GIO when it's first needed, so Kalibre runs
 without it (the Trash then says no).
 
-Times are kept to the millisecond on the Mac and Windows, and to the whole
-second on Linux, as JUCE's are.
+Times are kept to the millisecond on all three. Linux's were whole seconds,
+as JUCE's are, until 0246: an autosave written in the same second as the
+song's save looked no newer than it, so it wasn't offered after a crash.
 
 ## Switches and settings
 

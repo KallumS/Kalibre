@@ -30,7 +30,6 @@
  #include <sys/stat.h>
  #include <sys/time.h>
  #include <unistd.h>
- #include <utime.h>
 #endif
 
 #if defined (__APPLE__)
@@ -878,7 +877,7 @@ std::int64_t File::getLastModificationTime() const
    #if defined (__APPLE__)
     return (std::int64_t) info.st_mtimespec.tv_sec * 1000 + info.st_mtimespec.tv_nsec / 1000000;
    #else
-    return (std::int64_t) info.st_mtime * 1000;
+    return (std::int64_t) info.st_mtim.tv_sec * 1000 + info.st_mtim.tv_nsec / 1000000;
    #endif
    #endif
 }
@@ -906,10 +905,11 @@ bool File::setLastModificationTime (std::int64_t ms) const
     times[1].tv_usec = (suseconds_t) (ms % 1000 * 1000);
     return utimes (fullPath.toRawUTF8(), times) == 0;
    #else
-    struct utimbuf times;
-    times.actime = info.st_atime;
-    times.modtime = (time_t) (ms / 1000);
-    return utime (fullPath.toRawUTF8(), &times) == 0;
+    struct timespec times[2];   // last read (kept), last changed
+    times[0] = info.st_atim;
+    times[1].tv_sec = (time_t) (ms / 1000);
+    times[1].tv_nsec = (long) (ms % 1000 * 1000000);
+    return utimensat (AT_FDCWD, fullPath.toRawUTF8(), times, 0) == 0;
    #endif
    #endif
 }
