@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.3**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.4**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,15 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.4 (29 December 2026)
+
+- **Instant Virtual Instrument keeps your sample when another can't be used**. A silent or too short one took its place in the saved song.
+- **Its export never writes over a library already there**: another is numbered beside it, and a stopped one leaves nothing.
+- **Its exported notes hold for as long as the key is down**: they loop. They died away after 2.5 seconds.
+- **Its export says that Legato can't be written**. It wrote Sustain in its place.
+- **Its notes no longer stick** when Lowest keyswitch moves onto a key you're holding.
+- **A cell clicked in its library plays that layer**, wherever the mod wheel is.
 
 ## 1.1.3 (29 December 2026)
 

@@ -4,7 +4,9 @@
 #include "MultisampleExporter.h"
 #include "AudioFormats.h"
 #include "ResynthVoice.h"
+#include <cmath>
 #include <memory>
+#include <tuple>
 
 namespace kal::ivi
 {
@@ -73,6 +75,120 @@ kf::audio::Buffer<float> MultisampleExporter::renderZone (const Instrument& inst
 
 namespace
 {
+    /** Seconds until an articulation has settled into the sound it holds. */
+    float settleSeconds (Articulation a)
+    {
+        switch (a)
+        {
+            case Articulation::Swell:      return 1.9f;
+            case Articulation::Marcato:
+            case Articulation::Fortepiano: return 0.9f;
+            default:                       return 0.5f;
+        }
+    }
+
+    /** Makes a seamless loop near the end of x: the loop's end is put where the wave best
+        matches the one before its start, then the two are crossfaded. Returns loopStart, loopEnd. */
+    std::pair<int, int> makeLoop (std::vector<float>& x, int loopStart, int shortest, int longest, int fade)
+    {
+        // how alike x is just before loopStart and just before loopStart + length
+        constexpr int stride = 4;
+        auto likeness = [&] (int length)
+        {
+            double ab = 0, aa = 0, bb = 0;
+            for (int i = -fade; i < 0; i += stride)
+            {
+                const double a = x[(size_t) (loopStart + i)], b = x[(size_t) (loopStart + length + i)];
+                ab += a * b; aa += a * a; bb += b * b;
+            }
+            return aa > 0 && bb > 0 ? ab / std::sqrt (aa * bb) : 0.0;
+        };
+        int length = longest;
+        double best = -2.0;
+        for (int n = shortest; n <= longest; ++n)
+            if (const double r = likeness (n); r > best) { best = r; length = n; }
+
+        // the crossfade keeps its level however alike the two are
+        const double r = kf::limit (0.0, 1.0, best);
+        const int end = loopStart + length;
+        for (int i = 0; i < fade; ++i)
+        {
+            const double in = (i + 1.0) / fade, out = 1.0 - in;
+            const double g = 1.0 / std::sqrt (in * in + out * out + 2.0 * r * in * out);
+            auto& to = x[(size_t) (end - fade + i)];
+            to = (float) (g * (out * to + in * x[(size_t) (loopStart - fade + i)]));
+        }
+        return { loopStart, end };
+    }
+}
+
+RenderedZone MultisampleExporter::renderForExport (const Instrument& inst, const EngineSettings& settingsIn,
+                                                   int key, int layer, int rr, Articulation art, const ExportOptions& opt)
+{
+    RenderedZone zone;
+    if (isOneShot (art) || art == Articulation::Pizzicato)
+    {
+        zone.audio = renderZone (inst, settingsIn, key, layer, rr, art, opt.sampleRate, opt.holdSeconds);
+        return zone;
+    }
+
+    auto s = settingsIn;
+    s.width = 0.0f;
+    s.velocityBlend = false;
+    const double sr = opt.sampleRate;
+
+    auto voice = std::make_unique<ResynthVoice>();
+    voice->prepare (sr);
+    ResynthVoice::StartParams p;
+    p.instrument = &inst;
+    p.note = key;
+    p.velocity = p.forcedDynamic = inst.settings.numLayers <= 1 ? s.sourceDynamic : inst.layerCentre (layer);
+    p.roundRobin = rr;
+    p.articulation = art;
+    voice->start (p, s, 1.0f);
+
+    // held until it has settled and gone into the source's loop, then for the loop;
+    // a note that dies away by itself, until it has (the source is 30 seconds at most)
+    const int block = 256, fade = (int) (0.06 * sr);
+    const int settled = std::max (fade, (int) ((settleSeconds (art) + s.attackMs * 0.001) * sr));
+    const int shortest = std::max (fade, (int) (opt.loopSeconds * sr)), longest = shortest + (int) (0.2 * sr);
+    const int cap = (int) (40.0 * sr);
+    std::vector<float> x, left ((size_t) block), right ((size_t) block);
+    int loopStart = -1;
+    while (voice->isActive() && (int) x.size() < cap && (loopStart < 0 || (int) x.size() < loopStart + longest))
+    {
+        std::fill (left.begin(), left.end(), 0.0f);
+        std::fill (right.begin(), right.end(), 0.0f);
+        voice->render (left.data(), right.data(), block, s, 1.0f, 0.0f);
+        x.insert (x.end(), left.begin(), left.end());
+        if (loopStart < 0 && voice->isLooping() && (int) x.size() >= settled)
+            loopStart = (int) x.size();
+    }
+
+    if (loopStart >= 0 && (int) x.size() >= loopStart + longest)
+    {
+        std::tie (zone.loopStart, zone.loopEnd) = makeLoop (x, loopStart, shortest, longest, fade);
+        // a little of the loop's start again after its end, for players that read ahead to interpolate
+        x.resize ((size_t) zone.loopEnd);
+        for (int i = 0; i < 64; ++i)
+            x.push_back (x[(size_t) (zone.loopStart + i)]);
+    }
+    else
+    {
+        while (x.size() > 1 && std::abs (x.back()) < 1.0e-5f)
+            x.pop_back();
+    }
+
+    zone.audio.setSize (1, std::max (1, (int) x.size()));
+    zone.audio.clear();
+    const float g = kf::audio::decibelsToGain (s.masterGainDb);
+    for (int i = 0; i < (int) x.size(); ++i)
+        zone.audio.setSample (0, i, x[(size_t) i] * g);
+    return zone;
+}
+
+namespace
+{
     kf::String u (const char* utf8) { return kf::String (utf8); }
     kf::String quoted (const kf::String& s) { return u ("“") + s + u ("”"); }
     kf::String noteName (int key) { return midiNoteName (key); }
@@ -85,25 +201,43 @@ namespace
     }
 }
 
+kf::String MultisampleExporter::legatoRefusal()
+{
+    return u ("Legato can’t be exported: an SFZ can’t glide from note to note. Choose another articulation, then export again.");
+}
+
 ExportResult MultisampleExporter::exportSfz (const Instrument& inst, const EngineSettings& settings,
                                              const ExportOptions& opt, const Progress& progress)
 {
     ExportResult result;
     const auto name = safeName (opt.instrumentName);
-    auto root = opt.parentFolder.getChildFile (name);
-    auto samples = root.getChildFile ("samples");
+
+    std::vector<Articulation> arts;
+    for (auto a : opt.articulations)
+        if (canExport (a))
+            arts.push_back (a);
+    const bool legatoLeftOut = arts.size() < opt.articulations.size();
+    if (arts.empty())
+    {
+        result.message = legatoRefusal();
+        return result;
+    }
+
+    // built under a name of its own, thrown away unless it's finished
+    auto building = opt.parentFolder.getChildFile (name + "_exporting");
+    for (int n = 2; building.exists(); ++n)
+        building = opt.parentFolder.getChildFile (name + "_exporting_" + kf::String (n));
+    struct Discard
+    {
+        const kf::File& folder;
+        ~Discard() { folder.deleteRecursively(); }   // nothing there once it has its own name
+    } discard { building };
+    auto samples = building.getChildFile ("samples");
     if (! samples.createDirectory())
     {
         result.message = u ("Couldn’t create ") + quoted (samples.getFullPathName()) + ". Choose another folder.";
         return result;
     }
-
-    std::vector<Articulation> arts;
-    for (auto a : opt.articulations)
-        if (a != Articulation::Legato)   // legato needs scripting; SFZ can't express it
-            arts.push_back (a);
-    if (arts.empty())
-        arts.push_back (Articulation::Sustain);
 
     const auto& bs = inst.settings;
     const int total = inst.numKeys() * bs.numLayers * bs.numRoundRobins * (int) arts.size();
@@ -150,11 +284,12 @@ ExportResult MultisampleExporter::exportSfz (const Instrument& inst, const Engin
                 {
                     if (progress && ! progress ((float) done / (float) total))
                     {
-                        result.message = u ("Export stopped. The ") + kf::String (result.filesWritten) + " samples written so far are in " + quoted (root.getFullPathName()) + ".";
+                        result.message = "Export stopped. Nothing was kept.";
                         return result;
                     }
 
-                    auto audio = renderZone (inst, settings, key, layer, rr, art, opt.sampleRate, opt.holdSeconds);
+                    const auto zone = renderForExport (inst, settings, key, layer, rr, art, opt);
+                    const auto& audio = zone.audio;
                     if (audio.getMagnitude (0, 0, audio.getNumSamples()) > 1.0f)
                         ++result.clippedFiles;
 
@@ -162,8 +297,6 @@ ExportResult MultisampleExporter::exportSfz (const Instrument& inst, const Engin
                                         + noteName (key).replace ("#", "s") + "_L" + kf::String (layer + 1)
                                         + "_RR" + kf::String (rr + 1) + ".wav";
                     auto file = samples.getChildFile (fileName);
-                    file.deleteFile();
-
                     // Kalibre's own WAV writer: JUCE's file, byte for byte.
                     kf::audio::WriterOptions wo;
                     wo.sampleRate = opt.sampleRate;
@@ -185,12 +318,14 @@ ExportResult MultisampleExporter::exportSfz (const Instrument& inst, const Engin
                     writer.reset();
                     if (! whole)
                     {
-                        file.deleteFile();
                         result.message = u ("Couldn’t write ") + quoted (file.getFullPathName()) + ". Check the disk has room, or choose another folder.";
                         return result;
                     }
 
-                    sfz << "<region> sample=" << fileName << " key=" << key << " pitch_keycenter=" << key << "\n";
+                    sfz << "<region> sample=" << fileName << " key=" << key << " pitch_keycenter=" << key;
+                    if (zone.loopEnd > 0)   // SFZ's loop_end is the last sample played
+                        sfz << " loop_mode=loop_continuous loop_start=" << zone.loopStart << " loop_end=" << (zone.loopEnd - 1);
+                    sfz << "\n";
                     ++result.filesWritten;
                     ++done;
                 }
@@ -199,16 +334,28 @@ ExportResult MultisampleExporter::exportSfz (const Instrument& inst, const Engin
         sfz << "\n";
     }
 
-    result.sfzFile = root.getChildFile (name + ".sfz");
-    if (! result.sfzFile.replaceWithText (sfz))
+    if (! building.getChildFile (name + ".sfz").replaceWithText (sfz))
     {
-        result.message = u ("Couldn’t write ") + quoted (result.sfzFile.getFullPathName()) + ". Check the disk has room, or choose another folder.";
+        result.message = u ("Couldn’t write ") + quoted (name + ".sfz") + ". Check the disk has room, or choose another folder.";
         return result;
     }
+
+    // whole: it takes its name, or the next free one beside a library already there
+    auto root = opt.parentFolder.getChildFile (name);
+    for (int n = 2; root.exists(); ++n)
+        root = opt.parentFolder.getChildFile (name + "_" + kf::String (n));
+    if (! building.moveFileTo (root))
+    {
+        result.message = u ("Couldn’t create ") + quoted (root.getFullPathName()) + ". Choose another folder.";
+        return result;
+    }
+    result.sfzFile = root.getChildFile (name + ".sfz");
 
     result.ok = true;
     result.message = "Exported " + kf::String (result.filesWritten) + " samples and " + quoted (result.sfzFile.getFileName())
                    + " to " + quoted (root.getFullPathName()) + ". Open the .sfz in any SFZ player.";
+    if (legatoLeftOut)
+        result.message << u (" Legato is left out: an SFZ can’t glide from note to note.");
     if (result.clippedFiles > 0)
         result.message << " " << result.clippedFiles << u (" of them clip — lower Gain and export again.");
     if (progress)

@@ -490,7 +490,8 @@ that one note.
 | G♯1 | Fortepiano |
 
 The library grid lights up as you play; click a cell to hear it. **Export
-SFZ…** writes the whole library out for any SFZ sampler. The sample is kept in
+SFZ…** writes the whole library out for any SFZ sampler, held notes looped, in
+a new folder each time; Legato is live only, as samples can't glide. The sample is kept in
 the song. Made for pitched sounds; far from the original note it sounds more
 synthetic.
 

@@ -414,8 +414,8 @@
     {
       "name": "Instant Virtual Instrument",
       "repo": "KallumS/Instant-Virtual-Instrument",
-      "ref": "main",
-      "commit": "5c267933755f41a794546579207f3f8de9297adf",
+      "ref": "claude/review-fixes",
+      "commit": "2acbedc240da70713318a845bdfbf937befb71d8",
       "kind": "juce",
       "decision": "0067",
       "folders": {

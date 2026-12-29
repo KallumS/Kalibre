@@ -34,6 +34,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -205,7 +206,9 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's engine, Kalibre's o
     }
 }
 
-TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's export, Kalibre's own copy, writes the original's files: its SFZ to the letter and every sample's WAV to the byte, and says the same")
+// The held notes' WAVs, looped since the original's 0.2.1, and the SFZ that says where, aren't
+// held to the original's kept answers (made before): the tests below hold them to what they're for.
+TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's export, Kalibre's own copy, writes the original's files, every pizzicato's WAV to the byte, and says the same")
 {
     Original k ("export");
     auto modelOwn = own::SpectralAnalyzer::analyse (own::makeDemoSample(), 48000.0);
@@ -229,16 +232,16 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's export, Kalibre's o
     k.same (ro.clippedFiles);
     k.same (text (ro.message.replace (oo.parentFolder.getFullPathName(), "<folder>")));
     k.same (text (ro.sfzFile.getFileName()));
-    k.same (text (ro.sfzFile.loadFileAsString()));
     int compared = 0;
     auto written = ro.sfzFile.getParentDirectory().getChildFile ("samples").findChildFiles (kf::File::findFiles, false, "*.wav");
     std::sort (written.begin(), written.end(), [] (const kf::File& a, const kf::File& b) { return a.getFileName() < b.getFileName(); });
     k.same ((int) written.size());
     for (const auto& f : written)
     {
+        ++compared;
+        if (! f.getFileName().contains ("Pizzicato")) continue;
         k.same (text (f.getFileName()));
         k.bytes (ownBytes (f));
-        ++compared;
     }
     CHECK_EQ (compared, ro.filesWritten);
     root.deleteRecursively();
@@ -292,7 +295,7 @@ void sameState (Original& k, kal::DeviceInstance& own)
 }
 
 // A block of sound from each.
-void play (Original& k, kal::DeviceInstance& own, const kf::midi::Buffer& midi, int n)
+void play (Original& k, kal::DeviceInstance& own, const kf::midi::Buffer& midi, int n, bool heldToIt = true)
 {
     kf::audio::Buffer<float> b (2, n);
     b.clear();
@@ -302,7 +305,7 @@ void play (Original& k, kal::DeviceInstance& own, const kf::midi::Buffer& midi, 
     // judged by the instrument's own level, not by its own (Windows and Linux round the two
     // copies' sums a hair apart, a hundred-thousandth of full scale; corrected 14 December,
     // the test new).
-    k.numbers ("sound", samplesOf (b), 1.0e-2);
+    if (heldToIt) k.numbers ("sound", samplesOf (b), 1.0e-2);
 }
 
 // Settings written by hand, as an older or other copy might have saved them:
@@ -499,6 +502,12 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
         const auto now = kf::time::msCounter();
         while (kf::time::msCounter() == now) {}
     };
+    // In these blocks (counted from the first played, before the rounds) the original had a note
+    // stuck: a knob had moved the keyswitches onto its key before it was let go. Put right in its
+    // 0.2.1, so its answers there, made before, were taken out; with that one line put back as it
+    // was, all six were the same to the bit (29 December).
+    const std::set<int> noteStuckInTheOriginal { 228, 229, 230, 231, 232, 233 };
+    int block = 1;
     for (int round = 0; round < 160; ++round)
     {
         bool mayRebuild = false;
@@ -582,7 +591,7 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
                     default: m.addEvent (M::noteOn (1, 24 + r.nextInt (8), (uint8_t) 100), at); break;   // a keyswitch
                 }
             }
-            play (k, own, m, 512);
+            play (k, own, m, 512, noteStuckInTheOriginal.count (block++) == 0);
             std::string held;
             for (int n = 0; n < 128; ++n) held += o.keyboardState.isNoteOnForChannels (0xffff, n) ? '1' : '0';
             k.same (held);
@@ -609,6 +618,159 @@ TEST ("stage 6 (0199, layer 4): Instant Virtual Instrument's processor, Kalibre'
         CHECK (! kf::String (messageOf (o.getMessage())).contains ("[warning]"));
     }
     folder.deleteRecursively();
+}
+
+//==============================================================================
+// The original's 0.2.1: what its review found, put right in both.
+namespace
+{
+float levelDb (const std::vector<float>& x, double from, double to)
+{
+    double sum = 0;
+    const auto a = (size_t) (from * 48000), b = std::min (x.size(), (size_t) (to * 48000));
+    for (size_t i = a; i < b; ++i) sum += (double) x[i] * x[i];
+    return (float) (10.0 * std::log10 (sum / (double) std::max<size_t> (1, b - a) + 1.0e-20));
+}
+std::map<std::string, std::string> contentsOf (const kf::File& folder)
+{
+    std::map<std::string, std::string> all;
+    for (const auto& f : folder.findChildFiles (kf::File::findFiles, true, "*"))
+        f.loadFileAsData (all[text (f.getRelativePathFrom (folder))]);
+    return all;
+}
+void playTo (own::SynthEngine& e, const std::vector<kf::midi::Message>& events, int blocks)
+{
+    kf::audio::Buffer<float> out (2, 512);
+    for (int i = 0; i < blocks; ++i)
+    {
+        kf::midi::Buffer m;
+        if (i == 0) for (const auto& x : events) m.addEvent (x, 0);
+        e.process (out, m);
+    }
+}
+} // namespace
+
+TEST ("Instant Virtual Instrument: a key let go after the keyswitches move onto it stops, and a cell of the library plays its own layer, whatever the mod wheel says, never bending a legato line")
+{
+    using M = kf::midi::Message;
+    auto model = own::SpectralAnalyzer::analyse (own::makeDemoSample(), 48000.0);
+    CHECK (model != nullptr);
+    if (model == nullptr) return;
+    own::BuildSettings bs; bs.numLayers = 5;
+    for (bool pedal : { false, true })
+    {
+        own::SynthEngine e;
+        e.prepare (48000.0, 512);
+        e.setInstrument (own::buildInstrument (model, bs));
+        own::EngineSettings s;
+        e.setSettings (s);
+        playTo (e, { M::controllerEvent (1, 64, pedal ? 127 : 0), M::noteOn (1, 60, (uint8_t) 100) }, 10);
+        CHECK_EQ (e.getActiveVoiceCount(), 1);
+        s.keyswitchBase = 60;
+        e.setSettings (s);
+        playTo (e, { M::noteOff (1, 60) }, 10);
+        playTo (e, { M::controllerEvent (1, 64, 0) }, 200);
+        CHECK_EQ (e.getActiveVoiceCount(), 0);
+    }
+    for (int source : { 0, 1 })
+    {
+        own::SynthEngine e;
+        e.prepare (48000.0, 512);
+        e.setInstrument (own::buildInstrument (model, bs));
+        own::EngineSettings s;
+        s.dynamicsSource = source;
+        e.setSettings (s);
+        playTo (e, { M::controllerEvent (1, 1, 0) }, 100);
+        for (int layer = 0; layer < 5; ++layer)
+        {
+            e.auditionNext (60, layer);
+            playTo (e, { M::noteOn (1, 60, (uint8_t) 64) }, 20);
+            CHECK_EQ ((int) e.getKeyLayerMask (60), 1 << layer);
+            playTo (e, { M::noteOff (1, 60) }, 200);
+        }
+        e.setArticulation ((int) own::Articulation::Legato);
+        playTo (e, { M::noteOn (1, 64, (uint8_t) 100) }, 10);
+        e.auditionNext (67, 4);
+        playTo (e, { M::noteOn (1, 67, (uint8_t) 100) }, 10);
+        CHECK (e.getKeyLayerMask (64) != 0);
+        CHECK_EQ ((int) e.getKeyLayerMask (67), 16);
+    }
+}
+
+TEST ("Instant Virtual Instrument's export never touches a library already there, keeps nothing when stopped, refuses Legato alone, and gives held notes a loop that holds")
+{
+    auto model = own::SpectralAnalyzer::analyse (own::makeDemoSample(), 48000.0);
+    CHECK (model != nullptr);
+    if (model == nullptr) return;
+    own::BuildSettings bs; bs.lowKey = 60; bs.highKey = 61; bs.numLayers = 1; bs.numRoundRobins = 1;
+    auto inst = own::buildInstrument (model, bs);
+    const auto folder = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-ivi-export-safety");
+    folder.deleteRecursively();
+    own::ExportOptions o;
+    o.parentFolder = folder;
+    o.instrumentName = "Cello";
+    o.articulations = { own::Articulation::Staccato };
+    CHECK (own::MultisampleExporter::exportSfz (*inst, {}, o).ok);
+    const auto before = contentsOf (folder);
+    CHECK_EQ ((int) before.size(), 3);
+    own::EngineSettings louder; louder.masterGainDb = -3.0f;
+    int calls = 0;
+    CHECK (! own::MultisampleExporter::exportSfz (*inst, louder, o, [&] (float) { return ++calls < 2; }).ok);
+    CHECK (contentsOf (folder) == before);
+    const auto again = own::MultisampleExporter::exportSfz (*inst, louder, o);
+    CHECK (again.ok);
+    CHECK (again.sfzFile == folder.getChildFile ("Cello_2").getChildFile ("Cello.sfz"));
+    CHECK (again.sfzFile.existsAsFile());
+    const auto after = contentsOf (folder);
+    CHECK_EQ ((int) after.size(), 6);
+    for (const auto& [name, bytes] : before) CHECK (after.count (name) == 1 && after.at (name) == bytes);
+
+    o.instrumentName = "Line";
+    o.articulations = { own::Articulation::Legato };
+    const auto legato = own::MultisampleExporter::exportSfz (*inst, {}, o);
+    CHECK (! legato.ok);
+    CHECK (legato.message.contains ("Legato"));
+    CHECK (! folder.getChildFile ("Line").exists());
+    folder.deleteRecursively();
+
+    for (auto art : { own::Articulation::Sustain, own::Articulation::Tremolo, own::Articulation::Swell })
+    {
+        const auto z = own::MultisampleExporter::renderForExport (*inst, {}, 60, 0, 0, art, o);
+        CHECK (z.loopEnd - z.loopStart >= (int) (o.loopSeconds * 48000));
+        CHECK (z.loopEnd < z.audio.getNumSamples());
+        if (z.loopEnd <= 0) continue;
+        const auto* x = z.audio.getReadPointer (0);
+        CHECK (std::abs (x[z.loopEnd - 1] - x[z.loopStart - 1]) < 1.0e-6f);
+        std::vector<float> held;
+        for (int at = 0; held.size() < 480000;)
+        {
+            held.push_back (x[at]);
+            if (++at == z.loopEnd) at = z.loopStart;
+        }
+        CHECK (std::abs (levelDb (held, 8.0, 9.9) - levelDb (held, z.loopStart / 48000.0, z.loopEnd / 48000.0)) < 1.0f);
+    }
+}
+
+TEST ("Instant Virtual Instrument keeps its sample, in the sound and in the song, when another can't be used")
+{
+    kal::DeviceInstance own (std::make_unique<own::IviDevice>());
+    auto& o = iviOf (own);
+    own.prepareToPlay (48000.0, 512);
+    o.loadDemo();
+    settle (o);
+    const auto before = savedBy (own);
+    const auto silent = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-ivi-silent.wav");
+    kf::audio::Buffer<float> nothing (1, 48000);
+    nothing.clear();
+    writeWav (silent, 48000, 1, 24, nothing);
+    o.loadSampleFile (silent);
+    CHECK (savedBy (own) == before);
+    settle (o);
+    CHECK (savedBy (own) == before);
+    CHECK (o.getMessage().warning);
+    CHECK (o.getMessage().text.contains ("Demo Strings"));
+    CHECK_EQ (text (o.getSampleName()), std::string ("Demo Strings"));
+    silent.deleteFile();
 }
 
 //==============================================================================
