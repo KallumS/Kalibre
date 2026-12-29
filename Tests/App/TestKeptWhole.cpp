@@ -387,6 +387,7 @@ TEST ("kept whole (0248): which recording of a name is meant is asked, listened 
     const Id t = edit::addTrack (c.project, TrackKind::Track, "Vox");
     edit::addClip (c.project, t, clipOf (File ("/gone/Monday/Take 1.wav")));
     edit::addClip (c.project, t, clipOf (File ("/gone/Tuesday/Take 1.wav"), PPQ * 4));
+    const auto tuesdays = c.project.track (t)->clips()[1].audio.file;   // Windows puts its drive in front
     tone (at.in ("One").getChildFile ("Take 1.wav"));
     const auto two = tone (at.in ("Two").getChildFile ("Take 1.wav"), 1.0, 0.09f);
     // The next question, once it's up: a window takes a moment, and so does the first sound listened to.
@@ -408,7 +409,7 @@ TEST ("kept whole (0248): which recording of a name is meant is asked, listened 
     CHECK (uikf::askedOnScreen() == nullptr);
     CHECK_EQ (c.missingFiles().size(), size_t (1));
     CHECK (String (c.project.track (t)->clips()[0].audio.file).endsWith ("One/Take 1.wav") || KF_WINDOWS);
-    CHECK_EQ (c.project.track (t)->clips()[1].audio.file, std::string ("/gone/Tuesday/Take 1.wav"));
+    CHECK_EQ (c.project.track (t)->clips()[1].audio.file, tuesdays);
 }
 
 TEST ("kept whole (0248): archiving with audio missing asks first, and one made without it says so")
