@@ -13,6 +13,10 @@
 #include "ToolSession.h"
 #include "Theme.h"
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+
 #include "lua.h"
 #include "lauxlib.h"
 
@@ -77,7 +81,8 @@ std::vector<Clip*> allClips()
 int r_EnumProjects (lua_State* L)
 {
     if (luaL_optinteger (L, 1, -1) > 0) { lua_pushnil (L); return 1; }
-    pushHandle (L, song().songId + 1);
+    // Another song is another project, two never saved too (both have no path, and song id 0).
+    lua_pushlightuserdata (L, reinterpret_cast<void*> ((static_cast<uintptr_t> (ctl->songsOpened) << 32) | (song().songId + 1)));
     lua_pushstring (L, ctl->file.getFullPathName().toRawUTF8());
     return 2;
 }
@@ -223,6 +228,33 @@ int r_MIDI_CountEvts (lua_State* L)
     lua_pushinteger (L, c ? (lua_Integer) c->midi.events.size() : 0);
     lua_pushinteger (L, 0);
     return 4;
+}
+// (take, notesonly) -> true and a hash: the same for the same notes, whatever their ids
+// or order, so notes undone and redone are known again.
+int r_MIDI_GetHash (lua_State* L)
+{
+    auto* c = clipAt (L, 1);
+    const bool ok = c != nullptr && c->isMidi();
+    std::string hash;
+    if (ok)
+    {
+        std::vector<std::array<std::int64_t, 6>> all;
+        for (auto& n : c->midi.notes)
+            all.push_back ({ (std::int64_t) n.start, (std::int64_t) n.length, n.pitch, n.velocity, n.channel, n.muted ? 1 : 0 });
+        std::sort (all.begin(), all.end());
+        std::uint64_t h = 14695981039346656037ull;   // FNV-1a, 64 bits
+        const auto add = [&h] (std::int64_t value)
+        {
+            for (int i = 0; i < 8; ++i) { h ^= (static_cast<std::uint64_t> (value) >> (8 * i)) & 255u; h *= 1099511628211ull; }
+        };
+        for (auto& n : all) for (const auto value : n) add (value);
+        if (! lua_toboolean (L, 2))
+            for (auto& e : c->midi.events) { add ((std::int64_t) e.tick); add ((std::int64_t) e.type); add (e.number); add (e.value); add (e.channel); }
+        hash = std::to_string (all.size()) + "-" + std::to_string (h);
+    }
+    lua_pushboolean (L, ok);
+    lua_pushstring (L, hash.c_str());
+    return 2;
 }
 // GUID of an item; P_NAME of a take or a track (read or, with `set`, written).
 int r_GetSetMediaItemInfo_String (lua_State* L)
@@ -416,6 +448,7 @@ void installReaper (lua_State* L)
         { "TrackFX_GetNamedConfigParm", r_TrackFX_GetNamedConfigParm },
         { "CountMediaItems", r_CountMediaItems }, { "GetMediaItem", r_GetMediaItem },
         { "GetActiveTake", r_GetActiveTake }, { "TakeIsMIDI", r_TakeIsMIDI }, { "MIDI_CountEvts", r_MIDI_CountEvts },
+        { "MIDI_GetHash", r_MIDI_GetHash },
         { "GetSetMediaItemInfo_String", r_GetSetMediaItemInfo_String },
         { "GetSetMediaItemTakeInfo_String", r_GetSetMediaItemTakeInfo_String },
         { "GetSetMediaTrackInfo_String", r_GetSetMediaTrackInfo_String },
@@ -458,15 +491,22 @@ kf::File& BattlePass::reaperFolder()
 }
 
 // The musician played the battle pass in REAPER first: their progress comes too,
-// the first time (never over Kalibre's own).
+// the first time (never over Kalibre's own: a backup alone is Kalibre's own too).
 void BattlePass::bringOverReapersSave()
 {
     const auto ours = resourceFolder().getChildFile ("Data").getChildFile ("DAW Battle Pass");
     const auto theirs = reaperFolder().getChildFile ("Data").getChildFile ("DAW Battle Pass");
-    if (ours.getChildFile ("progress.lua").existsAsFile() || ! theirs.getChildFile ("progress.lua").existsAsFile()) return;
+    const auto saves = { "progress.lua", "progress.lua.bak", "progress.lua.bak2", "progress.lua.bak3" };   // bp_watch.lua's BACKUPS
+    for (auto* name : saves)
+        if (ours.getChildFile (name).existsAsFile()) return;
+    if (! theirs.getChildFile ("progress.lua").existsAsFile()) return;
     ours.createDirectory();
-    for (auto* name : { "progress.lua", "progress.lua.bak", "My Plugins.txt" })
+    const auto bring = [&] (const char* name)
+    {
         if (theirs.getChildFile (name).existsAsFile()) theirs.getChildFile (name).copyFileTo (ours.getChildFile (name));
+    };
+    for (auto* name : saves) bring (name);
+    bring ("My Plugins.txt");
 }
 
 BattlePass::BattlePass (Controller& controller) : c (controller)

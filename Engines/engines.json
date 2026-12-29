@@ -483,7 +483,7 @@
       "name": "DAW Battle Pass",
       "repo": "KallumS/DAW-Battle-Pass",
       "ref": "main",
-      "commit": "c2f60f9d876e7a1ce30762d7531ea1389d2cc5e8",
+      "commit": "45492e3c7b054ba09a70bb0e33ad0683bfbc45f7",
       "kind": "lua-window",
       "decision": "0111, 0112",
       "files": {
