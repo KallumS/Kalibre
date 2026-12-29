@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.5**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.6**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,15 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.6 (29 December 2026)
+
+- **Audio Gen plays a loop dropped on it about as loud as it was** (0156). Some came back far too loud, a high ping and a kick by up to 100 dB.
+- **A file it hears nothing in leaves your loop alone** (0156). Silence, or a few clicks, wiped it.
+- **Its MIDI notes play exactly when they should** (0156), not up to an audio buffer early.
+- **Its 32 steps copy the first bar's notes** (0156), as well as its hits.
+- **Its Insert Loop and Insert Sound follow its Volume** (0156): at the usual −10 dB, 10 dB quieter than before. What's already in your songs doesn't change.
+- **Only its closed and open hats stop each other, in any lanes** (0156). Sounds heard into lanes 3 and 4 cut each other off.
 
 ## 1.1.5 (29 December 2026)
 
