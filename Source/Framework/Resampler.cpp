@@ -117,16 +117,32 @@ std::int64_t Resampler::outputFor (std::int64_t in) const noexcept
 
 void Resampler::process (const float* in, std::int64_t inCount, float* out, std::int64_t outCount) const
 {
+    processPart (in, 0, inCount, out, 0, outCount);
+}
+
+std::pair<std::int64_t, std::int64_t> Resampler::inputFor (std::int64_t outStart, std::int64_t outCount) const noexcept
+{
+    const auto at = [this] (std::int64_t i) { return whole > 0 ? i / whole * step + i % whole * step / whole : (std::int64_t) std::floor ((double) i * ratio); };
+    const std::int64_t reach = bank->taps();   // more than either side of a sample needs
+    return { std::max<std::int64_t> (0, at (outStart) - reach), at (outStart + outCount) + reach };
+}
+
+void Resampler::processPart (const float* in, std::int64_t inStart, std::int64_t inCount, float* out, std::int64_t outStart, std::int64_t outCount) const
+{
     if (whole == 1 && step == 1)
     {
-        for (std::int64_t i = 0; i < outCount; ++i) out[i] = i < inCount ? in[i] : 0.0f;
+        for (std::int64_t i = 0; i < outCount; ++i)
+        {
+            const auto k = outStart + i - inStart;
+            out[i] = k >= 0 && k < inCount ? in[k] : 0.0f;
+        }
         return;
     }
     const int taps = bank->taps();
     if (whole > 0)
     {
         // Counted in whole numbers, so an hour in it's still exactly in time.
-        std::int64_t at = 0, phase = 0;
+        std::int64_t at = outStart / whole * step + outStart % whole * step / whole - inStart, phase = outStart % whole * step % whole;
         for (std::int64_t i = 0; i < outCount; ++i)
         {
             out[i] = weighted (in, inCount, at, bank->row ((int) phase), taps);
@@ -139,9 +155,9 @@ void Resampler::process (const float* in, std::int64_t inCount, float* out, std:
     std::vector<float> room;
     for (std::int64_t i = 0; i < outCount; ++i)
     {
-        const double p = (double) i * ratio;
+        const double p = (double) (outStart + i) * ratio;
         const auto at = (std::int64_t) std::floor (p);
-        out[i] = weighted (in, inCount, at, mixedRow (*bank, p - (double) at, room), taps);
+        out[i] = weighted (in, inCount, at - inStart, mixedRow (*bank, p - (double) at, room), taps);
     }
 }
 

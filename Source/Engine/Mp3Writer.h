@@ -12,10 +12,23 @@
 #include "Model.h"
 #include "Files.h"
 
+#include <cstdint>
+#include <functional>
+
 
 namespace kal
 {
 
+// A sound given a piece at a time, from its start (0246): `next` puts its next `count` frames
+// into two channels; false if they couldn't be had.
+struct SoundInPieces
+{
+    std::int64_t frames = 0;
+    std::function<bool (float* const* into, int count)> next;
+};
+bool writeMp3 (const kf::File&, const SoundInPieces&, double sampleRate, const Metadata&, int kbps, kf::String& error, bool asShine = false);
+
+// The same, of a sound all in memory.
 bool writeMp3 (const kf::File&, const kf::audio::Buffer<float>&, double sampleRate, const Metadata&,
                int kbps, kf::String& error, bool asShine = false);   // asShine: for the tests (Mp3Encoder.h)
 

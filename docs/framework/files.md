@@ -30,6 +30,9 @@ system's own calls wherever JUCE used those:
   thrown away and the old file kept; JUCE's swapped in what it had. It's put
   onto the disk itself before the swap (0220), so a power cut just after
   leaves one of the two whole.
+- **A file too big to hold is made the same way** (0246): `hiddenSibling` is
+  a name for it beside the one it's to be, and `swapInto` puts it in place.
+  Delete it if it isn't finished.
 - **Text is written as JUCE writes it:** UTF-8, with each line break
   "\r\n" unless asked for "\n" or none, or UTF-16 with its mark when
   asked. **It's read as JUCE reads it:** a UTF-16 or UTF-8 mark is
@@ -116,8 +119,9 @@ Foundation and AppKit, reached from C++ through `objc_msgSend`; Windows
 links `shell32`; Linux opens GIO when it's first needed, so Kalibre runs
 without it (the Trash then says no).
 
-Times are kept to the millisecond on the Mac and Windows, and to the whole
-second on Linux, as JUCE's are.
+Times are kept to the millisecond on all three. Linux's were whole seconds,
+as JUCE's are, until 0246: an autosave written in the same second as the
+song's save looked no newer than it, so it wasn't offered after a crash.
 
 ## Switches and settings
 
@@ -209,3 +213,4 @@ work is the disk's, not the type's.
   trees made by chance, the text and bytes, the twin trees, the library
   scan's walk, all passing unchanged). The plain `findChildFiles` is now the
   walk that follows links, collected: one walk where there were two alike.
+- 29 December 2026 (0246): `hiddenSibling` and `swapInto`, for exports.

@@ -43,6 +43,70 @@ std::vector<std::string> Controller::missingFiles() const
     return out;
 }
 
+namespace
+{
+// Whether a file holds as much as the song's clips play of the one that's missing. One that isn't read as sound (a film) may.
+bool longEnough (const kf::File& f, const std::map<std::string, double>& needed, const std::string& missing)
+{
+    const auto n = needed.find (missing);
+    double seconds = 0, rate = 0;
+    int channels = 0;
+    return n == needed.end() || ! AudioCache::describe (f, seconds, rate, channels) || seconds + 0.05 >= n->second;
+}
+
+// Two files that hold the same, byte for byte.
+bool sameInside (const kf::File& a, const kf::File& b)
+{
+    if (a.getSize() != b.getSize()) return false;
+    kf::FileInputStream x (a), y (b);
+    if (! x.openedOk() || ! y.openedOk()) return false;
+    std::vector<char> one (1 << 20), other (1 << 20);
+    for (;;)
+    {
+        const int n = x.read (one.data(), (int) one.size());
+        if (n != y.read (other.data(), (int) other.size())) return false;
+        if (n <= 0) return true;
+        if (! std::equal (one.begin(), one.begin() + n, other.begin())) return false;
+    }
+}
+} // namespace
+
+// A song's folder moved, or copied to another computer: its audio is in the song's own folder still,
+// but not where it was (0247). Looked for under the same end of its path, "Audio/Take 1.wav".
+void Controller::findBesideSong()
+{
+    const auto folder = projectFolder();
+    const auto missing = missingFiles();
+    if (missing.empty()) return;
+    // One file is only ever one of them (0248): the one whose own folder's name matches, or the only
+    // one of that name, if it's long enough and nothing else in the song plays it.
+    std::set<kf::String> used;
+    for (auto& path : projecttools::referencedFiles (project)) if (const auto f = resolve (path); f.existsAsFile()) used.insert (f.getFullPathName());
+    const auto needed = projecttools::secondsNeeded (project);
+    struct Claim { std::string path; int level; };
+    std::map<std::string, std::vector<Claim>> claims;
+    for (auto& path : missing)
+    {
+        if (! kf::File::isAbsolutePath (path)) continue;
+        const kf::File was (path);
+        int level = 0;
+        for (const auto& name : { was.getParentDirectory().getFileName() + "/" + was.getFileName(), "Audio/" + was.getFileName(), was.getFileName() })
+        {
+            const auto f = folder.getChildFile (name);
+            if (f.existsAsFile() && (level == 0 || (used.count (f.getFullPathName()) == 0 && longEnough (f, needed, path)))) { claims[name.toStdString()].push_back ({ path, kf::smallest (level, 1) }); break; }
+            ++level;
+        }
+    }
+    std::map<std::string, std::string> found;
+    for (auto& [name, by] : claims)
+    {
+        const int best = std::min_element (by.begin(), by.end(), [] (const Claim& a, const Claim& b) { return a.level < b.level; })->level;
+        if (std::count_if (by.begin(), by.end(), [best] (const Claim& x) { return x.level == best; }) != 1) continue;
+        for (auto& x : by) if (x.level == best) found[x.path] = name;
+    }
+    if (! found.empty()) projecttools::replaceFiles (project, found);
+}
+
 int Controller::relinkFrom (const kf::File& folder)
 {
     const auto missing = missingFiles();
@@ -54,17 +118,31 @@ int Controller::relinkFrom (const kf::File& folder)
             candidates.push_back (e.getFullPathName().toStdString());
         if (candidates.size() > 50000) break;
     }
-    const auto found = projecttools::relinkByName (missing, candidates);
+    const auto needed = projecttools::secondsNeeded (project);
+    const auto relinked = projecttools::relink (missing, candidates,
+        [&needed] (const std::string& m, const std::string& candidate) { return longEnough (kf::File (candidate), needed, m); },
+        [] (const std::string& a, const std::string& b) { return sameInside (kf::File (a), kf::File (b)); });
+    const auto& found = relinked.sure;
+    unsureFiles = relinked.unsure;
     if (! found.empty()) apply ("Relink Files", [found] (Project& p) { projecttools::replaceFiles (p, found); });
-    const int still = (int) (missing.size() - found.size());
+    const int unsure = (int) unsureFiles.size(), still = (int) (missing.size() - found.size()) - unsure;
     say ("Found " + kf::String ((int) found.size()) + " of " + kf::String ((int) missing.size()) + " missing files."
-         + (still > 0 ? " " + kf::String (still) + " still missing: try another folder." : kf::String()), still > 0);
+         + (unsure > 0 ? " " + kf::String (unsure) + (unsure == 1 ? " has a possible match" : " have possible matches") + " to choose from." : kf::String())
+         + (still > 0 ? " " + kf::String (still) + " still missing: try another folder." : kf::String()), still + unsure > 0);
     return (int) found.size();
+}
+
+void Controller::relinkTo (const std::map<std::string, std::string>& chosen)
+{
+    if (chosen.empty()) return;
+    apply ("Relink Files", [&chosen] (Project& p) { projecttools::replaceFiles (p, chosen); });
+    const int still = (int) missingFiles().size();
+    say ("Relinked " + kf::String ((int) chosen.size()) + (chosen.size() == 1 ? " file." : " files.") + (still > 0 ? " " + kf::String (still) + " still missing." : kf::String()), still > 0);
 }
 
 bool Controller::collectAndSave()
 {
-    if (! file.existsAsFile()) { say ("Save the project first."); return false; }
+    if (! hasPlace()) { say ("Save the project first."); return false; }
     const auto folder = projectFolder();
     const auto audio = folder.getChildFile ("Audio");
     audio.createDirectory();
@@ -73,23 +151,40 @@ bool Controller::collectAndSave()
     for (auto& f : projecttools::referencedFiles (project))
     {
         const auto src = resolve (f);
-        if (src.isAChildOf (folder)) continue;   // already with the project
-        if (! src.existsAsFile()) { ++missing; continue; }
+        if (! src.existsAsFile()) { ++missing; continue; }   // in the song's own folder or not (0248)
+        if (src.isAChildOf (folder))   // with the project already: from its folder on, so that can move (0247)
+        {
+            if (const auto from = src.getRelativePathFrom (folder).replace ("\\", "/").toStdString(); from != f) moved[f] = from;
+            continue;
+        }
         auto dest = audio.getChildFile (src.getFileName());
-        if (dest.existsAsFile() && dest.getSize() != src.getSize()) dest = audio.getNonexistentChildFile (src.getFileNameWithoutExtension(), src.getFileExtension());
+        // One of that name there: the same sound, or another that happens to be as long (0247).
+        if (dest.existsAsFile() && ! sameInside (src, dest)) dest = audio.getNonexistentChildFile (src.getFileNameWithoutExtension(), src.getFileExtension());
         if (! dest.existsAsFile() && ! src.copyFileTo (dest)) { say ("Couldn't copy " + src.getFileName() + ".", true); return false; }
         moved[f] = ("Audio/" + dest.getFileName()).toStdString();
         ++copied;
     }
     if (! moved.empty()) apply ("Collect Files", [moved] (Project& p) { projecttools::replaceFiles (p, moved); });
-    const bool ok = save();
+    if (! save())
+    {
+        // What save() said, and what was done before it (0248).
+        if (copied > 0) say (message + " " + kf::String (copied) + (copied == 1 ? " file was" : " files were") + " copied into its Audio folder.", true);
+        return false;
+    }
     say ("Collected " + kf::String (copied) + (copied == 1 ? " file" : " files") + " into the project's Audio folder and saved."
          + (missing > 0 ? " " + kf::String (missing) + " could not be found." : kf::String()), missing > 0);
-    return ok;
+    return true;
 }
 
-bool Controller::archive (const kf::File& zip)
+bool Controller::archive (const kf::File& zip, bool withoutMissing)
 {
+    std::vector<kf::String> missing;
+    for (auto& f : missingFiles()) missing.push_back (kf::String (projecttools::fileNameOf (f)));
+    if (! missing.empty() && ! withoutMissing)
+    {
+        say ("The archive wasn't made. Missing audio: " + kf::String (projecttools::named (missing)) + ". File > Relink Missing Files finds it in a folder.", true);
+        return false;
+    }
     storeDeviceStates();
     Project copy = project;
     std::map<std::string, std::string> inside;
@@ -106,15 +201,35 @@ bool Controller::archive (const kf::File& zip)
         files.push_back ({ src, name });
     }
     projecttools::replaceFiles (copy, inside);
-    const kf::String song = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
+    const kf::String song = hasPlace() ? file.getFileNameWithoutExtension() : kf::String ("Untitled");
     kf::ZipFile::Builder builder;
     copy.workSeconds = workClock.active;
     builder.addEntry (file::save (copy), 9, song + "/" + song + ".kalibre", kf::Time::now());
     for (auto& [src, name] : files) builder.addFile (src, 0, song + "/Audio/" + name);   // audio is stored, not squeezed
-    zip.deleteFile();
-    kf::FileOutputStream out (zip);
-    if (! out.openedOk() || ! builder.writeToStream (out, nullptr)) { say ("The archive couldn't be written.", true); return false; }
-    say ("Archived the project and " + kf::String ((int) files.size()) + " files into " + zip.getFileName() + ".");
+    // A .zip counts its bytes in 32 bits and its files in 16: past that it couldn't be opened (0248).
+    std::int64_t bytes = 0;
+    for (auto& [src, name] : files) bytes += src.getSize() + 1024;
+    if (bytes > 0xF0000000LL || files.size() > 65000) { say ("The archive wasn't made: the project's files are over 4 GB, the most a .zip holds. Collect All Files and Save puts them in its folder.", true); return false; }
+    // Written beside it and checked, then put in place of the one before (0248).
+    const auto part = zip.hiddenSibling();
+    const auto written = [&]
+    {
+        {
+            kf::FileOutputStream out (part);
+            if (! out.openedOk() || ! builder.writeToStream (out, nullptr)) return false;
+            out.flush();
+            if (! out.getStatus().wasOk()) return false;
+        }
+        return kf::ZipFile (part).getNumEntries() == (int) files.size() + 1;
+    };
+    if (! written() || ! part.swapInto (zip))
+    {
+        part.deleteFile();
+        say ("The archive couldn't be written. Check the available disk space and the folder's permissions.", true);
+        return false;
+    }
+    say ("Archived the project and " + kf::String ((int) files.size()) + (files.size() == 1 ? " file" : " files") + " into " + zip.getFileName() + "."
+         + (missing.empty() ? kf::String() : " Left out, missing: " + kf::String (projecttools::named (missing)) + "."), ! missing.empty());
     return true;
 }
 
@@ -136,11 +251,18 @@ std::vector<kf::File> Controller::templates() const
     return out;
 }
 
+kf::File Controller::templateFile (const kf::String& name) const { return own (templatesFolder()).getChildFile (kf::File::createLegalFileName (name) + ".kalibre"); }
+
 bool Controller::saveTemplate (const kf::String& name, bool keepMusic)
 {
     storeDeviceStates();
-    const auto t = projecttools::asTemplate (project, keepMusic);
-    const auto f = own (templatesFolder()).getChildFile (kf::File::createLegalFileName (name) + ".kalibre");
+    auto t = projecttools::asTemplate (project, keepMusic);
+    // It's kept away from the song: what's beside the song is found by its whole path (0247).
+    std::map<std::string, std::string> whole;
+    for (auto& path : projecttools::referencedFiles (t))
+        if (! kf::File::isAbsolutePath (path)) whole[path] = resolve (path).getFullPathName().toStdString();
+    projecttools::replaceFiles (t, whole);
+    const auto f = templateFile (name);
     if (! f.replaceWithText (kf::String (file::save (t)))) { say ("The template couldn't be saved.", true); return false; }
     say ("Saved the template " + name.quoted() + ".");
     return true;
@@ -255,7 +377,7 @@ bool Controller::importXml (const kf::File& f)
 bool Controller::exportBatch (const kf::File& folder, const Batch& b)
 {
     folder.createDirectory();
-    const kf::String song = file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Mix");
+    const kf::String song = hasPlace() ? file.getFileNameWithoutExtension() : kf::String ("Mix");
     Engine::RenderOptions o;
     o.start = project.loop.on ? project.tempo.secondsAt (project.loop.start) : 0.0;
     o.end = project.loop.on ? project.tempo.secondsAt (project.loop.end) : project.tempo.secondsAt (project.songEnd());
@@ -268,10 +390,13 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
     kf::String clipping, folded, rates;
     double overDb = 0;
     int clip = 0;
+    std::vector<kf::String> failed;
+    kf::String stemsSaid;
     const auto exportOne = [&] (const kf::File& f, bool everyTrack)
     {
-        ok = exportAudio (f, o, everyTrack) && ok;
+        if (! exportAudio (f, o, everyTrack)) { ok = false; failed.push_back (f.getFileName() + ": " + message); return; }
         ++made;
+        stemsSaid += exportSaid.stems;
         if (exportSaid.overDb > 0)
         {
             clipping += (clip++ == 0 ? "" : " and ") + f.getFileName();
@@ -301,10 +426,16 @@ bool Controller::exportBatch (const kf::File& folder, const Batch& b)
         o.format = "wav";
         exportOne (stemsFolder.getChildFile (song + ".wav"), true);
     }
-    if (b.midi) { ok = exportMidi (folder.getChildFile (song + ".mid")) && ok; ++made; }
+    if (b.midi)
+    {
+        if (exportMidi (folder.getChildFile (song + ".mid"))) ++made;
+        else { ok = false; failed.push_back (song + ".mid: " + message); }
+    }
+    // Each that wasn't made, not only what the last one said (0248).
+    if (! ok) say ("Exported " + kf::String (made) + " of " + kf::String (made + (int) failed.size()) + " into " + folder.getFullPathName() + ". " + kf::join (failed, " ") + stemsSaid, true);
     if (ok) say ("Exported " + kf::String (made) + (made == 1 ? " thing" : " things") + " into " + folder.getFullPathName() + "." + loud
                  + (clip == 0 ? kf::String() : " " + clipping + (clip > 1 ? " clip: their" : " clips: its") + " loudest moment is "
-                        + ui::number (overDb, 1) + " dB over full scale. Turn the master down.") + folded + rates, clip > 0);
+                        + ui::number (overDb, 1) + " dB over full scale. Turn the master down.") + stemsSaid + folded + rates, clip > 0);
     return ok;
 }
 

@@ -2450,9 +2450,15 @@ abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
 
 - **Save** (⌘S), **Save As…** (⇧⌘S).
 - An **autosave** every three minutes while there are changes: **File > Open
-  the Last Autosave**.
+  an Autosave** lists the newest, each song's its own. One opens as the song
+  it's of: **Save** puts it where that song is.
+- After a crash, Kalibre asks **Restore unsaved changes?** if an autosave is
+  newer than the song. **Don't Restore** leaves it in that menu.
 - A **backup** every 15 minutes while it has changed, the newest 48 kept:
   **File > Open a Backup** (and **Show Backups in Finder**).
+- Neither is made while recording: both wait until it stops. Audio goes onto
+  the disk as it's played, but a MIDI take is only in the song once you stop,
+  so on a long session stop now and then.
 - If either can't be written (the disk is full, say), the message line tells
   you: save the song somewhere with room.
 - **Templates**: **File > Save as Template…** (**Tracks and Plug-ins**, or
@@ -2496,10 +2502,15 @@ autosave or a backup doesn't write it either; only a save does.
 ### Files and folders
 
 - **Collect All Files and Save**: copies every file the song uses into its
-  folder.
+  folder, for both versions of the song. Then the folder can be moved, or
+  copied to another computer, and the song finds its audio.
 - **Relink Missing Files…**: choose the folder they're in now (folders inside
-  it are searched too).
-- **Archive the Project…**: the song and all its files in one `.zip`.
+  it are searched too). If more than one file has the name, or the only one is
+  too short, Kalibre asks which it is: **Listen** plays the one chosen,
+  **Use This One** takes it, **Skip** leaves it missing.
+- **Archive the Project…**: the song and all its files, for both versions of
+  the song, in one `.zip`, up to 4 GB. If audio is missing, Kalibre asks:
+  **Find Them…**, **Archive Without Them** or **Cancel**.
 - **Song Details…**: title, artist and the rest, written into WAV, AIFF, FLAC
   and MP3 exports.
 
@@ -2534,7 +2545,7 @@ exports the mix straight away.
 | --- | --- | --- |
 | The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. It asks the bit depth: 16, 24, or 32-bit float (WAV; AIFF and FLAC are 24 at most), with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
 | | **For Streaming (-14 LUFS)…**, **For Apple Music (-16 LUFS)…**, **For Broadcast (-23 LUFS)…** | The mix, made as loud as that. |
-| Tracks and Notes | **Every Track…** | A file per track (stems); none for a track with nothing to play. |
+| Tracks and Notes | **Every Track…** | A file per track (stems); none for a track with nothing to play. A file from an earlier export stays where it is, and the message names it. |
 | | **MIDI…** | A MIDI file: every track's notes as they're played, with controllers, pitch bend, pressure and programs, and the tracks' names. Muted notes stay out. |
 | | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
 | For Other Programs | **A DAWproject…** | For Bitwig, Studio One and others but Cubase: tracks, the mix, clips, plug-ins with their settings (VST3), automation, tempo and markers. Only the versions playing go, of the song and of each track; to take another across, choose it and export again. The message line says what couldn't go, and the sample rate to set in the other program: the file can't, and Studio Pro always opens one at 44.1 kHz (Session > Session Setup). Kalibre opens it again just as it was, without the versions left out. In Bitwig, check your fades if the song's tempo changes: it takes their length at the song's first tempo. |
@@ -2546,7 +2557,11 @@ exports the mix straight away.
 **Cancel** (or Esc) closes it with nothing exported.
 
 While a file is written, the message line counts up ("Exporting… 42%"). If
-the disk runs out of room, you're told, and no half-written file is left.
+the disk runs out of room, you're told, and no half-written file is left. A
+file being replaced stays as it was until the new one is whole.
+
+If audio that would be heard is missing, nothing is exported and the message
+line names it: **File > Relink Missing Files…**, or mute its clips.
 
 An export in 16 or 24 bits, or MP3, whose mix goes past full scale is cut
 off there: the message line says so, and by how much. Turn the master down,
@@ -2687,7 +2702,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | New | ⌘N |
 | New Random Song | |
 | Open… | ⌘O |
-| Open the Last Autosave | |
+| Open an Autosave ▸ | |
 | Open a Backup ▸ | |
 | New from Template ▸ | |
 | Save | ⌘S |
@@ -3061,8 +3076,8 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
   the same folder. If Kalibre was taking a plug-in's picture when it
   happened, the message says which, and **Take Pictures** leaves that one
   out from then on.
-  **File > Open a Backup** or **Open the Last Autosave** brings your work
-  back.
+  On the next start, **Restore** brings back the newest autosave. **File > Open
+  an Autosave** and **Open a Backup** have the earlier ones.
 - **Files are missing.** File > **Relink Missing Files…** and choose the
   folder they're in.
 - **Something's too quiet or loud on export.** File > Export… and one of

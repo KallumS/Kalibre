@@ -33,6 +33,7 @@
 #include "NoteTools.h"
 #include "Chords.h"
 #include "Listening.h"
+#include "ProjectTools.h"
 #include "Harmony.h"
 #include "LibraryDb.h"
 
@@ -296,7 +297,15 @@ public:
     bool save();
     bool saveAs (const kf::File&);
     kf::File projectFolder() const;
-    kf::File autosaveFile() const;   // a copy every few minutes, never over the project itself
+    // Autosaves: a copy every three minutes while there are changes, never over the project itself,
+    // each song's its own (0246): by its name and where it is, or by when it was begun, one never saved.
+    static kf::File autosaveFolder();
+    kf::File autosaveFile() const;
+    struct Autosaved { kf::File copy, song; kf::Time when; kf::String name; };   // song: none, if it was never saved
+    static std::vector<Autosaved> autosaves();   // newest first
+    // The newest of those written since then and not saved since: what a run that ended in a crash left.
+    static std::optional<Autosaved> unsavedSince (kf::Time);
+    bool openAutosave (const Autosaved&);        // as that song, to save where it is
     // While recording: says so once if a take can't be written (0220). From the timer.
     void watchRecording();
     // A device that puts out what isn't a number is reset, and said; one that goes on is offered
@@ -354,11 +363,18 @@ public:
     Project aloneInCopy (Id track, const std::set<Id>& onlyClips, bool instrumentsOnly) const;
 
     // A project's files (decision 0041; ProjectFiles.cpp).
+    void findBesideSong();   // what's missing, in the song's own folder: it was moved (0247)
+    // Saved before, and its folder's there: that song, though its file was deleted or moved meanwhile (0247).
+    bool hasPlace() const { return file != kf::File() && file.getParentDirectory().isDirectory(); }
+    kf::File templateFile (const kf::String& name) const;   // where one of that name is kept
     kf::File resolve (const std::string& path) const;   // absolute, or from the project's folder
     std::vector<std::string> missingFiles() const;
-    int relinkFrom (const kf::File& folder);             // returns how many were found
+    int relinkFrom (const kf::File& folder);             // returns how many were found; what it can't tell is in unsureFiles
+    std::vector<projecttools::Relinked::Unsure> unsureFiles;   // the last relinkFrom's, for the window to ask about (0248)
+    void relinkTo (const std::map<std::string, std::string>&);   // those the musician chose
     bool collectAndSave();                                 // every file into the project's folder, then save
-    bool archive (const kf::File& zip);                  // the project and its files in one .zip
+    // The project and its files in one .zip. With files missing it isn't made, unless asked for without them (0248).
+    bool archive (const kf::File& zip, bool withoutMissing = false);
     kf::File templatesFolder() const;
     std::vector<kf::File> templates() const;   // by name
     bool saveTemplate (const kf::String& name, bool keepMusic);
@@ -371,7 +387,7 @@ public:
     bool exportBatch (const kf::File& folder, const Batch&);
     // What the last export has to say besides that it's done: how far over full scale it clips
     // (0: it doesn't), that it was folded down to stereo, and its rate when that isn't the song's.
-    struct ExportSaid { double overDb = 0; kf::String folded, rate; } exportSaid;
+    struct ExportSaid { double overDb = 0; kf::String folded, rate, stems; } exportSaid;   // stems: which weren't made, and which are from before
 
     //==========================================================================
     // Tracks and clips.
@@ -774,6 +790,7 @@ private:
     std::uint32_t lastAutosave = 0, lastBackup = 0;
     std::uint32_t lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
     kf::String lastBackupText;
+    kf::String unsavedName;                  // what a song never saved is autosaved as
     double recordFromSeconds = 0;
     struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0;
                      std::vector<AutoTarget> targets; };   // those written so far
@@ -801,6 +818,16 @@ private:
     std::vector<song::TrackMix> lastMix;   // the mix as last synced, for grouped tracks
     void timerCallback() override;
     void finishRecording();
+    // A take's MIDI so far, out of its track's lists as it's played (0248): where in the song (ticks
+    // played in, seconds caught at a plug-in), and the message.
+    struct CaughtMidi
+    {
+        struct One { double at; std::uint8_t bytes[3]; bool fromOutput; };
+        std::vector<One> played, tapped;
+        bool toldLost = false;
+    };
+    std::map<Id, CaughtMidi> caughtMidi;
+    void gatherMidi();
     std::set<Id> askedForEdit;   // storeChangedStates'
     void keepWhatGoes (Project& before);
     std::map<Id, std::uint32_t> resetAt;   // watchBroken's: when each was last reset, 0 once given up on

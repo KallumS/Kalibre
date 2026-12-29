@@ -2273,6 +2273,8 @@ struct ZoneHooks
 
 namespace
 {
+int firstBlocks = 0;   // allocationsPlaying's, in the first forty
+
 int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dropped = nullptr)
 {
     const auto click = clickFile (0.25);
@@ -2320,7 +2322,6 @@ int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dro
     int played = 0;
     std::thread ([&]
     {
-        for (int i = 0; i < 40; ++i) block();   // first blocks: buffers grow to what the song needs
         allocationsSeen = 0;
         malloc_logger = countAllocation;
         // The counter itself, checked: one allocation made while watching is seen.
@@ -2347,6 +2348,12 @@ int allocationsPlaying (bool dense, float& masterLevel, int& selfCheck, int* dro
             selfCheck = probeOnce();
             std::printf ("  the allocator's logger wasn't called here: each malloc zone wrapped instead\n");
         }
+        // From the very first block (0248): the interface's outputs were given their memory in it. The
+        // system makes a thread's own variables the first time they're used, which is one, once.
+        watchedThread = pthread_self();
+        for (int i = 0; i < 40; ++i) block();
+        watchedThread = nullptr;
+        firstBlocks = allocationsSeen.exchange (0);
         watchedThread = pthread_self();
         for (int i = 0; i < 400; ++i, ++played) block();   // over four seconds, the loop wrapping
         watchedThread = nullptr;
@@ -2370,6 +2377,7 @@ TEST ("audio thread (0193, layer 5): a busy song plays, notes, automation, modul
     int selfCheck = 0;
     const int seen = allocationsPlaying (false, level, selfCheck);
     CHECK (selfCheck >= 2);   // the counter counts (a malloc and an operator new)
+    CHECK (firstBlocks <= 1);
     CHECK (level > 0.01f);    // it played
     CHECK_EQ (seen, 0);
 }

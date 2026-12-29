@@ -162,6 +162,7 @@ void Controller::record()
     }
     const auto folder = recordingsFolder();
     toldDisk = toldLost = false;
+    caughtMidi.clear();
     std::vector<TrackSource*> begun;
     for (auto id : armed)
     {
@@ -170,6 +171,7 @@ void Controller::record()
         {
             s->tappedFifo.reset();
             s->playedFifo.reset();
+            s->midiLost = 0;
         }
         if (auto* s = engine.recordSource (id))
         {
@@ -208,10 +210,46 @@ kf::String aboutTake (const kf::String& track, const TrackSource::RecordingTroub
                                 + (t.lostSeconds < 0.1 ? kf::String ("a moment") : kf::String (t.lostSeconds, 1) + " seconds") + " of it is silent.";
     return {};
 }
+kf::String lostMidi (const kf::String& track, int count)
+{
+    return track + "'s MIDI take isn't whole: " + kf::String (count) + (count == 1 ? " message was" : " messages were") + " lost while Kalibre was busy. Check its last notes and controllers.";
+}
 } // namespace
+
+// What each armed track was played, taken out of its lists while there's room in them: they hold a
+// minute or two of a controller's moves, and what came after was lost (0248).
+void Controller::gatherMidi()
+{
+    for (auto& t : project.tracks)
+    {
+        if (! t.armed) continue;
+        auto* s = engine.source (t.id);
+        if (s == nullptr) continue;
+        auto& kept = caughtMidi[t.id];
+        const auto take = [] (kf::AbstractFifo& list, const auto& from, std::vector<CaughtMidi::One>& to, const auto& as)
+        {
+            int s1, n1, s2, n2;
+            list.prepareToRead (list.getNumReady(), s1, n1, s2, n2);
+            for (int i = 0; i < n1 + n2; ++i) to.push_back (as (from[(size_t) (i < n1 ? s1 + i : s2 + i - n1)]));
+            list.finishedRead (n1 + n2);
+        };
+        take (s->playedFifo, s->played, kept.played, [] (const TrackSource::Played& p) { return CaughtMidi::One { p.ticks, { p.bytes[0], p.bytes[1], p.bytes[2] }, false }; });
+        take (s->tappedFifo, s->tapped, kept.tapped, [] (const TrackSource::Tapped& p) { return CaughtMidi::One { p.seconds, { p.bytes[0], p.bytes[1], p.bytes[2] }, p.fromOutput }; });
+    }
+}
 
 void Controller::watchRecording()
 {
+    if (wasRecording)
+    {
+        gatherMidi();
+        for (auto& t : project.tracks)
+            if (const auto* s = t.armed ? engine.source (t.id) : nullptr; s != nullptr && s->midiLost.load() > 0 && ! caughtMidi[t.id].toldLost)
+            {
+                caughtMidi[t.id].toldLost = true;
+                say (lostMidi (t.name, s->midiLost.load()), true);
+            }
+    }
     if (! wasRecording || (toldDisk && toldLost)) return;
     for (auto& t : project.tracks)
     {
@@ -265,6 +303,8 @@ void Controller::finishRecording()
 {
     wasRecording = false;
     engine.setRecording (false);
+    gatherMidi();   // the last of it, now nothing more comes
+    const auto caught = std::exchange (caughtMidi, {});
     std::vector<kf::String> troubles;   // said at the end, so nothing's said over them
     // What each armed track recorded: one clip, or a take per pass of the loop (decision 0029).
     struct Recorded { Id track; std::vector<Clip> passes; };
@@ -341,35 +381,27 @@ void Controller::finishRecording()
         // (or, if it sent notes of its own, what it sent); with no instrument or MIDI
         // effect, what was played in.
         std::vector<capture::Event> events, tappedIn, tappedOut;
+        const auto of = caught.find (t.id);
+        static const CaughtMidi none;
+        const auto& midiSoFar = of == caught.end() ? none : of->second;
+        if (const int lost = s->midiLost.load(); lost > 0) troubles.push_back (lostMidi (t.name, lost));
+        for (const auto& p : midiSoFar.tapped)
         {
-            int s1, n1, s2, n2;
-            s->tappedFifo.prepareToRead (s->tappedFifo.getNumReady(), s1, n1, s2, n2);
-            for (int i = 0; i < n1 + n2; ++i)
-            {
-                const auto& p = s->tapped[(size_t) (i < n1 ? s1 + i : s2 + i - n1)];
-                capture::Event e;
-                e.wallSeconds = p.seconds;
-                e.songTicks = project.tempo.ticksAt (p.seconds);
-                std::memcpy (e.bytes, p.bytes, 3);
-                (p.fromOutput ? tappedOut : tappedIn).push_back (e);
-            }
-            s->tappedFifo.finishedRead (n1 + n2);
+            capture::Event e;
+            e.wallSeconds = p.at;
+            e.songTicks = project.tempo.ticksAt (p.at);
+            std::memcpy (e.bytes, p.bytes, 3);
+            (p.fromOutput ? tappedOut : tappedIn).push_back (e);
         }
         // What was played in, before any plug-in.
         std::vector<capture::Event> playedIn;
+        for (const auto& p : midiSoFar.played)
         {
-            int s1, n1, s2, n2;
-            s->playedFifo.prepareToRead (s->playedFifo.getNumReady(), s1, n1, s2, n2);
-            for (int i = 0; i < n1 + n2; ++i)
-            {
-                const auto& p = s->played[(size_t) (i < n1 ? s1 + i : s2 + i - n1)];
-                capture::Event e;
-                e.songTicks = p.ticks;
-                e.wallSeconds = project.tempo.secondsAt ((Tick) p.ticks);
-                std::memcpy (e.bytes, p.bytes, 3);
-                playedIn.push_back (e);
-            }
-            s->playedFifo.finishedRead (n1 + n2);
+            capture::Event e;
+            e.songTicks = p.at;
+            e.wallSeconds = project.tempo.secondsAt ((Tick) p.at);
+            std::memcpy (e.bytes, p.bytes, 3);
+            playedIn.push_back (e);
         }
         const bool sentNotes = std::any_of (tappedOut.begin(), tappedOut.end(), [] (const capture::Event& e) { return (e.bytes[0] & 0xF0) == 0x90; });
         // What the instrument was played holds the track's own clips too: they're

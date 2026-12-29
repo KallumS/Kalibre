@@ -776,7 +776,7 @@ std::unique_ptr<TrackSource::Data> Engine::playingData (Syncing& s, const Track&
         frozen.audio.file = t.frozenFile;
         double seconds = 0, sr = 0;
         int ch = 0;
-        if (AudioCache::describe (kf::File (t.frozenFile), seconds, sr, ch))
+        if (AudioCache::describe (kf::File::isAbsolutePath (t.frozenFile) ? kf::File (t.frozenFile) : folder.getChildFile (t.frozenFile), seconds, sr, ch))   // beside the song once collected (0246)
         {
             frozen.length = project.tempo.tickAt (seconds);
             playback::AudioRegion r;

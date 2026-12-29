@@ -67,6 +67,11 @@ public:
     // anything finishes, so the engine can pick it up.
     std::shared_ptr<const CachedAudio> forClip (const Clip&, const TempoMap&, const kf::File& projectFolder);
 
+    // Whether it's there, on its way, or couldn't be had (gone, or not a sound), asking for nothing:
+    // so an export can wait for the one and not the other (0246). `forClip` tries a failed one again.
+    enum class Is { unasked, loading, ready, failed };
+    Is stateOf (const Clip&, const TempoMap&, const kf::File& projectFolder) const;
+
     // The file as it is, at the project's rate (for drawing and for offline effects).
     std::shared_ptr<const CachedAudio> file (const kf::File&);
 
@@ -94,6 +99,8 @@ private:
     mutable kf::CriticalSection lock;
     std::map<kf::String, std::shared_ptr<const CachedAudio>> ready;
     std::map<kf::String, bool> working;
+    std::set<kf::String> failed;   // tried, and nothing came of it
+    kf::String keyFor (const Clip&, const TempoMap&, const kf::File& file) const;
     std::set<kf::String> asked;   // since the last forgetUnused
 
     std::shared_ptr<const CachedAudio> load (const kf::File&);

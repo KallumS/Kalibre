@@ -605,27 +605,43 @@ std::shared_ptr<CachedAudio> AudioCache::render (const CachedAudio& src, const C
     return out;
 }
 
-std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const TempoMap& tempo, const kf::File& folder)
+namespace
+{
+kf::File fileOfClip (const AudioData& a, const kf::File& folder)
+{
+    const auto& name = a.renderedFile.empty() ? a.file : a.renderedFile;
+    return kf::File::isAbsolutePath (name) ? kf::File (name) : folder.getChildFile (name);
+}
+bool isWarped (const AudioData& a) { return a.warp != WarpMode::Off || a.reversed || std::abs (a.transpose) > 1e-6; }
+} // namespace
+
+kf::String AudioCache::keyFor (const Clip& clip, const TempoMap& tempo, const kf::File& f) const
 {
     const auto& a = clip.audio;
-    kf::File f = kf::File::isAbsolutePath (a.renderedFile.empty() ? a.file : a.renderedFile)
-                 ? kf::File (a.renderedFile.empty() ? a.file : a.renderedFile)
-                 : folder.getChildFile (a.renderedFile.empty() ? a.file : a.renderedFile);
-    const bool warped = a.warp != WarpMode::Off || a.reversed || std::abs (a.transpose) > 1e-6;
+    if (! isWarped (a)) return "file:" + f.getFullPathName() + "@" + kf::String (rate);
+    // Everything the render depends on.
+    kf::String k;
+    k << "warp:" << f.getFullPathName() << "@" << rate << ":" << (int) a.warp << ":" << a.sourceStart << ":"
+      << a.sourceBpm << ":" << a.transpose << ":" << (int) a.reversed << ":" << clip.start << ":" << clip.offset
+      << ":" << clip.length << ":" << clip.loopLength;
+    if (a.warp == WarpMode::Texture) k << ":" << a.grainMs << ":" << a.grainRandom;
+    for (auto& m : a.markers) k << ":" << m.sourceSeconds << "/" << m.tick;
+    for (auto& tp : tempo.tempos()) k << "|" << tp.tick << "/" << tp.bpm << "/" << (int) tp.rampToNext;
+    return k;
+}
 
-    kf::String key = "file:" + f.getFullPathName() + "@" + kf::String (rate);
-    if (warped)
-    {
-        // Everything the render depends on.
-        kf::String k;
-        k << "warp:" << f.getFullPathName() << "@" << rate << ":" << (int) a.warp << ":" << a.sourceStart << ":"
-          << a.sourceBpm << ":" << a.transpose << ":" << (int) a.reversed << ":" << clip.start << ":" << clip.offset
-          << ":" << clip.length << ":" << clip.loopLength;
-        if (a.warp == WarpMode::Texture) k << ":" << a.grainMs << ":" << a.grainRandom;
-        for (auto& m : a.markers) k << ":" << m.sourceSeconds << "/" << m.tick;
-        for (auto& tp : tempo.tempos()) k << "|" << tp.tick << "/" << tp.bpm << "/" << (int) tp.rampToNext;
-        key = k;
-    }
+AudioCache::Is AudioCache::stateOf (const Clip& clip, const TempoMap& tempo, const kf::File& folder) const
+{
+    const auto key = keyFor (clip, tempo, fileOfClip (clip.audio, folder));
+    const kf::ScopedLock sl (lock);
+    return ready.count (key) ? Is::ready : working.count (key) ? Is::loading : failed.count (key) ? Is::failed : Is::unasked;
+}
+
+std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const TempoMap& tempo, const kf::File& folder)
+{
+    const kf::File f = fileOfClip (clip.audio, folder);
+    const bool warped = isWarped (clip.audio);
+    const auto key = keyFor (clip, tempo, f);
     {
         const kf::ScopedLock sl (lock);
         asked.insert (key);
@@ -633,6 +649,7 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
         if (auto it = ready.find (key); it != ready.end()) return it->second;
         if (working[key]) return nullptr;
         working[key] = true;
+        failed.erase (key);
     }
     const auto r = rate;
     pool.addJob ([this, key, f, clip, tempo, warped, r]
@@ -643,6 +660,7 @@ std::shared_ptr<const CachedAudio> AudioCache::forClip (const Clip& clip, const 
         {
             const kf::ScopedLock sl (lock);
             if (result) ready[key] = result;
+            else failed.insert (key);
             working.erase (key);
         }
         triggerAsyncUpdate();

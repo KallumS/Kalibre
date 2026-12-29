@@ -1019,6 +1019,8 @@ TEST ("review (0220): an export the disk has no room for says so, whatever its f
     for (const auto& [format, bits] : std::vector<std::pair<std::string, int>> { { "wav", 32 }, { "wav", 24 }, { "aiff", 16 }, { "flac", 24 }, { "mp3", 16 } })
     {
         const auto f = scratch().getChildFile ("no-room." + String (format));
+        f.deleteFile();   // none there before: one that was would stay as it was (0246, TestKeepingSafe.cpp)
+        const auto files = scratch().findChildFiles (File::findFiles, false).size();
         Engine::RenderOptions o;
         o.end = 3.0;
         o.format = format;
@@ -1032,6 +1034,7 @@ TEST ("review (0220): an export the disk has no room for says so, whatever its f
         CHECK (! ok);
         CHECK (b.c.message.contains ("room"));
         CHECK (! f.existsAsFile());
+        CHECK_EQ (scratch().findChildFiles (File::findFiles, false).size(), files);   // nor a hidden one
         CHECK (b.c.exportAudio (f, o, false));   // and with room, it's there
         CHECK (f.getSize() > 20000);
     }

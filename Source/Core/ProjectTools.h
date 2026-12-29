@@ -17,6 +17,7 @@
 #include "Model.h"
 
 #include <functional>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -29,9 +30,31 @@ std::vector<std::string> referencedFiles (const Project&);
 // Every use of a key's file becomes its value.
 void replaceFiles (Project&, const std::map<std::string, std::string>&);
 
-// For each missing file, a candidate with the same name (case ignored), if any.
-std::map<std::string, std::string> relinkByName (const std::vector<std::string>& missing, const std::vector<std::string>& candidates);
+// How many seconds of each file the song's clips play, from its start, in both its versions.
+std::map<std::string, double> secondsNeeded (const Project&);
+
+// Missing files found again among candidates of the same name (case ignored), and never by a guess
+// (0248): one that could be it (`couldBe`: long enough), told from others of that name by the folders
+// it's in, and taken for one missing file only. The rest that have candidates are for the musician
+// to choose from, the likeliest first. Whatever order either list is in, the answer's the same.
+struct Relinked
+{
+    struct Unsure { std::string missing; std::vector<std::string> candidates; };
+    std::map<std::string, std::string> sure;
+    std::vector<Unsure> unsure;
+};
+Relinked relink (std::vector<std::string> missing, std::vector<std::string> candidates,
+                 const std::function<bool (const std::string& missing, const std::string& candidate)>& couldBe = {},
+                 const std::function<bool (const std::string&, const std::string&)>& same = {});   // two candidates that hold the same
 std::string fileNameOf (const std::string& path);
+// Names for a message: "A.wav, B.wav, C.wav and 4 more".
+std::string named (const std::vector<std::string>& names);
+template <typename Text> std::string named (const std::vector<Text>& names)
+{
+    std::vector<std::string> plain;
+    for (auto& n : names) plain.push_back (n.toStdString());
+    return named (plain);
+}
 
 // The project as a template: tracks, plug-ins, sends, routing, tempo and scale;
 // with `keepMusic` false, no clips, takes, slots, markers, sections or automation.

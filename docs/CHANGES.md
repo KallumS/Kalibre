@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.0**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.1**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,31 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.1 (29 December 2026)
+
+- **An export that's stopped or fails leaves the file it was replacing as it was** (0246).
+- **An export isn't made without its audio** (0246): what's missing is named. It went on in silence before.
+- **Each song has its own autosave** (0246), even with the same name as another: File > Open an Autosave lists them. One opens as its own song, to save where it belongs.
+- **After a crash, Kalibre offers the newest unsaved autosave** (0246).
+- **Save As, cancelled, leaves the song where it was** (0246), and saving to another folder keeps the audio collected beside the song.
+- **Long exports use far less memory** (0246): about 1 MB more for ten minutes, where it was 220 MB. Stems that add up too, now over an hour long as well.
+- **A frozen track plays once its song's files are collected** (0246). It was silent.
+- **A song's folder can be moved or copied to another computer and still find its audio** (0247). Its recordings went missing before.
+- **Collect All Files keeps two different sounds with the same name** (0247). Two as long as each other became one, and the wrong sound played.
+- **The audio of a song's other version is kept too** (0247), by Collect All Files, Archive, Relink, Save As and a moved folder. Only the version playing was.
+- **A template of Tracks and Plug-ins has no music left in it** (0247): the other song version's was.
+- **A template made with the music keeps its audio** (0247), and saving one with a name that's taken asks first.
+- **A song whose file is deleted while it's open keeps its name and audio** (0247), and Save puts it back.
+- **Opening a song that isn't there says so** (0247), not that its file is empty.
+- **Long MIDI recordings keep everything** (0248). After a minute or two of a controller moving, the rest of the take was lost.
+- **An archive that can't be finished leaves the one before as it was** (0248), and missing audio is asked about first. It was left out without a word.
+- **A stem with nothing in it no longer deletes the one exported before** (0248). The message says which files are from an earlier export.
+- **Several exports at once say which weren't made** (0248), not only what the last one said.
+- **Relink Missing Files asks when there's more than one file of a name** (0248), with each one's folder and length, and Listen. It took the first.
+- **Save As, when it fails, leaves where the song's audio is as it was** (0248).
+- **Collect All Files says so when the song wasn't saved** (0248), and counts what's missing in the song's own folder too.
+- **The sound thread never waits for memory as an interface starts** (0248).
 
 ## 1.1.0 (28 December 2026)
 

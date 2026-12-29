@@ -42,6 +42,7 @@
 
 namespace kal
 {
+class SoundOnDisk;   // SoundOnDisk.h
 
 // A processor the graph plays one at a time, never beside another: the
 // Hardware Insert, which shares the interface's channels (0078).
@@ -228,6 +229,7 @@ public:
         bool dither = true;
         kf::String format = "wav";        // wav, aiff, flac, mp3
         int mp3Kbps = 320;
+        bool unlessSilent = false;          // a stem: with nothing in it no file is made, and one that was there stays (0248)
         bool playEverything = false;        // tests: with tracks soloed, every other track's plug-ins played too, though not heard
         Metadata metadata;                  // the song's details, written into the file (decision 0041)
     };
@@ -323,6 +325,10 @@ private:
     int latencyCountdown = 0;
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
+    // A block longer than was said, in parts: where each channel's part begins (0248).
+    static constexpr size_t mostPieceChannels = 256;
+    std::vector<const float*> pieceIns;
+    std::vector<float*> pieceOuts;
     bool renderHeardOnly = false;   // rendering: a track not heard for another's solo isn't played (UAT 23 December)
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)
     std::map<Id, std::unique_ptr<AraSession>> araSessions;
@@ -341,7 +347,11 @@ private:
         std::vector<const void*> uses;   // the nodes its data points at, by address: not held
     };
     std::map<Id, Synced> syncedTracks;
-    void levelExport (kf::audio::Buffer<float>&, const RenderOptions&, double rate);
+    // An export's sound, played and kept on the disk, brought to its level and written into `part` (0246).
+    bool finishExport (SoundOnDisk&, int frames, const kf::File& part, const RenderOptions&, SurroundFormat, double rate, kf::String& error);
+    // Every clip's sound waited for before an export: what would be missed in it that can't be had, or
+    // hasn't come, as a message; nothing if it's all there (0246).
+    kf::String soundMissing (const Project&, const kf::File& folder, const RenderOptions&, const std::function<bool (float)>& progress);
     // sync's steps, in EngineSync.cpp, and what they share.
     struct Syncing;
     void syncNodes (Syncing&);

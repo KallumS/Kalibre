@@ -150,6 +150,12 @@ public:
     bool appendData (const void* data, std::size_t bytes) const;
     // This file put where `target` is, in its place (how a hidden file is swapped in).
     bool replaceFileIn (const File& target) const;
+    // A file that takes long to make, made whole before it takes another's place (0246): a hidden
+    // name beside this one that isn't in use, with its extension; and that file, once written,
+    // swapped in for `target`, on the disk itself first. If it can't be, false: the target's as
+    // it was, and the hidden file's gone.
+    File hiddenSibling() const;
+    bool swapInto (const File& target) const;
 
     // A folder's contents, in the order the system gives them.
     enum TypesOfFileToFind { findDirectories = 1, findFiles = 2, findFilesAndDirectories = 3, ignoreHiddenFiles = 4 };

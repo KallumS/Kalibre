@@ -119,16 +119,14 @@ kf::ui::Menu MainView::fileMenu()
     m.addItem (item ("Start Screen", [this] { showStartScreen (updates::ask); }));   // 0230
     m.addItem (item ("New Random Song", [this] { randomSong(); }));   // the top bar's Random (0101)
     m.addItem (item (ui::u8 ("Open\xe2\x80\xa6"), [this] { openFile(); }, k ("open")));
-    m.addItem (item ("Open the Last Autosave", [this]
-    {
-        const auto f = c.autosaveFile();
-        checkSaved ([this, f]
-        {
-            if (! f.existsAsFile()) { c.say ("No autosave for this project. Changes are autosaved every three minutes."); return; }
-            const auto keep = c.file;
-            if (c.open (f)) { c.file = keep; c.dirty = true; c.say ("Opened the autosave from " + kf::Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it."); }
-        });
-    }));
+    // Autosaves (0246): every three minutes while there are changes, a song's newest.
+    kf::ui::Menu autosaves;
+    const auto kept = Controller::autosaves();
+    for (int i = 0; i < kf::smallest (12, (int) kept.size()); ++i)
+        autosaves.addItem (item (kept[(size_t) i].name + ", " + kept[(size_t) i].when.toString (true, true, false),
+                                 [this, a = kept[(size_t) i]] { checkSaved ([this, a] { c.openAutosave (a); }); }));
+    if (kept.empty()) autosaves.addItem (item ("No autosaves. Changes are autosaved every three minutes", [] {}, {}, false));
+    m.addSubMenu ("Open an Autosave", autosaves);
     // Backups (decision 0073): every 15 minutes while it has changed.
     kf::ui::Menu backups;
     const auto found = c.backups();
@@ -154,17 +152,17 @@ kf::ui::Menu MainView::fileMenu()
     m.addSubMenu ("New from Template", templates);
     m.addSeparator();
     m.addItem (item ("Save", [this] { saveFile(); }, k ("save")));
-    m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = kf::File(); saveFile(); }, k ("saveAs")));
+    m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { saveFileAs(); }, k ("saveAs")));
     m.addItem (item (ui::u8 ("Save as Template\xe2\x80\xa6"), [this]
     {
         kf::ui::Question w ("Save as Template", "Keeps the project's tracks, plug-ins and routing for new projects.");
-        w.addText ("name", own (c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("My Template")));
+        w.addText ("name", own (c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("My Template")));
         w.addButton ("Tracks and Plug-ins", 1, kf::ui::Question::Key::returnKey);
         w.addButton ("With the Music Too", 2);
         w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
         uikf::ask (w, [this] (int r, const kf::ui::Question& asked)
         {
-            if (r > 0) c.saveTemplate (asked.text ("name").trim(), r == 2);
+            if (r > 0) saveTemplateAs (asked.text ("name").trim(), r == 2);
         });
     }));
     m.addSubMenu ("Track Presets", orchestra::trackPresetsMenu (c));   // decision 0162
@@ -174,22 +172,9 @@ kf::ui::Menu MainView::fileMenu()
     studio.addItem (item (ui::u8 ("Sync and Control Surfaces\xe2\x80\xa6"), [this] { showStudio(); }));
     studio.addItem (item (ui::u8 ("AI Agents\xe2\x80\xa6"), [this] { showAgents(); }));
     m.addSubMenu ("Studio", studio);
-    m.addItem (item ("Collect All Files and Save", [this] { if (! c.file.existsAsFile()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
-    m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this]
-    {
-        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folder the missing files are in (folders inside it are searched too)", own (kf::File::getSpecialLocation (kf::File::userHomeDirectory)) }, [this] (const kf::ui::FilePanel::Chosen& fc)
-        {
-            if (fc.getResult().isDirectory()) c.relinkFrom (fc.getResult());
-        });
-    }, {}, ! c.missingFiles().empty()));
-    m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this]
-    {
-        const kf::String song = c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
-        chooser.open ({ kf::ui::FilePanel::Kind::save, "Archive the project and its files", own (c.projectFolder().getParentDirectory().getChildFile (song + ".zip")), "*.zip" }, [this] (const kf::ui::FilePanel::Chosen& fc)
-        {
-            if (fc.getResult() != kf::File()) c.archive (fc.getResult().withFileExtension (".zip"));
-        });
-    }));
+    m.addItem (item ("Collect All Files and Save", [this] { if (! c.hasPlace()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
+    m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this] { relinkMissing(); }, {}, ! c.missingFiles().empty()));
+    m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this] { archiveProject(); }));
     m.addItem (item (ui::u8 ("Song Details\xe2\x80\xa6"), [this] { songDetails(); }));
     // What's done in the song, written beside it on each save (0135).
     m.addItem (item ("Keep an Activity Log", [this]

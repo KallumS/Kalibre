@@ -87,13 +87,15 @@ public:
         if (! unread.empty())
         {
             controller->say ("Kalibre quit unexpectedly (" + crash::summary (unread.front()) + ")." + during + " See Help > Show Crash Reports. "
-                             "File > Open a Backup has backups up to 15 minutes old.", true);
+                             "Earlier copies are in File > Open an Autosave and Open a Backup.", true);
             seenMarker.replaceWithText (unread.front().getFileName());
         }
         else if (lastStart)
             controller->say ("Kalibre quit unexpectedly. No crash report was found." + during
-                             + " File > Open a Backup has backups up to 15 minutes old.", true);
+                             + " Earlier copies are in File > Open an Autosave and Open a Backup.", true);
         if (! window->view().openFromOutside (commandLine) && MainView::startScreenWanted()) window->view().showStartScreen (updates::ask);   // 0230
+        // What the run that crashed hadn't saved (0246), a song opened from the Finder or not (0247).
+        if (lastStart) if (const auto left = Controller::unsavedSince (*lastStart)) window->view().offerAutosave (*left);
     }
 
     void shutdown() override
