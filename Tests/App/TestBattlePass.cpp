@@ -6,6 +6,7 @@
 #include "Screens.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include <cstdlib>
+#include <ctime>
 #include "BattlePass.h"
 #include "SettingsWindow.h"
 #include "Window.h"
@@ -396,4 +397,245 @@ TEST ("battle pass (0205): it follows the theme while it's open, and its coins a
     }
     main->setTheme (0);
     bp.hide();
+}
+
+//==============================================================================
+// The battle pass's own review (its decisions 0020 and 0021), in Kalibre's copy (0112).
+
+TEST ("battle pass (0112, its 0020): a damaged save never takes a good backup's place, a full disk leaves the save as it was and is said")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    BattlePass bp (c);
+    bp.frameNow();
+    CHECK_EQ (bp.run (reach), String ("true"));
+    bp.run (R"(
+        path = W.savePath()
+        function coins(ext) local s = G.deserialize(W.readFile(path .. (ext or ""))); return s and s.coins end
+        function put(ext, text) local f = io.open(path .. ext, "wb"); f:write(text); f:close() end
+        function keep(n) st.coins = n; return W.writeAtomic(path, G.serialize(st)) end
+        keep(100); keep(200)
+        return "ok")");
+    CHECK_EQ (bp.run ("return tostring(coins()) .. ' ' .. tostring(coins('.bak'))"), String ("200 100"));
+    // Damaged, started from the backup, then saved: the backup's still the good one.
+    CHECK_EQ (bp.run ("put('', '{ not a save'); local s, how = W.loadState(G); return how .. ' ' .. s.coins"), String ("backup 100"));
+    bp.run ("keep(300); return 'ok'");
+    CHECK_EQ (bp.run ("return tostring(coins()) .. ' ' .. tostring(coins('.bak'))"), String ("300 100"));
+    // A full disk: the file opens, and nothing arrives in it. Twice, as the second used to lose the backup too.
+    bp.run (R"(
+        realOpen = io.open
+        io.open = function(p, m)
+            local f, e = realOpen(p, m)
+            if not f or m ~= "wb" then return f, e end
+            return { write = function(me) return me end, close = function() f:close(); return true end }
+        end
+        said = tostring(keep(400)) .. " " .. tostring(keep(401))
+        return "ok")");
+    bp.run ("save(); return 'ok'");
+    CHECK (bp.run ("return tostring(ui.saveError)") != String ("nil"));
+    bp.run ("ui.modals = {}; ui.tab = 'stats'; return 'ok'");
+    bp.frameNow();   // the Stats page says why
+    CHECK_EQ (bp.error(), String());
+    bp.run ("io.open = realOpen; return 'ok'");
+    CHECK_EQ (bp.run ("return said"), String ("false false"));
+    CHECK_EQ (bp.run ("return tostring(coins()) .. ' ' .. tostring(coins('.bak'))"), String ("300 100"));
+    bp.run ("save(); return 'ok'");
+    CHECK_EQ (bp.run ("return tostring(ui.saveError)"), String ("nil"));
+    // And how this session and the last began.
+    bp.run ("keep(500); W.loadState(G); keep(600); W.loadState(G); keep(700); keep(800); return 'ok'");
+    CHECK_EQ (bp.run ("return tostring(coins('.bak')) .. ' ' .. tostring(coins('.bak2')) .. ' ' .. tostring(coins('.bak3'))"), String ("700 600 500"));
+}
+
+TEST ("battle pass (0112, its 0021): the bonus crate comes for a set left unclaimed, and a week begun on any day asks only for what's left of it")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    BattlePass bp (c);
+    bp.frameNow();
+    CHECK_EQ (bp.run (reach), String ("true"));
+    CHECK_EQ (bp.run (R"(
+        local out = {}
+        for _, scope in ipairs({ "daily", "weekly" }) do
+            local at = os.time({ year = 2026, month = 10, day = 5, hour = 12 })
+            local s = G.newState(at)
+            local session = G.newSession(s, 0, at)
+            G.refresh(s, session, at, {})
+            for _, q in ipairs(s[scope].quests) do q.xp, q.crate, q.progress, q.done = 0, nil, q.target, true end
+            G.refresh(s, session, at + 7 * 86400, {})
+            out[#out + 1] = s.inv.crates[scope == "daily" and 3 or 5]
+        end
+        return table.concat(out, " "))"), String ("1 1"));
+    CHECK_EQ (bp.run (R"(
+        for day = 0, 6 do
+            for try = 1, 60 do
+                local at = os.time({ year = 2026, month = 10, day = 5 + day, hour = 12, sec = try % 60 })
+                local s = G.newState(at)
+                local session = G.newSession(s, 0, at)
+                G.refresh(s, session, at, {})
+                if #s.weekly.quests ~= 4 then return day .. ": " .. #s.weekly.quests .. " quests" end
+                for _, q in ipairs(s.weekly.quests) do
+                    local left = 7 - day
+                    if (q.kind == "dailies" and q.target > 3 * left) or (q.kind == "checkins" and q.target > left) then return day .. ": " .. q.text end
+                end
+            end
+        end
+        return "all can be done")"), String ("all can be done"));
+}
+
+TEST ("battle pass (0112, its 0021): \"on 2 tracks\" is two tracks of the song, the master one of them, not two copies on one")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id a = edit::addTrack (c.project, TrackKind::Track, "A");
+    BattlePass bp (c);
+    bp.frameNow();
+    CHECK_EQ (bp.run (reach), String ("true"));
+    bp.run (R"(
+        quest = { kind = "plugin", target = 2, progress = 0, done = false, claimed = false, scope = "daily", seen = {},
+                  param = "Serum", match = "serum", text = "Use Serum on 2 tracks", coins = 50, xp = 100, rarity = 3 }
+        st.daily.quests[2] = quest
+        watcher, now = W.new(), 1000
+        W.scan(watcher, now, true)
+        function look()
+            now = now + 10
+            for _, e in ipairs(W.scan(watcher, now, true)) do if e[1] == "fx" then G.event(st, ss, "fx", e[2], e[3]) end end
+            return quest.progress
+        end
+        return "ok")");
+    PluginRef serum;
+    serum.format = "VST3";
+    serum.name = "Serum";
+    serum.manufacturer = "Xfer Records";
+    // Straight into the song: nothing's loaded.
+    edit::addDevice (c.project, a, serum, DeviceRole::AudioFx);
+    edit::addDevice (c.project, a, serum, DeviceRole::AudioFx);
+    CHECK_EQ (bp.run ("return look()"), String ("1"));
+    edit::addDevice (c.project, c.project.master.id, serum, DeviceRole::AudioFx);
+    CHECK_EQ (bp.run ("return look()"), String ("2"));
+}
+
+TEST ("battle pass (0112, its 0021): notes count when they're written: not undone and redone, nor another song's; a take done again after an undo does")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Keys");
+    BattlePass bp (c);
+    bp.frameNow();
+    CHECK_EQ (bp.run (reach), String ("true"));
+    // What Kalibre answers.
+    CHECK_EQ (bp.run ("return reaper.GetTrackGUID(reaper.GetMasterTrack(0)) ~= ''"), String ("true"));
+    CHECK_EQ (bp.run ("return type(select(2, reaper.EnumProjects(-1)))"), String ("string"));
+    CHECK_EQ (bp.run ("return tostring(reaper.MIDI_GetHash(nil, true))"), String ("false"));
+    bp.run (R"(
+        watcher, now = W.new(), 1000
+        W.scan(watcher, now, true)
+        function look()
+            now = now + 10
+            local notes, others = 0, 0
+            for _, e in ipairs(W.scan(watcher, now, true)) do
+                if e[1] == "notes" then notes = notes + e[2] elseif e[1] ~= "edit" then others = others + 1 end
+            end
+            return notes .. " " .. others
+        end
+        return "ok")");
+    Id clip = 0;
+    const auto take = [&] (int notes, int pitch)
+    {
+        c.apply ("Record", [&, notes, pitch] (Project& p)
+        {
+            Clip cl;
+            cl.kind = Clip::Kind::Midi;
+            clip = edit::addClip (p, t, cl);
+            for (int i = 0; i < notes; ++i) { Note n; n.start = i * PPQ; n.pitch = pitch; edit::addNote (p, clip, n); }
+        });
+    };
+    take (10, 60);
+    CHECK_EQ (bp.run ("return look()"), String ("10 1"));   // and the clip
+    CHECK_EQ (bp.run ("local a, h = reaper.MIDI_GetHash(reaper.GetActiveTake(reaper.GetMediaItem(0, 0)), true); return tostring(a) .. ' ' .. type(h)"), String ("true string"));
+    c.apply ("Delete Notes", [&] (Project& p) { p.clip (clip)->midi.notes.clear(); });
+    CHECK_EQ (bp.run ("return look()"), String ("0 0"));
+    c.undo();
+    CHECK_EQ (bp.run ("return look()"), String ("0 0"));
+    // The take undone, redone, then undone and played again: its clip has the id the first had.
+    const Id first = clip;
+    c.undo();
+    CHECK_EQ (bp.run ("return look()"), String ("0 0"));
+    c.redo();
+    CHECK_EQ (bp.run ("return look()"), String ("0 0"));
+    c.undo();
+    CHECK_EQ (bp.run ("return look()"), String ("0 0"));
+    take (6, 72);
+    CHECK_EQ (clip, first);
+    CHECK_EQ (bp.run ("return look()").upToFirstOccurrenceOf (" ", false, false), String ("6"));
+    // Another song, neither ever saved: nothing in it is new.
+    c.newProject();
+    const Id other = edit::addTrack (c.project, TrackKind::Track, "Other");
+    Clip cl;
+    cl.kind = Clip::Kind::Midi;
+    const Id theirs = edit::addClip (c.project, other, cl);
+    for (int i = 0; i < 20; ++i) { Note n; n.start = i * PPQ; edit::addNote (c.project, theirs, n); }
+    CHECK_EQ (bp.run ("return look()"), String ("0 0"));
+}
+
+#if ! KF_WINDOWS   // its time zones aren't set this way
+TEST ("battle pass (0112, its 0021): the day turns at 4am by the clock on the wall, the nights the clocks change too")
+{
+    const char* had = std::getenv ("TZ");
+    const std::string before = had != nullptr ? had : "";
+    ::setenv ("TZ", "GMT0BST,M3.5.0/1,M10.5.0", 1);
+    ::tzset();
+    {
+        Rig rig;
+        PluginManager plugins;
+        Engine engine (plugins);
+        Controller c (engine);
+        c.project = Project();
+        BattlePass bp (c);
+        bp.frameNow();
+        CHECK_EQ (bp.run (reach), String ("true"));
+        bp.run ("function at(m, d, h, min) return os.time({ year = 2026, month = m, day = d, hour = h, min = min }) end return 'ok'");
+        CHECK_EQ (bp.run ("return at(3, 30, 0, 0) - at(3, 29, 0, 0)"), String ("82800"));   // the UK's clocks, going forward
+        CHECK_EQ (bp.run ("return G.dayKey(at(3, 29, 3, 45)) .. ' ' .. G.dayKey(at(3, 29, 4, 15))"), String ("2026-03-28 2026-03-29"));
+        CHECK_EQ (bp.run ("return G.dayKey(at(10, 25, 3, 15)) .. ' ' .. G.dayKey(at(10, 25, 4, 15))"), String ("2026-10-24 2026-10-25"));
+        CHECK_EQ (bp.run ("return G.weekKey(at(10, 26, 3, 30)) .. ' ' .. G.weekKey(at(10, 26, 4, 0))"), String ("2026-10-19 2026-10-26"));
+    }
+    if (had != nullptr) ::setenv ("TZ", before.c_str(), 1); else ::unsetenv ("TZ");
+    ::tzset();
+}
+#endif
+
+TEST ("battle pass (0112): REAPER's backups come with its save, and Kalibre's own backup alone is never written over")
+{
+    Rig rig;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    auto ours = rig.folder.getChildFile ("Kalibre/Data/DAW Battle Pass"), theirs = rig.folder.getChildFile ("REAPER/Data/DAW Battle Pass");
+    theirs.createDirectory();
+    for (auto* name : { "progress.lua", "progress.lua.bak", "progress.lua.bak2", "progress.lua.bak3" })
+        theirs.getChildFile (name).replaceWithText (String ("REAPER's ") + name);
+    {
+        BattlePass bp (c);
+        CHECK_EQ (ours.getChildFile ("progress.lua.bak3").loadFileAsString(), String ("REAPER's progress.lua.bak3"));
+    }
+    ours.deleteRecursively();
+    ours.createDirectory();
+    ours.getChildFile ("progress.lua.bak").replaceWithText ("Kalibre's");
+    {
+        BattlePass bp (c);
+        CHECK_EQ (ours.getChildFile ("progress.lua.bak").loadFileAsString(), String ("Kalibre's"));
+    }
 }

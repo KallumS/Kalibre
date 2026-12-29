@@ -78,8 +78,8 @@
     {
       "name": "Instrument Creator",
       "repo": "KallumS/Instrument-Creator",
-      "ref": "fix-polyphony-and-tests",
-      "commit": "d29c0b145d5b24c05827e146e3eff8fdf43952e8",
+      "ref": "main",
+      "commit": "90953d3040b9c3716e50b3064e266f18dbde8954",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -287,7 +287,7 @@
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
       "ref": "main",
-      "commit": "ec6007be8e43bf432d13238268d3b1ced2dc9708",
+      "commit": "aa6f545d6c08f4cb5209b6804755716349574233",
       "kind": "jsfx",
       "decision": "0156",
       "files": {
@@ -414,8 +414,8 @@
     {
       "name": "Instant Virtual Instrument",
       "repo": "KallumS/Instant-Virtual-Instrument",
-      "ref": "main",
-      "commit": "5c267933755f41a794546579207f3f8de9297adf",
+      "ref": "claude/review-fixes",
+      "commit": "2acbedc240da70713318a845bdfbf937befb71d8",
       "kind": "juce",
       "decision": "0067",
       "folders": {
@@ -483,7 +483,7 @@
       "name": "DAW Battle Pass",
       "repo": "KallumS/DAW-Battle-Pass",
       "ref": "main",
-      "commit": "c2f60f9d876e7a1ce30762d7531ea1389d2cc5e8",
+      "commit": "45492e3c7b054ba09a70bb0e33ad0683bfbc45f7",
       "kind": "lua-window",
       "decision": "0111, 0112",
       "files": {

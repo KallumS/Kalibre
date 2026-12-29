@@ -17,8 +17,9 @@
          still works, a little more trusting.
        - What changed? `scan` compares the project with what it saw last time
          and reports new tracks, items, plugins, MIDI notes, recorded takes and
-         markers. Things are known by their GUIDs, so undo and redo, or
-         switching project tabs, never count the same track twice.
+         markers. Things are known by their GUIDs, and an item's notes by
+         their hash, so undo and redo, or switching project tabs, never
+         count the same thing twice.
        - Rewards into the project: an idea's MIDI at the edit cursor, an
          arrangement as regions, a seed's tempo.
 
@@ -57,39 +58,81 @@ local function readFile(path)
 end
 W.readFile = readFile
 
--- Written beside the old file and swapped in, with the last good save kept
--- as .bak, so a crash mid-write never costs progress.
-function W.writeAtomic(path, data)
-  reaper.RecursiveCreateDirectory(W.dataDir(), 0)
-  local tmp = path .. ".tmp"
-  local f = io.open(tmp, "wb")
-  if not f then return false end
-  f:write(data)
-  f:close()
-  os.remove(path .. ".bak")
-  os.rename(path, path .. ".bak")
-  if not os.rename(tmp, path) then
-    f = io.open(path, "wb")
-    if not f then return false end
-    f:write(data)
-    f:close()
-    os.remove(tmp)
-  end
+-- Writes a file and reads it back: true only when every byte is there. A full
+-- disk lets a file open, and says so (or doesn't) only when written or closed.
+local function writeChecked(path, data)
+  local f, err = io.open(path, "wb")
+  if not f then return false, err end
+  local wrote, werr = f:write(data)
+  local closed, cerr = f:close()
+  if not wrote or not closed then return false, werr or cerr end
+  if readFile(path) ~= data then return false, "the file did not read back as written" end
   return true
 end
 
--- The saved state, the backup if the save is damaged, or nil. A damaged file
--- is copied aside rather than overwritten, so nothing is ever lost silently.
-function W.loadState(G)
-  local main = readFile(W.savePath())
-  local st = G.deserialize(main)
-  if st then return st, "loaded" end
-  local bak = G.deserialize(readFile(W.savePath() .. ".bak"))
-  if main and main ~= "" then
-    local f = io.open(W.savePath() .. ".damaged-" .. os.time(), "wb")
-    if f then f:write(main); f:close() end
+-- Puts one file in another's place. Windows won't rename over a file that is
+-- there, so there it goes first.
+local function swap(from, to)
+  local ok, err = os.rename(from, to)
+  if ok then return true end
+  os.remove(to)
+  ok, err = os.rename(from, to)
+  return ok and true or false, err
+end
+
+-- Copies beside the save, newest first: the save before this one, the one
+-- this session began with, and the one the session before began with (0020).
+local BACKUPS = { ".bak", ".bak2", ".bak3" }
+W.BACKUPS = BACKUPS
+
+-- Written beside the old file, read back, and only then swapped in, so a
+-- crash or a full disk never costs progress. The old save becomes .bak only
+-- if it is good: a damaged one never pushes out a good backup. Returns false
+-- and why when it could not be written; the old save is then still there.
+function W.writeAtomic(path, data)
+  reaper.RecursiveCreateDirectory(W.dataDir(), 0)
+  local tmp = path .. ".tmp"
+  local ok, err = writeChecked(tmp, data)
+  if ok and not W.G.deserialize(data) then ok, err = false, "the progress could not be read back" end
+  if not ok then os.remove(tmp); return false, err end
+  local old = readFile(path)
+  if old and (old == W.lastGood or W.G.deserialize(old)) then
+    ok, err = swap(path, path .. BACKUPS[1])
+    if not ok then os.remove(tmp); return false, err end
   end
-  if bak then return bak, "backup" end
+  ok, err = swap(tmp, path)
+  if not ok then return false, err end
+  W.lastGood = data
+  return true
+end
+
+-- A good save, kept as this session's start; the last session's moves along.
+local function keepSession(path, good)
+  if readFile(path .. BACKUPS[2]) == good then return end
+  local tmp = path .. BACKUPS[2] .. ".tmp"
+  if not writeChecked(tmp, good) then os.remove(tmp); return end
+  if readFile(path .. BACKUPS[2]) then swap(path .. BACKUPS[2], path .. BACKUPS[3]) end
+  swap(tmp, path .. BACKUPS[2])
+end
+
+-- The saved state, the newest good backup if the save is damaged or gone, or
+-- nil. A damaged file is copied aside, so nothing is ever lost silently.
+function W.loadState(G)
+  local path = W.savePath()
+  local main = readFile(path)
+  local st = G.deserialize(main)
+  if st then
+    W.lastGood = main
+    keepSession(path, main)
+    return st, "loaded"
+  end
+  if main and main ~= "" then
+    writeChecked(path .. ".damaged-" .. os.time(), main)
+  end
+  for _, b in ipairs(BACKUPS) do
+    st = G.deserialize(readFile(path .. b))
+    if st then return st, "backup" end
+  end
   return nil, main and "damaged" or "new"
 end
 
@@ -171,8 +214,8 @@ end
 ------------------------------------------------------------------------------
 
 function W.new()
-  return { proj = nil, scc = nil, play = nil, mx = nil, my = nil, cursor = nil,
-           tracks = {}, fx = {}, items = {}, notes = 0, markers = 0,
+  return { proj = nil, file = nil, scc = nil, play = nil, mx = nil, my = nil, cursor = nil,
+           tracks = {}, fx = {}, items = {}, notes = 0, noteItems = {}, markers = 0,
            nextScan = 0, scannedScc = nil, recUntil = 0, keysAt = 0 }
 end
 
@@ -246,9 +289,10 @@ local function fxName(track, i)
 end
 
 -- Everything in the project now: track GUIDs, FX GUIDs (with names), item
--- GUIDs, the MIDI note count and the marker count.
+-- GUIDs, the MIDI note count (in all, and item by item with a hash of the
+-- notes) and the marker count.
 local function survey(proj)
-  local now = { tracks = {}, fx = {}, items = {}, notes = 0, markers = 0 }
+  local now = { tracks = {}, fx = {}, items = {}, notes = 0, noteItems = {}, markers = 0 }
   local function trackFx(tr)
     for i = 0, reaper.TrackFX_GetCount(tr) - 1 do
       local g = reaper.TrackFX_GetFXGUID(tr, i)
@@ -268,7 +312,9 @@ local function survey(proj)
     local take = reaper.GetActiveTake(item)
     if take and reaper.TakeIsMIDI(take) then
       local _, notes = reaper.MIDI_CountEvts(take)
+      local hashed, hash = reaper.MIDI_GetHash(take, true)
       now.notes = now.notes + (notes or 0)
+      now.noteItems[g] = { n = notes or 0, hash = hashed and hash or nil }
     end
   end
   local _, m, r = reaper.CountProjectMarkers(proj)
@@ -276,10 +322,32 @@ local function survey(proj)
   return now
 end
 
+-- Notes written since the last look. Going back to notes an item has had
+-- before - undo, redo - writes nothing, and splitting or gluing items only
+-- moves notes about, so it is never more than the whole project gained.
+local function notesWritten(w, now)
+  local wrote = 0
+  for g, it in pairs(now.noteItems) do
+    local was = w.noteItems[g]
+    if not was then was = { n = 0, seen = {} }; w.noteItems[g] = was end
+    if not (it.hash and was.seen[it.hash]) then wrote = wrote + math.max(0, it.n - was.n) end
+    if it.hash then was.seen[it.hash] = true end
+    was.n = it.n
+  end
+  -- Kalibre's: a clip that's gone holds no notes. Kalibre gives the next clip
+  -- made after an undo the same id, where REAPER's GUIDs are never used twice.
+  for g, was in pairs(w.noteItems) do
+    if not now.noteItems[g] then was.n = 0 end
+  end
+  return math.min(wrote, now.notes - w.notes)
+end
+
 -- The project as it is, remembered without counting anything: on the first
--- look and whenever the project tab changes.
-local function baseline(w, proj, now)
-  w.proj = proj
+-- look, and whenever another project is in front - another tab, or another
+-- file opened in the same one.
+local function baseline(w, proj, file, now)
+  w.proj, w.file = proj, file
+  notesWritten(w, now)
   w.tracks, w.items = now.tracks, now.items
   w.fx = {}
   for g in pairs(now.fx) do w.fx[g] = true end
@@ -290,15 +358,17 @@ end
 -- has changed (the change count moved), at most twice a second, and every
 -- five seconds regardless.
 function W.scan(w, tp, force)
-  local proj = reaper.EnumProjects(-1)
+  local proj, file = reaper.EnumProjects(-1)
+  file = file or ""
+  local same = proj == w.proj and file == w.file
   local scc = reaper.GetProjectStateChangeCount(proj)
-  if not force and proj == w.proj and tp < w.nextScan and scc == w.scannedScc then return {} end
-  if not force and proj == w.proj and scc ~= w.scannedScc and tp < (w.lastScan or 0) + 0.5 then return {} end
+  if not force and same and tp < w.nextScan and scc == w.scannedScc then return {} end
+  if not force and same and scc ~= w.scannedScc and tp < (w.lastScan or 0) + 0.5 then return {} end
   w.lastScan, w.nextScan = tp, tp + 5
   local changed = w.scannedScc ~= nil and scc ~= w.scannedScc
   w.scannedScc = scc
   local now = survey(proj)
-  if proj ~= w.proj then baseline(w, proj, now); return {} end
+  if not same then baseline(w, proj, file, now); return {} end
 
   local events = {}
   if changed then events[#events + 1] = { "edit", 1 } end
@@ -314,10 +384,12 @@ function W.scan(w, tp, force)
   for g, where in pairs(now.fx) do
     if not w.fx[g] then
       w.fx[g] = true
-      events[#events + 1] = { "fx", 1, { name = fxName(where.track, where.index) } }
+      events[#events + 1] = { "fx", 1, { name = fxName(where.track, where.index),
+                                               track = reaper.GetTrackGUID(where.track) } }
     end
   end
-  if now.notes > w.notes then events[#events + 1] = { "notes", now.notes - w.notes } end
+  local wrote = notesWritten(w, now)
+  if wrote > 0 then events[#events + 1] = { "notes", wrote } end
   w.notes = now.notes
   if now.markers > w.markers then events[#events + 1] = { "marker", now.markers - w.markers } end
   w.markers = now.markers

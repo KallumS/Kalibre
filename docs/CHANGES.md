@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.4**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.7**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,12 +11,38 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.4 (29 December 2026)
+## 1.1.7 (29 December 2026)
 
 - **Good Idea's Start at** (0093): Insert puts an idea at the playhead, or at the start of its bar.
 - **Good Idea's Back and Forward bring back the whole idea**, its key, settings, swing and time signature too.
 - **Good Idea's notes never run into the same note again**, a drum struck twice at once is one stroke, and short bars (3/16, 1/8) are the right length. The Random buttons use the same engine.
 - **Good Idea says when a MIDI file couldn't be saved**, and leaves no half a file.
+
+## 1.1.6 (29 December 2026)
+
+- **Audio Gen plays a loop dropped on it about as loud as it was** (0156). Some came back far too loud, a high ping and a kick by up to 100 dB.
+- **A file it hears nothing in leaves your loop alone** (0156). Silence, or a few clicks, wiped it.
+- **Its MIDI notes play exactly when they should** (0156), not up to an audio buffer early.
+- **Its 32 steps copy the first bar's notes** (0156), as well as its hits.
+- **Its Insert Loop and Insert Sound follow its Volume** (0156): at the usual −10 dB, 10 dB quieter than before. What's already in your songs doesn't change.
+- **Only its closed and open hats stop each other, in any lanes** (0156). Sounds heard into lanes 3 and 4 cut each other off.
+
+## 1.1.5 (29 December 2026)
+
+- **DAW Battle Pass can't lose your progress to a full disk or a damaged save** (0112). It keeps three backups, and says when it can't save.
+- **Its weekly quests can be done whatever day you start** (0112): they fit what's left of the week.
+- **Its bonus crate comes for a finished set you didn't claim** (0112).
+- **Its "on 2 tracks" quests count tracks** (0112), not copies of a plug-in on one.
+- **Notes you undo and redo don't count twice in it, and its day turns at 4am when the clocks change too** (0112).
+
+## 1.1.4 (29 December 2026)
+
+- **Instant Virtual Instrument keeps your sample when another can't be used**. A silent or too short one took its place in the saved song.
+- **Its export never writes over a library already there**: another is numbered beside it, and a stopped one leaves nothing.
+- **Its exported notes hold for as long as the key is down**: they loop. They died away after 2.5 seconds.
+- **Its export says that Legato can't be written**. It wrote Sustain in its place.
+- **Its notes no longer stick** when Lowest keyswitch moves onto a key you're holding.
+- **A cell clicked in its library plays that layer**, wherever the mod wheel is.
 
 ## 1.1.3 (29 December 2026)
 

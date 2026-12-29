@@ -378,6 +378,18 @@ void IviDevice::requestArticulation (int index)
 }
 
 //==============================================================================
+void IviDevice::audition (int key, int layer)
+{
+    engine.auditionNext (key, layer);
+    const int layers = currentBuildSettings().numLayers;
+    keyboardState.noteOn (1, key, kf::limit (0.01f, 1.0f, ((float) layer + 0.5f) / (float) layers));
+}
+
+void IviDevice::stopAudition (int key)
+{
+    keyboardState.noteOff (1, key, 0.0f);
+}
+
 void IviDevice::loadSampleFile (const kf::File& file)
 {
     auto reader = kf::audio::Reader::openAny (file);
@@ -418,18 +430,7 @@ void IviDevice::setSourceAudio (kf::audio::Buffer<float> mono, double sampleRate
 {
     {
         std::lock_guard<std::mutex> lock (modelMutex);
-        offerUndoAfterAnalysis = false;
-        if (keepForUndo && sourceAudio.getNumSamples() > 0)
-        {
-            undoAudio = std::move (sourceAudio);
-            undoRate = sourceRate;
-            undoName = sampleName;
-            undoKind = UndoKind::sample;
-            offerUndoAfterAnalysis = true;
-        }
-        sourceAudio = std::move (mono);
-        sourceRate = sampleRate;
-        sampleName = name;
+        candidate = Candidate { std::move (mono), sampleRate, name, keepForUndo };
     }
     startAnalysis();
 }
@@ -506,11 +507,12 @@ void IviDevice::startAnalysis()
     kf::String name;
     {
         std::lock_guard<std::mutex> lock (modelMutex);
-        if (sourceAudio.getNumSamples() == 0)
+        const auto& from = candidate ? candidate->audio : sourceAudio;
+        if (from.getNumSamples() == 0)
             return;
-        audio.makeCopyOf (sourceAudio);
-        rate = sourceRate;
-        name = sampleName;
+        audio.makeCopyOf (from);
+        rate = candidate ? candidate->rate : sourceRate;
+        name = candidate ? candidate->name : sampleName;
     }
 
     AnalysisOptions opt;
@@ -542,12 +544,36 @@ void IviDevice::startAnalysis()
             analysing = false;
             if (result == nullptr)
             {
-                say (kf::String ("“") + name + kf::String ("” is silent or too short to analyse. Choose a longer sample."), true);
+                // what was loaded before stays, in the sound and in the project
+                kf::String kept;
+                {
+                    std::lock_guard<std::mutex> lock (modelMutex);
+                    if (candidate && model != nullptr)
+                        kept = kf::String (" “") + sampleName + kf::String ("” is still loaded.");
+                    candidate.reset();
+                }
+                say (kf::String ("“") + name + kf::String ("” is silent or too short to analyse. Choose a longer sample.") + kept, true);
                 return;
             }
+            bool canUndo = false;
             {
                 std::lock_guard<std::mutex> lock (modelMutex);
                 model = result;
+                if (candidate)
+                {
+                    if (candidate->keepForUndo && sourceAudio.getNumSamples() > 0)
+                    {
+                        undoAudio = std::move (sourceAudio);
+                        undoRate = sourceRate;
+                        undoName = sampleName;
+                        undoKind = UndoKind::sample;
+                        canUndo = true;
+                    }
+                    sourceAudio = std::move (candidate->audio);
+                    sourceRate = candidate->rate;
+                    sampleName = candidate->name;
+                    candidate.reset();
+                }
             }
             rebuildInstrument();
             const auto& m = *result;
@@ -563,12 +589,6 @@ void IviDevice::startAnalysis()
               << bs.numRoundRobins << " round robins.";
             if (! m.pitched)
                 s << kf::String (" If it should have a pitch, set Root note.");
-            bool canUndo;
-            {
-                std::lock_guard<std::mutex> lock (modelMutex);
-                canUndo = offerUndoAfterAnalysis && undoKind == UndoKind::sample;
-                offerUndoAfterAnalysis = false;
-            }
             say (s, false, canUndo);
             sendChangeMessage();
         });
@@ -694,10 +714,18 @@ void IviDevice::timerCallback()
 }
 
 //==============================================================================
+bool IviDevice::canExport (bool allArticulations)
+{
+    if (allArticulations || MultisampleExporter::canExport ((Articulation) engine.getArticulation()))
+        return true;
+    say (MultisampleExporter::legatoRefusal(), true);
+    return false;
+}
+
 void IviDevice::startExport (const kf::File& folder, bool allArticulations)
 {
     auto m = getModel();
-    if (m == nullptr || exporting.load())
+    if (m == nullptr || exporting.load() || ! canExport (allArticulations))
         return;
 
     std::shared_ptr<Instrument> inst = buildInstrument (m, currentBuildSettings());
@@ -841,14 +869,19 @@ void IviDevice::setState (const std::uint8_t* data, std::size_t size)
 
     if (audio.getNumSamples() > 0)
     {
-        auto apply = [this, audio = std::move (audio), rate, name]() mutable
         {
-            setSourceAudio (std::move (audio), rate, name, false);
-        };
+            // the project's own sample: the source at once, so saving again before it's analysed keeps it
+            std::lock_guard<std::mutex> lock (modelMutex);
+            sourceAudio = std::move (audio);
+            sourceRate = rate;
+            sampleName = name;
+            candidate.reset();
+        }
+        auto apply = [this] { startAnalysis(); };
         if (kf::messages::isThisTheMessageThread())
             apply();
         else
-            kf::messages::post ([aliveFlag = alive, apply = std::move (apply)]() mutable
+            kf::messages::post ([aliveFlag = alive, apply]
             {
                 if (aliveFlag->load()) apply();
             });

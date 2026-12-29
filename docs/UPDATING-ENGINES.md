@@ -119,4 +119,4 @@ sample by sample. When its model changes:
 A bug in an engine is fixed in its own repository first, then copied in
 (`CLAUDE.md`'s rule). Until it's merged there, Kalibre can take it from the
 fix's branch: set `ref` in `engines.json` to the branch (Midi
-Suggester does now, `claude/automatic-checks`, its pull request 9; and Instrument Creator, `fix-polyphony-and-tests`, its pull request 14), and back to `main` once merged.
+Suggester does now, `claude/automatic-checks`, its pull request 9; and Instant Virtual Instrument, `claude/review-fixes`), and back to `main` once merged.

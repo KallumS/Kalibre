@@ -93,17 +93,29 @@ G.DEAL_PRICE = { [4] = 350, [5] = 800, [6] = 1800, [7] = 4000 }
 ------------------------------------------------------------------------------
 -- Dates. A day starts at G.DAY_START_HOUR, so a session past midnight
 -- counts for the day it began.
+--
+-- Worked out on the calendar and the clock on the wall, never by taking
+-- seconds away: the day the clocks change is 23 or 25 hours long (0021).
 ------------------------------------------------------------------------------
 
-local function shifted(t) return t - G.DAY_START_HOUR * 3600 end
+-- The day a moment belongs to, as os.date("*t") gives it, at noon - well
+-- clear of any clock change.
+local function dayOf(t)
+  local d = os.date("*t", t)
+  local back = (d.hour < G.DAY_START_HOUR) and 1 or 0
+  return os.date("*t", os.time({ year = d.year, month = d.month, day = d.day - back, hour = 12 }))
+end
 
-function G.dayKey(t) return os.date("%Y-%m-%d", shifted(t)) end
+function G.dayKey(t)
+  local d = dayOf(t)
+  return string.format("%04d-%02d-%02d", d.year, d.month, d.day)
+end
 
 -- A week is named for its Monday.
 function G.weekKey(t)
-  local s = shifted(t)
-  local since = (os.date("*t", s).wday - 2) % 7
-  return os.date("%Y-%m-%d", s - since * 86400)
+  local d = dayOf(t)
+  local since = (d.wday - 2) % 7
+  return os.date("%Y-%m-%d", os.time({ year = d.year, month = d.month, day = d.day - since, hour = 12 }))
 end
 
 local function keyTime(k)
@@ -118,26 +130,29 @@ function G.daysBetween(a, b)
   return math.floor((tb - ta) / 86400 + 0.5)
 end
 
+-- Days left in the week, today included: 7 on a Monday, 1 on a Sunday.
+function G.daysLeftInWeek(t) return 7 - G.daysBetween(G.weekKey(t), G.dayKey(t)) end
+
 function G.secsToNextDay(t)
-  local d = os.date("*t", shifted(t))
+  local d = dayOf(t)
   local nxt = os.time({ year = d.year, month = d.month, day = d.day + 1, hour = G.DAY_START_HOUR, min = 0, sec = 0 })
   return math.max(0, nxt - t)
 end
 
 function G.secsToNextWeek(t)
-  local d = os.date("*t", shifted(t))
+  local d = dayOf(t)
   local left = 7 - (d.wday - 2) % 7
   local nxt = os.time({ year = d.year, month = d.month, day = d.day + left, hour = G.DAY_START_HOUR, min = 0, sec = 0 })
   return math.max(0, nxt - t)
 end
 
 function G.seasonOf(t)
-  local d = os.date("*t", shifted(t))
+  local d = dayOf(t)
   return G.L.seasonId(d.year, d.month)
 end
 
 function G.secsToNextSeason(t)
-  local d = os.date("*t", shifted(t))
+  local d = dayOf(t)
   local nxt = os.time({ year = d.year, month = d.month + 1, day = 1, hour = G.DAY_START_HOUR, min = 0, sec = 0 })
   return math.max(0, nxt - t)
 end
@@ -265,7 +280,7 @@ end
 function G.newSession(st, tp, epoch)
   st.stats.sessions = st.stats.sessions + 1
   return {
-    start = tp, active = 0, idle = false, lastInput = tp, lastWind = -1e9,
+    epoch = epoch, start = tp, active = 0, idle = false, lastInput = tp, lastWind = -1e9,
     minuteAcc = 0, xpWin = { start = tp, amount = 0 },
     hour = tonumber(os.date("%H", epoch)) or 12, wday = tonumber(os.date("%w", epoch)) or 1,
     notices = {}, project = nil,
@@ -581,7 +596,7 @@ function G.inCategory(info, catId)
 end
 
 -- kind: edit, track, item, fx, notes, take, marker, idea. n: how many.
--- info for fx: { name, norm, instrument }.
+-- info for fx: { name, norm, instrument, track = the track's GUID }.
 function G.event(st, ss, kind, n, info)
   n = n or 1
   local s = st.stats
@@ -657,9 +672,40 @@ G.QUESTS = {
 }
 for _, q in ipairs(G.QUESTS) do G.QUESTS[q.kind] = q end
 
-local function makeQuest(rnd, tpl, scope, plugins)
-  local L = G.L
+-- A quest's { lowest, highest, step }. A weekly made part-way through the week
+-- is made to fit what is left of it, and one that counts days or dailies
+-- never asks for more than there are; nil when it can't be asked at all
+-- (0021). room = { days = left in the week, dailies = , checkins = }.
+local function specFor(tpl, scope, room)
   local spec = tpl[scope]
+  if not spec or scope ~= "weekly" or not room then return spec end
+  local lo, hi, step = spec[1], spec[2], spec[3]
+  if room.days < 7 then
+    local part = room.days / 7
+    lo = math.max(2, step, math.ceil(lo * part / step) * step)
+    hi = math.max(lo, math.floor(hi * part / step) * step)
+  end
+  local most = room[tpl.kind]
+  if most then
+    if most < 2 then return nil end
+    hi = math.min(hi, most)
+    lo = math.min(lo, hi)
+  end
+  return { lo, hi, step }
+end
+
+-- What is left of the week for a player, for specFor.
+local function weekRoom(st, epoch)
+  local days = G.daysLeftInWeek(epoch)
+  local open = 0
+  for _, q in ipairs(st.daily.quests) do if not q.done then open = open + 1 end end
+  return { days = days, dailies = open + 3 * (days - 1),
+           checkins = days - (G.checkinAvailable(st, epoch) and 0 or 1) }
+end
+
+local function makeQuest(rnd, tpl, scope, plugins, room)
+  local L = G.L
+  local spec = specFor(tpl, scope, room)
   local steps = math.floor((spec[2] - spec[1]) / spec[3])
   local target = spec[1] + math.floor(rnd() * (steps + 1)) * spec[3]
   local diff = steps > 0 and (target - spec[1]) / (spec[2] - spec[1]) or 0.5
@@ -689,32 +735,32 @@ local function makeQuest(rnd, tpl, scope, plugins)
   return q
 end
 
-local function questPool(scope, plugins, exclude)
+local function questPool(scope, plugins, exclude, room)
   local pool = {}
   for _, tpl in ipairs(G.QUESTS) do
-    if tpl[scope] and not exclude[tpl.kind] and (not tpl.plugins or #plugins > 0) then
+    if specFor(tpl, scope, room) and not exclude[tpl.kind] and (not tpl.plugins or #plugins > 0) then
       pool[#pool + 1] = { tpl.weight or 1, tpl }
     end
   end
   return pool
 end
 
-function G.makeQuests(rnd, scope, plugins)
+function G.makeQuests(rnd, scope, plugins, room)
   plugins = plugins or {}
   local list, used = {}, {}
-  list[1] = makeQuest(rnd, G.QUESTS.minutes, scope, plugins)
+  list[1] = makeQuest(rnd, G.QUESTS.minutes, scope, plugins, room)
   used.minutes = true
   if scope == "weekly" then
-    list[2] = makeQuest(rnd, G.QUESTS.dailies, scope, plugins)
+    list[2] = makeQuest(rnd, G.QUESTS.dailies, scope, plugins, room)
     used.dailies = true
   end
   local want = (scope == "daily") and 3 or 4
   while #list < want do
-    local pool = questPool(scope, plugins, used)
+    local pool = questPool(scope, plugins, used, room)
     if #pool == 0 then break end
     local tpl = G.L.weighted(rnd, pool)
     used[tpl.kind] = true
-    list[#list + 1] = makeQuest(rnd, tpl, scope, plugins)
+    list[#list + 1] = makeQuest(rnd, tpl, scope, plugins, room)
   end
   return list
 end
@@ -729,13 +775,30 @@ local function claimQuestRewards(st, ss, q, silent)
   if not silent then notice(ss, { kind = "claim", text = q.text, coins = coins, xp = math.floor(xp), crate = q.crate }) end
 end
 
+-- The bonus crate for a whole set: once, when every quest in it is claimed.
+local function claimBonus(st, ss, scope)
+  local set = st[scope]
+  if set.bonus or #set.quests == 0 then return end
+  for _, q in ipairs(set.quests) do if not q.claimed then return end end
+  set.bonus = true
+  local r = (scope == "daily") and 3 or 5
+  st.inv.crates[r] = st.inv.crates[r] + 1
+  notice(ss, { kind = "toast", text = "All " .. scope .. " quests done!", sub = G.L.RARITY[r].name .. " Crate added to Loot", icon = "crate", rarity = r })
+end
+
+-- Whatever is finished and unclaimed, the bonus crate with it.
+local function claimLeft(st, ss, scope)
+  for _, q in ipairs(st[scope].quests) do if q.done and not q.claimed then claimQuestRewards(st, ss, q, true) end end
+  claimBonus(st, ss, scope)
+end
+
 -- New quests when the day or week turns. Finished but unclaimed quests are
 -- claimed for you first: nothing earned is lost to the clock.
 function G.refresh(st, ss, epoch, plugins)
   G.checkSeason(st, ss, epoch)
   local day, week = G.dayKey(epoch), G.weekKey(epoch)
   if st.daily.key ~= day then
-    for _, q in ipairs(st.daily.quests) do if q.done and not q.claimed then claimQuestRewards(st, ss, q, true) end end
+    claimLeft(st, ss, "daily")
     local rnd = G.L.random(G.L.seedOf("daily", day, epoch))
     local had = st.daily.key ~= ""
     st.daily = { key = day, quests = G.makeQuests(rnd, "daily", plugins), bonus = false, fickle = false }
@@ -744,10 +807,10 @@ function G.refresh(st, ss, epoch, plugins)
     for k in pairs(st.days) do if G.daysBetween(k, day) > 120 then st.days[k] = nil end end
   end
   if st.weekly.key ~= week then
-    for _, q in ipairs(st.weekly.quests) do if q.done and not q.claimed then claimQuestRewards(st, ss, q, true) end end
+    claimLeft(st, ss, "weekly")
     local rnd = G.L.random(G.L.seedOf("weekly", week, epoch))
     local had = st.weekly.key ~= ""
-    st.weekly = { key = week, quests = G.makeQuests(rnd, "weekly", plugins), bonus = false }
+    st.weekly = { key = week, quests = G.makeQuests(rnd, "weekly", plugins, weekRoom(st, epoch)), bonus = false }
     if had then notice(ss, { kind = "toast", text = "New weekly quests", sub = "Four big quests for the week", icon = "scroll", rarity = 5 }) end
   end
   if st.shop.day ~= day then G.makeDeals(st, day) end
@@ -765,7 +828,14 @@ local function questMatches(q, kind, n, info)
   end
   if kind ~= "fx" then return 0 end
   if k == "plugin" then
-    if info.norm == q.match or info.norm:find(q.match, 1, true) then return 1 end
+    if info.norm == q.match or info.norm:find(q.match, 1, true) then
+      -- "on 2 tracks" means two tracks: each one counts once.
+      if info.track then
+        if q.seen[info.track] then return 0 end
+        q.seen[info.track] = true
+      end
+      return 1
+    end
   elseif k == "category" then
     if G.inCategory(info, q.param) then return 1 end
   elseif k == "discover" then
@@ -808,14 +878,7 @@ function G.claimQuest(st, ss, scope, i)
   local q = set.quests[i]
   if not q or not q.done or q.claimed then return false end
   claimQuestRewards(st, ss, q)
-  local all = true
-  for _, x in ipairs(set.quests) do if not x.claimed then all = false end end
-  if all and not set.bonus then
-    set.bonus = true
-    local r = (scope == "daily") and 3 or 5
-    st.inv.crates[r] = st.inv.crates[r] + 1
-    notice(ss, { kind = "toast", text = "All " .. scope .. " quests done!", sub = G.L.RARITY[r].name .. " Crate added to Loot", icon = "crate", rarity = r })
-  end
+  claimBonus(st, ss, scope)
   return true
 end
 
@@ -832,9 +895,10 @@ function G.reroll(st, ss, scope, i, plugins)
   else st.inv.tokens.reroll = st.inv.tokens.reroll - 1 end
   local used = {}
   for _, x in ipairs(set.quests) do used[x.kind] = true end
-  local pool = questPool(scope, plugins or {}, used)
-  if #pool == 0 then pool = questPool(scope, plugins or {}, { minutes = true, dailies = true }) end
-  set.quests[i] = makeQuest(ss.rnd, G.L.weighted(ss.rnd, pool), scope, plugins or {})
+  local room = (scope == "weekly") and weekRoom(st, ss.epoch) or nil
+  local pool = questPool(scope, plugins or {}, used, room)
+  if #pool == 0 then pool = questPool(scope, plugins or {}, { minutes = true, dailies = true }, room) end
+  set.quests[i] = makeQuest(ss.rnd, G.L.weighted(ss.rnd, pool), scope, plugins or {}, room)
   notice(ss, { kind = "toast", text = "Quest rerolled", sub = set.quests[i].text, icon = "dice", rarity = 3 })
   return true
 end

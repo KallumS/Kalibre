@@ -250,8 +250,22 @@ end
 local function saveSoon() ui.saveSoon = ui.tp + 1 end
 
 local function save()
-  if st then W.writeAtomic(W.savePath(), G.serialize(st)) end
   ui.nextSave, ui.saveSoon = ui.tp + 20, nil
+  if not st then return end
+  local ok, err = W.writeAtomic(W.savePath(), G.serialize(st))
+  if ok then
+    if ui.saveError then
+      F.toast(fx, { text = "Saved again", sub = "Your progress is safely on the disk", icon = "star", rarity = 3 })
+    end
+    ui.saveError = nil
+    return
+  end
+  -- Said at once, and again every five minutes while it lasts (0020).
+  if not ui.saveError or ui.tp >= ui.saveWarnAt then
+    ui.saveWarnAt = ui.tp + 300
+    F.toast(fx, { text = "Progress not saved", sub = "Keep Kalibre open and check the disk isn't full", icon = "clock", rarity = 6 })
+  end
+  ui.saveError = tostring(err or "unknown reason")
 end
 
 ------------------------------------------------------------------------------
@@ -907,9 +921,13 @@ local function toastCorner()
   return ui.winX + ui.winW - 16, ui.winY + 130
 end
 
+-- Worth a save straight away, not at the next twenty seconds.
+local SAVE_NOW = { tier = true, crate = true, level = true, checkin = true, quest = true, claim = true, ach = true, season = true }
+
 local function handleNotices()
   for _, n in ipairs(ss.notices) do
     local k = n.kind
+    if SAVE_NOW[k] then saveSoon() end
     if k == "tier" then
       pushModal({ type = "reward", tier = n.tier, tierKind = n.tierKind, drops = n.drops })
     elseif k == "crate" then
@@ -2084,6 +2102,9 @@ local function pageStats()
   y = sectionTitle(dl, x, y, "What the battle pass watches")
   for _, para in ipairs(PRIVACY) do y = y + wrapText(dl, FONT.body, 13, x, y, math.min(w, 640), DIM, para, nil, 5) + 8 end
   y = y + wrapText(dl, FONT.body, 13, x, y, math.min(w, 640), DIM, "The file: " .. W.savePath(), nil, 5) + 16
+  if ui.saveError then
+    y = y + wrapText(dl, FONT.body, 13, x, y, math.min(w, 640), BRIGHT, "Your progress is not being saved: " .. ui.saveError, nil, 5) + 16
+  end
 
   -- Settings. Boxes to type in, sliders and ticks wear a border 3:1 on the
   -- ground, so they can be found without colour.
@@ -2766,7 +2787,7 @@ end
 local function main()
   local tp, epoch = reaper.time_precise(), os.time()
   ui.tp, ui.epoch = tp, epoch
-  local loaded = W.loadState(G)
+  local loaded, how = W.loadState(G)
   st = G.clampState(loaded or G.newState(epoch), epoch)
   ss = G.newSession(st, tp, epoch)
   fx = F.new()
@@ -2776,6 +2797,9 @@ local function main()
   W.signals(watcher, tp, false)
   W.scan(watcher, tp, true)
   ss.notices = {}
+  if how == "backup" then
+    F.toast(fx, { text = "Progress restored", sub = "Your save was damaged, so this is the last good backup", icon = "clock", rarity = 5 })
+  end
   ui.disp.level = st.level + st.xp / G.levelNeed(st.level)
   ui.disp.coins = st.coins
   ui.winX, ui.winY, ui.winW, ui.winH = 0, 0, 920, 780

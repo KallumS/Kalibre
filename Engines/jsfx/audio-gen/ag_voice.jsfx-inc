@@ -43,7 +43,8 @@ function voice_setup()
   V_LE = 42; V_LMM = 43;   // the filter's sweep's e^(-t/De), and its step
   V_RNG2 = 44; V_JC1 = 45; V_JC2 = 46;   // the right channel's own noise
   LANEG = VOX + NV * VW;   // each lane's left and right gain, then its width's two
-
+  EVQ = LANEG + 4 * SNDN;  // a block's MIDI, waiting for its sample: 4 each
+  EVMAX = 200;             // (to 137184; HITS starts at 137216)
 );
 
 function vx_len(s) local(b, k, t, L, a, held)
@@ -148,15 +149,17 @@ function voice_all_off() local(v, e)
 function voice_kill() ( memset(VOX, 0, VW * NV); );
 
 // The loop's next hit of a sound stops the last one, as a drum machine's
-// does (over 5 ms) - and so does a hit of any sound in its choke group (a
-// closed hat stops the open one). MIDI pads choke the same way.
+// does (over 5 ms) - and a closed hat stops an open one, and an open one a
+// closed, whichever lanes they are in (as ag_listen's chokes: its own copy,
+// this runs on the audio thread). MIDI pads choke the same way.
 function voice_choke(s) local(v, e, g)
 (
-  g = CHOKE[s];
+  g = SND[s * SNDW + F_KIND];
+  g = g == K_HAT ? K_OPENHAT : g == K_OPENHAT ? K_HAT : -1;   // the kind it stops
   v = 0;
   while (v < NV) (
     e = VOX + VW * v;
-    e[V_ON] && (e[V_NOTE] < 0 || e[V_NOTE] >= 1000) && (e[V_SND] == s || (g > 0 && CHOKE[e[V_SND]] == g)) ? e[V_ON] = 3;
+    e[V_ON] && (e[V_NOTE] < 0 || e[V_NOTE] >= 1000) && (e[V_SND] == s || SND[e[V_SND] * SNDW + F_KIND] == g) ? e[V_ON] = 3;
     v += 1;
   );
 );
@@ -188,9 +191,45 @@ function seq_step(i) local(s)
   seq_shown = i;
 );
 
-// The MIDI of one block, the window's requests, and the loop's clock.
-function voice_block() local(ofs, m1, m2, m3, st, ch, b, synced, k, w)
+// One MIDI message, played now.
+function midi_play(m1, m2, m3) local(st, ch, b)
 (
+  st = m1 & 240; ch = m1 & 15;
+  st == 144 && m3 > 0 ? (
+    slider4 < 0.5 ? (
+      // pads: notes 36 to 51 play sounds 1 to 16, each at its own pitch,
+      // struck once (a note off doesn't cut it)
+      m2 >= 36 && m2 < 36 + SNDN ? (
+        voice_choke(m2 - 36);
+        voice_start(m2 - 36, 1000 + m2, ch, m3 / 127, 1, m2 * 31 + voice_count, 1);
+      );
+    ) : (
+      b = SND + cur * SNDW;
+      voice_start(cur, m2, ch, m3 / 127, 2 ^ ((m2 - b[F_ROOT]) / 12), m2 * 31 + voice_count, 0);
+    );
+  ) :
+  st == 128 || st == 144 ? voice_off(m2, ch) :
+  st == 176 && m2 == 64 ? sustain_set(m3 >= 64) :
+  st == 176 && (m2 == 120 || m2 == 123) ? voice_all_off();
+);
+
+// Plays the block's waiting MIDI up to sample pos, in the order it came.
+function midi_due(pos) local(e)
+(
+  while (ev_i < ev_n && EVQ[ev_i * 4] <= pos) (
+    e = EVQ + ev_i * 4;
+    ev_i += 1;
+    midi_play(e[1], e[2], e[3]);
+  );
+);
+
+// The MIDI of one block (kept until voice_tick reaches each message's own
+// sample), the window's requests, and the loop's clock.
+function voice_block() local(ofs, m1, m2, m3, e, synced, k, w)
+(
+  // anything the last block didn't reach, before this one's
+  midi_due(10^9);
+  ev_i = ev_n = ev_pos = 0;
   rel_dec = slider2 > 0 ? 1000 / (slider2 * srate) : 1;
   out_gain = 10 ^ (slider1 / 20);
   choke_dec = 1 / (0.005 * srate);
@@ -227,33 +266,22 @@ function voice_block() local(ofs, m1, m2, m3, st, ch, b, synced, k, w)
   aud_loop == 3 ? ( seq_on = 0; aud_loop = 0; voice_all_off(); );
   seq_inc = tempo / 60 / srate;
   while (midirecv(ofs, m1, m2, m3)) (
-    st = m1 & 240; ch = m1 & 15;
-    st == 144 && m3 > 0 ? (
-      slider4 < 0.5 ? (
-        // pads: notes 36 to 51 play sounds 1 to 16, each at its own pitch,
-        // struck once (a note off doesn't cut it)
-        m2 >= 36 && m2 < 36 + SNDN ? (
-          voice_choke(m2 - 36);
-          voice_start(m2 - 36, 1000 + m2, ch, m3 / 127, 1, m2 * 31 + voice_count, 1);
-        );
-      ) : (
-        b = SND + cur * SNDW;
-        voice_start(cur, m2, ch, m3 / 127, 2 ^ ((m2 - b[F_ROOT]) / 12), m2 * 31 + voice_count, 0);
-      );
-    ) :
-    st == 128 || st == 144 ? voice_off(m2, ch) :
-    st == 176 && m2 == 64 ? sustain_set(m3 >= 64) :
-    st == 176 && (m2 == 120 || m2 == 123) ? voice_all_off();
+    // full: what waits plays now, so nothing is lost or out of order
+    ev_n >= EVMAX ? ( midi_due(10^9); ev_i = ev_n = 0; );
+    e = EVQ + ev_n * 4;
+    e[0] = ofs; e[1] = m1; e[2] = m2; e[3] = m3;
+    ev_n += 1;
     midisend(ofs, m1, m2, m3);
   );
 );
 
-// One output value: the loop's clock, every voice, the original.
-// One output pair (vo_l, vo_r): the loop's clock, every voice, the original.
+// One output pair (vo_l, vo_r): the MIDI due now, the loop's clock, every voice, the original.
 // Swing: an odd step (the second sixteenth of each eighth) plays swing of
 // a step late.
 function voice_tick() local(v, e, outl, outr, n, b, t, eg, P, fi, k, tt, a, y, yn, yr, g, kk, v1, v2, v3, w, st, ne, x, i, f, sr2, j, beta, bt, mr, fc, lp, lpn, lg, gn)
 (
+  ev_i < ev_n ? midi_due(ev_pos);
+  ev_pos += 1;
   seq_on ? (
     seq_beat >= 0 ? (
       x = seq_beat * 4;

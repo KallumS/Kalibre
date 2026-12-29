@@ -25,6 +25,7 @@
 #include <atomic>
 #include <deque>
 #include <mutex>
+#include <optional>
 
 namespace kal::ivi
 {
@@ -126,10 +127,15 @@ public:
     void dismissMessage();
     Message getMessage() const;
     void requestArticulation (int index);
+    // Plays one cell of the library, that layer whatever the mod wheel says, until stopAudition.
+    void audition (int key, int layer);
+    void stopAudition (int key);
     std::shared_ptr<const SpectralModel> getModel() const;
     kf::String getSampleName() const;
     bool isAnalysing() const noexcept { return analysing.load(); }
     float getAnalysisProgress() const noexcept { return analysisProgress.load(); }
+    // False, having said why, when the chosen articulation can't be exported.
+    bool canExport (bool allArticulations);
     void startExport (const kf::File& folder, bool allArticulations);
     void cancelExport() { exportCancel = true; }
     bool isExporting() const noexcept { return exporting.load(); }
@@ -185,6 +191,15 @@ private:
     kf::audio::Buffer<float> sourceAudio;
     double sourceRate = 44100.0;
     kf::String sampleName;
+    // A sample being tried: it becomes the source only once it has been analysed.
+    struct Candidate
+    {
+        kf::audio::Buffer<float> audio;
+        double rate = 44100.0;
+        kf::String name;
+        bool keepForUndo = false;
+    };
+    std::optional<Candidate> candidate;
     std::shared_ptr<const SpectralModel> model;
 
     // One job at a time, in turn, off the message thread (the original's ThreadPool of one).
@@ -207,7 +222,6 @@ private:
     double undoRate = 44100.0;
     kf::String undoName;
     int undoSeed = 1;
-    bool offerUndoAfterAnalysis = false;
 
     std::atomic<int> pendingArticulation { -1 };
     int lastArticulationParam = -1;

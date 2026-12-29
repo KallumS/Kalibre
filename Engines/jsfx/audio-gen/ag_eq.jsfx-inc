@@ -36,7 +36,6 @@ function eq_setup()
   WANT = 1600;        // what Generate makes for each sound (a kind; 0 Any)
   KEEP = 1616;        // which sounds Generate leaves alone
   MUTE = 1632;        // which sounds the loop leaves out
-  CHOKE = 1648;       // choke groups: a sound stops the others in its group
   EQLT = 1664;        // which term each line of the equation is (16)
   LVOL = 1696;        // each lane's volume (dB)
   LPAN = 1712;        // each lane's pan, -1 (left) to 1 (right)
@@ -62,6 +61,7 @@ function eq_setup()
   HIST = 4194304;     // the history: HISTN snapshots of SNAPW
   SNAPW = 4096;
   HISTN = 64;         // to 4456448
+  BEFORE = 4456448;   // the loop as it was before listening: a snapshot
   ORIG = 8388608;     // the audio listened to (its middle, L+R over 2), up to
   ORIGMAX = 4194304;  // 2^22 samples: 87 seconds at 48 kHz
   SIDE = 12582912;    // and its side, L-R over 2, for where each sound sits
@@ -574,7 +574,6 @@ function lane_names() local(s)
   strcpy(S_ROLE + 13, "Pluck or Keys");
   strcpy(S_ROLE + 14, "Bell or Pad");
   strcpy(S_ROLE + 15, "Zap");
-  CHOKE[2] = 1; CHOKE[3] = 1;   // a closed hat stops the open one
 );
 
 // What Any becomes in lane s: its role, now and then something near it.

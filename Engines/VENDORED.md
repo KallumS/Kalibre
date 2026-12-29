@@ -18,7 +18,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `jsfx/` | KallumS/Transient-Shuffler | 49195ff | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
 | `jsfx/` | KallumS/Reese-Basser | e65a4e4 | Reese Basser.jsfx (ReeseBasser.jsfx) |
 | `jsfx/` | KallumS/Reverberator | 7c65544 | Reverberator.jsfx |
-| `jsfx/` | KallumS/Instrument-Creator | d29c0b1 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
+| `jsfx/` | KallumS/Instrument-Creator | 90953d3 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | c806475 | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `main` (its fix branch merged in) | 1e1a3dd | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
 | `jsfx/` | KallumS/AutoCC | be8a362 | AutoCC.jsfx (decision 0147) |
@@ -27,14 +27,14 @@ fix them there, then copy them here again and update this table. Unchanged
 | `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `main` (its work branch merged in, 8 December) | 158fc51 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
 | `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `main` (its work branch merged in, 8 December) | fa17baf | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
 | `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `main` (its work branch merged in, 8 and 9 December) | 397181e | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
-| `jsfx/audio-gen/` | KallumS/Audio-Gen, `main` (its work branch merged in, 8 December) | ec6007b | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
+| `jsfx/audio-gen/` | KallumS/Audio-Gen, `main` (its work branch merged in, 8 December) | aa6f545 | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
 | `scripts/midular/` | KallumS/Midular | c806475 | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |
 | `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 32237c5 | Starting Blocks.lua, sb_engine.lua, sb_look.lua, sb_midi.lua; `tools/imgui.lua` from its plugin/lua |
 | `tools/starting-blocks-notation/` | KallumS/Starting-Blocks-Notation, `plugin` branch | 2392803 | Starting Blocks Notation.lua, sb_look.lua, sb_draw.lua, sb_engine.lua, sb_glyphs.lua (and its OFL notice), sb_midi.lua, sb_notate.lua |
 | `tools/midi-catalogue/` | KallumS/Midi-Catalogue | 41feb4f | Midi Catalogue.lua, mc_look.lua, mc_catalogue.lua, mc_midi.lua, mc_orchestra.lua, mc_theory.lua |
 | `tools/good-idea/` | KallumS/Good-Idea | 26330bf | Good Idea.lua, gi_idea.lua, gi_look.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
-| `tools/daw-battle-pass/` | KallumS/DAW-Battle-Pass | c2f60f9 | bp_theory.lua, bp_fx.lua unchanged; DAW Battle Pass.lua, bp_game.lua, bp_loot.lua, bp_watch.lua in Kalibre's words, REAPER's start-up option taken out (decision 0112); its `reaper` calls answered by Kalibre's `App/BattlePass.cpp` (0111) |
+| `tools/daw-battle-pass/` | KallumS/DAW-Battle-Pass | 45492e3 | bp_theory.lua, bp_fx.lua unchanged; DAW Battle Pass.lua, bp_game.lua, bp_loot.lua, bp_watch.lua in Kalibre's words, REAPER's start-up option taken out (decision 0112); its `reaper` calls answered by Kalibre's `App/BattlePass.cpp` (0111) |
 | `tools/orchestration-helper/` | KallumS/Orchestration-Helper | 56f70f1 | Orchestration Helper.lua, orchestration_look.lua, orchestration_data.lua, orchestration_composers.lua |
 
 The JSFX are run by ysfx (fetched by CMake, decision 0066), through a device

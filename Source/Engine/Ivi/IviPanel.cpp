@@ -883,14 +883,14 @@ void ZoneMapView::press (Hit h)
         return;
     releaseAudition();
     auditioning = h.key;
-    processor.keyboardState.noteOn (1, h.key, kf::limit (0.01f, 1.0f, ((float) h.layer + 0.5f) / (float) bs.numLayers));
+    processor.audition (h.key, h.layer);
 }
 
 void ZoneMapView::releaseAudition()
 {
     stopTimer();
     if (auditioning >= 0)
-        processor.keyboardState.noteOff (1, auditioning, 0.0f);
+        processor.stopAudition (auditioning);
     auditioning = -1;
 }
 
@@ -1702,7 +1702,7 @@ void IviContent::tick()
     if (processor.isExporting())
     {
         shownMessage = { "Exporting… " + kf::String ((int) std::lround (processor.getExportProgress() * 100.0f))
-                             + "%. Stop Export ends it; the samples written so far are kept.", false, false };
+                             + "%. Stop Export ends it and keeps nothing.", false, false };
         repaint();
     }
     if (processor.isExporting() != wasExporting)
@@ -1904,6 +1904,8 @@ void IviPanel::defaultShowExportMenu()
         if (choice == 0)
             return;
         const bool all = choice == 2;
+        if (! processor.canExport (all))
+            return;
         panels->chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose a Folder for the Library",
                                 kf::File::getSpecialLocation (kf::File::userDocumentsDirectory), {} },
                               [this, all] (const kf::ui::FilePanel::Chosen& fc)
