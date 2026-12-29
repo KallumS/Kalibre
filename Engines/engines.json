@@ -78,8 +78,8 @@
     {
       "name": "Instrument Creator",
       "repo": "KallumS/Instrument-Creator",
-      "ref": "main",
-      "commit": "6e558fe03f4ae62b530e24632ee6fc5269097af1",
+      "ref": "fix-polyphony-and-tests",
+      "commit": "d29c0b145d5b24c05827e146e3eff8fdf43952e8",
       "kind": "jsfx",
       "decision": "0066",
       "files": {

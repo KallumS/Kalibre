@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.2**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.3**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,12 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.3 (29 December 2026)
+
+- **Instrument Creator plays chords** (0066): up to eight notes at once. It only ever played the last one. Chords are louder than single notes, so songs that use it may need turning down.
+- **Instrument Creator never leaves notes stuck** when Play Mode changes, and its Play C4 no longer cuts off a C4 you're holding.
+- **An aged Instrument Creator keeps each note's own tuning** in Mono, when you go back to a note still held.
 
 ## 1.1.2 (29 December 2026)
 
