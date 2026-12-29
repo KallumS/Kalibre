@@ -119,16 +119,14 @@ kf::ui::Menu MainView::fileMenu()
     m.addItem (item ("Start Screen", [this] { showStartScreen (updates::ask); }));   // 0230
     m.addItem (item ("New Random Song", [this] { randomSong(); }));   // the top bar's Random (0101)
     m.addItem (item (ui::u8 ("Open\xe2\x80\xa6"), [this] { openFile(); }, k ("open")));
-    m.addItem (item ("Open the Last Autosave", [this]
-    {
-        const auto f = c.autosaveFile();
-        checkSaved ([this, f]
-        {
-            if (! f.existsAsFile()) { c.say ("No autosave for this project. Changes are autosaved every three minutes."); return; }
-            const auto keep = c.file;
-            if (c.open (f)) { c.file = keep; c.dirty = true; c.say ("Opened the autosave from " + kf::Time (f.getLastModificationTime()).toString (true, true, false) + ". Save to keep it."); }
-        });
-    }));
+    // Autosaves (0246): every three minutes while there are changes, a song's newest.
+    kf::ui::Menu autosaves;
+    const auto kept = Controller::autosaves();
+    for (int i = 0; i < kf::smallest (12, (int) kept.size()); ++i)
+        autosaves.addItem (item (kept[(size_t) i].name + ", " + kept[(size_t) i].when.toString (true, true, false),
+                                 [this, a = kept[(size_t) i]] { checkSaved ([this, a] { c.openAutosave (a); }); }));
+    if (kept.empty()) autosaves.addItem (item ("No autosaves. Changes are autosaved every three minutes", [] {}, {}, false));
+    m.addSubMenu ("Open an Autosave", autosaves);
     // Backups (decision 0073): every 15 minutes while it has changed.
     kf::ui::Menu backups;
     const auto found = c.backups();
@@ -154,7 +152,7 @@ kf::ui::Menu MainView::fileMenu()
     m.addSubMenu ("New from Template", templates);
     m.addSeparator();
     m.addItem (item ("Save", [this] { saveFile(); }, k ("save")));
-    m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { c.file = kf::File(); saveFile(); }, k ("saveAs")));
+    m.addItem (item (ui::u8 ("Save As\xe2\x80\xa6"), [this] { saveFileAs(); }, k ("saveAs")));
     m.addItem (item (ui::u8 ("Save as Template\xe2\x80\xa6"), [this]
     {
         kf::ui::Question w ("Save as Template", "Keeps the project's tracks, plug-ins and routing for new projects.");

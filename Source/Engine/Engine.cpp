@@ -28,6 +28,7 @@
 #include "HardwareInsert.h"
 #include "Surround.h"
 #include "Mp3Writer.h"
+#include "SoundOnDisk.h"
 #include "ProjectTools.h"
 #include "NoteSplitter.h"
 #include "MorphProcessor.h"
@@ -966,74 +967,253 @@ std::unique_ptr<kf::audio::Writer> exportWriter (const kf::File& out, const Engi
                               out, rate, channels, o.bitDepth, tags, false, id3);
 }
 
-// An export's sound into its file, all of it, and the file finished: false if any wouldn't go (0220).
-bool writeExport (kf::audio::Writer& writer, const kf::audio::Buffer<float>& result)
+// A piece of an export's sound into its file: false if any wouldn't go (0220).
+bool writePiece (kf::audio::Writer& writer, const kf::audio::Buffer<float>& piece, int frames)
 {
-    const int frames = result.getNumSamples(), outChannels = result.getNumChannels();
-    if (writer.isFloatingPoint()) return audiofile::writeWhole (writer, result, 0, frames);
+    if (writer.isFloatingPoint()) return audiofile::write (writer, piece, 0, frames);
     // Whole words, each the nearest step of the file's word length (the audio
     // engine's document: the least distortion a shorter word allows; JUCE's own
     // conversion truncates, a step off for half the samples). A word as long
     // as the source's, or longer, holds it exactly.
-    const int bits = kf::limit (8, 32, writer.getBitsPerSample());
+    const int channels = piece.getNumChannels(), bits = kf::limit (8, 32, writer.getBitsPerSample());
     const double steps = std::ldexp (1.0, bits - 1);
     const double low = -steps, high = steps - 1;
-    std::vector<std::vector<int>> words ((size_t) outChannels, std::vector<int> ((size_t) kf::smallest (frames, 65536)));
-    std::vector<const int*> chans ((size_t) outChannels + 1, nullptr);
-    for (int from = 0; from < frames; from += 65536)
+    std::vector<std::vector<int>> words ((size_t) channels, std::vector<int> ((size_t) frames));
+    std::vector<const int*> chans ((size_t) channels + 1, nullptr);
+    for (int ch = 0; ch < channels; ++ch)
     {
-        const int count = kf::smallest (65536, frames - from);
-        for (int ch = 0; ch < outChannels; ++ch)
+        const float* x = piece.getReadPointer (ch);
+        auto& w = words[(size_t) ch];
+        for (int i = 0; i < frames; ++i)
         {
-            const float* x = result.getReadPointer (ch, from);
-            auto& w = words[(size_t) ch];
+            const double q = kf::limit (low, high, std::round ((double) x[i] * steps));
+            w[(size_t) i] = (int) ((long long) q * (1LL << (32 - bits)));
+        }
+        chans[(size_t) ch] = w.data();
+    }
+    return writer.write (chans.data(), frames);
+}
+
+constexpr int exportPiece = 65536;   // frames gone through at a time
+
+// An export's sound as it goes into its file, a piece at a time from the start: folded down to two
+// channels for an MP3, brought to its level, and dithered, the same each time through.
+class Finished
+{
+public:
+    Finished (SoundOnDisk& given, int length, int channelCount, std::optional<surround::Fold> foldTo)
+        : kept (given), frames (length), fold (std::move (foldTo)), raw (channelCount, exportPiece), two (2, fold ? exportPiece : 1) {}
+
+    int channels() const { return fold ? 2 : raw.getNumChannels(); }
+    std::vector<float> gains;       // each in turn; those after the first once it's dithered
+    float dither = 0;               // the last bit's size, or none
+    float loudest = 0, loudestBeforeFold = 0;   // of what's been gone through
+
+    bool rewind()
+    {
+        at = 0;
+        loudest = loudestBeforeFold = 0;
+        dice.setSeed (seed);
+        return kept.rewind();
+    }
+    // The next piece, how long it is in `count`: 0 at the end. Null if it couldn't be read.
+    kf::audio::Buffer<float>* next (int& count, int most = exportPiece)
+    {
+        count = kf::smallest (most, frames - at);
+        auto& b = fold ? two : raw;
+        if (count <= 0) return &b;
+        if (! kept.read (raw, count)) return nullptr;
+        at += count;
+        loudestBeforeFold = kf::largest (loudestBeforeFold, raw.getMagnitude (0, count));
+        if (fold)
             for (int i = 0; i < count; ++i)
             {
-                const double q = kf::limit (low, high, std::round ((double) x[i] * steps));
-                w[(size_t) i] = (int) ((long long) q * (1LL << (32 - bits)));
+                double l = 0, r = 0;
+                for (int ch = 0; ch < raw.getNumChannels(); ++ch)
+                {
+                    const double x = raw.getSample (ch, i);
+                    l += x * fold->left[(size_t) ch];
+                    r += x * fold->right[(size_t) ch];
+                }
+                two.setSample (0, i, (float) l);
+                two.setSample (1, i, (float) r);
             }
-            chans[(size_t) ch] = w.data();
-        }
-        if (! writer.write (chans.data(), count)) return false;
+        if (! gains.empty()) b.applyGain (0, count, gains.front());
+        if (dither > 0)   // triangular, at the last bit
+            for (int ch = 0; ch < b.getNumChannels(); ++ch)
+                for (int i = 0; i < count; ++i)
+                {
+                    const float one = dice.nextFloat(), other = dice.nextFloat();
+                    b.addSample (ch, i, (one - other) * dither);
+                }
+        for (size_t g = 1; g < gains.size(); ++g) b.applyGain (0, count, gains[g]);
+        loudest = kf::largest (loudest, b.getMagnitude (0, count));
+        return &b;
     }
-    return writer.finish();
-}
+
+private:
+    SoundOnDisk& kept;
+    int frames, at = 0;
+    std::optional<surround::Fold> fold;
+    kf::audio::Buffer<float> raw, two;
+    const std::int64_t seed = kf::Random().getSeed();
+    kf::Random dice { seed };
+};
 } // namespace
 
-// An export brought to its loudness or its peak, when asked, and dithered.
-void Engine::levelExport (kf::audio::Buffer<float>& result, const RenderOptions& o, double renderRate)
+bool Engine::finishExport (SoundOnDisk& kept, int frames, const kf::File& part, const RenderOptions& o, SurroundFormat format, double renderRate, kf::String& error)
 {
-    const int frames = result.getNumSamples(), outChannels = result.getNumChannels();
     const bool mp3 = o.format == "mp3";
-    if (o.loudnessTarget < 0)
+    const int outChannels = surround::channels (format);
+    // An MP3 has two channels: a surround mix's every speaker is folded down into them (0228).
+    lastExportFolded = mp3 && outChannels > 2;
+    Finished sound (kept, frames, outChannels, lastExportFolded ? std::optional (surround::foldDown (format)) : std::nullopt);
+    const char* const unread = "The sound couldn't be read back.";
+    int n = 0;
+    // Once through as it was played: how loud it is.
     {
-        // To a loudness, but never past the true-peak ceiling.
-        // Every speaker of a surround mix (0228).
-        const auto weights = surround::loudnessWeights (outChannels == 4 ? SurroundFormat::Quad : outChannels == 6 ? SurroundFormat::Surround51
-                                                        : outChannels == 8 ? SurroundFormat::Surround71 : SurroundFormat::Stereo);
-        const auto found = loudness::measure (result.getArrayOfReadPointers(), weights.data(), outChannels, frames, renderRate);
-        if (found.integrated > loudness::silence + 1)
+        const int channels = sound.channels();
+        const auto weights = surround::loudnessWeights (channels == 4 ? SurroundFormat::Quad : channels == 6 ? SurroundFormat::Surround51
+                                                        : channels == 8 ? SurroundFormat::Surround71 : SurroundFormat::Stereo);
+        loudness::Meter meter;
+        meter.prepare (renderRate);
+        if (! sound.rewind()) { error = audiofile::noRoom; return false; }
+        for (;;)
         {
-            double gainDb = o.loudnessTarget - found.integrated;
-            gainDb = std::min (gainDb, o.truePeakCeiling - found.truePeak);
-            result.applyGain (kf::audio::decibelsToGain ((float) gainDb));
-            lastExportLoudness = found.integrated + gainDb;
+            const auto* b = sound.next (n);
+            if (b == nullptr) { error = unread; return false; }
+            if (n == 0) break;
+            if (o.loudnessTarget < 0) meter.process (b->getArrayOfReadPointers(), weights.data(), channels, n);   // every speaker (0228)
         }
+        lastExportSilent = sound.loudestBeforeFold < 1.0e-6f;   // an idle reverb leaves 1e-16 everywhere
+        if (o.loudnessTarget < 0 && meter.integrated() > loudness::silence + 1)
+        {
+            // To a loudness, but never past the true-peak ceiling.
+            const double gainDb = std::min (o.loudnessTarget - meter.integrated(), o.truePeakCeiling - meter.truePeakDb());
+            sound.gains = { kf::audio::decibelsToGain ((float) gainDb) };
+            lastExportLoudness = meter.integrated() + gainDb;
+        }
+        else if (! (o.loudnessTarget < 0) && o.normalise && sound.loudest > 0)
+            sound.gains = { kf::audio::decibelsToGain (-0.3f) / sound.loudest };
     }
-    else if (o.normalise)
+    if (o.dither && (o.bitDepth < 32 || mp3)) sound.dither = 1.0f / (float) (1 << ((mp3 ? 16 : o.bitDepth) - 1));
+
+    // Then again, into the file.
+    if (! mp3)
     {
-        const float peak = result.getMagnitude (0, frames);
-        if (peak > 0) result.applyGain (kf::audio::decibelsToGain (-0.3f) / peak);
+        auto writer = exportWriter (part, o, renderRate, outChannels);
+        if (! writer) { error = "The file couldn't be written."; return false; }
+        lastExportWhole = ! writer->isFloatingPoint();
+        if (! sound.rewind()) { error = unread; return false; }
+        for (;;)
+        {
+            const auto* b = sound.next (n);
+            if (b == nullptr) { error = unread; return false; }
+            if (n == 0) break;
+            if (! writePiece (*writer, *b, n)) { error = audiofile::noRoom; return false; }
+        }
+        lastExportPeak = sound.loudest;
+        if (! writer->finish()) { error = audiofile::noRoom; return false; }
+        return true;
     }
-    if (o.dither && (o.bitDepth < 32 || mp3))
+    lastExportWhole = true;
+    const auto write = [&]
     {
-        // Triangular dither at the last bit.
-        kf::Random r;
-        const float lsb = 1.0f / (float) (1 << ((mp3 ? 16 : o.bitDepth) - 1));
-        for (int ch = 0; ch < outChannels; ++ch)
-            for (int i = 0; i < frames; ++i)
-                result.addSample (ch, i, (r.nextFloat() - r.nextFloat()) * lsb);
+        if (! sound.rewind()) { error = unread; return false; }
+        const bool ok = writeMp3 (part, { frames, [&] (float* const* into, int count)
+        {
+            for (int at = 0; at < count; at += n)
+            {
+                const auto* b = sound.next (n, kf::smallest (exportPiece, count - at));
+                if (b == nullptr || n <= 0) return false;
+                for (int ch = 0; ch < 2; ++ch) std::copy_n (b->getReadPointer (kf::smallest (ch, b->getNumChannels() - 1)), n, into[ch] + at);
+            }
+            return true;
+        } }, renderRate, o.metadata, o.mp3Kbps, error);
+        lastExportPeak = sound.loudest;
+        return ok;
+    };
+    if (! write()) return false;
+    // To a loudness, it's that loud and its peaks are under the ceiling as it's played: an MP3's
+    // peaks go a little past what it was made from, so it's listened to, and put right (0221).
+    for (int again = 0; o.loudnessTarget < 0; ++again)
+    {
+        auto r = kf::audio::Reader::openAny (part);
+        if (! r) break;
+        loudness::Meter played;
+        played.prepare (r->sampleRate);
+        kf::audio::Buffer<float> back (2, exportPiece);
+        bool heard = true;
+        for (std::int64_t at = 0; heard && at < r->lengthInSamples; at += exportPiece)
+        {
+            const int count = (int) kf::smallest<std::int64_t> (exportPiece, r->lengthInSamples - at);
+            heard = r->read (back.getArrayOfWritePointers(), 2, at, count);
+            if (heard) played.process (back.getReadPointer (0), back.getReadPointer (1), count);
+        }
+        if (! heard || played.integrated() <= loudness::silence + 1) break;
+        lastExportLoudness = played.integrated();
+        const double by = std::min (o.loudnessTarget - played.integrated(), o.truePeakCeiling - played.truePeakDb());
+        if (again == 5 || (by > -0.05 && (by < 0.15 || again > 1))) break;
+        if (sound.gains.empty()) sound.gains = { 1.0f };
+        sound.gains.push_back (kf::audio::decibelsToGain ((float) (by - 0.02)));
+        r.reset();
+        if (! write()) return false;
     }
+    return true;
+}
+
+kf::String Engine::soundMissing (const Project& project, const kf::File& folder, const RenderOptions& o, const std::function<bool (float)>& progress)
+{
+    // What would be heard in it: not a clip or a track that's muted, nor what's outside the range.
+    const auto silent = playback::silentTracks (project);
+    std::set<Id> listenedTo;   // a muted track another's plug-in listens to is missed all the same
+    const auto listens = [&] (const Track& t) { for (auto& d : t.devices) if (d.active && ! d.bypassed && d.sidechainFrom != 0) listenedTo.insert (d.sidechainFrom); };
+    for (auto& t : project.tracks) if (silent.count (t.id) == 0) listens (t);
+    listens (project.master);
+    const double last = o.end + o.tail + (o.tillSilent ? o.ringOutMax : 0.0);
+    struct Wanted { Clip clip; kf::String name; };
+    std::vector<Wanted> wanted;
+    const auto nameOf = [] (const std::string& path) { return kf::String (projecttools::fileNameOf (path)); };
+    for (auto& t : project.tracks)
+    {
+        if (renderOnlyTrack != 0 ? t.id != renderOnlyTrack && ! listenedTo.count (t.id) : silent.count (t.id) != 0 && ! listenedTo.count (t.id)) continue;
+        if (t.frozen && ! t.frozenFile.empty())
+        {
+            Clip c;
+            c.id = t.id;
+            c.kind = Clip::Kind::Audio;
+            c.audio.file = t.frozenFile;
+            c.audio.warp = WarpMode::Off;
+            wanted.push_back ({ std::move (c), nameOf (t.frozenFile) });
+            continue;
+        }
+        if (! t.holdsClips() || t.isFx()) continue;
+        for (auto& c : t.clips())
+            if (! c.isMidi() && ! c.muted && ! c.audio.file.empty() && project.tempo.secondsAt (c.end()) > o.start && project.tempo.secondsAt (c.start) < last)
+                wanted.push_back ({ c, nameOf (c.audio.renderedFile.empty() ? c.audio.file : c.audio.renderedFile) });
+    }
+    // Asked for, one that failed before too: its file may be back.
+    for (auto& w : wanted) cache.forClip (w.clip, project.tempo, folder);
+    std::vector<kf::String> missing;
+    const auto began = kf::time::msCounter();
+    for (auto& w : wanted)
+        for (;;)
+        {
+            const auto is = cache.stateOf (w.clip, project.tempo, folder);
+            if (is == AudioCache::Is::ready) break;
+            if (is == AudioCache::Is::failed) { if (! kf::contains (missing, w.name)) missing.push_back (w.name); break; }
+            if (is == AudioCache::Is::unasked) cache.forClip (w.clip, project.tempo, folder);
+            // As long as it takes, but for a disk that never answers.
+            if (kf::time::msCounter() - began > 600000) return w.name + " took too long to load.";
+            if (progress && ! progress (0.0f)) return "It was stopped.";
+            kf::Thread::sleep (5);
+        }
+    if (missing.empty()) return {};
+    kf::String names;
+    const int told = kf::smallest (3, (int) missing.size());
+    for (int i = 0; i < told; ++i) names << (i == 0 ? "" : ", ") << missing[(size_t) i];
+    if ((int) missing.size() > told) names << " and " << ((int) missing.size() - told) << " more";
+    return "Missing audio: " + names + ". Use File > Relink Missing Files, or mute " + (missing.size() == 1 ? "its clips." : "their clips.");
 }
 
 bool Engine::render (const Project& project, const kf::File& folder, const kf::File& out, const RenderOptions& given,
@@ -1053,19 +1233,22 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     renderHeardOnly = ! o.playEverything;
     sync (project, 0, folder);
 
-    // Clips still loading are waited for (a render must not miss them).
-    for (int tries = 0; tries < 600; ++tries)
+    // Back to playing as it was, wired again for the interface's channels.
+    const auto backToPlaying = [&]
     {
-        bool waiting = false;
-        for (auto& t : project.tracks)
-            for (auto& c : t.clips())
-                if (! c.isMidi() && ! cache.forClip (c, project.tempo, folder)) waiting = true;
-        if (! waiting) break;
-        kf::Thread::sleep (50);
-    }
-    // And the frozen tracks' sound, loaded here and now: one just frozen was silent in it (0221).
-    for (const auto& t : project.tracks)
-        if (t.frozen && ! t.frozenFile.empty()) cache.file (kf::File (t.frozenFile));
+        graph.setNonRealtime (false);
+        shared.clock.playing = false;
+        shared.clock.ringsFrom = -1;
+        playing = wasPlaying;
+        deviceManager.addAudioCallback (this, true);
+        rendering = false;
+        shape.clear();
+        sync (project, wasLive, folder);
+    };
+    // Clips still loading are waited for, and the frozen tracks' sound (0221). A render doesn't miss
+    // any: with one that can't be had there's none, and the file that was there stays (0246).
+    error = soundMissing (project, folder, o, progress);
+    if (error.isNotEmpty()) { backToPlaying(); return false; }
     sync (project, 0, folder);
 
     const double renderRate = rate;
@@ -1080,23 +1263,13 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     graph.setPlayConfigDetails (0, outChannels, renderRate, block);
     graph.prepareToPlay (renderRate, block);
 
-    out.deleteFile();
-    const bool mp3 = o.format == "mp3";
-    std::unique_ptr<kf::audio::Writer> writer;
-    if (! mp3) writer = exportWriter (out, o, renderRate, outChannels);
-    if (! writer && ! mp3)
-    {
-        error = "The file couldn't be written.";
-        if (out.existsAsFile() && out.getSize() == 0) out.deleteFile();   // none left with nothing in it
-        graph.setNonRealtime (false);
-        deviceManager.addAudioCallback (this, true);
-        rendering = false;
-        shape.clear();
-        sync (project, wasLive, folder);
-        return false;
-    }
+    // Made beside the file it's to be, and put in its place once it's whole: what was there stays
+    // till then (0246).
+    out.getParentDirectory().createDirectory();
+    SoundOnDisk kept (out.withFileExtension ("part").hiddenSibling(), outChannels);
+    if (! kept.ok()) { error = "The file couldn't be written."; backToPlaying(); return false; }
 
-    // The whole render is kept so it can be normalised and dithered at the end.
+    // The whole render is kept, on the disk, so it can be normalised and dithered at the end.
     // The range, sample-exact; then the fixed tail (the song played on), or, with
     // Record the Tail, as much as rings on until it's silent (0097).
     const int passFrames = kf::largest (1, (int) std::ceil ((o.end - o.start) * renderRate - 1.0e-6));
@@ -1107,8 +1280,6 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     // How late the output is: the plan's count (what can be heard), else the graph's.
     int latency = graph.outputLatency();
     if (latency < 0) latency = graph.getLatencySamples();
-    kf::audio::Buffer<float> result (outChannels, capacity);
-    result.clear();
     kf::audio::Buffer<float> buf (outChannels, block);
     kf::midi::Buffer midi;
     auto& c = shared.clock;
@@ -1155,19 +1326,11 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         piece.clear();
         midi.clear();
         graph.playOwn (piece, midi);
-        for (int i = 0; i < n; ++i)
-        {
-            const int at = done + i;
-            if (at < 0 || at >= capacity) continue;
-            bool loud = false;
+        const int from = kf::limit (0, n, -done), to = kf::limit (from, n, capacity - done);
+        for (int i = from; i < to; ++i)
             for (int ch = 0; ch < outChannels; ++ch)
-            {
-                const float v = piece.getSample (ch, i);
-                result.setSample (ch, at, v);
-                loud |= std::abs (v) > silent;
-            }
-            if (loud) lastLoud = at;
-        }
+                if (std::abs (piece.getSample (ch, i)) > silent) { lastLoud = done + i; break; }
+        if (! kept.write (piece, from, to - from)) break;   // no room
         if (c.wrapAt >= 0) { pos = n - c.wrapAt; wrapped = true; }
         else pos += n;
         done += n;
@@ -1188,78 +1351,20 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
         }
     }
 
-    // Exactly what's kept: the range, and its tail when there is one.
-    if (! cancelled && result.getNumSamples() != frames) result.setSize (outChannels, frames, true, false, true);
-
+    // Exactly what's kept goes into the file: the range, and its tail when there is one.
     bool whole = false;
-    if (! cancelled)
+    const auto part = out.hiddenSibling();
+    if (cancelled) error = "It was stopped.";
+    else if (! kept.ok() || kept.frames() < frames) error = audiofile::noRoom;
+    else if (finishExport (kept, frames, part, o, project.surround, renderRate, error))
     {
-        lastExportSilent = result.getMagnitude (0, frames) < 1.0e-6f;   // an idle reverb leaves 1e-16 everywhere
-        // An MP3 has two channels: a surround mix's every speaker is folded down into them (0228).
-        lastExportFolded = mp3 && outChannels > 2;
-        if (lastExportFolded)
-        {
-            const auto fold = surround::foldDown (project.surround);
-            kf::audio::Buffer<float> two (2, frames);
-            for (int i = 0; i < frames; ++i)
-            {
-                double l = 0, r = 0;
-                for (int ch = 0; ch < outChannels; ++ch)
-                {
-                    const double x = result.getSample (ch, i);
-                    l += x * fold.left[(size_t) ch];
-                    r += x * fold.right[(size_t) ch];
-                }
-                two.setSample (0, i, (float) l);
-                two.setSample (1, i, (float) r);
-            }
-            result = std::move (two);
-        }
-        levelExport (result, o, renderRate);
-        lastExportPeak = result.getMagnitude (0, frames);
-        lastExportWhole = mp3 || ! writer->isFloatingPoint();
-        if (mp3)
-        {
-            whole = writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error);
-            // To a loudness, it's that loud and its peaks are under the ceiling as it's played: an MP3's
-            // peaks go a little past what it was made from, so it's listened to, and put right (0221).
-            for (int again = 0; whole && o.loudnessTarget < 0; ++again)
-            {
-                auto r = kf::audio::Reader::openAny (out);
-                if (! r) break;
-                kf::audio::Buffer<float> back (2, (int) r->lengthInSamples);
-                if (! r->read (back.getArrayOfWritePointers(), 2, 0, back.getNumSamples())) break;
-                const double playedAt = r->sampleRate;
-                r.reset();
-                const auto played = loudness::measure (back.getReadPointer (0), back.getReadPointer (1), back.getNumSamples(), playedAt);
-                if (played.integrated <= loudness::silence + 1) break;
-                lastExportLoudness = played.integrated;
-                const double by = std::min (o.loudnessTarget - played.integrated, o.truePeakCeiling - played.truePeak);
-                if (again == 5 || (by > -0.05 && (by < 0.15 || again > 1))) break;
-                result.applyGain (kf::audio::decibelsToGain ((float) (by - 0.02)));
-                lastExportPeak = result.getMagnitude (0, frames);
-                whole = writeMp3 (out, result, renderRate, o.metadata, o.mp3Kbps, error);
-            }
-        }
-        else
-        {
-            whole = writeExport (*writer, result);
-            if (! whole) error = audiofile::noRoom;
-        }
+        whole = part.swapInto (out);
+        if (! whole) error = "The file couldn't be written.";
     }
-    writer.reset();
+    if (! whole) part.deleteFile();
+    const bool mp3 = o.format == "mp3";
     lastExportRate = mp3 && renderRate != 44100.0 && renderRate != 48000.0 && renderRate != 32000.0 ? 48000.0 : renderRate;
-    if (! whole) out.deleteFile();   // cancelled, or only some of it there
-
-    graph.setNonRealtime (false);
-    c.playing = false;
-    c.ringsFrom = -1;
-    playing = wasPlaying;
-    deviceManager.addAudioCallback (this, true);
-    // Wired again for the interface's channels.
-    rendering = false;
-    shape.clear();
-    sync (project, wasLive, folder);
+    backToPlaying();
     return whole;
 }
 

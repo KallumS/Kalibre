@@ -8,6 +8,11 @@
 #include "ProjectTools.h"
 #include "Mp3Encoder.h"
 
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <vector>
+
 namespace kal
 {
 
@@ -61,24 +66,68 @@ std::vector<std::uint8_t> infoFrame (const std::uint8_t* firstHeader, int kbps, 
 
 bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double rate, const Metadata& meta, int kbps, kf::String& error, bool asShine)
 {
+    const auto channel = [] (const kf::audio::Buffer<float>& b, int ch) { return b.getReadPointer (kf::smallest (ch, b.getNumChannels() - 1)); };
+    kf::audio::Buffer<float> converted;
+    const kf::audio::Buffer<float>* from = &source;
+    if (asShine && rate != 44100.0 && rate != 48000.0 && rate != 32000.0)   // as the tests' kept files were made
+    {
+        const int frames = (int) kf::dsp::Resampler (rate, 48000.0).outputFor (source.getNumSamples());
+        converted.setSize (2, frames);
+        for (int ch = 0; ch < 2; ++ch) kf::dsp::LagrangeInterpolator().process (rate / 48000.0, channel (source, ch), converted.getWritePointer (ch), frames);
+        from = &converted;
+        rate = 48000.0;
+    }
+    int at = 0;
+    return writeMp3 (f, { from->getNumSamples(), [&] (float* const* into, int count)
+    {
+        for (int ch = 0; ch < 2; ++ch) std::copy_n (channel (*from, ch) + at, count, into[ch]);
+        at += count;
+        return true;
+    } }, rate, meta, kbps, error, asShine);
+}
+
+namespace
+{
+// A sound brought to another rate as it's asked for, holding only what's being worked out.
+class Converted
+{
+public:
+    Converted (const SoundInPieces& given, double from, double to) : source (given), convert (from, to) {}
+    std::int64_t frames() const { return convert.outputFor (source.frames); }
+    bool next (float* const* into, int count)
+    {
+        const auto [first, second] = convert.inputFor (made, count);
+        const auto drop = (size_t) kf::limit<std::int64_t> (0, (std::int64_t) held[0].size(), first - start);
+        const auto more = (int) kf::largest<std::int64_t> (0, kf::smallest (second, source.frames) - read);
+        std::array<float*, 2> ends;
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            held[ch].erase (held[ch].begin(), held[ch].begin() + (std::ptrdiff_t) drop);
+            held[ch].resize (held[ch].size() + (size_t) more);
+            ends[ch] = held[ch].data() + held[ch].size() - (size_t) more;
+        }
+        start += (std::int64_t) drop;
+        if (more > 0 && ! source.next (ends.data(), more)) return false;
+        read += more;
+        for (size_t ch = 0; ch < 2; ++ch) convert.processPart (held[ch].data(), start, (std::int64_t) held[ch].size(), into[ch], made, count);
+        made += count;
+        return true;
+    }
+
+private:
+    const SoundInPieces& source;
+    kf::dsp::Resampler convert;
+    std::array<std::vector<float>, 2> held;   // the source from `start` to `read`
+    std::int64_t start = 0, read = 0, made = 0;
+};
+} // namespace
+
+bool writeMp3 (const kf::File& f, const SoundInPieces& source, double rate, const Metadata& meta, int kbps, kf::String& error, bool asShine)
+{
     // MPEG-1 layer III runs at 32, 44.1 or 48 kHz.
-    kf::audio::Buffer<float> audio;
-    double outRate = rate;
-    if (rate != 44100.0 && rate != 48000.0 && rate != 32000.0)
-    {
-        outRate = 48000.0;
-        const kf::dsp::Resampler convert (rate, outRate);
-        const int frames = (int) convert.outputFor (source.getNumSamples());
-        audio.setSize (2, frames);
-        for (int ch = 0; ch < 2; ++ch)
-            if (asShine) kf::dsp::LagrangeInterpolator().process (rate / outRate, source.getReadPointer (kf::smallest (ch, source.getNumChannels() - 1)), audio.getWritePointer (ch), frames);   // as the tests' kept files were made
-            else convert.process (source.getReadPointer (kf::smallest (ch, source.getNumChannels() - 1)), source.getNumSamples(), audio.getWritePointer (ch), frames);
-    }
-    else
-    {
-        audio.setSize (2, source.getNumSamples());
-        for (int ch = 0; ch < 2; ++ch) audio.copyFrom (ch, 0, source, kf::smallest (ch, source.getNumChannels() - 1), 0, source.getNumSamples());
-    }
+    const double outRate = rate != 44100.0 && rate != 48000.0 && rate != 32000.0 ? 48000.0 : rate;
+    std::unique_ptr<Converted> converted;
+    if (outRate != rate) converted = std::make_unique<Converted> (source, rate, outRate);
 
     // Kalibre's own encoder (0200), at the song's own loudness: joint stereo, shine's defaults otherwise.
     kf::audio::Mp3Encoder::Settings settings;
@@ -99,8 +148,8 @@ bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double
 
     const int perPass = encoder.samplesPerPass();
     // On past the end as far as a decoder is behind, so the last of the sound's in it.
-    const int samples = audio.getNumSamples();
-    const int passes = asShine ? (samples + perPass - 1) / perPass : (samples + encoderDelay + 529 + perPass - 1) / perPass;
+    const auto samples = converted ? converted->frames() : source.frames;
+    const auto passes = asShine ? (samples + perPass - 1) / perPass : (samples + encoderDelay + 529 + perPass - 1) / perPass;
     const auto infoAt = out.getPosition();
     const size_t infoSize = asShine ? 0 : (size_t) (144 * kbps * 1000 / settings.sampleRate);
     if (infoSize > 0) out.write (std::vector<std::uint8_t> (infoSize).data(), infoSize);   // written over at the end
@@ -116,14 +165,26 @@ bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double
         out.write (bytes.data(), bytes.size());
     };
     std::vector<int16_t> left ((size_t) perPass), right ((size_t) perPass);
-    for (int pos = 0; pos < passes * perPass; pos += perPass)
+    constexpr int piece = 65536;
+    std::vector<float> l ((size_t) piece), r ((size_t) piece);
+    int got = 0, given = 0;   // of the piece
+    std::int64_t asked = 0;
+    for (std::int64_t pass = 0; pass < passes; ++pass)
     {
         for (int i = 0; i < perPass; ++i)
         {
-            const int at = pos + i;
-            auto sample = [&] (int ch) { return at < audio.getNumSamples() ? (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, audio.getSample (ch, at)) * 32767.0f) : (int16_t) 0; };
-            left[(size_t) i] = sample (0);
-            right[(size_t) i] = sample (1);
+            if (given == got && asked < samples)
+            {
+                got = (int) kf::smallest<std::int64_t> (piece, samples - asked);
+                given = 0;
+                float* const into[] { l.data(), r.data() };
+                if (! (converted ? converted->next (into, got) : source.next (into, got))) { error = "The sound couldn't be read back."; return false; }
+                asked += got;
+            }
+            const auto word = [&] (const std::vector<float>& x) { return given < got ? (int16_t) kf::roundToInt (kf::limit (-1.0f, 1.0f, x[(size_t) given]) * 32767.0f) : (int16_t) 0; };
+            left[(size_t) i] = word (l);
+            right[(size_t) i] = word (r);
+            if (given < got) ++given;
         }
         const std::int16_t* const channels[2] { left.data(), right.data() };
         give (encoder.encode (channels));
@@ -131,7 +192,7 @@ bool writeMp3 (const kf::File& f, const kf::audio::Buffer<float>& source, double
     give (encoder.flush());
     if (infoSize > 0 && firstHeader.size() == 4 && out.setPosition (infoAt))
     {
-        const auto info = infoFrame (firstHeader.data(), kbps, settings.sampleRate, (unsigned int) passes, (unsigned int) audioBytes, passes * perPass - encoderDelay - samples, crc);
+        const auto info = infoFrame (firstHeader.data(), kbps, settings.sampleRate, (unsigned int) passes, (unsigned int) audioBytes, (int) (passes * perPass - encoderDelay - samples), crc);
         out.write (info.data(), info.size());
     }
     out.flush();

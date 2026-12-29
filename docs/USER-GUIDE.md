@@ -2450,7 +2450,10 @@ abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
 
 - **Save** (⌘S), **Save As…** (⇧⌘S).
 - An **autosave** every three minutes while there are changes: **File > Open
-  the Last Autosave**.
+  an Autosave** lists the newest, each song's its own. One opens as the song
+  it's of: **Save** puts it where that song is.
+- After a crash, Kalibre asks **Restore unsaved changes?** if an autosave is
+  newer than the song. **Don't Restore** leaves it in that menu.
 - A **backup** every 15 minutes while it has changed, the newest 48 kept:
   **File > Open a Backup** (and **Show Backups in Finder**).
 - If either can't be written (the disk is full, say), the message line tells
@@ -2546,7 +2549,11 @@ exports the mix straight away.
 **Cancel** (or Esc) closes it with nothing exported.
 
 While a file is written, the message line counts up ("Exporting… 42%"). If
-the disk runs out of room, you're told, and no half-written file is left.
+the disk runs out of room, you're told, and no half-written file is left. A
+file being replaced stays as it was until the new one is whole.
+
+If audio that would be heard is missing, nothing is exported and the message
+line names it: **File > Relink Missing Files…**, or mute its clips.
 
 An export in 16 or 24 bits, or MP3, whose mix goes past full scale is cut
 off there: the message line says so, and by how much. Turn the master down,
@@ -2687,7 +2694,7 @@ Every tool an agent is given, and what it does: [AGENTS.md](AGENTS.md).
 | New | ⌘N |
 | New Random Song | |
 | Open… | ⌘O |
-| Open the Last Autosave | |
+| Open an Autosave ▸ | |
 | Open a Backup ▸ | |
 | New from Template ▸ | |
 | Save | ⌘S |
@@ -3061,8 +3068,8 @@ settings ([Runs](#runs)). With Select, a chosen run's ends drag too.
   the same folder. If Kalibre was taking a plug-in's picture when it
   happened, the message says which, and **Take Pictures** leaves that one
   out from then on.
-  **File > Open a Backup** or **Open the Last Autosave** brings your work
-  back.
+  On the next start, **Restore** brings back the newest autosave. **File > Open
+  an Autosave** and **Open a Backup** have the earlier ones.
 - **Files are missing.** File > **Relink Missing Files…** and choose the
   folder they're in.
 - **Something's too quiet or loud on export.** File > Export… and one of

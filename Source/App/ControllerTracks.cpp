@@ -240,7 +240,7 @@ void Controller::refreezeMissing()
 {
     for (auto& t : project.tracks)
     {
-        if (! t.frozen || (! t.frozenFile.empty() && kf::File (kf::String (t.frozenFile)).existsAsFile())) continue;
+        if (! t.frozen || (! t.frozenFile.empty() && resolve (t.frozenFile).existsAsFile())) continue;
         const auto out = recordingsFolder().getNonexistentChildFile (kf::String (t.name) + " frozen", ".wav");
         kf::String error;   // filled by the engine
         const Id id = t.id;

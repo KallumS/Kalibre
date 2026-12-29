@@ -1,4 +1,5 @@
 // Controller: The song's files: new, open, save, autosave and backups, the plug-ins' settings kept with them, and imports and exports. (Out of Controller.cpp, 0220.)
+#include "ProjectTools.h"
 #include "Base64.h"
 #include "DevicePanel.h"
 #include "DeviceInstance.h"
@@ -93,6 +94,7 @@ void Controller::inTodaysColours (Project& p)
 void Controller::anotherSong()
 {
     ++songsOpened;
+    unsavedName = "Untitled " + kf::Time::now().formatted ("%Y-%m-%d %H.%M.%S") + " " + kf::String (songsOpened);
     inTodaysColours (project);
     engine.locate (0);   // or the playhead stayed where the song before was left
     if (auto* f = engine.fader (project.master.id)) f->resetLoudness = true;
@@ -148,20 +150,77 @@ void Controller::setStudio (const ControlSettings& s)
     sendChangeMessage();
 }
 
+kf::File Controller::autosaveFolder() { return kf::folders::support().getChildFile ("Autosave"); }
+
 kf::File Controller::autosaveFile() const
 {
-    auto folder = scriptsFolder().getParentDirectory().getChildFile ("Autosave");
+    const auto folder = autosaveFolder();
     folder.createDirectory();
-    return folder.getChildFile ((file.existsAsFile() ? file.getFileNameWithoutExtension() : kf::String ("Untitled")) + ".kalibre");
+    // Two songs of one name were each other's autosave (0246): where the song is tells them apart.
+    const auto name = file == kf::File() ? unsavedName
+                                         : file.getFileNameWithoutExtension() + " " + kf::String::toHexString ((long long) file.getFullPathName().hashCode64());
+    return folder.getChildFile (name + ".kalibre");
 }
+
+namespace
+{
+// Beside an autosave: the song it's of, by its path. None beside one never saved.
+kf::File songOf (const kf::File& autosave) { return autosave.withFileExtension ("song"); }
+constexpr const char* neverSaved = "Untitled 2???-??-?? *.kalibre";
+constexpr size_t neverSavedKept = 12;
+} // namespace
 
 void Controller::autosave()
 {
     if (! dirty || project.tracks.empty()) return;
     storeDeviceStates();
     const auto f = autosaveFile();
-    if (! f.replaceWithText (kf::String (file::save (stampedForSaving()))))
+    if ((file != kf::File() && ! songOf (f).replaceWithText (file.getFullPathName(), false, false, nullptr))
+        || ! f.replaceWithText (kf::String (file::save (stampedForSaving()))))
+    {
         say ("The autosave couldn't be written to " + f.getParentDirectory().getFullPathName() + ". Save the project now and check the available disk space.", true);
+        return;
+    }
+    // Songs never saved have one each: the oldest go.
+    auto old = autosaveFolder().findChildFiles (kf::File::findFiles, false, neverSaved);
+    std::sort (old.begin(), old.end(), [] (const kf::File& a, const kf::File& b) { return a.getLastModificationTime() > b.getLastModificationTime(); });
+    for (size_t i = neverSavedKept; i < old.size(); ++i) old[i].deleteFile();
+}
+
+std::vector<Controller::Autosaved> Controller::autosaves()
+{
+    std::vector<Autosaved> out;
+    for (auto& f : autosaveFolder().findChildFiles (kf::File::findFiles | kf::File::ignoreHiddenFiles, false, "*.kalibre"))
+    {
+        Autosaved a { f, {}, kf::Time (f.getLastModificationTime()), f.getFileNameWithoutExtension() };
+        if (const auto path = songOf (f).loadFileAsString().trim(); kf::File::isAbsolutePath (path)) { a.song = kf::File (path); a.name = a.song.getFileNameWithoutExtension(); }
+        else if (a.name.startsWith ("Untitled ")) a.name = "Untitled";
+        out.push_back (std::move (a));
+    }
+    std::sort (out.begin(), out.end(), [] (const Autosaved& a, const Autosaved& b) { return a.when > b.when; });
+    return out;
+}
+
+std::optional<Controller::Autosaved> Controller::unsavedSince (kf::Time then)
+{
+    for (auto& a : autosaves())
+        if (a.when > then && ! (a.song.existsAsFile() && a.song.getLastModificationTime() >= a.copy.getLastModificationTime())) return a;
+    return std::nullopt;
+}
+
+bool Controller::openAutosave (const Autosaved& a)
+{
+    if (! open (a.copy)) return false;
+    // It's that song as it was: saved where the song is, not over the autosave.
+    file = a.song;
+    if (file == kf::File()) unsavedName = a.copy.getFileNameWithoutExtension();
+    dirty = true;
+    syncEngine();
+    const auto missing = missingFiles().size();
+    say ("Opened the autosave from " + a.when.toString (true, true, false) + ". Save to keep it."
+         + (missing == 0 ? kf::String() : " " + kf::String ((int) missing) + (missing == 1 ? " audio file is" : " audio files are") + " missing: File > Relink Missing Files finds them in a folder."), missing > 0);
+    sendChangeMessage();
+    return true;
 }
 
 kf::File Controller::backupsFolder() const
@@ -382,9 +441,10 @@ bool Controller::save()
 {
     if (! file.getFullPathName().endsWith (".kalibre")) return false;
     storeDeviceStates();
-    project.name = file.getFileNameWithoutExtension().toStdString();
+    const auto nameBefore = std::exchange (project.name, file.getFileNameWithoutExtension().toStdString());
     if (! file.replaceWithText (kf::String (file::save (stampedForSaving()))))
     {
+        project.name = nameBefore;
         say ("The project couldn't be saved. Check the folder's permissions.", true);
         return false;
     }
@@ -409,12 +469,38 @@ bool Controller::save()
 
 bool Controller::saveAs (const kf::File& f)
 {
+    const auto was = file;
+    const auto unsaved = was == kf::File() ? autosaveFile() : kf::File();
+    const auto folder = projectFolder();
+    const auto to = f.withFileExtension (".kalibre");
+    // Files kept beside the song (Collect All Files) stay where they are: found there from its
+    // new folder, in what Undo brings back too (0246).
+    if (to.getParentDirectory() != folder)
+    {
+        const auto fromHere = [&folder] (Project& p)
+        {
+            std::map<std::string, std::string> moved;
+            for (auto& path : projecttools::referencedFiles (p))
+                if (! kf::File::isAbsolutePath (path))
+                    if (const auto there = folder.getChildFile (kf::String (path)); there.existsAsFile()) moved[path] = there.getFullPathName().toStdString();
+            if (! moved.empty()) projecttools::replaceFiles (p, moved);
+        };
+        fromHere (project);
+        history.amend (project, fromHere);
+    }
     // The log so far goes with the song to its new name.
     const auto before = activityLogFile();
-    file = f.withFileExtension (".kalibre");
+    file = to;
     const auto after = activityLogFile();
-    if (keepActivityLog && before.existsAsFile() && before != after && ! after.existsAsFile()) before.copyFileTo (after);
-    return save();
+    const bool logged = keepActivityLog && before.existsAsFile() && before != after && ! after.existsAsFile() && before.copyFileTo (after);
+    if (! save())
+    {
+        file = was;   // it's still the song it was (0246)
+        if (logged) after.deleteFile();
+        return false;
+    }
+    if (unsaved != kf::File()) unsaved.deleteFile();   // saved now, under its name
+    return true;
 }
 
 kf::File Controller::activityLogFile() const

@@ -82,8 +82,8 @@ TEST ("window (0197, layer 6): the mouse goes where JUCE sends it: the front-mos
     p.setBounds (200, 100, 80, 80);
     p1.setBounds (10, 10, 20, 20);
     p.setInterceptsMouseClicks (false, true);   // lets clicks through but for its child
-    Window w (root);
     Screen screen;
+    Window w (root);
     w.setSystem (&screen);
     w.setSize (300, 200);
 
@@ -186,8 +186,8 @@ TEST ("window (0197, layer 6): the keys go where JUCE sends them: taken on a cli
     label.setBounds (100, 50, 50, 20);
     for (auto* v : { &one, &two, &three }) v->setWantsKeyboardFocus (true);
     form.setWantsKeyboardFocus (true);
-    Window w (root);
     Screen screen;
+    Window w (root);
     w.setSystem (&screen);
     w.setSize (300, 200);
     std::vector<std::string> left_;
@@ -262,8 +262,8 @@ TEST ("window (0197, layer 6): drawn as JUCE draws a component's tree: each in i
     a.setBounds (10, 10, 100, 50);
     a1.setBounds (5, 5, 20, 20);
     b.setBounds (200, 100, 50, 50);
-    Window w (root);
     Screen screen;
+    Window w (root);
     w.setSystem (&screen);
     w.setSize (300, 200);
 
@@ -323,8 +323,8 @@ TEST ("window (0197, layer 6): a label typed into shows its box over it, as JUCE
     name.setEditable (false, true);
     root.add (name);
     name.setBounds (20, 20, 120, 24);
-    Window w (root);
     Screen screen;
+    Window w (root);
     w.setSystem (&screen);
     w.setSize (300, 200);
     int changes = 0;
@@ -525,9 +525,9 @@ TEST ("window (0197, layer 6): a drag within the window goes where JUCE's DragAn
     any.setBounds ({ 100, 0, 50, 50 });
     inside.setBounds ({ 10, 10, 20, 20 });
     clipsOnly.setBounds ({ 200, 0, 50, 50 });
+    Screen screen;
     Window window (root);
     window.setSize (300, 100);
-    Screen screen;
     window.setSystem (&screen);
     auto picture = std::make_shared<draw::List>();
     picture->fillRect ({ 0, 0, 50, 50 });
@@ -768,8 +768,8 @@ TEST ("window (0197, layer 5): an editable label tells a screen reader it's a te
     Label name ("Bass");
     root.add (name);
     name.setBounds (20, 20, 120, 24);
-    Window w (root);
     Screen screen;
+    Window w (root);
     w.setSystem (&screen);
     w.setSize (300, 200);
     // Not editable: words (JUCE's AccessibilityRole::label), nothing to press.
@@ -802,9 +802,9 @@ TEST ("window (0197, layer 7): a view knows the window of Kalibre's own it's in,
     loose.add (looseChild);
     CHECK (Window::holding (button) == nullptr);   // not shown yet
     {
+        Placed screen;
         Window window (root);
         window.setSize (400, 300);
-        Placed screen;
         window.setSystem (&screen);
         CHECK (Window::holding (button) == &window);
         CHECK (Window::holding (root) == &window);
@@ -828,9 +828,9 @@ TEST ("window (0197, layer 7): while the app has something modal open, a press, 
     root.add (a);
     a.setBounds ({ 0, 0, 100, 100 });
     a.usesKeys = true;
+    Screen screen;
     Window window (root);
     window.setSize (200, 200);
-    Screen screen;
     window.setSystem (&screen);
     bool modal = false;
     int attempts = 0, watchedInput = 0;
@@ -874,10 +874,10 @@ TEST ("window (0197, layer 7): a pop-up window (the toolbox) takes all the input
     boxRoot.add (b);
     b.setBounds ({ 0, 0, 50, 50 });
     b.usesKeys = true;
+    Screen s1, s2;
     Window main (root), box (boxRoot);
     main.setSize (200, 200);
     box.setSize (50, 50);
-    Screen s1, s2;
     main.setSystem (&s1);
     box.setSystem (&s2);
     int closed = 0;
@@ -939,11 +939,11 @@ TEST ("window (0199, layer 5): a window that waits for an answer (a question) ta
     c.setBounds ({ 0, 0, 50, 50 });
     c.usesKeys = true;
     c.setWantsKeyboardFocus (true);
+    Screen s1, s2, s3;
     Window main (root), question (qRoot), over (q2Root);
     main.setSize (200, 200);
     question.setSize (50, 50);
     over.setSize (50, 50);
-    Screen s1, s2, s3;
     main.setSystem (&s1);
     question.setSystem (&s2);
     over.setSystem (&s3);
@@ -1016,9 +1016,9 @@ TEST ("window (0197, layer 7): a drag can carry a picture drawn for it (a clip's
     root.add (bin);
     source.setBounds ({ 0, 0, 50, 50 });
     bin.setBounds ({ 100, 0, 200, 100 });
+    Screen screen;
     Window window (root);
     window.setSize (400, 200);
-    Screen screen;
     window.setSystem (&screen);
     window.mouseDown ({ 10, 10 }, left, 1.0);
     window.mouseDrag ({ 20, 10 }, left, 1.1);
@@ -1055,8 +1055,8 @@ TEST ("window (0199, layer 4): a key held and let go is told to the view with th
     root.setBounds (0, 0, 200, 100);
     child.setBounds (10, 10, 50, 20);
     child.setWantsKeyboardFocus (true);
-    Window w (root);
     Screen screen;
+    Window w (root);
     w.setSystem (&screen);
     w.setSize (200, 100);
     w.activeChanged (true);
@@ -1156,8 +1156,8 @@ TEST ("window (0196 layer 6, 0199 layer 7 piece 8): a view marked heavy is drawn
     light.setBounds (400, 20, 100, 100);
     heavy.setDrawnOnCard (true);
     heavy.cardDrawing().from = 0;   // every frame on the card after the first (by calls, not this machine's speed)
-    Window w (root);
     Screen screen;
+    Window w (root);
     screen.scale = 2.0f;
     w.setSystem (&screen);
     w.setSize (520, 300);

@@ -296,7 +296,15 @@ public:
     bool save();
     bool saveAs (const kf::File&);
     kf::File projectFolder() const;
-    kf::File autosaveFile() const;   // a copy every few minutes, never over the project itself
+    // Autosaves: a copy every three minutes while there are changes, never over the project itself,
+    // each song's its own (0246): by its name and where it is, or by when it was begun, one never saved.
+    static kf::File autosaveFolder();
+    kf::File autosaveFile() const;
+    struct Autosaved { kf::File copy, song; kf::Time when; kf::String name; };   // song: none, if it was never saved
+    static std::vector<Autosaved> autosaves();   // newest first
+    // The newest of those written since then and not saved since: what a run that ended in a crash left.
+    static std::optional<Autosaved> unsavedSince (kf::Time);
+    bool openAutosave (const Autosaved&);        // as that song, to save where it is
     // While recording: says so once if a take can't be written (0220). From the timer.
     void watchRecording();
     // A device that puts out what isn't a number is reset, and said; one that goes on is offered
@@ -774,6 +782,7 @@ private:
     std::uint32_t lastAutosave = 0, lastBackup = 0;
     std::uint32_t lastSineCheck = 0;   // SINE's open windows looked at every two seconds (0182)
     kf::String lastBackupText;
+    kf::String unsavedName;                  // what a song never saved is autosaved as
     double recordFromSeconds = 0;
     struct Writing { Id track = 0, lane = 0; Tick lastTick = 0; bool on = false; Project before; double trimFrom = -1; Tick trimStart = 0;
                      std::vector<AutoTarget> targets; };   // those written so far

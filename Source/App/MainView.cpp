@@ -677,7 +677,7 @@ void MainView::registerKeys()
     if (platform::linuxOs) keys.add ("quit", "Quit Kalibre", K ('q', cmd, 0), [] { if (askedToQuit) askedToQuit(); });
     if (! platform::macOs) keys.add ("redo2", "Redo (Ctrl+Y)", K ('y', cmd, 0), [this] { c.redo(); });   // Windows' and Linux's own (0129, 0139)
     keys.add ("save", "Save", K ('s', cmd, 0), [this] { saveFile(); });
-    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { c.file = kf::File(); saveFile(); });
+    keys.add ("saveAs", "Save As", K ('s', cmd | shift, 0), [this] { saveFileAs(); });
     keys.add ("open", "Open", K ('o', cmd, 0), [this] { openFile(); });
     keys.add ("new", "New", K ('n', cmd, 0), [this] { checkSaved ([this] { c.newProject(); }); });
     keys.add ("addTrack", "Add Track", K ('t', cmd, 0), [this] { c.addTrack (TrackKind::Track); });
@@ -740,6 +740,19 @@ void MainView::checkSaved (std::function<void()> then)
     });
 }
 
+void MainView::offerAutosave (const Controller::Autosaved& a)
+{
+    kf::ui::Question w ("Restore unsaved changes?", a.name.quoted() + " was autosaved on " + a.when.toString (true, true, false) + ", before Kalibre quit.");
+    w.addButton ("Restore", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Don't Restore", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, a, alive = std::weak_ptr<bool> (alive)] (int r, const kf::ui::Question&)
+    {
+        if (alive.expired()) return;
+        if (r != 1) { c.say ("Not restored. It's kept in File > Open an Autosave."); return; }
+        checkSaved ([this, a] { if (c.openAutosave (a)) hideStartScreen(); });
+    });
+}
+
 // What an export's called to start with: the song's file's name.
 kf::String MainView::songName() const { return c.file.existsAsFile() ? c.file.getFileNameWithoutExtension() : kf::String ("Song"); }
 
@@ -778,7 +791,13 @@ void MainView::saveFile (std::function<void()> then)
         if (c.save() && then) then();
         return;
     }
-    chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the project", own (c.projectFolder().getChildFile ("Untitled.kalibre")), "*.kalibre" }, [this, then] (const kf::ui::FilePanel::Chosen& fc)
+    saveFileAs (then);
+}
+
+void MainView::saveFileAs (std::function<void()> then)
+{
+    const auto name = c.file == kf::File() ? kf::String ("Untitled") : c.file.getFileNameWithoutExtension();
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Save the project", own (c.projectFolder().getChildFile (name + ".kalibre")), "*.kalibre" }, [this, then] (const kf::ui::FilePanel::Chosen& fc)
     {
         if (fc.getResult() == kf::File()) return;
         fc.getResult().getParentDirectory().createDirectory();

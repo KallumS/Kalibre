@@ -42,6 +42,7 @@
 
 namespace kal
 {
+class SoundOnDisk;   // SoundOnDisk.h
 
 // A processor the graph plays one at a time, never beside another: the
 // Hardware Insert, which shares the interface's channels (0078).
@@ -341,7 +342,11 @@ private:
         std::vector<const void*> uses;   // the nodes its data points at, by address: not held
     };
     std::map<Id, Synced> syncedTracks;
-    void levelExport (kf::audio::Buffer<float>&, const RenderOptions&, double rate);
+    // An export's sound, played and kept on the disk, brought to its level and written into `part` (0246).
+    bool finishExport (SoundOnDisk&, int frames, const kf::File& part, const RenderOptions&, SurroundFormat, double rate, kf::String& error);
+    // Every clip's sound waited for before an export: what would be missed in it that can't be had, or
+    // hasn't come, as a message; nothing if it's all there (0246).
+    kf::String soundMissing (const Project&, const kf::File& folder, const RenderOptions&, const std::function<bool (float)>& progress);
     // sync's steps, in EngineSync.cpp, and what they share.
     struct Syncing;
     void syncNodes (Syncing&);

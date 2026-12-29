@@ -45,7 +45,9 @@ alone until JUCE went (0199 layer 7, piece 9).
 - **`Resampler` and `VarispeedReader`** (0218, `Source/Framework/Resampler.*`), Kalibre's own, with no JUCE
   behind them: a sound brought to another rate, and one read at a changing
   speed, each sample from 192 or more of its neighbours (a sinc under a
-  Kaiser window, 120 dB of stopband). They took the Lagrange one's place
+  Kaiser window, 120 dB of stopband). A long sound can go through a part at a
+  time, the same to the bit (0246): `inputFor` says which input a part needs,
+  `processPart` makes it. They took the Lagrange one's place
   in everything above but the tests' own MP3s.
 
 The other three do JUCE's arithmetic in JUCE's order and types, so the samples are
@@ -154,3 +156,4 @@ stereo samples in 0.9 s. What they add to a tone is under -110 dB at every pair 
   new code compared with the old on 181,456 cases, fused sums or not).
 - 23 December 2026 (0218): `Resampler` and `VarispeedReader`, in place of the Lagrange resampler everywhere a file is read at another rate.
 - 23 December 2026 (0221): `LiveReader`, for Kalibre Sampler, which mixed two neighbouring samples.
+- 29 December 2026 (0246): `inputFor` and `processPart`, for long MP3s.

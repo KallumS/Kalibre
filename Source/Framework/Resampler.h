@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace kf::dsp
@@ -50,6 +51,11 @@ public:
     std::int64_t outputFor (std::int64_t in) const noexcept;
     // out[i] is the sound at i / outRate seconds; before and after the input is silence.
     void process (const float* in, std::int64_t inCount, float* out, std::int64_t outCount) const;
+    // The same, a part at a time, to the bit (0246): out[i] is sample outStart + i of the whole, `in`
+    // the input from its sample inStart on, holding at least inputFor()'s [first, second) (what's
+    // before the input or after its end is silence, as above).
+    void processPart (const float* in, std::int64_t inStart, std::int64_t inCount, float* out, std::int64_t outStart, std::int64_t outCount) const;
+    std::pair<std::int64_t, std::int64_t> inputFor (std::int64_t outStart, std::int64_t outCount) const noexcept;
 
 private:
     double ratio;                           // input samples to each output one

@@ -95,6 +95,7 @@
 | `Engine/Notepad.*` | Notepad: words kept with a track, its settings; the sound untouched (0216). |
 | `Engine/ScaleViewDevice.cpp` | ScaleView as Kalibre's own processor, passing the notes on (0093, 0199 layer 4). |
 | `Engine/LuaTool/` | The family's ReaScripts as devices (0068): `ImGuiLua` (ReaImGui on Dear ImGui), `ToolSession` (a script's Lua, `reaper` and `host`), `LuaTool` (the processor, the window); `GfxTool` (gfx, for Orchestration Helper). |
+| `Engine/SoundOnDisk.h` | An export's sound on the disk between being played and being written, so it isn't held in memory (0246). |
 | `Engine/Mp3Writer.*` | MP3 export (0041) through Kalibre's own encoder, `Framework/Mp3Encoder.*`, shine's written again (0200). |
 | `Engine/NetworkMidi*` | The Mac's network MIDI session (0043). |
 | `Source/App/` | The window (0002). `Controller` owns the project, undo, the selection and every command; the views ask it. |

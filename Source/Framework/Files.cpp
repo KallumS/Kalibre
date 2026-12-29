@@ -1345,6 +1345,9 @@ bool swapIn (const File& written, const File& target)
 }
 } // namespace
 
+File File::hiddenSibling() const { return hiddenBeside (*this); }
+bool File::swapInto (const File& target) const { return swapIn (*this, target); }
+
 bool File::replaceWithText (const String& text, bool asUnicode, bool withMark, const char* lineEnd) const
 {
     const auto beside = hiddenBeside (*this);

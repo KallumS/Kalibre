@@ -637,8 +637,54 @@ kf::String safeName (const kf::String& s) { return s.replaceCharacters ("/\\:*?\
 bool writeWav (const kf::File& f, const kf::audio::Buffer<float>& audio, int samples, double rate, int bits, const kf::audio::Metadata& meta = {})
 {
     const int depth = bits == 32 ? 32 : bits == 16 ? 16 : 24;
-    auto w = audiofile::writer ("wav", f, rate, audio.getNumChannels(), depth, meta, depth == 32);
-    return w && audiofile::writeWhole (*w, audio, 0, samples);
+    // Whole before it takes the place of what was there (0246).
+    const auto part = f.hiddenSibling();
+    auto w = audiofile::writer ("wav", part, rate, audio.getNumChannels(), depth, meta, depth == 32);
+    const bool ok = w && audiofile::writeWhole (*w, audio, 0, samples);
+    w.reset();
+    if (! ok) part.deleteFile();
+    return ok && part.swapInto (f);
+}
+
+// The mix less every stem, into a file of its own: gone through half a minute at a time, so none is
+// held whole, and each file opened only for its turn (0246).
+bool writeRest (const kf::File& f, const kf::File& mixFile, const std::vector<kf::File>& stems)
+{
+    const auto mix = audiofile::open (mixFile);
+    if (! mix) return false;
+    const int channels = (int) mix->numChannels, piece = (int) (mix->sampleRate * 30);
+    const auto part = f.hiddenSibling();
+    auto w = audiofile::writer ("wav", part, mix->sampleRate, channels, 32, {}, true);
+    kf::audio::Buffer<float> rest (channels, piece), stem (channels, piece);
+    std::vector<double> total ((size_t) channels * (size_t) piece);
+    bool ok = w != nullptr;
+    for (std::int64_t at = 0; ok && at < mix->lengthInSamples; at += piece)
+    {
+        const int n = (int) kf::smallest<std::int64_t> (piece, mix->lengthInSamples - at);
+        ok = mix->read (rest.getArrayOfWritePointers(), channels, at, n);
+        std::fill (total.begin(), total.end(), 0.0);
+        for (auto& s : stems)
+        {
+            const auto r = audiofile::open (s);
+            const int m = r ? (int) kf::limit<std::int64_t> (0, n, r->lengthInSamples - at) : 0;
+            if (! r || (m > 0 && ! r->read (stem.getArrayOfWritePointers(), kf::smallest (channels, (int) r->numChannels), at, m))) { ok = false; break; }
+            for (int ch = 0; ch < channels; ++ch)
+            {
+                const auto* x = stem.getReadPointer (kf::smallest (ch, (int) r->numChannels - 1));
+                for (int i = 0; i < m; ++i) total[(size_t) ch * (size_t) piece + (size_t) i] += x[i];
+            }
+        }
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto* x = rest.getWritePointer (ch);
+            for (int i = 0; i < n; ++i) x[i] = (float) ((double) x[i] - (double) (float) total[(size_t) ch * (size_t) piece + (size_t) i]);
+        }
+        ok = ok && audiofile::write (*w, rest, 0, n);
+    }
+    ok = ok && w->finish();
+    w.reset();
+    if (! ok) part.deleteFile();
+    return ok && part.swapInto (f);
 }
 } // namespace
 
@@ -736,17 +782,10 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
                 ~Tidy() { engine.keepFrozenLoaded = false; for (auto& f : files) f.deleteFile(); }
             };
             const Tidy tidy { engine, once };
-            const auto tmp = kf::File::createTempFile ("kalibre-mix.wav");
-            bool ok = engine.render (base, projectFolder(), tmp, o, [] (float) { return true; }, error);
-            kf::audio::Buffer<float> mix;
-            double rate = 0;
-            ok = ok && readAudio (tmp, mix, rate);
-            tmp.deleteFile();
-            if (! ok) { say ("The stems couldn't be exported. " + error, true); syncEngine(); return false; }
-            kf::audio::Buffer<float> sum (mix.getNumChannels(), mix.getNumSamples());
-            sum.clear();
-            std::vector<double> total ((size_t) mix.getNumChannels() * (size_t) mix.getNumSamples(), 0.0);
-            int written = 0;
+            const auto mix = kf::File::createTempFile ("kalibre-mix.wav");
+            bool ok = engine.render (base, projectFolder(), mix, o, [] (float) { return true; }, error);
+            if (! ok) { mix.deleteFile(); say ("The stems couldn't be exported. " + error, true); syncEngine(); return false; }
+            std::vector<kf::File> stems;
             for (auto* t : stemTracks (project))
             {
                 Project copy = base;
@@ -754,26 +793,16 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
                 for (auto& d : copy.master.devices) d.bypassed = true;
                 const auto out = sub.getChildFile (safeName (kf::String (t->name)) + ".wav");
                 if (! engine.render (copy, projectFolder(), out, o, [] (float) { return true; }, error)) { ok = false; continue; }
-                kf::audio::Buffer<float> stem;
-                double r2 = 0;
-                if (! readAudio (out, stem, r2)) continue;
                 // A track with nothing to play (a return heard only through what sends to it, an
                 // empty track) isn't a file of its own: silence adds nothing (the UAT). Silent is
                 // under -120 dBFS: an idle reverb on a return leaves 1e-16 everywhere.
-                if (stem.getMagnitude (0, stem.getNumSamples()) < 1.0e-6f) { out.deleteFile(); continue; }
-                for (int ch = 0; ch < mix.getNumChannels(); ++ch)
-                    for (int i = 0; i < kf::smallest (mix.getNumSamples(), stem.getNumSamples()); ++i)
-                        total[(size_t) ch * (size_t) mix.getNumSamples() + (size_t) i] += stem.getSample (kf::smallest (ch, stem.getNumChannels() - 1), i);
-                ++written;
+                if (engine.lastExportSilent) { out.deleteFile(); continue; }
+                stems.push_back (out);
             }
-            for (int ch = 0; ch < mix.getNumChannels(); ++ch)
-                for (int i = 0; i < mix.getNumSamples(); ++i)
-                    sum.setSample (ch, i, (float) total[(size_t) ch * (size_t) mix.getNumSamples() + (size_t) i]);
+            const int written = (int) stems.size();
             // What the master's effects and the shared returns did: the mix less the tracks.
-            std::vector<const float*> minus;
-            for (int ch = 0; ch < sum.getNumChannels(); ++ch) minus.push_back (sum.getReadPointer (ch));
-            audiotools::subtract (mix.getArrayOfWritePointers(), minus.data(), mix.getNumChannels(), mix.getNumSamples());
-            ok = writeWav (sub.getChildFile ("The Rest (Master and Shared Effects).wav"), mix, mix.getNumSamples(), rate, 32) && ok;
+            ok = writeRest (sub.getChildFile ("The Rest (Master and Shared Effects).wav"), mix, stems) && ok;
+            mix.deleteFile();
             syncEngine();
             say (ok ? "Exported " + kf::String (written) + " tracks and the rest into " + sub.getFileName() + ". Together they match the mix exactly."
                     : "Some stems couldn't be exported. " + error, ! ok);

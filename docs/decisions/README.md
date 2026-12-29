@@ -247,3 +247,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0243. Twenty-one themes, each unlike the others](0243-twenty-one-themes.md)
 - [0244. The Theme Manager, and themes of one's own](0244-theme-manager.md)
 - [0245. Porcelain out, making twenty themes](0245-porcelain-out.md)
+- [0246. Nothing lost on the way: exports, autosaves and Save As](0246-nothing-lost-on-the-way.md)
