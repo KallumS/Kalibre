@@ -786,6 +786,8 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             bool ok = engine.render (base, projectFolder(), mix, o, [] (float) { return true; }, error);
             if (! ok) { mix.deleteFile(); say ("The stems couldn't be exported. " + error, true); syncEngine(); return false; }
             std::vector<kf::File> stems;
+            std::vector<kf::String> fromBefore;
+            o.unlessSilent = true;
             for (auto* t : stemTracks (project))
             {
                 Project copy = base;
@@ -796,7 +798,7 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
                 // A track with nothing to play (a return heard only through what sends to it, an
                 // empty track) isn't a file of its own: silence adds nothing (the UAT). Silent is
                 // under -120 dBFS: an idle reverb on a return leaves 1e-16 everywhere.
-                if (engine.lastExportSilent) { out.deleteFile(); continue; }
+                if (engine.lastExportSilent) { if (out.existsAsFile()) fromBefore.push_back (out.getFileName()); continue; }   // one from before stays (0248)
                 stems.push_back (out);
             }
             const int written = (int) stems.size();
@@ -804,7 +806,8 @@ bool Controller::exportJob (const ExportJob& j, const kf::File& folder)
             ok = writeRest (sub.getChildFile ("The Rest (Master and Shared Effects).wav"), mix, stems) && ok;
             mix.deleteFile();
             syncEngine();
-            say (ok ? "Exported " + kf::String (written) + " tracks and the rest into " + sub.getFileName() + ". Together they match the mix exactly."
+            const kf::String old = fromBefore.empty() ? kf::String() : " " + kf::String (projecttools::named (fromBefore)) + (fromBefore.size() == 1 ? " is" : " are") + " from an earlier export: leave " + (fromBefore.size() == 1 ? "it" : "them") + " out.";
+            say (ok ? "Exported " + kf::String (written) + " tracks and the rest into " + sub.getFileName() + ". Together they match the mix exactly." + old
                     : "Some stems couldn't be exported. " + error, ! ok);
             return ok;
         }

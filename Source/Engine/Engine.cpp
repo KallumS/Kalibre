@@ -174,7 +174,12 @@ void Engine::audioDeviceAboutToStart (kf::audio::Device* device)
     apartworkgroup::setDevice (device->getName());   // and plug-ins' helpers' playing threads (0192, layer 5)
     shared.clock.rate = rate;
     cache.setSampleRate (rate);
-    playerOwn.aboutToStart (rate, blockSize, startedInputs, device->getActiveOutputChannels().countNumberOfSetBits());
+    const int outputs = device->getActiveOutputChannels().countNumberOfSetBits();
+    playerOwn.aboutToStart (rate, blockSize, startedInputs, outputs);
+    // What hardware inserts send, made now: nothing's asked for while it plays (0248).
+    HardwareBus::get().sends.setSize (kf::largest (outputs, 2), kf::largest (blockSize, 4096));
+    pieceIns.assign (mostPieceChannels, nullptr);
+    pieceOuts.assign (mostPieceChannels, nullptr);
     // The interface's channels may have changed: wire the outputs again.
     kf::messages::post ([this, alive = std::weak_ptr<bool> (aliveToken)]
     {
@@ -194,6 +199,17 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
     // Very quiet numbers (a reverb's tail dying away) flushed to zero: computed as they are,
     // they slow every processor that meets them many times over (0142).
     const kf::audio::ScopedNoDenormals noDenormals;
+    // Longer than the interface said it would be: played in parts of the length all was made for (0248).
+    if (blockSize > 0 && n > blockSize && numIns <= (int) pieceIns.size() && numOuts <= (int) pieceOuts.size())
+    {
+        for (int at = 0; at < n; at += blockSize)
+        {
+            for (int ch = 0; ch < numIns; ++ch) pieceIns[(size_t) ch] = ins[ch] ? ins[ch] + at : nullptr;
+            for (int ch = 0; ch < numOuts; ++ch) pieceOuts[(size_t) ch] = outs[ch] ? outs[ch] + at : nullptr;
+            audioDeviceIOCallback (pieceIns.data(), numIns, pieceOuts.data(), numOuts, kf::smallest (blockSize, n - at));
+        }
+        return;
+    }
     const auto callbackStart = kf::time::ticks();
     auto& c = shared.clock;
     const auto* map = tempo.take();
@@ -234,16 +250,16 @@ void Engine::audioDeviceIOCallback (const float* const* ins, int numIns, float* 
     auto& hw = HardwareBus::get();
     hw.inputs = ins;
     hw.numInputs = numIns;
-    hw.numOutputs = numOuts;
+    // As many as there's room for: never more made here (0248).
+    hw.numOutputs = hw.sends.getNumSamples() < n ? 0 : kf::smallest (numOuts, hw.sends.getNumChannels());
     hw.samples = n;
     hw.live = true;
-    if (hw.sends.getNumChannels() < numOuts || hw.sends.getNumSamples() < n) hw.sends.setSize (kf::largest (numOuts, 2), kf::largest (n, 4096), false, false, true);
     hw.sends.clear();
     playerOwn.play (ins, numIns, outs, numOuts, n);
     for (int ch = 0; ch < numOuts; ++ch)
         if (outs[ch])
         {
-            kf::audio::vec::add (outs[ch], hw.sends.getReadPointer (ch), n);
+            if (ch < hw.numOutputs) kf::audio::vec::add (outs[ch], hw.sends.getReadPointer (ch), n);
             // The last guard: what isn't a number never reaches the card (0220).
             if (! kf::audio::vec::allFinite (outs[ch], n)) std::fill_n (outs[ch], n, 0.0f);
         }
@@ -1358,6 +1374,7 @@ bool Engine::render (const Project& project, const kf::File& folder, const kf::F
     else if (! kept.ok() || kept.frames() < frames) error = audiofile::noRoom;
     else if (finishExport (kept, frames, part, o, project.surround, renderRate, error))
     {
+        if (o.unlessSilent && lastExportSilent) { part.deleteFile(); backToPlaying(); return true; }
         whole = part.swapInto (out);
         if (! whole) error = "The file couldn't be written.";
     }

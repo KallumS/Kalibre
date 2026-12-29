@@ -762,6 +762,92 @@ void MainView::offerAutosave (const Controller::Autosaved& a)
     });
 }
 
+void MainView::relinkMissing()
+{
+    chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folder the missing files are in (folders inside it are searched too)", own (kf::File::getSpecialLocation (kf::File::userHomeDirectory)) }, [this] (const kf::ui::FilePanel::Chosen& fc)
+    {
+        if (fc.getResult().isDirectory()) relinkFrom (fc.getResult());
+    });
+}
+
+void MainView::relinkFrom (const kf::File& folder)
+{
+    c.relinkFrom (folder);
+    if (c.unsureFiles.empty()) return;
+    auto asking = std::make_shared<Asking>();
+    asking->files = std::exchange (c.unsureFiles, {});
+    asking->folder = folder;
+    askWhich (asking, 0, 0);
+}
+
+// Files of one name, or one that's too short to be it: listened to and chosen, never guessed (0248).
+void MainView::askWhich (std::shared_ptr<Asking> asking, size_t at, int choice)
+{
+    if (at >= asking->files.size()) { c.relinkTo (asking->chosen); return; }
+    const auto& file = asking->files[at];
+    const kf::String name (projecttools::fileNameOf (file.missing));
+    const auto lasts = [] (double seconds) { return ui::number (seconds, 1) + " s"; };
+    kf::String was = "It was in " + kf::File (kf::File::isAbsolutePath (file.missing) ? kf::File (file.missing) : c.resolve (file.missing)).getParentDirectory().getFileName().quoted() + ".";
+    if (const auto needed = projecttools::secondsNeeded (c.project); needed.count (file.missing)) was += " The song plays " + lasts (needed.at (file.missing)) + " of it.";
+    std::vector<kf::String> items;
+    for (auto& path : file.candidates)
+    {
+        const kf::File f (path);
+        double seconds = 0, rate = 0;
+        int channels = 0;
+        items.push_back (f.getRelativePathFrom (asking->folder) + (AudioCache::describe (f, seconds, rate, channels) ? " (" + lasts (seconds) + ")" : kf::String()));
+    }
+    kf::ui::Question w ("Which is " + name.quoted() + "?", was);
+    w.addChoice ("file", items, {}, choice);
+    w.addButton ("Use This One", 1, kf::ui::Question::Key::returnKey);
+    w.addButton ("Listen", 2);
+    w.addButton ("Skip", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, asking, at, alive = std::weak_ptr<bool> (alive)] (int r, const kf::ui::Question& answered)
+    {
+        if (alive.expired()) return;
+        auto& player = library().player();
+        player.stop();
+        const auto& file = asking->files[at];
+        const int chosen = kf::limit (0, (int) file.candidates.size() - 1, answered.chosen ("file"));
+        if (r == 2)
+        {
+            library::Item sound;
+            sound.path = file.candidates[(size_t) chosen];
+            player.play (sound, false, 0);
+            askWhich (asking, at, chosen);
+            return;
+        }
+        if (r == 1) asking->chosen[file.missing] = file.candidates[(size_t) chosen];
+        askWhich (asking, at + 1, 0);
+    });
+}
+
+void MainView::archiveProject()
+{
+    std::vector<kf::String> missing;
+    for (auto& f : c.missingFiles()) missing.push_back (kf::String (projecttools::fileNameOf (f)));
+    if (missing.empty()) { archiveTo (false); return; }
+    kf::ui::Question w (missing.size() == 1 ? kf::String ("An audio file is missing") : kf::String ((int) missing.size()) + " audio files are missing", kf::String (projecttools::named (missing)) + ".");
+    w.addButton (ui::u8 ("Find Them\xe2\x80\xa6"), 2, kf::ui::Question::Key::returnKey);
+    w.addButton ("Archive Without Them", 1);
+    w.addButton ("Cancel", 0, kf::ui::Question::Key::escapeKey);
+    uikf::ask (w, [this, alive = std::weak_ptr<bool> (alive)] (int r, const kf::ui::Question&)
+    {
+        if (alive.expired()) return;
+        if (r == 2) relinkMissing();
+        else if (r == 1) archiveTo (true);
+    });
+}
+
+void MainView::archiveTo (bool withoutMissing)
+{
+    const kf::String song = c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
+    chooser.open ({ kf::ui::FilePanel::Kind::save, "Archive the project and its files", own (c.projectFolder().getParentDirectory().getChildFile (song + ".zip")), "*.zip" }, [this, withoutMissing] (const kf::ui::FilePanel::Chosen& fc)
+    {
+        if (fc.getResult() != kf::File()) c.archive (fc.getResult().withFileExtension (".zip"), withoutMissing);
+    });
+}
+
 // What an export's called to start with: the song's file's name.
 kf::String MainView::songName() const { return c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("Song"); }
 

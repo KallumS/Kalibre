@@ -502,6 +502,8 @@ public:
     // the engine taps, with its place in the song in seconds; read by the window.
     struct Tapped { double seconds; std::uint8_t bytes[3]; bool fromOutput; };
     kf::AbstractFifo tappedFifo { 16384 };
+    // The window empties both lists as the take goes on (0248); what came while one was full, counted.
+    std::atomic<int> midiLost { 0 };
     std::atomic<bool> recordOutput { false };
     void caught (const kf::midi::Buffer&, bool fromOutput) override;
 

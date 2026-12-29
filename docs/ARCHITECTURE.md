@@ -60,7 +60,7 @@
 | `Core/LibraryDb.*` | The library database: settings by library, matched, applied, merged (0164). |
 | `Core/FxTracks.*` | FX tracks (0172): an FX track's clips as stretches of seconds, how much of its effect is heard at a moment (fades, overlaps), the FX tracks' order on the master bus. |
 | `Source/Script/LuaHost.*` | The `kalibre` Lua API (0019). |
-| `Source/Engine/` | JUCE's audio side. |
+| `Source/Engine/` | The sound: the graph and what's in it, plug-ins' hosting, the audio files, on Kalibre's own framework (`Source/Framework`, `kf`; no JUCE since 0199). |
 | `Engine/Engine.*` | The audio graph built from the project, plug-in instances kept across changes, the transport and loop, rendering (0016). |
 | `Engine/TrackProcessors.*` | Each track's Source (clips, live input, recording, automation, modulators), Fader and Sends; an FX track's gate and blend (0172); the metronome. |
 | `Engine/ClapFormat.*`, `ClapGuiMac.mm` | Hosting CLAP (0021). |
@@ -128,7 +128,7 @@
 | `Engines/` | The family's engines, JSFX (with their imports and data) and ReaScripts (`tools/`, `scripts/`), copied from their repositories (`engines.json`, `VENDORED.md`), a few lines of them changed (its "edits", 0205), embedded in the app. `tools/update_engines.py` brings them up to date (docs/UPDATING-ENGINES.md). |
 | `Scripts/` | Example scripts. |
 | `Resources/` | The app icon: `Icon.svg`, and `Icon.png` drawn from it (0048); `linux/`, what Linux's download holds beside the program: `install.sh`, the `.desktop` entry, the icon and the `.kalibre` file type (0139). |
-| `ThirdParty/` | Lua 5.4 (MIT), nlohmann/json (MIT), shine's licence (the LGPL its MP3 encoder follows, 0200), Instant Virtual Instrument's and ScaleView's source (GPL-3.0, 0067, 0093). JUCE, the CLAP SDK, Signalsmith Stretch, the ARA SDK, Ableton Link, ysfx (Apache-2.0, 0066) and Dear ImGui (MIT, 0068) are fetched by CMake. |
+| `ThirdParty/` | Lua 5.4 (MIT), nlohmann/json (MIT), shine's licence (the LGPL its MP3 encoder follows, 0200), Instant Virtual Instrument's and ScaleView's source (GPL-3.0, 0067, 0093), and the libraries JUCE used to carry. The CLAP SDK, Signalsmith Stretch, minimp3, the ARA SDK, Ableton Link, ysfx (Apache-2.0, 0066) and Dear ImGui (MIT, 0068) are fetched by CMake. |
 
 ## How sound flows
 
@@ -140,6 +140,23 @@
     master ─► Cue track's effects and fader (live only, never exported, 0051) ─► out
        └─► a Summing track's recorder (0052)
     MIDI effects ─► Note Splitter ─► its outputs ─► other tracks' Sources, as MIDI played in (0083)
+
+Which thread does what:
+
+    the interface's own thread
+      Engine::audioDeviceIOCallback ── the transport, the loop, clock and Link; a block that's too long, in parts (0248)
+        └► OwnPlayer::play ── the MIDI that's come in (its Collector), the interface's channels
+             └► ParallelGraph::playOwn ── every track, its plug-ins, folders, returns, master
+                  ├─ the graph's worker threads: any node whose inputs are ready (0078),
+                  │    and tracks nobody's touching, ahead of the block (0204)
+                  └─ a plug-in apart: its helper program plays it, the graph waits for it doing other nodes (0192)
+        └► hardware inserts' sends added, the last guard, then out to the interface
+    the message thread (the window)
+      edits ► Controller::apply ► Engine::sync ── new playback lists ──(Swap)──► each Source
+      30 times a second ◄──(lists with one writer and one reader)── MIDI being recorded (0248), meters, what's touched
+    a writing thread ◄──(the same kind of list)── each audio take, onto the disk as it's played (0220)
+
+Nothing in the first two may allocate, lock or wait on the message thread; `Tests/App/TestEngine.cpp`'s "audio thread" tests count, from the first block.
 
 Processing is 32-bit float; every ─┴► and ─┐ above, where signals meet, is
 summed at 64 bits and rounded once (0081).

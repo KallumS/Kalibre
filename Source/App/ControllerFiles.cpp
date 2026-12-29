@@ -479,30 +479,30 @@ bool Controller::saveAs (const kf::File& f)
     const auto to = f.withFileExtension (".kalibre");
     // Files kept beside the song (Collect All Files) stay where they are: found there from its
     // new folder, in what Undo brings back too (0246).
-    if (to.getParentDirectory() != folder)
+    const bool elsewhere = to.getParentDirectory() != folder;
+    const auto fromHere = [&folder] (Project& p)
     {
-        const auto fromHere = [&folder] (Project& p)
-        {
-            std::map<std::string, std::string> moved;
-            for (auto& path : projecttools::referencedFiles (p))
-                if (! kf::File::isAbsolutePath (path))
-                    if (const auto there = folder.getChildFile (kf::String (path)); there.existsAsFile()) moved[path] = there.getFullPathName().toStdString();
-            if (! moved.empty()) projecttools::replaceFiles (p, moved);
-        };
-        fromHere (project);
-        history.amend (project, fromHere);
-    }
+        std::map<std::string, std::string> moved;
+        for (auto& path : projecttools::referencedFiles (p))
+            if (! kf::File::isAbsolutePath (path))
+                if (const auto there = folder.getChildFile (kf::String (path)); there.existsAsFile()) moved[path] = there.getFullPathName().toStdString();
+        if (! moved.empty()) projecttools::replaceFiles (p, moved);
+    };
+    const Project before = project;   // it's this again if it can't be saved there (0248)
+    if (elsewhere) fromHere (project);
     // The log so far goes with the song to its new name.
-    const auto before = activityLogFile();
+    const auto logBefore = activityLogFile();
     file = to;
     const auto after = activityLogFile();
-    const bool logged = keepActivityLog && before.existsAsFile() && before != after && ! after.existsAsFile() && before.copyFileTo (after);
+    const bool logged = keepActivityLog && logBefore.existsAsFile() && logBefore != after && ! after.existsAsFile() && logBefore.copyFileTo (after);
     if (! save())
     {
         file = was;   // it's still the song it was (0246)
+        project = before;
         if (logged) after.deleteFile();
         return false;
     }
+    if (elsewhere) history.amend (project, fromHere);
     if (unsaved != kf::File()) unsaved.deleteFile();   // saved now, under its name
     return true;
 }
@@ -830,6 +830,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     // How far it's got, said as it goes (the UAT): over every file, for stems.
     int files = 1, file = 0;
     int silent = 0;
+    std::vector<kf::String> fromBefore, failed;   // stems of an earlier export left where they are, and tracks that weren't made (0248)
     if (stems)
         files = kf::largest (1, (int) std::count_if (project.tracks.begin(), project.tracks.end(), [this] (const Track& t)
         {
@@ -847,6 +848,7 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
         // A file per track, each soloed in turn; none for one with nothing to play, which was a file
         // of silence (0221).
         std::vector<kf::String> names;
+        options.unlessSilent = true;
         for (auto& t : project.tracks)
         {
             if (t.isFolder() && ! project.childrenOf (t.id).empty()) continue;
@@ -860,7 +862,12 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
             const auto out = f.getParentDirectory().getChildFile (f.getFileNameWithoutExtension() + " - " + name + f.getFileExtension());
             const bool rendered = engine.render (copy, projectFolder(), out, options, progress, error);
             ok = rendered && ok;
-            if (rendered && engine.lastExportSilent) { out.deleteFile(); ++silent; }
+            if (! rendered) failed.push_back (kf::String (t.name));
+            else if (engine.lastExportSilent)
+            {
+                ++silent;
+                if (out.existsAsFile()) fromBefore.push_back (out.getFileName());
+            }
             ++file;
         }
     }
@@ -876,7 +883,9 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
     const kf::String foldedSaid = ok && engine.lastExportFolded ? " An MP3 has two channels: the surround mix is folded down to stereo." : "";
     // Whole numbers stop at full scale: what went past it was cut off (the UAT, decision 0133).
     const bool clips = ok && ! stems && ! (options.loudnessTarget < 0) && engine.lastExportWhole && engine.lastExportPeak > 1.0f;
-    exportSaid = { clips ? (double) kf::audio::gainToDecibels (engine.lastExportPeak) : 0.0, foldedSaid, ok ? rateSaid : kf::String() };
+    const kf::String stemsSaid = fromBefore.empty() ? kf::String()
+        : " " + kf::String (projecttools::named (fromBefore)) + (fromBefore.size() == 1 ? " is" : " are") + " from an earlier export.";
+    exportSaid = { clips ? (double) kf::audio::gainToDecibels (engine.lastExportPeak) : 0.0, foldedSaid, ok ? rateSaid : kf::String(), stemsSaid };
     heldUnderPeaks = ok && options.loudnessTarget < 0 && ! stems && engine.lastExportLoudness < options.loudnessTarget - 0.2;
     if (ok && options.loudnessTarget < 0 && ! stems)
         say ("Exported " + f.getFileName() + " at " + kf::String (engine.lastExportLoudness, 1) + " LUFS"
@@ -888,7 +897,8 @@ bool Controller::exportAudio (const kf::File& f, const Engine::RenderOptions& gi
              + " dB over full scale. Lower the master or export at 32-bit float." + foldedSaid + rateSaid, true);
     else if (ok)
         say (kf::String (stems ? "Exported every track to " + f.getParentDirectory().getFileName() + "." : "Exported " + f.getFileName() + ".")
-             + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " was empty and not exported." : " were empty and not exported.") : kf::String()) + foldedSaid + rateSaid);
+             + (stems && silent > 0 ? " " + kf::String (silent) + (silent == 1 ? " was empty and not exported." : " were empty and not exported.") : kf::String()) + stemsSaid + foldedSaid + rateSaid);
+    else if (stems && ! failed.empty()) say (kf::String (projecttools::named (failed)) + " couldn't be exported. " + error + stemsSaid, true);
     else say ("The export didn't finish. " + error, true);
     return ok;
 }

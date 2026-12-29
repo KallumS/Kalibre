@@ -2456,6 +2456,9 @@ abbreviations (Tpt, Hn, Bsn, Timps) and section names too.
   newer than the song. **Don't Restore** leaves it in that menu.
 - A **backup** every 15 minutes while it has changed, the newest 48 kept:
   **File > Open a Backup** (and **Show Backups in Finder**).
+- Neither is made while recording: both wait until it stops. Audio goes onto
+  the disk as it's played, but a MIDI take is only in the song once you stop,
+  so on a long session stop now and then.
 - If either can't be written (the disk is full, say), the message line tells
   you: save the song somewhere with room.
 - **Templates**: **File > Save as Template…** (**Tracks and Plug-ins**, or
@@ -2502,8 +2505,12 @@ autosave or a backup doesn't write it either; only a save does.
   folder, for both versions of the song. Then the folder can be moved, or
   copied to another computer, and the song finds its audio.
 - **Relink Missing Files…**: choose the folder they're in now (folders inside
-  it are searched too).
-- **Archive the Project…**: the song and all its files in one `.zip`.
+  it are searched too). If more than one file has the name, or the only one is
+  too short, Kalibre asks which it is: **Listen** plays the one chosen,
+  **Use This One** takes it, **Skip** leaves it missing.
+- **Archive the Project…**: the song and all its files, for both versions of
+  the song, in one `.zip`, up to 4 GB. If audio is missing, Kalibre asks:
+  **Find Them…**, **Archive Without Them** or **Cancel**.
 - **Song Details…**: title, artist and the rest, written into WAV, AIFF, FLAC
   and MP3 exports.
 
@@ -2538,7 +2545,7 @@ exports the mix straight away.
 | --- | --- | --- |
 | The Mix | **The Mix…** (⇧⌘E) | WAV, AIFF, FLAC or MP3 (320 kb/s), by the name you give it. It asks the bit depth: 16, 24, or 32-bit float (WAV; AIFF and FLAC are 24 at most), with dither where it's fewer bits. The whole song is from the start to the bar line after the last clip (the loop, when it's on). |
 | | **For Streaming (-14 LUFS)…**, **For Apple Music (-16 LUFS)…**, **For Broadcast (-23 LUFS)…** | The mix, made as loud as that. |
-| Tracks and Notes | **Every Track…** | A file per track (stems); none for a track with nothing to play. |
+| Tracks and Notes | **Every Track…** | A file per track (stems); none for a track with nothing to play. A file from an earlier export stays where it is, and the message names it. |
 | | **MIDI…** | A MIDI file: every track's notes as they're played, with controllers, pitch bend, pressure and programs, and the tracks' names. Muted notes stay out. |
 | | **MusicXML…** | For Dorico, MuseScore, Sibelius or Finale. Beside it, **Clean Up MusicXML's Timing** (below). |
 | For Other Programs | **A DAWproject…** | For Bitwig, Studio One and others but Cubase: tracks, the mix, clips, plug-ins with their settings (VST3), automation, tempo and markers. Only the versions playing go, of the song and of each track; to take another across, choose it and export again. The message line says what couldn't go, and the sample rate to set in the other program: the file can't, and Studio Pro always opens one at 44.1 kHz (Session > Session Setup). Kalibre opens it again just as it was, without the versions left out. In Bitwig, check your fades if the song's tempo changes: it takes their length at the song's first tempo. |

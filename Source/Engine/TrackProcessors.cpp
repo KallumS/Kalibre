@@ -367,7 +367,7 @@ void TrackSource::caught (const kf::midi::Buffer& midi, bool fromOutput)
         if (m.numBytes > 3 || m.numBytes <= 0 || m.data[0] == 0xf0) continue;   // a system exclusive, or longer: not kept
         int s1, n1, s2, n2;
         tappedFifo.prepareToWrite (1, s1, n1, s2, n2);
-        if (n1 + n2 == 0) return;
+        if (n1 + n2 == 0) { midiLost.fetch_add (1, std::memory_order_relaxed); continue; }
         auto& slot = tapped[(size_t) (n1 > 0 ? s1 : s2)];
         slot.seconds = clock.secondsAt (m.samplePosition);
         for (int i = 0; i < 3; ++i) slot.bytes[i] = i < m.numBytes ? m.data[i] : 0;
@@ -867,7 +867,7 @@ void TrackSource::processBlock (kf::audio::Buffer<float>& audio, kf::midi::Buffe
             if (m.numBytes > 3) continue;
             int s1, n1, s2, n2;
             playedFifo.prepareToWrite (1, s1, n1, s2, n2);
-            if (n1 + n2 == 0) break;
+            if (n1 + n2 == 0) { midiLost.fetch_add (1, std::memory_order_relaxed); continue; }
             auto& slot = played[(size_t) (n1 > 0 ? s1 : s2)];
             slot.ticks = d->tempo.ticksAt (clock.secondsAt (m.samplePosition));
             for (int i = 0; i < 3; ++i) slot.bytes[i] = i < m.numBytes ? m.data[i] : 0;

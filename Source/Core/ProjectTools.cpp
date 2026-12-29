@@ -140,13 +140,96 @@ std::string fileNameOf (const std::string& path)
     return slash == std::string::npos ? path : path.substr (slash + 1);
 }
 
-std::map<std::string, std::string> relinkByName (const std::vector<std::string>& missing, const std::vector<std::string>& candidates)
+std::string named (const std::vector<std::string>& names)
 {
-    std::map<std::string, std::string> byName;
-    for (auto& c : candidates) byName.emplace (lower (fileNameOf (c)), c);   // the first found wins
-    std::map<std::string, std::string> out;
+    constexpr size_t most = 3;
+    std::string out;
+    for (size_t i = 0; i < std::min (most, names.size()); ++i) out += (i == 0 ? "" : ", ") + names[i];
+    if (names.size() > most) out += " and " + std::to_string (names.size() - most) + " more";
+    return out;
+}
+
+std::map<std::string, double> secondsNeeded (const Project& p)
+{
+    std::map<std::string, double> out;
+    const auto clip = [&out] (const Clip& c)
+    {
+        if (c.isMidi() || c.audio.file.empty()) return;
+        auto& most = out[c.audio.file];
+        most = std::max (most, c.audio.sourceStart + c.audio.sourceLength);
+    };
+    for (auto& t : p.tracks)
+        for (auto& v : t.versions)
+        {
+            for (auto& c : v.clips) clip (c);
+            for (auto& tk : v.takes) for (auto& c : tk.clips) clip (c);
+        }
+    if (! p.otherVersion.empty())
+        if (const auto other = file::load (*p.otherVersion.json))
+            for (auto& [path, seconds] : secondsNeeded (*other)) out[path] = std::max (out[path], seconds);
+    return out;
+}
+
+namespace
+{
+// How many folders, from the file up, two paths have the same.
+int foldersAlike (const std::string& a, const std::string& b)
+{
+    const auto parts = [] (const std::string& path)
+    {
+        std::vector<std::string> out (1);
+        for (char ch : lower (path)) if (ch == '/' || ch == '\\') out.emplace_back(); else out.back() += ch;
+        return out;
+    };
+    const auto x = parts (a), y = parts (b);
+    int n = 0;
+    while (n + 1 < (int) std::min (x.size(), y.size()) && ! x[x.size() - 2 - (size_t) n].empty() && x[x.size() - 2 - (size_t) n] == y[y.size() - 2 - (size_t) n]) ++n;
+    return n;
+}
+} // namespace
+
+Relinked relink (std::vector<std::string> missing, std::vector<std::string> candidates,
+                 const std::function<bool (const std::string&, const std::string&)>& couldBe,
+                 const std::function<bool (const std::string&, const std::string&)>& same)
+{
+    const auto tidy = [] (std::vector<std::string>& list) { std::sort (list.begin(), list.end()); list.erase (std::unique (list.begin(), list.end()), list.end()); };
+    tidy (missing);
+    tidy (candidates);
+    std::map<std::string, std::vector<std::string>> byName;
+    for (auto& c : candidates) byName[lower (fileNameOf (c))].push_back (c);
+
+    Relinked out;
+    std::map<std::string, std::vector<std::string>> all;                      // each missing file's, the likeliest first
+    std::map<std::string, std::vector<std::string>> taken;                    // a candidate, and who it's the one for
     for (auto& m : missing)
-        if (auto it = byName.find (lower (fileNameOf (m))); it != byName.end()) out[m] = it->second;
+    {
+        const auto it = byName.find (lower (fileNameOf (m)));
+        if (it == byName.end()) continue;
+        auto list = it->second;
+        const auto fits = [&] (const std::string& c) { return ! couldBe || couldBe (m, c); };
+        std::map<std::string, bool> fit;
+        for (auto& c : list) fit[c] = fits (c);
+        std::stable_sort (list.begin(), list.end(), [&] (const std::string& a, const std::string& b)
+        {
+            return fit[a] != fit[b] ? fit[a] : foldersAlike (m, a) > foldersAlike (m, b);
+        });
+        all[m] = list;
+        list.erase (std::remove_if (list.begin(), list.end(), [&] (const std::string& c) { return ! fit[c]; }), list.end());
+        if (list.empty()) continue;
+        // Sure when the others are copies of it, or in folders less like the missing one's.
+        const auto& best = list.front();
+        const int alike = foldersAlike (m, best);
+        if (std::all_of (list.begin() + 1, list.end(), [&] (const std::string& c) { return foldersAlike (m, c) < alike || (same && same (best, c)); }))
+            taken[best].push_back (m);
+    }
+    for (auto& [c, by] : taken)
+    {
+        // One file for two missing ones: whose folders match it best, if only one's do.
+        const auto best = *std::max_element (by.begin(), by.end(), [&c = c] (const std::string& a, const std::string& b) { return foldersAlike (a, c) < foldersAlike (b, c); });
+        const int alike = foldersAlike (best, c);
+        if (std::count_if (by.begin(), by.end(), [&c = c, alike] (const std::string& m) { return foldersAlike (m, c) == alike; }) == 1) out.sure[best] = c;
+    }
+    for (auto& [m, list] : all) if (out.sure.count (m) == 0) out.unsure.push_back ({ m, list });
     return out;
 }
 

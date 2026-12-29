@@ -229,6 +229,7 @@ public:
         bool dither = true;
         kf::String format = "wav";        // wav, aiff, flac, mp3
         int mp3Kbps = 320;
+        bool unlessSilent = false;          // a stem: with nothing in it no file is made, and one that was there stays (0248)
         bool playEverything = false;        // tests: with tracks soloed, every other track's plug-ins played too, though not heard
         Metadata metadata;                  // the song's details, written into the file (decision 0041)
     };
@@ -324,6 +325,10 @@ private:
     int latencyCountdown = 0;
     bool rendering = false;   // exporting: the Cue track is left out (decision 0051)
     std::atomic<int> startedInputs { 0 };   // the input channels of the device last started
+    // A block longer than was said, in parts: where each channel's part begins (0248).
+    static constexpr size_t mostPieceChannels = 256;
+    std::vector<const float*> pieceIns;
+    std::vector<float*> pieceOuts;
     bool renderHeardOnly = false;   // rendering: a track not heard for another's solo isn't played (UAT 23 December)
     Id renderOnlyTrack = 0;   // rendering one track alone (decision 0080)
     std::map<Id, std::unique_ptr<AraSession>> araSessions;

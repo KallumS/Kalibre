@@ -33,6 +33,7 @@
 #include "NoteTools.h"
 #include "Chords.h"
 #include "Listening.h"
+#include "ProjectTools.h"
 #include "Harmony.h"
 #include "LibraryDb.h"
 
@@ -368,9 +369,12 @@ public:
     kf::File templateFile (const kf::String& name) const;   // where one of that name is kept
     kf::File resolve (const std::string& path) const;   // absolute, or from the project's folder
     std::vector<std::string> missingFiles() const;
-    int relinkFrom (const kf::File& folder);             // returns how many were found
+    int relinkFrom (const kf::File& folder);             // returns how many were found; what it can't tell is in unsureFiles
+    std::vector<projecttools::Relinked::Unsure> unsureFiles;   // the last relinkFrom's, for the window to ask about (0248)
+    void relinkTo (const std::map<std::string, std::string>&);   // those the musician chose
     bool collectAndSave();                                 // every file into the project's folder, then save
-    bool archive (const kf::File& zip);                  // the project and its files in one .zip
+    // The project and its files in one .zip. With files missing it isn't made, unless asked for without them (0248).
+    bool archive (const kf::File& zip, bool withoutMissing = false);
     kf::File templatesFolder() const;
     std::vector<kf::File> templates() const;   // by name
     bool saveTemplate (const kf::String& name, bool keepMusic);
@@ -383,7 +387,7 @@ public:
     bool exportBatch (const kf::File& folder, const Batch&);
     // What the last export has to say besides that it's done: how far over full scale it clips
     // (0: it doesn't), that it was folded down to stereo, and its rate when that isn't the song's.
-    struct ExportSaid { double overDb = 0; kf::String folded, rate; } exportSaid;
+    struct ExportSaid { double overDb = 0; kf::String folded, rate, stems; } exportSaid;   // stems: which weren't made, and which are from before
 
     //==========================================================================
     // Tracks and clips.
@@ -814,6 +818,16 @@ private:
     std::vector<song::TrackMix> lastMix;   // the mix as last synced, for grouped tracks
     void timerCallback() override;
     void finishRecording();
+    // A take's MIDI so far, out of its track's lists as it's played (0248): where in the song (ticks
+    // played in, seconds caught at a plug-in), and the message.
+    struct CaughtMidi
+    {
+        struct One { double at; std::uint8_t bytes[3]; bool fromOutput; };
+        std::vector<One> played, tapped;
+        bool toldLost = false;
+    };
+    std::map<Id, CaughtMidi> caughtMidi;
+    void gatherMidi();
     std::set<Id> askedForEdit;   // storeChangedStates'
     void keepWhatGoes (Project& before);
     std::map<Id, std::uint32_t> resetAt;   // watchBroken's: when each was last reset, 0 once given up on

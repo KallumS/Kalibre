@@ -27,6 +27,14 @@ nothing to do with the versions since.
 - **A template made with the music keeps its audio** (0247), and saving one with a name that's taken asks first.
 - **A song whose file is deleted while it's open keeps its name and audio** (0247), and Save puts it back.
 - **Opening a song that isn't there says so** (0247), not that its file is empty.
+- **Long MIDI recordings keep everything** (0248). After a minute or two of a controller moving, the rest of the take was lost.
+- **An archive that can't be finished leaves the one before as it was** (0248), and missing audio is asked about first. It was left out without a word.
+- **A stem with nothing in it no longer deletes the one exported before** (0248). The message says which files are from an earlier export.
+- **Several exports at once say which weren't made** (0248), not only what the last one said.
+- **Relink Missing Files asks when there's more than one file of a name** (0248), with each one's folder and length, and Listen. It took the first.
+- **Save As, when it fails, leaves where the song's audio is as it was** (0248).
+- **Collect All Files says so when the song wasn't saved** (0248), and counts what's missing in the song's own folder too.
+- **The sound thread never waits for memory as an interface starts** (0248).
 
 ## 1.1.0 (28 December 2026)
 

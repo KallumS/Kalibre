@@ -173,21 +173,8 @@ kf::ui::Menu MainView::fileMenu()
     studio.addItem (item (ui::u8 ("AI Agents\xe2\x80\xa6"), [this] { showAgents(); }));
     m.addSubMenu ("Studio", studio);
     m.addItem (item ("Collect All Files and Save", [this] { if (! c.hasPlace()) saveFile ([this] { c.collectAndSave(); }); else c.collectAndSave(); }));
-    m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this]
-    {
-        chooser.open ({ kf::ui::FilePanel::Kind::folder, "Choose the folder the missing files are in (folders inside it are searched too)", own (kf::File::getSpecialLocation (kf::File::userHomeDirectory)) }, [this] (const kf::ui::FilePanel::Chosen& fc)
-        {
-            if (fc.getResult().isDirectory()) c.relinkFrom (fc.getResult());
-        });
-    }, {}, ! c.missingFiles().empty()));
-    m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this]
-    {
-        const kf::String song = c.hasPlace() ? c.file.getFileNameWithoutExtension() : kf::String ("Untitled");
-        chooser.open ({ kf::ui::FilePanel::Kind::save, "Archive the project and its files", own (c.projectFolder().getParentDirectory().getChildFile (song + ".zip")), "*.zip" }, [this] (const kf::ui::FilePanel::Chosen& fc)
-        {
-            if (fc.getResult() != kf::File()) c.archive (fc.getResult().withFileExtension (".zip"));
-        });
-    }));
+    m.addItem (item (ui::u8 ("Relink Missing Files\xe2\x80\xa6"), [this] { relinkMissing(); }, {}, ! c.missingFiles().empty()));
+    m.addItem (item (ui::u8 ("Archive the Project\xe2\x80\xa6"), [this] { archiveProject(); }));
     m.addItem (item (ui::u8 ("Song Details\xe2\x80\xa6"), [this] { songDetails(); }));
     // What's done in the song, written beside it on each save (0135).
     m.addItem (item ("Keep an Activity Log", [this]
