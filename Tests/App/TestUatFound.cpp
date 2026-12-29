@@ -1,6 +1,7 @@
 // What the full UAT of 23 November found (decision 0133), each first as a
 // test that failed.
 #include "AudioFormats.h"
+#include "WaitUntil.h"
 #include "DeviceInstance.h"
 #include "Files.h"
 #include "MidiFile.h"
@@ -791,6 +792,7 @@ TEST ("mixer with thousands of tracks: strips are kept when one is added; those 
         const Id a = c.project.tracks[0].id, b = c.project.tracks[50].id;
         c.apply ("Mute", [&] (Project& p) { p.track (a)->mute = true; p.track (b)->mute = true; });
         kf::messages::runDispatchLoopUntil (20);
+        kal::testing::waitUntil ([&] { return muteOf (first)->getToggleState(); });
         CHECK (muteOf (first)->getToggleState());
         // Scrolled to the far one: it shows it too.
         view->setViewPosition ((int) far->bounds().x, 0);

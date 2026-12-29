@@ -15,6 +15,7 @@
 
 #include "ClapFormat.h"
 #include "MorphProcessor.h"
+#include "PluginMenu.h"   // Kalibre's own devices, for the Random Settings Report
 #include "Platform.h"
 
 #include <algorithm>
@@ -22,6 +23,8 @@
 #include <chrono>
 #include <cstring>
 #include <cstdlib>
+#include <set>
+#include <string>
 
 #if KF_WINDOWS
  #include "HelperProcess.h"   // decision 0129
@@ -583,16 +586,10 @@ void PluginManager::finishControls()
     std::vector<PluginControls> out;
     for (auto& d : list.getTypes())
     {
+        if (d.pluginFormatName == "Kalibre") continue;   // its own are below, whether or not the list has them
         PluginControls pc;
         pc.type = d;
-        if (d.pluginFormatName == "Kalibre")
-        {
-            // Kalibre's own devices: read here, they can't crash it.
-            kf::String error;
-            if (auto inst = create (refFor (d), 48000.0, 512, error)) pc.controls = controlsOf (*inst);
-            else pc.problem = error.isNotEmpty() ? error : kf::String ("it wouldn't open");
-        }
-        else if (list.isBlacklisted (d.fileOrIdentifier)) pc.problem = "it's turned off";
+        if (list.isBlacklisted (d.fileOrIdentifier)) pc.problem = "it's turned off";
         else
         {
             pc.problem = "it wasn't read";
@@ -604,6 +601,20 @@ void PluginManager::finishControls()
                         if (f.type.isDuplicateOf (d) || f.type.name == d.name) { pc.controls = f.controls; pc.problem = f.problem; break; }
                 }
         }
+        out.push_back (std::move (pc));
+    }
+    // Kalibre's own devices, which no scan finds: read here, they can't crash it. X/Y Morph
+    // is in + Add twice, as an instrument and as an effect, and is one device.
+    std::set<std::string> read;
+    for (auto& own : pluginmenu::ownDevices())
+    {
+        if (! read.insert (own.ref.identifier).second) continue;
+        PluginControls pc;
+        pc.type.name = own.shortName;
+        pc.type.manufacturerName = pc.type.pluginFormatName = "Kalibre";
+        kf::String error;
+        if (auto inst = create (own.ref, 48000.0, 512, error)) pc.controls = controlsOf (*inst);
+        else pc.problem = error.isNotEmpty() ? error : kf::String ("it wouldn't open");
         out.push_back (std::move (pc));
     }
     if (auto cb = std::move (controlsDone)) cb (std::move (out));
