@@ -17,7 +17,7 @@
 
 local M = {}
 
-M.OK, M.NO_TRACK, M.WRITE_FAILED, M.NOTHING = 0, 1, 2, 3
+M.OK, M.NO_TRACK, M.WRITE_FAILED, M.NOTHING, M.INSERT_FAILED = 0, 1, 2, 3, 4
 M.HOST = "plugin"
 
 local SEP = package.config:sub(1, 1)
@@ -42,7 +42,8 @@ function M.timeSigNow() return M.timeSig() end
 -- Into the song
 ------------------------------------------------------------------------------
 
-function M.insert(block)
+-- `where` "Bar": from the start of the bar the playhead is in (Good Idea's 0033).
+function M.insert(block, _, _, where)
   if #block.notes == 0 then return M.NOTHING end
   local parts
   if block.layout ~= "tracks" or #block.parts == 1 then
@@ -51,7 +52,7 @@ function M.insert(block)
     parts = {}
     for i, part in ipairs(block.parts) do parts[i] = { name = part.name, notes = part.notes } end
   end
-  local ok = host.insert(parts, block.beats, block.name)
+  local ok = host.insert(parts, block.beats, block.name, where == "Bar")
   return ok and M.OK or M.NO_TRACK
 end
 
@@ -84,13 +85,14 @@ function M.uniquePath(dir, base)
   return path
 end
 
-function M.export(block, dir)
+-- `num`, `den`: the time signature the idea was made in.
+function M.export(block, dir, num, den)
   if #block.notes == 0 then return M.NOTHING end
   dir = (dir and dir ~= "") and dir:gsub("[/\\]+$", "") or M.binPath()
   host.makeDir(dir)
   local path = M.uniquePath(dir, M.midi.sanitise(block.name))
   if not path then return M.WRITE_FAILED end
-  local num, den = M.timeSigNow()
+  if not (num and den) then num, den = M.timeSigNow() end
   local bytes
   if block.layout == "tracks" then
     bytes = M.midi.buildParts(block.parts, block.beats, block.name, M.tempo(), num, den)
@@ -99,8 +101,13 @@ function M.export(block, dir)
   end
   local f = io.open(path, "wb")
   if not f then return M.WRITE_FAILED end
-  f:write(bytes)
-  f:close()
+  -- (A full disk may say so only when the file is closed; half a file is no use.)
+  local wrote = f:write(bytes)
+  local closed = f:close()
+  if not (wrote and closed) then
+    os.remove(path)
+    return M.WRITE_FAILED
+  end
   return M.OK, path
 end
 
@@ -132,6 +139,11 @@ function M.previewRunning() return host.auditioning() end
 -- The device plays with the song itself: nothing for the window to follow.
 function M.previewWithReaper() return false end
 function M.reaperPlaying() return false end
+-- What the device plays goes on to the instrument after it, never into a
+-- take, so there is no recording to keep out of, as there is in REAPER.
+function M.recording() return false end
+-- Playing with the song is always from the song's first bar.
+function M.reanchor() end
 function M.previewWithReaperStart(block) return M.previewStart(block) end
 
 function M.previewSwap(block)

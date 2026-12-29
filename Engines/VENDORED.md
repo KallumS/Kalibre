@@ -12,7 +12,7 @@ fix them there, then copy them here again and update this table. Unchanged
 
 | Folder | Repository | Commit | Files |
 | --- | --- | --- | --- |
-| `good-idea/` | KallumS/Good-Idea | 7eb5178 | gi_theory.lua, gi_idea.lua |
+| `good-idea/` | KallumS/Good-Idea | 26330bf | gi_theory.lua, gi_idea.lua |
 | `midi-suggester/` | KallumS/Midi-Suggester | 45ce321 | ms_theory.lua, ms_read.lua, ms_harmony.lua, ms_melody.lua (decision 0100) |
 | `jsfx/` | KallumS/Midi-Evolver | 559839b | Midi Evolver.jsfx |
 | `jsfx/` | KallumS/Transient-Shuffler | 49195ff | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
@@ -33,7 +33,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 32237c5 | Starting Blocks.lua, sb_engine.lua, sb_look.lua, sb_midi.lua; `tools/imgui.lua` from its plugin/lua |
 | `tools/starting-blocks-notation/` | KallumS/Starting-Blocks-Notation, `plugin` branch | 2392803 | Starting Blocks Notation.lua, sb_look.lua, sb_draw.lua, sb_engine.lua, sb_glyphs.lua (and its OFL notice), sb_midi.lua, sb_notate.lua |
 | `tools/midi-catalogue/` | KallumS/Midi-Catalogue | 41feb4f | Midi Catalogue.lua, mc_look.lua, mc_catalogue.lua, mc_midi.lua, mc_orchestra.lua, mc_theory.lua |
-| `tools/good-idea/` | KallumS/Good-Idea | 7eb5178 | Good Idea.lua, gi_idea.lua, gi_look.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
+| `tools/good-idea/` | KallumS/Good-Idea | 26330bf | Good Idea.lua, gi_idea.lua, gi_look.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
 | `tools/daw-battle-pass/` | KallumS/DAW-Battle-Pass | c2f60f9 | bp_theory.lua, bp_fx.lua unchanged; DAW Battle Pass.lua, bp_game.lua, bp_loot.lua, bp_watch.lua in Kalibre's words, REAPER's start-up option taken out (decision 0112); its `reaper` calls answered by Kalibre's `App/BattlePass.cpp` (0111) |
 | `tools/orchestration-helper/` | KallumS/Orchestration-Helper | 56f70f1 | Orchestration Helper.lua, orchestration_look.lua, orchestration_data.lua, orchestration_composers.lua |
 

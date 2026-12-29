@@ -214,13 +214,14 @@ static int h_setBlock (lua_State* L)
     return 0;
 }
 
-// host.insert({ { name = "Violin I", notes = {...} }, ... }, beats, name)
+// host.insert({ { name = "Violin I", notes = {...} }, ... }, beats, name, onBar)
 static int h_insert (lua_State* L)
 {
     luaL_checktype (L, 1, LUA_TTABLE);
     ToolBlock b;
     b.beats = luaL_optnumber (L, 2, 0);
     b.name = luaL_optstring (L, 3, "");
+    b.onBar = lua_toboolean (L, 4) != 0;
     const auto n = (int) lua_rawlen (L, 1);
     for (int i = 1; i <= n; ++i)
     {

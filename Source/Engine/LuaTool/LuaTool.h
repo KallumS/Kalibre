@@ -65,6 +65,7 @@ struct ToolBlock
     struct Part { std::string name; std::vector<Note> notes; };
     std::string name;
     double beats = 0;
+    bool onBar = false;   // from the start of the playhead's bar, not the playhead itself
     std::vector<Part> parts;
 };
 

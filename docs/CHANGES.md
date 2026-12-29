@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.3**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.4**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,13 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.4 (29 December 2026)
+
+- **Good Idea's Start at** (0093): Insert puts an idea at the playhead, or at the start of its bar.
+- **Good Idea's Back and Forward bring back the whole idea**, its key, settings, swing and time signature too.
+- **Good Idea's notes never run into the same note again**, a drum struck twice at once is one stroke, and short bars (3/16, 1/8) are the right length. The Random buttons use the same engine.
+- **Good Idea says when a MIDI file couldn't be saved**, and leaves no half a file.
 
 ## 1.1.3 (29 December 2026)
 

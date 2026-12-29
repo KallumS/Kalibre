@@ -248,6 +248,9 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
 }
 
 #include "LuaTool/LuaTool.h"
+#include "EmbeddedLua.h"
+#include <regex>
+#include <set>
 
 TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays with the song and goes into the song, drums on channel 10")
 {
@@ -314,6 +317,34 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
         CHECK (! clips[0].midi.notes.empty());
         for (auto& n : clips[0].midi.notes) CHECK_EQ (n.channel, 9);
     }
+
+    // Start at (Good Idea's 0033): the playhead, or the start of its bar.
+    c.locate (PPQ * 10);
+    CHECK_EQ (luaToolRun (*inst, place + "return P.insert(idea.block, nil, nil, 'Bar')"), String ("0"));
+    c.locate (PPQ * 22);
+    CHECK_EQ (luaToolRun (*inst, place + "return P.insert(idea.block, nil, nil, 'Cursor')"), String ("0"));
+    std::vector<Tick> starts;
+    for (auto& clip : c.project.track (t)->clips()) starts.push_back (clip.start);
+    for (const Tick at : { PPQ * 8, PPQ * 22 })
+        CHECK (std::find (starts.begin(), starts.end(), Tick (at)) != starts.end());
+
+    // Kalibre stands in for its gi_place.lua: everything its window asks of that is there.
+    int asked = 0;
+    for (const auto& f : embedded::files())
+    {
+        if (std::string (f.name) != "tools/good-idea/Good Idea.lua") continue;
+        const std::string script (f.data, f.size);
+        const std::regex call ("Place\\.(\\w+)");
+        std::set<std::string> names;
+        for (std::sregex_iterator i (script.begin(), script.end(), call), end; i != end; ++i) names.insert ((*i)[1].str());
+        for (const auto& name : names)
+        {
+            ++asked;
+            if (luaToolRun (*inst, place + "return type(P." + name + ")") == "nil")
+                check::fail (__FILE__, __LINE__, "gi_place.lua has no " + name);
+        }
+    }
+    CHECK (asked > 20);
 }
 
 #include "Editors.h"
