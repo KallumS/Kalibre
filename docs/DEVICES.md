@@ -1074,6 +1074,10 @@ C♯ D♯ E♯ F♯ G♯ A♯ B♯). Notes you play are ringed, and the label na
 extensions and alterations named (`C13b9`, `C7b5#9`). It sees every note on
 its track, clips included. The sound is unchanged.
 
+It follows what's **sounding**: notes the sustain pedal holds stay ringed and
+named until it lifts. The name waits a moment for your fingers to land, so a
+chord isn't misnamed on the way; the rings appear at once.
+
 | Click | Does |
 | --- | --- |
 | Click | The scale list: a root under a scale type (16 scales, 18 spelt roots). |

@@ -96,7 +96,9 @@ ScaleView…"). When the original changes, make the same change in the copy
 until those tests pass; a change they don't cover gets a test there first.
 Its `ScaleModel.h` is also Kalibre's own chord reader
 (`Source/Core/ScaleModel.h`), used by the copy: both copies move together,
-or the two halves of the app read chords differently.
+or the two halves of the app read chords differently. Its `HeldNotes.h` (what's
+sounding, and when a chord has settled, 0249) is `Source/Core/HeldNotes.h`, the
+same file too.
 
 **Trombolese** is the exception: Kalibre runs a C++ translation of its Python
 model (`Source/Core/Trombolese.cpp`), checked against the Python's own renders

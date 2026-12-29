@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.1**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.2**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,14 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.2 (29 December 2026)
+
+- **ScaleView follows the sustain pedal** (0249): notes the pedal holds stay ringed and named until it lifts.
+- **ScaleView's chord names are steady** (0249). They flashed through other chords as your fingers landed.
+- **A chord reads the same way in every key** (0249), in ScaleView and the chord lane. A few rare ones changed their root from key to key.
+- **A doubled root is read rightly in the pentatonic and blues scales** (0249): B D G G in C major pentatonic is G, not G/B.
+- **Two parts on different MIDI channels can hold the same note in ScaleView** (0249). One letting go took both away.
 
 ## 1.1.1 (29 December 2026)
 

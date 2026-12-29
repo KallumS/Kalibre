@@ -4,6 +4,7 @@
 #include "Harmony.h"
 #include "Edit.h"
 #include "ProjectFile.h"
+#include "ScaleModel.h"
 
 using namespace kal;
 using namespace kal::chords;
@@ -140,6 +141,27 @@ TEST ("chords: revoicing leaves single notes alone: a melody isn't a chord (the 
     std::vector<int> ps;
     for (auto& n : p.clip (c)->midi.notes) ps.push_back (n.pitch);
     CHECK ((ps == std::vector<int> { 69, 62, 77 }));
+}
+
+// ScaleView Pro's decisions 0015 and 0016 (0249).
+TEST ("chords: a draw follows the key, and a short scale's third and fifth are its own (0249)")
+{
+    const auto named = [] (std::vector<int> held, const char* root, const char* scale)
+    {
+        kal::ScaleChoice c;
+        for (size_t i = 0; i < scaleview::roots.size(); ++i) if (std::string (scaleview::roots[i].name) == root) c.root = (int) i;
+        for (size_t i = 0; i < scaleview::scales.size(); ++i) if (std::string (scaleview::scales[i].name) == scale) c.scale = (int) i;
+        return kal::harmony::chordName (held, c);
+    };
+    // The same chord and key, a semitone apart: it was C7b5/E in Db.
+    CHECK_EQ (named ({ 51, 53, 57, 59 }, "C", "Major"), std::string ("F7b5/D#"));
+    CHECK_EQ (named ({ 52, 54, 58, 60 }, "Db", "Major"), std::string ("Gb7b5/E"));
+    // A doubled 1st, 3rd or 5th is the chord's root position (ScaleView's 0003): by letter, not by place in the list.
+    CHECK_EQ (named ({ 59, 62, 67, 79 }, "C", "Major Pentatonic"), std::string ("G"));
+    CHECK_EQ (named ({ 60, 64, 69, 81 }, "C", "Major Pentatonic"), std::string ("Amin/C"));
+    CHECK_EQ (named ({ 55, 58, 63, 75 }, "C", "Minor Pentatonic"), std::string ("Eb"));
+    CHECK_EQ (named ({ 55, 59, 64, 76 }, "C", "Major Blues"), std::string ("Emin"));
+    CHECK_EQ (named ({ 57, 60, 65, 77 }, "C", "Minor Blues"), std::string ("F/A"));
 }
 
 // What Kalibre writes over a chord it finds, it can read: a detected chord is played, changed and fitted to by its name.

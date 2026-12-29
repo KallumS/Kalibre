@@ -114,38 +114,21 @@ void ScaleViewDevice::processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&
     trackHeldNotes (midi);
 }
 
-void ScaleViewDevice::setNoteHeld (int note, bool held) noexcept
-{
-    if (note < 0 || note > 127) return;
-    auto& half = note < 64 ? heldLow : heldHigh;
-    const auto bit = std::uint64_t (1) << (note % 64);
-    if (held) half.fetch_or (bit, std::memory_order_relaxed);
-    else half.fetch_and (~bit, std::memory_order_relaxed);
-}
-
-void ScaleViewDevice::clearHeldNotes() noexcept
-{
-    heldLow.store (0, std::memory_order_relaxed);
-    heldHigh.store (0, std::memory_order_relaxed);
-}
-
 void ScaleViewDevice::trackHeldNotes (const kf::midi::Buffer& midi) noexcept
 {
-    for (const auto m : midi)
-    {
-        if (m.numBytes < 1) continue;
-        const int status = m.data[0] & 0xf0;
-        const int d1 = m.numBytes > 1 ? m.data[1] : 0, d2 = m.numBytes > 2 ? m.data[2] : 0;
-        // As JUCE's MidiMessage reads them: a note on at velocity 0 is a note off.
-        if (status == 0x90 && d2 > 0) setNoteHeld (d1, true);
-        else if (status == 0x80 || status == 0x90) setNoteHeld (d1, false);
-        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) clearHeldNotes();   // all notes off, all sound off
-    }
+    // The song stopping can cut a clip off before its pedal-up.
+    bool playing = false;
+    if (const auto* head = getPlayHead())
+        if (const auto at = head->getPosition()) playing = at->playing;
+    if (wasPlaying && ! playing) held.liftPedals();
+    wasPlaying = playing;
+
+    for (const auto m : midi) held.take (m.data, (int) m.numBytes);
 }
 
-std::vector<int> ScaleViewDevice::getHeldNotes() const
+std::vector<int> ScaleViewDevice::notesIn (const HeldMask& mask)
 {
-    const auto [low, high] = getHeldMask();
+    const auto [low, high] = mask;
     std::vector<int> notes;
     for (int n = 0; n < 64; ++n) if (low & (std::uint64_t (1) << n)) notes.push_back (n);
     for (int n = 0; n < 64; ++n) if (high & (std::uint64_t (1) << n)) notes.push_back (n + 64);

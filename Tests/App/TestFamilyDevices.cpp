@@ -317,7 +317,9 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
 }
 
 #include "Editors.h"
+#include "Clock.h"
 #include "ScaleViewDevice.h"
+#include "ScaleViewPanel.h"
 
 namespace
 {
@@ -382,6 +384,77 @@ TEST ("family devices: ScaleView names the chord played through it, and leaves t
         }
     CHECK (loudest > 0.01f);
     CHECK_EQ (worst, 0.0f);
+}
+
+TEST ("family devices: ScaleView names a chord the sustain pedal holds, keeps channels apart, and lets a pedal go when the song stops (0249)")
+{
+    DeviceInstance own (std::make_unique<ScaleViewDevice>());
+    auto& o = *kfOf<ScaleViewDevice> (&own);
+    own.prepareToPlay (48000, 64);
+    kf::audio::Buffer<float> b (2, 64);
+    b.clear();
+    const auto play = [&] (std::vector<kf::midi::Message> messages)
+    {
+        kf::midi::Buffer m;
+        for (const auto& x : messages) m.addEvent (x, 0);
+        own.processBlock (b, m);
+    };
+    using M = kf::midi::Message;
+    const std::vector<M> pedalled { M::controllerEvent (1, 64, 127), M::noteOn (1, 60, (std::uint8_t) 100), M::noteOn (1, 64, (std::uint8_t) 100), M::noteOn (1, 67, (std::uint8_t) 100),
+                                    M::noteOff (1, 60, (std::uint8_t) 0), M::noteOff (1, 64, (std::uint8_t) 0), M::noteOff (1, 67, (std::uint8_t) 0) };
+    play (pedalled);
+    CHECK_EQ (o.getHeldNotes(), (std::vector<int> { 60, 64, 67 }));
+    play ({ M::controllerEvent (1, 64, 0) });
+    CHECK (o.getHeldNotes().empty());
+    play ({ M::noteOn (1, 60, (std::uint8_t) 100), M::noteOn (2, 60, (std::uint8_t) 100), M::noteOff (1, 60, (std::uint8_t) 0) });
+    CHECK_EQ (o.getHeldNotes(), (std::vector<int> { 60 }));
+    own.prepareToPlay (48000, 64);
+
+    struct Head : kf::audio::PlayHead
+    {
+        bool playing = true;
+        std::optional<kf::audio::Position> getPosition() const override { kf::audio::Position p; p.playing = playing; return p; }
+    } head;
+    own.setPlayHead (&head);
+    play (pedalled);
+    CHECK_EQ (o.getHeldNotes(), (std::vector<int> { 60, 64, 67 }));
+    head.playing = false;
+    play ({});
+    CHECK (o.getHeldNotes().empty());
+    own.setPlayHead (nullptr);
+}
+
+TEST ("family devices: ScaleView's window names only the chord meant, not the ones passed through as fingers land (0249)")
+{
+    kal::testing::TheLook look;
+    DeviceInstance own (std::make_unique<ScaleViewDevice>());
+    auto& o = *kfOf<ScaleViewDevice> (&own);
+    own.prepareToPlay (48000, 64);
+    testing::Held<ScaleViewPanel> panel (o);
+    panel.setSize (400, 200);
+    kf::audio::Buffer<float> b (2, 64);
+    b.clear();
+    double now = kf::time::msCounterHiRes() + 1.0e6;   // ahead of the window's own frames, which see nothing new
+    std::vector<std::string> heard;
+    const auto wait = [&] (int ms)
+    {
+        for (int t = 0; t < ms; t += 5)
+        {
+            panel->look (now += 5.0);
+            const auto title = panel->heardTitle().toStdString();
+            if (heard.empty() || heard.back() != title) heard.push_back (title);
+        }
+    };
+    wait (20);
+    for (int k : { 60, 64, 67, 71 })
+    {
+        kf::midi::Buffer m;
+        m.addEvent (kf::midi::Message::noteOn (1, k, (std::uint8_t) 100), 0);
+        own.processBlock (b, m);
+        wait (15);
+    }
+    wait (100);
+    CHECK_EQ (heard, (std::vector<std::string> { "ScaleView: No scale selected", "ScaleView: No scale selected, playing Cmaj7" }));
 }
 
 TEST ("family devices: ScaleView added to a song starts on the song's scale, not 'No scale selected' (UAT 23 November)")
@@ -515,7 +588,7 @@ std::vector<std::string> scaleViewSays (P& p, const ScaleSide& side)
                 case 0: case 1: case 2: midi.addEvent (kf::midi::Message::noteOn (ch, note, (std::uint8_t) r.nextInt (128)), at); break;   // 0 is a note off
                 case 3: case 4: midi.addEvent (kf::midi::Message::noteOff (ch, note, (std::uint8_t) r.nextInt (128)), at); break;
                 case 5: midi.addEvent (r.nextBool() ? kf::midi::Message::allNotesOff (ch) : kf::midi::Message::allSoundOff (ch), at); break;
-                case 6: midi.addEvent (kf::midi::Message::controllerEvent (ch, r.nextInt (128), r.nextInt (128)), at); break;
+                case 6: { const int number = r.nextInt (128), value = r.nextInt (128); midi.addEvent (kf::midi::Message::controllerEvent (ch, number, value), at); break; }   // in order: a call's arguments are drawn in each compiler's own
                 default: midi.addEvent (kf::midi::Message::pitchWheel (ch, r.nextInt (16384)), at); break;
             }
         }
@@ -570,8 +643,9 @@ TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as th
     const auto says = scaleViewSays (o, sideOf (own));
     ours.insert (ours.end(), says.begin(), says.end());
 
-    // A file per system: the notes it holds rest on the system's MIDI timing (Build 910:
-    // Linux's JUCE held none where the Mac's held them).
+    // A file per system, though they say the same now: they differed only in the notes held,
+    // as each compiler drew a controller's number and value in its own order (Build 910). The
+    // "held" lines are the original's with the pedal and the channels kept apart (0249).
     const std::vector<std::string> juceSaid;
     CHECK_EQ (ours, refs::juceWordsOnThisSystem ("family/scaleview-says", juceSaid));
 

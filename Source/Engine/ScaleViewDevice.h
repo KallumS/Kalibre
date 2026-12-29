@@ -10,7 +10,9 @@
     (docs/UPDATING-ENGINES.md). Its chord reader, Core/ScaleModel.h, is shared
     with the rest of Kalibre still.
 
-    It passes sound and MIDI through untouched, and notes which keys are held.
+    It passes sound and MIDI through untouched, and notes what's sounding: the
+    keys held, and those the sustain pedal is holding (Core/HeldNotes.h, the
+    original's own file, 0249).
 */
 
 #pragma once
@@ -18,6 +20,7 @@
 #include "Model.h"
 #include "DeviceInstance.h"
 #include "Processor.h"
+#include "HeldNotes.h"
 #include "ScaleModel.h"
 
 #include <atomic>
@@ -43,7 +46,7 @@ public:
 
     kf::String getName() const override { return "ScaleView"; }
     Description describe() const override;
-    void prepareToPlay (double, int) override { clearHeldNotes(); }   // what was held isn't sounding now
+    void prepareToPlay (double, int) override { held.clear(); wasPlaying = false; }   // what was held isn't sounding now
     void processBlock (kf::audio::Buffer<float>&, kf::midi::Buffer&) override;
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }   // the notes it reads go on to the instrument
@@ -60,13 +63,13 @@ public:
     // The lit circles and their names for the selection.
     scaleview::Key getKey() const;
 
-    // The keys held, as two 64-bit masks the audio thread writes and the window reads.
-    std::pair<std::uint64_t, std::uint64_t> getHeldMask() const noexcept
-    {
-        return { heldLow.load (std::memory_order_relaxed), heldHigh.load (std::memory_order_relaxed) };
-    }
-    // The held notes, lowest first. For the window, not the audio thread.
-    std::vector<int> getHeldNotes() const;
+    // The notes sounding, held by keys or the pedal, as two 64-bit masks the audio thread
+    // writes and the window reads.
+    using HeldMask = std::pair<std::uint64_t, std::uint64_t>;
+    HeldMask getHeldMask() const noexcept { return held.sounding(); }
+    // A mask's notes, lowest first. For the window, not the audio thread.
+    static std::vector<int> notesIn (const HeldMask&);
+    std::vector<int> getHeldNotes() const { return notesIn (getHeldMask()); }
 
     void setScale (int root, int scale);
     void clearScale() { setScale (-1, -1); }
@@ -84,11 +87,10 @@ public:
 
 private:
     void trackHeldNotes (const kf::midi::Buffer&) noexcept;
-    void setNoteHeld (int note, bool held) noexcept;
-    void clearHeldNotes() noexcept;
     void changed() { ++changeCount; }
 
-    std::atomic<std::uint64_t> heldLow { 0 }, heldHigh { 0 };   // notes 0-63, 64-127
+    scaleview::HeldNotes held;
+    bool wasPlaying = false;   // the audio thread's own
     int rootIndex = -1, scaleIndex = -1, highlightIndex = 0;
     bool showNoteNames = true, simpleNames = false;
     int editorWidth = 400, editorHeight = 200;
