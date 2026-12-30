@@ -107,10 +107,10 @@
       "name": "MIDI Production Center",
       "repo": "KallumS/MIDI-Production-Center",
       "ref": "fix/stuck-and-lost-notes",
-      "commit": "2831ba52500a47f9493710c27b9a1166b2dc4f38",
+      "commit": "861052bb46a549248df2debbf6ea92ef952baede",
       "kind": "jsfx",
       "decision": "0093",
-      "note": "Taken from its fix/stuck-and-lost-notes branch until that is merged; then set ref to main.",
+      "note": "Held at 1.4: its fix/stuck-and-lost-notes branch, merged there, is exactly what 1.4 published. From 1.5 its scripts make tracks and MIDI items (Export), which Kalibre doesn't answer yet; once it does, set ref to main.",
       "files": {
         "Effects/MIDI Production Center/MIDI_Production_Center.jsfx": "Engines/jsfx/midi-production-center/MIDI_Production_Center.jsfx",
         "Effects/MIDI Production Center/mpc_core.jsfx-inc": "Engines/jsfx/midi-production-center/mpc_core.jsfx-inc",
@@ -287,7 +287,7 @@
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
       "ref": "main",
-      "commit": "ec6007be8e43bf432d13238268d3b1ced2dc9708",
+      "commit": "aa6f545d6c08f4cb5209b6804755716349574233",
       "kind": "jsfx",
       "decision": "0156",
       "files": {

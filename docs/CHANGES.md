@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.6**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.8**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,12 +11,21 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.6 (29 December 2026)
+## 1.1.8 (30 December 2026)
 
 - **MIDI Production Center's short pad hits always sound** (0093). In Gate, one shorter than the audio buffer was silent.
 - **MIDI Production Center never leaves notes stuck** when you hold a key past the end of sampling, or change a pad's note or play mode while its key is down. Its **Panic** also stops notes that only pass through it.
 - **A duplicated MIDI Production Center keeps its own phrase**. Loading a clip into one replaced the other's.
 - **Its pads play phrases of up to 8,192 notes in full**. They stopped at 4,096.
+
+## 1.1.6 (29 December 2026)
+
+- **Audio Gen plays a loop dropped on it about as loud as it was** (0156). Some came back far too loud, a high ping and a kick by up to 100 dB.
+- **A file it hears nothing in leaves your loop alone** (0156). Silence, or a few clicks, wiped it.
+- **Its MIDI notes play exactly when they should** (0156), not up to an audio buffer early.
+- **Its 32 steps copy the first bar's notes** (0156), as well as its hits.
+- **Its Insert Loop and Insert Sound follow its Volume** (0156): at the usual −10 dB, 10 dB quieter than before. What's already in your songs doesn't change.
+- **Only its closed and open hats stop each other, in any lanes** (0156). Sounds heard into lanes 3 and 4 cut each other off.
 
 ## 1.1.5 (29 December 2026)
 

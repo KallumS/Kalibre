@@ -785,17 +785,27 @@ function fit_sound(s, a, len, sr) local(N, hop, nf, j, b, k, top, fref, jstart, 
 // Where step p starts, in samples from offset: the odd steps swung late.
 function step_pos(p, offset, sd) ( floor(offset + (p + ((p % 2) == 1 ? swing : 0)) * sd + 0.5); );
 
+// Whether a hit of sound s2 stops sound s, being the other hat: a closed
+// one and an open one stop each other, as one pair of cymbals. By what the
+// sounds are, not their lanes: listening fills the lanes in its own order.
+function chokes(s2, s) local(a, b)
+(
+  a = sndb(s2)[F_KIND]; b = sndb(s)[F_KIND];
+  (a == K_HAT && b == K_OPENHAT) || (a == K_OPENHAT && b == K_HAT);
+);
+
 // Where the hit of sound s at step p stops: the next hit of the same
-// sound, or of one in its choke group (n for none).
+// sound, or of the other hat (n for none). On one step the voices start
+// the lanes in order, so the other hat in a later lane stops it at once.
 function step_cut(s, p, total, n, offset, sd) local(j, nxt, s2)
 (
   nxt = n; j = p + 1;
+  s2 = s + 1;
+  while (s2 < SNDN) ( chokes(s2, s) && pat_get(s2, p % steps) > 0 && sndb(s2)[F_USED] && !MUTE[s2] ? nxt = step_pos(p, offset, sd); s2 += 1; );
   while (j < total && nxt == n) (
     pat_get(s, j % steps) > 0 ? nxt = step_pos(j, offset, sd);
-    CHOKE[s] > 0 ? (
-      s2 = 0;
-      while (s2 < SNDN) ( s2 != s && CHOKE[s2] == CHOKE[s] && pat_get(s2, j % steps) > 0 && !MUTE[s2] ? nxt = step_pos(j, offset, sd); s2 += 1; );
-    );
+    s2 = 0;
+    while (s2 < SNDN) ( chokes(s2, s) && pat_get(s2, j % steps) > 0 && sndb(s2)[F_USED] && !MUTE[s2] ? nxt = step_pos(j, offset, sd); s2 += 1; );
     j += 1;
   );
   nxt;
@@ -905,7 +915,36 @@ function band_pow(buf, N, sr, k) local(lo, hi, b, e)
   e;
 );
 
-function step_hits(sr) local(W, s, b, TPL, X, PW_, SMAX, SN, wsum, wmax, wt, total, p, pos, it, num, den, r, s2, v, vmax, sd, TONAL, NOFF, TPLS, NL, tl)
+// How high sound s stands at its loudest, its gain aside: its sines and its
+// noise as one sine as strong as them all.
+function snd_height(s) local(b, t, k, h)
+(
+  b = sndb(s);
+  h = sqr(b[F_NOISE] * exp(-b[F_NATT] / b[F_NDEC]));
+  k = 0;
+  while (k < TERMS) ( t = term(s, k); h += sqr(t[T_AMP] * exp(-t[T_ATT] / t[T_DEC])); k += 1; );
+  sqrt(h);
+);
+
+// How high the audio stands while sound c plays: from each of its hits to
+// the next hit of any sound.
+function heard_height(c) local(k, i, e, top)
+(
+  top = 0;
+  k = 0;
+  while (k < hits_n) (
+    HITS[k * 8 + 3] == c ? (
+      i = HITS[k * 8]; e = k + 1 < hits_n ? HITS[(k + 1) * 8] : olen;
+      while (i < e) ( top = max(top, abs(ORIG[i])); i += 1; );
+    );
+    k += 1;
+  );
+  top;
+);
+
+// held: a sound moved to another note is held to what is new there. Returns
+// how many steps have a hit (if none, the sounds are left as they were).
+function step_hits(sr, held) local(W, s, b, TPL, X, PW_, SMAX, SN, wsum, wmax, wt, total, p, pos, it, num, den, r, s2, v, vmax, sd, TONAL, NOFF, TPLS, NL, tl, PMAX)
 (
   W = clamp(pow2_near(0.03 * sr), 256, 4096);
   TPL = FTAB;          // each sound's bands, 24 a sound: 384
@@ -917,6 +956,7 @@ function step_hits(sr) local(W, s, b, TPL, X, PW_, SMAX, SN, wsum, wmax, wt, tot
   TONAL = FTAB + 600;  // a pitched sound's loudest sine's frequency (0: not pitched)
   NOFF = FTAB + 620;   // its note at this step, in semitones
   TPLS = FTAB + 640;   // the bands moved to that note: 384
+  PMAX = FTAB + 1040;  // the most power it can have there: 16
   s = 0;
   while (s < SN) (
     sndb(s)[F_USED] ? (
@@ -1011,7 +1051,18 @@ function step_hits(sr) local(W, s, b, TPL, X, PW_, SMAX, SN, wsum, wmax, wt, tot
       );
       s += 1;
     );
-    s = 0; while (s < SN) ( PW_[s] = 0; s += 1; );
+    // a sound moved to another note can't be hit harder than what is new
+    // where it is then loudest (that band and those beside it). Without this
+    // it was fitted by its faint edges to some other sound's hit, and came
+    // out thousands of times too loud
+    s = 0;
+    while (s < SN) (
+      total = 0; b = 1; while (b < 24) ( TPLS[s * 24 + b] > TPLS[s * 24 + total] ? total = b; b += 1; );
+      r = X[total] + (total > 0 ? X[total - 1] : 0) + (total < 23 ? X[total + 1] : 0);
+      PMAX[s] = NOFF[s] == 0 || !held ? 10^12 : TPLS[s * 24 + total] > 0 ? r / TPLS[s * 24 + total] : 0;
+      PW_[s] = 0;
+      s += 1;
+    );
     it = 0;
     while (it < 40) (
       s = 0;
@@ -1026,7 +1077,7 @@ function step_hits(sr) local(W, s, b, TPL, X, PW_, SMAX, SN, wsum, wmax, wt, tot
             den += wsum[b] * sqr(TPLS[s * 24 + b]);
             b += 1;
           );
-          PW_[s] = den > 0 ? max(0, num / den) : 0;
+          PW_[s] = den > 0 ? clamp(num / den, 0, PMAX[s]) : 0;
         );
         s += 1;
       );
@@ -1042,16 +1093,28 @@ function step_hits(sr) local(W, s, b, TPL, X, PW_, SMAX, SN, wsum, wmax, wt, tot
     p += 1;
     pos = step_pos(p, heard_offset, sd);
   );
+  total = 0;
+  s = 0; while (s < SN * STEPMAX) ( total += PAT[s] > 0; s += 1; );
   // the loudest hit of each sound plays at 1: its height goes in its gain
-  s = 0;
+  s = total > 0 ? 0 : SN;
   while (s < SN) (
     vmax = 0; p = 0; while (p < steps) ( vmax = max(vmax, PAT[s * STEPMAX + p]); p += 1; );
     vmax > 0 ? (
-      sndb(s)[F_GAIN] *= vmax;
+      // never higher than the audio it was heard in: a start misread as a
+      // slow rise is faint in its first 30 ms, and was turned up to make up
+      sndb(s)[F_GAIN] = min(sndb(s)[F_GAIN] * vmax, heard_height(s) / max(0.000001, snd_height(s)));
+      // a big gain goes in its parts' heights: over 4, snd_tidy would cut it
+      // at the next Undo or when the project opens (hear_pan can double it)
+      sndb(s)[F_GAIN] > 2 ? (
+        b = 0; while (b < TERMS) ( term(s, b)[T_AMP] *= sndb(s)[F_GAIN]; b += 1; );
+        sndb(s)[F_NOISE] *= sndb(s)[F_GAIN];
+        sndb(s)[F_GAIN] = 1;
+      );
       p = 0; while (p < steps) ( PAT[s * STEPMAX + p] = max(0, PAT[s * STEPMAX + p] / vmax); PAT[s * STEPMAX + p] < 0.05 ? PAT[s * STEPMAX + p] = 0; p += 1; );
     ) : sndb(s)[F_USED] = 0;
     s += 1;
   );
+  total;
 );
 
 // Where sound c sits (1.1): what is new at its hits, left (middle plus
@@ -1261,7 +1324,13 @@ function listen(sr, fallback_bpm) local(c, k, st, v, top, s, i)
       i += 1;
     );
     memset(PITCH, 0, SNDN * STEPMAX);
-    cls_n > 1 || hits_n > 1 ? step_hits(sr);
+    cls_n > 1 || hits_n > 1 ? (
+      // held, a poor fit can be left with no hit at all: better heard roughly
+      // (and no louder than it was) than not heard
+      step_hits(sr, 1) == 0 && step_hits(sr, 0) == 0 ? (
+        s = 0; while (s < SNDN) ( sndb(s)[F_USED] = 0; s += 1; );
+      );
+    );
     // where each sound sits: its hits' first 30 ms, left against right
     c = 0;
     while (c < cls_n) ( sndb(c)[F_USED] ? hear_pan(c, sr); c += 1; );
