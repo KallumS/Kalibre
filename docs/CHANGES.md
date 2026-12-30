@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.9**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.11**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,13 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.11 (30 December 2026)
+
+- **Random keeps its order in Starting Blocks and Starting Blocks Notation** (0068). It was dealt again with every change. The new **Shuffle** button deals another, and the order is saved with the song.
+- **A block measured in Bars comes back in Bars** (0068) when the song is opened again. It came back in Repeats.
+- **With its window open, a block follows the song's time signature** (0068) at the playhead. It waited until you changed a setting.
+- **They say when something didn't work** (0068): a block that couldn't be put in the song, a MIDI file that couldn't be saved whole, and how many notes are too high or low for MIDI. They're now versions 2.10 and 1.7.
 
 ## 1.1.9 (30 December 2026)
 

@@ -67,3 +67,27 @@ playhead. Changing them belongs in their own repos.
 items, text input, the clipboard, the foreground draw list, paths, clip
 rectangles, more shapes, and bold fonts. A tool can add to its `reaper`
 (`LuaToolSpec::extendReaper`).
+
+## Amended 30 December: Starting Blocks 2.10 and its Notation 1.7
+
+The two share one window now, `sb_window.lua`, the same file in both
+repositories (Starting Blocks' own decision 0013). Each tool's folder here
+carries its copy, listed in `engines.json`: without it neither opens, and the
+"lua tools" test says so.
+
+`sb_place.lua`, Kalibre's own, follows the plug-ins' and the window:
+
+- **Export MIDI File** checks that the file was written and closed, and takes
+  half a file away.
+- **Insert at Cursor** that puts nothing in the song says the block couldn't be
+  inserted. It said "No track is selected", which is never why here: the block
+  goes on the device's own track.
+- `cursor` and `timeSig`, asked every frame, were there already. They answer
+  what the audio thread last heard, so they cost nothing.
+
+The plug-ins stopped making a MIDI buffer in every block on the audio thread.
+Kalibre's player (`LuaTool.cpp`) didn't: its buffer is kept, and made big
+enough before playing.
+
+The window looks at the time signature only when it draws. With it closed, a
+block keeps the bar it was last given, as before.
