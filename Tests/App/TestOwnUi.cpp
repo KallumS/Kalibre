@@ -2663,6 +2663,7 @@ TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as J
 }
 
 #include "ArticulationManagerView.h"
+#include "OwnMidi.h"
 #include "PluginManagerView.h"
 #include "SettingsWindows.h"
 #include <cstdlib>
@@ -2670,6 +2671,23 @@ TEST ("ui (0197, layer 6): a screen reader moves through a text box's words as J
 
 TEST ("ui (0197, layer 7): the settings windows are Kalibre's own: each drawn as in JUCE's window to the pixel, its title, closed with Command-W or Esc")
 {
+    // The MIDI ports of the computer each kept picture was taken on, whatever this one has: the
+    // Studio window has a row for each output. The musician's Mac had AudioSwift open, and the
+    // test failed there whenever it wasn't; CI's Macs and Linux have none, its Windows one.
+    struct PicturesPorts
+    {
+        PicturesPorts()
+        {
+            auto p = std::make_unique<ownmidi::Ports>();
+           #if KF_WINDOWS
+            p->outputs = { { "Microsoft GS Wavetable Synth", "test 1" } };
+           #elif KF_MAC && ! defined (NDEBUG)
+            p->outputs = { { "AudioSwift 1", "test 1" }, { "AudioSwift 2", "test 2" }, { "AudioSwift 3", "test 3" } };
+           #endif
+            ownmidi::listPortsForTests (std::move (p));
+        }
+        ~PicturesPorts() { ownmidi::listPortsForTests (nullptr); }
+    } ports;
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);

@@ -53,6 +53,10 @@ private:
 struct PortInfo { std::string name, identifier; };
 std::vector<PortInfo> inputPorts();
 std::vector<PortInfo> outputPorts();
+// These in place of the computer's own, for a test's picture of a list of them; nullptr: the
+// computer's again. Only what's listed: nothing is opened or sent to. The message thread's.
+struct Ports { std::vector<PortInfo> inputs, outputs; };
+void listPortsForTests (std::unique_ptr<Ports>);
 
 // A MIDI output port, Kalibre's own.
 class Output
