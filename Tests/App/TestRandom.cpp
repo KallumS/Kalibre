@@ -1,5 +1,6 @@
 // The Random button (decision 0101): a whole song by chance, that plays.
 #include "AudioFormats.h"
+#include "WaitUntil.h"
 #include "Base64.h"
 #include "DeviceInstance.h"
 #include "Files.h"
@@ -11,6 +12,7 @@
 #include "TopBar.h"
 #include "Theme.h"
 #include "DrumMachine.h"
+#include "PluginMenu.h"
 
 #include <set>
 
@@ -141,6 +143,7 @@ TEST ("random: the Random button is at the top right of the top bar, and asks to
             c.apply ("Change", [] (Project& p) { p.tempo.setTempoAt (0, 99); });
             random->triggerClick();
             kf::messages::runDispatchLoopUntil (50);
+            kal::testing::waitUntil ([&] { return uikf::askedOnScreen() != nullptr; });
             auto* asked = uikf::askedOnScreen();
             CHECK (asked != nullptr);
             CHECK_EQ (c.project.tempo.bpmAt (0), 99.0);
@@ -449,6 +452,7 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
             const auto steps = c.history.size();
             random->triggerClick();
             kf::messages::runDispatchLoopUntil (50);
+            kal::testing::waitUntil ([&] { return c.history.size() > steps; });
             CHECK_EQ (c.history.size(), steps + 1);
         }
     }
@@ -456,7 +460,13 @@ TEST ("random settings: the Random button sits in each plug-in's header, beside 
 
 TEST ("random settings: a utility has no Random, and the button says why; the report lists every plug-in's controls, Kalibre's own too (0104)")
 {
-    PluginManager plugins;
+    // A list of its own, with nothing scanned: what another test left in the shared one hid
+    // that Kalibre's own devices weren't in the report.
+    const auto folder = File::getSpecialLocation (File::tempDirectory).getChildFile ("Kalibre report's own list");
+    folder.deleteRecursively();
+    PluginManager plugins (folder);
+    // An old list may have one of Kalibre's own: it's in the report once.
+    plugins.known().addType (DeviceInstance (std::make_unique<KalibreSynth>()).getPluginDescription());
     Engine engine (plugins);
     Controller c (engine);
     c.project = Project();
@@ -480,6 +490,17 @@ TEST ("random settings: a utility has no Random, and the button says why; the re
     CHECK (out.existsAsFile());
     const auto text = out.loadFileAsString();
     CHECK (text.contains ("== Kalibre Synth"));
+    std::set<std::string> own;
+    for (auto& d : pluginmenu::ownDevices()) own.insert (d.shortName.toStdString());
+    for (auto& name : own)
+    {
+        const auto line = "\n== " + String (name) + " (Kalibre, Kalibre)";
+        const int at = text.indexOf (line);
+        if (at < 0) check::fail (__FILE__, __LINE__, name + " isn't in the report");
+        else CHECK (text.indexOf (at + 1, line) < 0);
+    }
+    CHECK (own.size() > 20);
+    CHECK (! text.contains ("it wouldn't open"));
     CHECK (text.contains ("kept: volume"));
     CHECK (text.contains ("kept: pitch"));
     CHECK (text.contains ("random"));

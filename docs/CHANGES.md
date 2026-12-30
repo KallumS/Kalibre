@@ -17,6 +17,10 @@ nothing to do with the versions since.
 - **Midi Evolver's bass no longer clashes** with inverted, augmented and diminished chords: it plays the fifth above its root only when you're holding it. A song with a Locked variation over such chords has a plainer bass than before.
 - **Midi Evolver's own takes are never lost or mixed**: Record during a hold keeps that hold, and Undo after Clear brings the whole take back. To keep what it plays in Kalibre, still arm its track for MIDI and record.
 
+## 1.1.9 (30 December 2026)
+
+- **The Random Settings Report has Kalibre's own devices in it** (0104). It left them out.
+
 ## 1.1.8 (30 December 2026)
 
 - **MIDI Production Center's short pad hits always sound** (0093). In Gate, one shorter than the audio buffer was silent.

@@ -97,5 +97,8 @@ iZotope, OTT, Soothe2, Auto-Tune) from their manuals, not checked.
   utility refused; the button beside B; the report read through the helper
   from fake plug-ins with Serum's and Sylenth1's names, and written to a file;
   the agents' tool.
+- Amended 29 December: the report left out Kalibre's own devices, which no scan
+  finds; it now reads each of + Add's own, once. Its test hadn't seen it, for
+  another test left Kalibre Synth in the list they share: it has its own now.
 
 ![Random, beside B on a plug-in](../guide/device-random.png)

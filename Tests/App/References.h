@@ -257,6 +257,16 @@ inline int differingLines (const kf::String& name, const std::vector<std::string
     return apart;
 }
 
+// The numbers of the cases that differ from JUCE's kept ones, up to the shorter's end.
+inline std::vector<size_t> casesApart (const kf::String& name, const std::vector<std::string>& ours)
+{
+    const auto kept = kf::fromLines (references::kept (name));
+    std::vector<size_t> apart;
+    for (size_t i = 0; i < std::min (ours.size(), kept.size()); ++i)
+        if (kept[i].toStdString() != fingerprint (ours[i])) apart.push_back (i);
+    return apart;
+}
+
 // Answers that rest on the system's own maths library (sines, cosines, roots: each system's
 // rounds its last bit its own way) are kept a file per system, "<part>/<name>-mac.txt" and
 // the rest. Where this system's isn't recorded yet, Kalibre's are checked against JUCE's live
