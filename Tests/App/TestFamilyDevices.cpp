@@ -2564,7 +2564,7 @@ TEST ("starting blocks: a song saved with 2.7, or the Notation's 1.4, opens with
 {
     for (auto& [id, section] : startingBlocks)
     {
-        // Kept from those versions themselves: a dotted arpeggio in D Dorian, larger text, a theme, the light page.
+        // Kept from those versions themselves: a dotted arpeggio in D flat Dorian, larger text, a theme, the light page.
         const auto kept = refs::folder().getChildFile ("family/" + String (id) + "-before-shared-window.state");
         const auto notes = refs::folder().getChildFile ("family/" + String (id) + "-before-shared-window.txt");
         std::string bytes;
@@ -2650,6 +2650,7 @@ TEST ("starting blocks: with its window open, a bar is as long as the song's whe
         inst->prepareToPlay (48000, 512);
         inst->setPlayHead (&head);
         auto e = testing::openedWindow (*inst);
+        e->showOnScreen();   // a script draws, and looks at the song, only while it's seen
         for (const int beats : { 3, 5, 4 })
         {
             head.beats = beats;
