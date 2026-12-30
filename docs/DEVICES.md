@@ -933,7 +933,8 @@ CC1, CC11 or both, for libraries that swell with the mod wheel), *Panic*.
 > **In Kalibre:** to keep what it plays, **right-click the track's arm button**
 > (arm for MIDI) and record: what Midi Evolver plays is recorded as a MIDI
 > clip. Its own **Drag Out…** and **Insert** buttons need a REAPER helper
-> script and don't work in Kalibre.
+> script and don't work in Kalibre, so **Insert On** and **Place Take**, which
+> say where Insert puts a take, do nothing here.
 
 ### Midular
 
@@ -1248,7 +1249,7 @@ All the sound passes through it untouched.
 
 | Device | What | Instead |
 | --- | --- | --- |
-| Midi Evolver | **Drag Out…**, **Insert** | Arm the track for MIDI (right-click its arm button) and record. |
+| Midi Evolver | **Drag Out…**, **Insert** (and its **Insert On** and **Place Take**) | Arm the track for MIDI (right-click its arm button) and record. |
 | Good Idea, Starting Blocks, Midi Catalogue | Dragging a block out; **Choose Folder…** | Insert at Cursor; exports go to Music/(the tool's name). |
 
 *Where these devices come from: Good Idea, Midi Evolver, Transient Shuffler,
