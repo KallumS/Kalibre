@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.8**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.9**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,9 +11,16 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.8 (29 December 2026)
+## 1.1.9 (30 December 2026)
 
 - **The Random Settings Report has Kalibre's own devices in it** (0104). It left them out.
+
+## 1.1.8 (30 December 2026)
+
+- **MIDI Production Center's short pad hits always sound** (0093). In Gate, one shorter than the audio buffer was silent.
+- **MIDI Production Center never leaves notes stuck** when you hold a key past the end of sampling, or change a pad's note or play mode while its key is down. Its **Panic** also stops notes that only pass through it.
+- **A duplicated MIDI Production Center keeps its own phrase**. Loading a clip into one replaced the other's.
+- **Its pads play phrases of up to 8,192 notes in full**. They stopped at 4,096.
 
 ## 1.1.7 (29 December 2026)
 

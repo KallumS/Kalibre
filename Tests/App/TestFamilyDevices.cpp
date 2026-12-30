@@ -247,6 +247,62 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
     CHECK (c.reaperScripts->backgroundLoader() == nullptr);
 }
 
+// MIDI Production Center's review (its ADRs 0012 and 0013): a duplicated track's copy had the
+// original's Instance ID, so a clip loaded into one replaced the other's phrase too.
+TEST ("family devices: MIDI Production Center on a duplicated track keeps its own phrase when the other is loaded")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Pads");
+    const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("midi-production-center")), DeviceRole::MidiFx);
+    const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
+    for (int i = 0; i < 8; ++i) edit::addNote (c.project, clip, { 0, i * PPQ / 2, PPQ / 4, 40 + i, 110 });
+    c.refresh();
+    auto* first = engine.deviceInstance (dev);
+    CHECK (first != nullptr);
+    if (! first) return;
+    first->prepareToPlay (48000, 512);
+    play (*first, 4);
+
+    c.duplicateTracks ({ t }, 1);
+    c.refresh();
+    Id copyId = 0;
+    for (auto& tr : c.project.tracks) for (auto& d : tr.devices) if (d.id != dev && d.plugin.identifier == "jsfx:midi-production-center") copyId = d.id;
+    CHECK (copyId != 0);
+    auto* copy = copyId != 0 ? engine.deviceInstance (copyId) : nullptr;
+    CHECK (copy != nullptr);
+    if (! copy) return;
+    first = engine.deviceInstance (dev);
+    // The copy as it comes with everything the original had, its ID among it.
+    const auto state = first->getStateInformation();
+    copy->setStateInformation (state.data(), (int) state.size());
+    copy->prepareToPlay (48000, 512);
+    for (int i = 0; i < 20; ++i) { play (*first, 1); play (*copy, 1); }
+
+    const auto idOf = [] (DeviceInstance& p)
+    {
+        double id = 0, lo = 0, hi = 0;
+        for (auto* q : p.getParameters()) if (q->getName (64) == "Instance ID") jsfxSliderValue (*q, id, lo, hi);
+        return id;
+    };
+    // Its new ID reaches Kalibre as the script's own changes do, by the device's timer.
+    const auto told = [&] { return idOf (*copy) == jsfxVariable (*copy, "slider48") && idOf (*first) == jsfxVariable (*first, "slider48"); };
+    for (const auto until = kf::time::msCounter() + 10000; ! told() && kf::time::msCounter() < until;) kf::messages::runDispatchLoopUntil (20);
+    CHECK (told());
+    CHECK (idOf (*first) > 0 && idOf (*copy) > 0);
+    CHECK (idOf (*first) != idOf (*copy));
+
+    const double had = jsfxVariable (*copy, "src_n");
+    CHECK (had > 8);   // the demo groove
+    c.selectedClips = { clip };
+    CHECK (c.loadChosenClipsInto (dev));
+    for (int i = 0; i < 5; ++i) { settle (*c.reaperScripts, *first); play (*copy, 1); }
+    CHECK_EQ (jsfxVariable (*first, "src_n"), 8.0);
+    CHECK_EQ (jsfxVariable (*copy, "src_n"), had);
+}
+
 #include "LuaTool/LuaTool.h"
 #include "EmbeddedLua.h"
 #include <regex>
@@ -1292,6 +1348,68 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
 }
 
 #include "ysfx.h"
+
+// Its review's other findings, on the device as Kalibre plays it.
+TEST ("family devices: MIDI Production Center leaves no note stuck")
+{
+    testing::Made p = makeJsfx (jsfxRef (spec ("midi-production-center")));
+    CHECK (p != nullptr);
+    if (! p) return;
+    p->prepareToPlay (48000, 2048);
+    auto set = [&] (const char* name, double v)
+    {
+        auto* q = ysfx_find_var (jsfxEffect (*p), name);
+        CHECK (q != nullptr);
+        if (q) *q = v;
+    };
+    std::map<int, int> sounding;   // by channel and pitch
+    auto block = [&] (std::initializer_list<kf::midi::Message> in)
+    {
+        const int samples = 512;
+        static StoppedAt120 head;
+        p->setPlayHead (&head);
+        kf::audio::Buffer<float> b (2, samples);
+        b.clear();
+        kf::midi::Buffer m;
+        int at = 5;
+        for (auto& x : in) { m.addEvent (x, at); at += 200; }
+        p->processBlock (b, m);
+        head.samples += samples;
+        for (const auto md : m)
+        {
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
+            const int key = msg.getChannel() * 128 + msg.getNoteNumber();
+            if (msg.isNoteOn()) sounding[key] = 1;
+            else if (msg.isNoteOff()) sounding.erase (key);
+        }
+    };
+    const auto on = [] (int n) { return kf::midi::Message::noteOn (1, n, (std::uint8_t) 100); };
+    const auto off = [] (int n) { return kf::midi::Message::noteOff (1, n); };
+    block ({}); block ({});
+
+    // A pad's key held while Sample is armed, and let go after it's put off again.
+    set ("ui_req_cap", 1); block ({});
+    block ({ on (36) });
+    CHECK_EQ ((int) sounding.size(), 1);
+    set ("ui_req_cap", 1); block ({});
+    block ({ off (36) });
+    CHECK (sounding.empty());
+
+    // Panic reaches a note passed through.
+    sounding.clear();
+    block ({ on (20) });
+    CHECK_EQ ((int) sounding.size(), 1);
+    set ("ui_req_panic", 1); block ({});
+    CHECK (sounding.empty());
+    block ({ off (20) });
+
+    // A key held while it's made a pad's note.
+    sounding.clear();
+    block ({ on (20) });
+    set ("ui_learn", 1); block ({ on (20) });
+    block ({ off (20) });
+    CHECK (sounding.empty());
+}
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kalibre's own view as from ysfx's, and its gfx_showmenu is Kalibre's own menu, the one chosen answered on the JSFX's thread")
 {

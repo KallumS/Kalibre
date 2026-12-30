@@ -43,7 +43,7 @@ function mpc_out(t, p, vel, ch, len_s, owner)
 (
   p = floor(p + 0.5);
   vel = min(floor(vel + 0.5), 127);
-  p >= 0 && p <= 127 && vel >= 1 && q_free_n >= 2 ? (
+  p >= 0 && p <= 127 && vel >= 1 && q_free_n >= 2 + Q_KEEP ? (
     note_id += 1;
     mpc_q_push(t, QT_ON, ch, p, vel, note_id, owner);
     mpc_q_push(t + max(len_s, 1), QT_OFF, ch, p, 0, note_id, owner);
@@ -58,13 +58,32 @@ function mpc_q_after(i, k) local(a, b)
   a[1] > b[1] || (a[1] === b[1] && mpc_q_rank(a[2]) > mpc_q_rank(b[2]));
 );
 
-// Sends every event due in this block, in time order. A (channel, pitch) pair
+// Passes one message through. Notes are entered in SOUND like the plug-in's
+// own, so that they can be silenced and never cut a pad's note by accident.
+function mpc_raw_send(off, m1, m2, m3) local(s, st)
+(
+  st = m1 & $xF0;
+  st == $x90 || st == $x80 ? (
+    s = SOUND + ((m1 & $x0F) * 128 + m2) * 3;
+    st == $x90 && m3 > 0 ? (
+      s[0] ? midisend(off, $x80 | (m1 & $x0F), m2, 0);
+      midisend(off, m1, m2, m3);
+      note_id += 1;
+      s[0] = note_id; s[1] = OWN_THRU;
+      diag_out_n += 1;
+    ) : !s[0] || s[1] == OWN_THRU ? (
+      midisend(off, m1, m2, m3);
+      s[0] = 0;
+    );
+  ) : midisend(off, m1, m2, m3);
+);
+
+// Sends every event due before `endt`, in time order. A (channel, pitch) pair
 // can only sound once in MIDI, so a note-on over a sounding pair sends that
 // pair's note-off first, and a note-off only goes out if its note still owns
 // the pair.
-function mpc_q_run() local(endt, i, n, cnt, e, j, k, m, off, s)
+function mpc_q_run(endt) local(i, n, cnt, e, j, k, m, off, s)
 (
-  endt = mpc_now + samplesblock;
   n = 0; i = 0; cnt = 0;
   while (i < MAX_Q && cnt < q_used) (
     e = QUEUE + i * Q_ST;
@@ -99,8 +118,7 @@ function mpc_q_run() local(endt, i, n, cnt, e, j, k, m, off, s)
         s[0] = 0;
       );
     ) : (
-      midisend(off, e[3], e[4], e[5]);
-      (e[3] & $xF0) == $x90 ? diag_out_n += 1;
+      mpc_raw_send(off, e[3], e[4], e[5]);
     );
     mpc_q_free(i);
     j += 1;
@@ -373,10 +391,10 @@ function mpc_voice_rate(v) local(vv, a, bps, fit)
   max(bps, 0.001) / srate;
 );
 
-function mpc_voice_run(v) local(vv, t, endt, remain, rate, used, guard)
+// Plays voice v up to (not including) absolute time endt.
+function mpc_voice_run(v, endt) local(vv, t, remain, rate, used, guard)
 (
   vv = VOICE + v * V_ST;
-  endt = mpc_now + samplesblock;
   t = vv[V_T]; remain = endt - t;
   rate = mpc_voice_rate(v);
   guard = 0;
@@ -385,6 +403,19 @@ function mpc_voice_run(v) local(vv, t, endt, remain, rate, used, guard)
     t += used; remain -= used; guard += 1;
   );
   vv[V_T] = endt;
+);
+
+// Plays and sends everything before absolute time t. Called before each
+// incoming note is acted on, so a key takes effect at its own moment: what
+// came earlier in the block has already sounded, whatever the block size.
+function mpc_run_to(t) local(i)
+(
+  t > run_t ? (
+    i = 0;
+    loop(MAX_V, VOICE[i * V_ST + V_ON] ? mpc_voice_run(i, t); i += 1; );
+    mpc_q_run(t);
+    run_t = t;
+  );
 );
 
 // Silences voice v at time t: its sounding notes get a note-off, and notes it
@@ -435,9 +466,9 @@ function mpc_voice_alloc(t) local(i, best, age)
   best;
 );
 
-// Starts pad p at absolute time t. `note` is what releases it later. An empty
+// Starts pad p at absolute time t. `key` is what releases it later. An empty
 // pad does nothing but is reported (diag_empty) so the panel can say why.
-function mpc_trigger(p, vel, t, note) local(a, i, vv, op, v, lst, n, rev, S, E, L, k, q, warp)
+function mpc_trigger(p, vel, t, key) local(a, i, vv, op, v, lst, n, rev, S, E, L, k, q, warp)
 (
   a = PAD + p * PAD_STRIDE;
   S = a[PF_S]; E = a[PF_E];
@@ -453,7 +484,7 @@ function mpc_trigger(p, vel, t, note) local(a, i, vv, op, v, lst, n, rev, S, E, 
         vv = VOICE + i * V_ST;
         vv[V_ON] ? (
           op = vv[V_PAD];
-          (op == p && !a[PF_POLY]) || (a[PF_CHOKE] > 0 && PAD[op * PAD_STRIDE + PF_CHOKE] == a[PF_CHOKE]) ?
+          (op == p && (!a[PF_POLY] || vv[V_MODE] == MODE_TOGGLE)) || (a[PF_CHOKE] > 0 && PAD[op * PAD_STRIDE + PF_CHOKE] == a[PF_CHOKE]) ?
             mpc_voice_cut(i, t);
         );
         i += 1;
@@ -479,7 +510,8 @@ function mpc_trigger(p, vel, t, note) local(a, i, vv, op, v, lst, n, rev, S, E, 
       memset(vv, 0, V_ST);
       vv[V_ON] = 1; vv[V_PAD] = p; vv[V_T] = t; vv[V_N] = n; vv[V_L] = L;
       vv[V_LOOP] = a[PF_MODE] == MODE_LOOP || a[PF_MODE] == MODE_TOGGLE;
-      vv[V_VEL] = vel; vv[V_NOTE] = note; vv[V_HELD] = 1;
+      vv[V_VEL] = vel; vv[V_NOTE] = key; vv[V_HELD] = 1;
+      vv[V_MODE] = a[PF_MODE];
       vv[V_LO] = rl_lo; vv[V_HI] = rl_hi;
       vv[V_AGE] = t; vv[V_FX] = a[PF_FX]; vv[V_REV] = rev;
       vv[V_SLICE] = a[PF_SLICE]; vv[V_S] = S;
@@ -489,57 +521,63 @@ function mpc_trigger(p, vel, t, note) local(a, i, vv, op, v, lst, n, rev, S, E, 
   );
 );
 
-// A key going up releases the voices it started (Gate and Loop pads stop).
-function mpc_release(note, t) local(i, vv, m)
+// A key going up releases the voices it started (Gate and Loop pads stop). The
+// voice remembers its key and play mode: the pad may have changed since.
+function mpc_release(key, t) local(i, vv, m)
 (
   i = 0;
   loop(MAX_V,
     vv = VOICE + i * V_ST;
-    vv[V_ON] && vv[V_HELD] && vv[V_NOTE] == note ? (
+    vv[V_ON] && vv[V_HELD] && vv[V_NOTE] == key ? (
       vv[V_HELD] = 0;
-      m = PAD[vv[V_PAD] * PAD_STRIDE + PF_MODE];
+      m = vv[V_MODE];
       m == MODE_GATE || m == MODE_LOOP ? mpc_voice_cut(i, t);
     );
     i += 1;
   );
 );
 
-function mpc_note_on(note, vel, t) local(p, hit)
+// Triggers every pad that `note` plays; returns how many there are.
+function mpc_note_on(note, vel, t, key) local(p, hit)
 (
   hit = 0; p = 0;
   loop(MAX_PADS,
-    PAD[p * PAD_STRIDE + PF_NOTE] == note ? ( mpc_trigger(p, vel, t, note); hit += 1; );
+    PAD[p * PAD_STRIDE + PF_NOTE] == note ? ( mpc_trigger(p, vel, t, key); hit += 1; );
     p += 1;
   );
   hit;
 );
 
-function mpc_note_off(note, t) local(p, hit)
+function mpc_pad_note(note) local(p, hit)
 (
   hit = 0; p = 0;
   loop(MAX_PADS, PAD[p * PAD_STRIDE + PF_NOTE] == note ? hit += 1; p += 1; );
-  hit ? mpc_release(note, t);
   hit;
 );
 
-// Everything off, now.
-function mpc_panic() local(k, s)
+// Stops every pad `off` samples into the block. Notes passed through are left
+// alone unless `all`: their keys may still be held, and will release them.
+function mpc_silence(all, off) local(k, s)
 (
   memset(VOICE, 0, MAX_V * V_ST);
   mpc_q_reset();
   k = 0;
   loop(2048,
     s = SOUND + k * 3;
-    s[0] ? ( midisend(0, $x80 | floor(k / 128), k & 127, 0); s[0] = 0; );
+    s[0] && (all || s[1] != OWN_THRU) ? ( midisend(off, $x80 | floor(k / 128), k & 127, 0); s[0] = 0; );
     k += 1;
   );
 );
+
+function mpc_panic() ( mpc_silence(1, 0); );      // everything off
+function mpc_pads_off() ( mpc_silence(0, 0); );   // everything but held thru notes
 
 function mpc_engine_reset()
 (
   memset(VOICE, 0, MAX_V * V_ST);
   mpc_q_reset();
   memset(SOUND, 0, 2048 * 3);
+  memset(INKEY, 0, 2048);
   memset(PADHIT, 0, MAX_PADS);
   cap_armed = 0; cap_rec = 0;
   st_engaged = 0; st_note_held = 0;
@@ -596,7 +634,7 @@ function mpc_cap_finish() local(i, a, first, last, org, bar)
     mark_ui_n = 0; mark_rev += 1;
     strcpy(#src_name, "Sampled phrase");
     mpc_src_finalize();
-    mpc_panic();
+    mpc_pads_off();
   );
 );
 
@@ -609,12 +647,72 @@ function mpc_cap_finish() local(i, a, first, last, org, bar)
 //   [30] loader heartbeat
 //   [100 + 5i ...] notes: start, length, pitch, velocity, channel
 //   [60000 + i] markers (beats)   [61000 + i] name characters
+//   [40] tokens handed out        [REG ...] the instances running now
 // ---------------------------------------------------------------------------
+
+// A copied track or plug-in brings its Instance ID with it, and a phrase sent
+// to that ID would land in both. So every running instance keeps an entry in
+// shared memory, and when two have the same ID the newer one (the higher
+// token) takes another. Tokens aren't saved: each instance gets its own.
+function mpc_id_used(id) local(i, e, hit)
+(
+  hit = 0; i = 0;
+  loop(REG_N,
+    e = REG + i * REG_ST;
+    gmem[e + 1] === id && gmem[e] !== inst_tok && abs(time_precise() - gmem[e + 2]) < REG_OLD ? hit = 1;
+    i += 1;
+  );
+  hit;
+);
+
+function mpc_id_new() local(x, tries)
+(
+  tries = 0;
+  while (tries == 0 || (tries < 16 && mpc_id_used(slider48))) (
+    // clock fraction + rand(), so two sessions don't hand out the same IDs
+    x = time_precise() * 1000;
+    x = (x - floor(x)) * 899999 + rand(899999);
+    x >= 899999 ? x -= 899999;
+    slider48 = 100000 + floor(x);
+    tries += 1;
+  );
+);
+
+function mpc_id_check() local(i, e, old, spot)
+(
+  // own entry: taken over by another instance if this one didn't run for a while
+  reg_i < 0 || gmem[REG + reg_i * REG_ST] !== inst_tok ? (
+    spot = -1; i = 0;
+    while (i < REG_N && spot < 0) (
+      e = REG + i * REG_ST;
+      !gmem[e] || abs(time_precise() - gmem[e + 2]) >= REG_OLD ? spot = i;
+      i += 1;
+    );
+    reg_i = spot;
+    reg_i >= 0 ? gmem[REG + reg_i * REG_ST] = inst_tok;
+  );
+  // looking through them all is only needed now and then, or before a load
+  (blk_count & 15) == 0 || gmem[0] !== imp_seq ? (
+    old = 0; i = 0;
+    loop(REG_N,
+      e = REG + i * REG_ST;
+      gmem[e + 1] === slider48 && gmem[e] < inst_tok && gmem[e] > 0 && abs(time_precise() - gmem[e + 2]) < REG_OLD ? old = 1;
+      i += 1;
+    );
+    old ? ( mpc_id_new(); sliderchange(slider48); );
+  );
+  reg_i >= 0 ? (
+    e = REG + reg_i * REG_ST;
+    gmem[e + 1] = slider48; gmem[e + 2] = time_precise();
+  );
+);
+
 function mpc_import_check() local(n, m, i, g, c)
 (
   gmem[0] !== imp_seq ? (
     imp_seq = gmem[0];
-    gmem[1] === slider48 && slider48 > 0 ? (
+    // a load already acknowledged was taken by the instance it was meant for
+    gmem[1] === slider48 && slider48 > 0 && gmem[10] !== imp_seq ? (
       n = mpc_clamp(gmem[2] | 0, 0, MAX_NOTES);
       src_n = 0; i = 0;
       loop(n, g = 100 + i * 5; mpc_src_add(gmem[g], gmem[g + 1], gmem[g + 2], gmem[g + 3], gmem[g + 4]); i += 1; );
@@ -634,7 +732,7 @@ function mpc_import_check() local(n, m, i, g, c)
       // markers placed in REAPER are almost certainly meant as chop points
       m > 0 ? ( slider1 = 3; sliderchange(slider1); p_chop = 3; );
       mpc_src_finalize();
-      mpc_panic();
+      mpc_pads_off();
       cap_armed = 0; cap_rec = 0;
       gmem[11] = src_n;
       gmem[10] = imp_seq;
@@ -650,85 +748,22 @@ function mpc_boot()
   !pads_ok ? ( mpc_pads_default(); pads_ok = 1; );
   !src_ok ? ( mpc_src_demo(); src_ok = 1; );
   mpc_engine_reset();
-  slider48 < 1 ? (
-    // clock fraction + rand(), so two sessions don't hand out the same IDs
-    id_t = time_precise() * 1000;
-    id_x = (id_t - floor(id_t)) * 899999 + rand(899999);
-    id_x >= 899999 ? id_x -= 899999;
-    slider48 = 100000 + floor(id_x);
+  inst_tok <= 0 ? (
+    // counted up, so a newer instance is higher; the fraction is for two that
+    // start at the same moment
+    gmem[40] = floor(gmem[40]) + 1;
+    inst_tok = gmem[40] + rand(0.9);
+    reg_i = -1;
   );
+  slider48 < 1 ? mpc_id_new();
   imp_seq = gmem[0];             // ignore whatever an earlier session left there
   chop_force = 1;
   mpc_read_params();
 );
 
-function mpc_block() local(playing, ofs, m1, m2, m3, st, ch, t, beat, hit, i, want)
+// The stutter switch and its key. Engages on every pad sending to the FX.
+function mpc_stut_update() local(i, want)
 (
-  mpc_read_params();
-  st_size = STUTV[mpc_clamp(p_st_size | 0, 0, 7)];
-
-  // transport: stopping, starting or jumping (loop, seek) clears the slate
-  playing = play_state == 1 || play_state == 5;
-  playing != was_playing || (playing && abs(beat_position - exp_beat) > 0.05) ? (
-    cap_rec ? mpc_cap_finish();
-    mpc_panic();
-  );
-  playing && cap_armed && !cap_rec ? mpc_cap_start();
-  was_playing = playing;
-  exp_beat = beat_position + samplesblock / srate * tempo / 60;
-
-  mpc_import_check();
-  mpc_chop_if_needed();
-  ui_req_xfer ? (
-    // "transfer to pads" from the panel: done here, after the latest chop
-    xfer_count = mpc_transfer(ui_req_xfer - 1, 0);
-    ui_req_xfer = 0; xfer_done += 1;
-  );
-
-  // requests from the panel (which runs on another thread)
-  ui_req_panic ? ( ui_req_panic = 0; mpc_panic(); );
-  ui_req_cap ? (
-    ui_req_cap = 0;
-    cap_armed ? ( cap_rec ? mpc_cap_finish() : cap_armed = 0; ) : ( cap_armed = 1; mpc_panic(); );
-  );
-  ui_req_demo ? ( ui_req_demo = 0; mpc_src_demo(); mpc_panic(); );
-  ui_aud_on ? ( mpc_trigger(ui_aud_on - 1, ui_aud_vel, mpc_now, 1000 + ui_aud_on); ui_aud_on = 0; );
-  ui_aud_off ? ( mpc_release(1000 + ui_aud_off, mpc_now); ui_aud_off = 0; );
-
-  while (midirecv(ofs, m1, m2, m3)) (
-    t = mpc_now + ofs;
-    st = m1 & $xF0; ch = m1 & $x0F;
-    diag_in_n += 1;
-    beat = beat_position + ofs / srate * tempo / 60;
-    st == $x90 && m3 > 0 ? (
-      cap_armed ? (
-        cap_rec ? mpc_cap_note(beat, 1, m2, m3, ch);
-        mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0);
-      ) : ui_learn > 0 ? (
-        PAD[(ui_learn - 1) * PAD_STRIDE + PF_NOTE] = m2; ui_learn = 0;
-      ) : p_st_note > 0 && m2 == p_st_note - 1 ? (
-        st_note_held = 1;
-      ) : (
-        hit = mpc_note_on(m2, m3, t);
-        !hit && p_thru ? mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0);
-      );
-    ) : st == $x80 || st == $x90 ? (
-      cap_armed ? (
-        cap_rec ? mpc_cap_note(beat, 0, m2, 0, ch);
-        mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0);
-      ) : p_st_note > 0 && m2 == p_st_note - 1 ? (
-        st_note_held = 0;
-      ) : (
-        hit = mpc_note_off(m2, t);
-        !hit && p_thru ? mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0);
-      );
-    ) : (
-      st == $xB0 && (m2 == 120 || m2 == 123) ? mpc_panic();
-      mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0);
-    );
-  );
-
-  // stutter engages on every pad that is sending to the FX
   want = p_st || st_note_held;
   want && !st_engaged ? (
     i = 0;
@@ -743,13 +778,93 @@ function mpc_block() local(playing, ofs, m1, m2, m3, st, ch, t, beat, hit, i, wa
     );
   );
   st_engaged = want;
+);
 
-  i = 0;
-  loop(MAX_V, VOICE[i * V_ST + V_ON] ? mpc_voice_run(i); i += 1; );
+// A key goes up: undoes whatever it was used for when it went down, however
+// the pads and settings have changed since.
+function mpc_key_up(key, t, m1, m2, m3) local(use)
+(
+  use = INKEY[key]; INKEY[key] = 0;
+  use == KEY_PAD ? mpc_release(key, t) :
+  use == KEY_STUT ? ( st_note_held = 0; mpc_stut_update(); ) :
+  use == KEY_THRU || (use == 0 && p_thru && !mpc_pad_note(m2)) ? mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0);
+);
+
+// A key goes down: works out what it is for, and remembers it in INKEY.
+function mpc_key_down(key, t, m1, m2, m3) local(use)
+(
+  use = cap_armed ? KEY_THRU :
+    ui_learn > 0 ? KEY_NONE :
+    p_st_note > 0 && m2 == p_st_note - 1 ? KEY_STUT :
+    mpc_pad_note(m2) ? KEY_PAD :
+    p_thru ? KEY_THRU : KEY_NONE;
+  // down again without having come up, and for something else now
+  INKEY[key] && INKEY[key] != use ? mpc_key_up(key, t, $x80 | (m1 & $x0F), m2, 0);
+  INKEY[key] = use;
+  use == KEY_THRU ? mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0) :
+  use == KEY_STUT ? ( st_note_held = 1; mpc_stut_update(); ) :
+  use == KEY_PAD ? mpc_note_on(m2, m3, t, key) :
+  ui_learn > 0 ? ( PAD[(ui_learn - 1) * PAD_STRIDE + PF_NOTE] = m2; ui_learn = 0; );
+);
+
+function mpc_block() local(playing, ofs, m1, m2, m3, st, ch, t, beat, on, aud)
+(
+  mpc_read_params();
+  st_size = STUTV[mpc_clamp(p_st_size | 0, 0, 7)];
+
+  // transport: stopping, starting or jumping (loop, seek) clears the slate
+  playing = play_state == 1 || play_state == 5;
+  // (a held key passed through keeps sounding, except when stopping)
+  run_t = mpc_now;
+  playing != was_playing || (playing && abs(beat_position - exp_beat) > 0.05) ? (
+    cap_rec ? mpc_cap_finish();
+    playing ? mpc_pads_off() : mpc_panic();
+  );
+  playing && cap_armed && !cap_rec ? mpc_cap_start();
+  was_playing = playing;
+  exp_beat = beat_position + samplesblock / srate * tempo / 60;
+
+  mpc_id_check();
+  mpc_import_check();
+  mpc_chop_if_needed();
+  ui_req_xfer ? (
+    // "transfer to pads" from the panel: done here, after the latest chop
+    xfer_count = mpc_transfer(ui_req_xfer - 1, 0);
+    ui_req_xfer = 0; xfer_done += 1;
+  );
+
+  // requests from the panel (which runs on another thread)
+  ui_req_panic ? ( ui_req_panic = 0; mpc_panic(); );
+  ui_req_cap ? (
+    ui_req_cap = 0;
+    cap_armed ? ( cap_rec ? mpc_cap_finish() : cap_armed = 0; ) : ( cap_armed = 1; mpc_pads_off(); );
+  );
+  ui_req_demo ? ( ui_req_demo = 0; mpc_src_demo(); mpc_pads_off(); );
+  mpc_stut_update();
+  // a click shorter than a block is let go in the next one, so it's heard
+  aud = ui_aud_on;
+  aud ? ( mpc_trigger(aud - 1, ui_aud_vel, mpc_now, AUD_KEY + aud); ui_aud_on = 0; );
+  ui_aud_off && ui_aud_off != aud ? ( mpc_release(AUD_KEY + ui_aud_off, mpc_now); ui_aud_off = 0; );
+
+  while (midirecv(ofs, m1, m2, m3)) (
+    t = mpc_now + ofs;
+    st = m1 & $xF0; ch = m1 & $x0F;
+    diag_in_n += 1;
+    beat = beat_position + ofs / srate * tempo / 60;
+    st == $x90 || st == $x80 ? (
+      mpc_run_to(t);
+      on = st == $x90 && m3 > 0;
+      cap_rec ? mpc_cap_note(beat, on, m2, m3, ch);
+      on ? mpc_key_down(ch * 128 + m2, t, m1, m2, m3) : mpc_key_up(ch * 128 + m2, t, m1, m2, m3);
+    ) : (
+      st == $xB0 && (m2 == 120 || m2 == 123) ? ( mpc_run_to(t); mpc_silence(1, ofs); );
+      mpc_q_push(t, QT_RAW, m1, m2, m3, 0, 0);
+    );
+  );
 
   cap_rec ? cap_last = max(cap_last, beat_position + samplesblock / srate * tempo / 60);
 
-  mpc_q_run();
+  mpc_run_to(mpc_now + samplesblock);
   mpc_now += samplesblock;
   blk_count += 1;
 );
