@@ -8,11 +8,13 @@
 #include "DeviceRack.h"
 #include "DrumMachine.h"
 #include "Editors.h"
+#include "GpuView.h"
 #include "JsfxDevice.h"
 #include "LuaTool.h"
 #include "MadeDevice.h"
 #include "LowerZone.h"
 #include "MainHeld.h"
+#include "WaitUntil.h"
 #include "Messages.h"
 #include "Motion.h"
 #include "PatternEditors.h"
@@ -80,6 +82,7 @@ struct Rig
         for (auto* n : { "Chorus", "Compressor", "Delay", "Equaliser", "Limiter" }) type (n, false);
         main = std::make_unique<testing::MainHeld> (c);
         main->window.setSystem (&screen);
+        inSoftware (**main);
         kf::ui::setMotionClock ([this] { return now; });
         (*main)->showBrowser (Browser::Tab::Plugins);
         go (1000);
@@ -90,6 +93,14 @@ struct Rig
         main.reset();
         kf::ui::setMotionClock ({});
         kf::ui::setMotionOn (true);
+    }
+    // The heavy views drawn by the software every time. Which draws a frame, it or the graphics card,
+    // goes by the computer's speed then, and their soft edges are a shade apart: pictures compared
+    // to the pixel are all to be the one's.
+    static void inSoftware (kf::ui::View& v)
+    {
+        if (v.isDrawnOnCard()) for (bool over : { false, true }) v.cardDrawing (over).from = kf::gpu::ViewDrawing::byTime - 1;
+        for (auto* k : v.children()) inSoftware (*k);
     }
     // Whether anything in the browser asks for frames (the arrangement's always do, for its playhead).
     static bool movingIn (const kf::ui::View& v)
@@ -386,7 +397,15 @@ struct RollRig : Rig
     }
     // One undo step, and the views told of it.
     void change (const std::function<void (Project&)>& f) { c.apply ("Test", f); told(); }
-    void told() { c.sendChangeMessage(); kf::messages::runDispatchLoopUntil (30); }
+    // Until they have been: a message of its own comes after the change's.
+    void told()
+    {
+        c.sendChangeMessage();
+        const auto come = std::make_shared<bool> (false);
+        kf::messages::post ([come] { *come = true; });
+        testing::waitUntil ([&] { return *come; });
+        kf::messages::runDispatchLoopUntil (30);
+    }
     PianoRoll& roll() { return zone().pianoRoll(); }
     Arrange& arrange() { return *testing::findIn<Arrange> (**main); }
     // Halfway it's neither what it was nor what it will be; then it's what it would be with no movement.
