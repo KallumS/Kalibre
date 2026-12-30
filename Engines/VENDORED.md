@@ -13,7 +13,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | Folder | Repository | Commit | Files |
 | --- | --- | --- | --- |
 | `good-idea/` | KallumS/Good-Idea | 26330bf | gi_theory.lua, gi_idea.lua |
-| `midi-suggester/` | KallumS/Midi-Suggester | 45ce321 | ms_theory.lua, ms_read.lua, ms_harmony.lua, ms_melody.lua (decision 0100) |
+| `midi-suggester/` | KallumS/Midi-Suggester, `claude/review-fixes` (until it's merged) | a79fddd | ms_theory.lua, ms_read.lua, ms_harmony.lua, ms_melody.lua (decision 0100) |
 | `jsfx/` | KallumS/Midi-Evolver | 559839b | Midi Evolver.jsfx |
 | `jsfx/` | KallumS/Transient-Shuffler | 49195ff | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
 | `jsfx/` | KallumS/Reese-Basser | e65a4e4 | Reese Basser.jsfx (ReeseBasser.jsfx) |
