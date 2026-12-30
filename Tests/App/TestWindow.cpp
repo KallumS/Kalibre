@@ -3,12 +3,14 @@
 #include "Messages.h"
 #include "Base64.h"
 #include "Files.h"
+#include "GpuView.h"
 #include "Json.h"
 #include "Words.h"   // the tests' list of words, as JUCE's testing::Words was (an API move)
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Image.h"
 #include "Uikf.h"
 
+#include <memory>
 #include <vector>
 #include <typeinfo>
 #include <string>
@@ -577,7 +579,7 @@ TEST ("transport: Go to Start, Play, Record, Loop, Punch, Click and Count-in sit
         // They do what they did at the top.
         CHECK (! c.project.metronome.on);
         t.click.triggerClick();
-        kf::messages::runDispatchLoopUntil (20);
+        kal::testing::waitUntil ([&] { return c.project.metronome.on; });
         CHECK (c.project.metronome.on);
         // Hidden from the bars' right-click menu, it leaves the row, still centred.
         c.hiddenInTopBar = { "Punch", "Count-in" };
@@ -1182,6 +1184,14 @@ TEST ("window (UAT 21 December): Kalibre's main window opens in Kalibre's own lo
         kf::ui::Look* look = kf::ui::look();
         kf::draw::Measurer& measurer = kf::draw::measurer();
     };
+    // All of it drawn in software. A heavy view (the arrangement) goes to the graphics card when
+    // that's measured the quicker, so on a busy computer one picture was the card's and the next
+    // wasn't: the same to look at, but 156,795 points a shade apart.
+    struct NoCard
+    {
+        NoCard() { kf::gpu::ViewDrawing::remakeWith ([] { return std::unique_ptr<kf::gpu::Renderer>(); }); }
+        ~NoCard() { kf::gpu::ViewDrawing::remakeWith (nullptr); }   // the usual way again
+    } noCard;
     PluginManager plugins;
     Engine engine (plugins);
     Controller c (engine);
