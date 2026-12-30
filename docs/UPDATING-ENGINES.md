@@ -119,7 +119,7 @@ sample by sample. When its model changes:
 A bug in an engine is fixed in its own repository first, then copied in
 (`CLAUDE.md`'s rule). Until it's merged there, Kalibre can take it from the
 fix's branch: set `ref` in `engines.json` to the branch (Midi
-Suggester does now, `claude/automatic-checks`, its pull request 9; and Instant Virtual Instrument, `claude/review-fixes`), and back to `main` once merged.
+Suggester does now, `claude/review-fixes`, built on its pull requests 9 and 10; and Instant Virtual Instrument, `claude/review-fixes`), and back to `main` once merged.
 
 MIDI Production Center is held back on purpose: its `ref` is the merged branch
 `fix/stuck-and-lost-notes`, which is its version 1.4. From 1.5 its scripts make
