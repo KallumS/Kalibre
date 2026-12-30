@@ -468,7 +468,7 @@
       "name": "Midi Suggester",
       "repo": "KallumS/Midi-Suggester",
       "ref": "claude/review-fixes",
-      "commit": "a79fddd23e42f5cd914096887117c35481d62a35",
+      "commit": "bdc3842e8c8cd42dd5f44e8b1b61ab527f591051",
       "kind": "lua-engine",
       "decision": "0100",
       "files": {
