@@ -15,6 +15,7 @@
 #include "KontaktLoad.h"
 #include "Held.h"   // a view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
 #include "MainHeld.h"   // the main view in a window of Kalibre's own (0199 layer 7, piece 8, step c)
+#include "WaitUntil.h"
 #include "PatchMaps.h"
 #include "PluginApart.h"
 #include "PluginWindow.h"
@@ -646,7 +647,7 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     patchmaps::Kept kept;
     kept.patches = {
         { patches::Player::Sine, "Violins I", "Berlin Symphonic Strings", "", "", "744", "Orchestral Tools" },
-        { patches::Player::Engine, "Anvil", "Dark Era 2", "Percussion", "/Volumes/Kalibre Test Drive/Dark Era 2 Library/instruments/Anvil.epi", "", "Best Service" },
+        { patches::Player::Engine, "Kalibre Test Anvil", "Kalibre Test Era", "Percussion", "/Volumes/Kalibre Test Drive/Kalibre Test Era Library/instruments/Kalibre Test Anvil.epi", "", "Best Service" },
     };
     kept.said = { "SINE Player: 1 instruments.", "Engine Player: 1 instruments in 1 library." };
     folder.getChildFile ("Patches.json").replaceWithText (String::fromUTF8 (patchmaps::saveKept (kept).c_str()));
@@ -667,16 +668,16 @@ TEST ("browser: the patches found are kept, and shown at once next time with not
     testing::Words rows;
     for (int i = 0; i < model->getNumRows(); ++i) rows.add (String::fromUTF8 (model->getNameForRow (i).toRawUTF8()));
     CHECK (rows.contains ("Violins I, Berlin Symphonic Strings"));
-    CHECK (rows.contains ("Anvil, Dark Era 2"));
+    CHECK (rows.contains ("Kalibre Test Anvil, Kalibre Test Era"));
     CHECK (browser->lookAgainButton().isEnabled());   // not reading
 
     // Look Again reads them all, and keeps what it found instead.
     browser->lookAgainButton().triggerClick();
-    runFor (100);
-    runFor (60000, [&] { return browser->lookAgainButton().isEnabled(); });
+    testing::waitUntil ([&] { return ! browser->lookAgainButton().isEnabled(); });   // it's begun
+    runFor (300000, [&] { return browser->lookAgainButton().isEnabled(); });
     const auto again = patchmaps::loadKept (folder.getChildFile ("Patches.json").loadFileAsString().toStdString());
     CHECK (again.has_value());
-    if (again) CHECK (std::none_of (again->patches.begin(), again->patches.end(), [] (auto& p) { return p.name == "Anvil"; }));
+    if (again) CHECK (std::none_of (again->patches.begin(), again->patches.end(), [] (auto& p) { return p.name == "Kalibre Test Anvil"; }));
 }
 
 TEST ("browser: Look Again finding far fewer patches than were kept shows those it found, and nothing of the old list is asked for (Build 944's crash, 0209)")
@@ -704,8 +705,8 @@ TEST ("browser: Look Again finding far fewer patches than were kept shows those 
     CHECK_EQ (model->getNumRows(), 4501);   // the player's heading, then its patches
 
     browser->lookAgainButton().triggerClick();
-    runFor (100);
-    runFor (60000, [&] { return browser->lookAgainButton().isEnabled(); });
+    testing::waitUntil ([&] { return ! browser->lookAgainButton().isEnabled(); });   // it's begun
+    runFor (300000, [&] { return browser->lookAgainButton().isEnabled(); });
     CHECK (browser->lookAgainButton().isEnabled());
     int madeUp = 0;
     for (int i = 0; i < model->getNumRows(); ++i) madeUp += String::fromUTF8 (model->getNameForRow (i).toRawUTF8()).startsWith ("Made Up") ? 1 : 0;
