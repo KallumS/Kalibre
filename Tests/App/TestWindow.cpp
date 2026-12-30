@@ -1,4 +1,5 @@
 #include "Check.h"
+#include "WaitUntil.h"
 #include "Messages.h"
 #include "Base64.h"
 #include "Files.h"
@@ -528,6 +529,7 @@ TEST ("transport: Go to End goes to where the last clip ends; Stop stops and goe
 
         t.end.triggerClick();
         kf::messages::runDispatchLoopUntil (20);
+        kal::testing::waitUntil ([&] { return c.cursor == PPQ * 16; });
         CHECK_EQ (c.cursor, PPQ * 16);
 
         c.locate (PPQ * 2);

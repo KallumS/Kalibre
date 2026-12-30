@@ -23,6 +23,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <random>
 #include <string>
 #include <vector>
@@ -333,7 +335,29 @@ TEST ("files (0194, layer 3): kf::File makes, cuts and compares paths as JUCE's 
     failures = 0;
     std::vector<std::string> juces;
     const auto ours = paths<Kalibre>();
-    CHECK_EQ (apart ("paths", refs::differingOnThisSystem ("files/paths", ours, juces), ours.size()), 0);
+    int differ = refs::differingOnThisSystem ("files/paths", ours, juces);
+    // A path of nothing is the folder the program is run from, so a few cases' answers are
+    // that folder's: JUCE's were kept from one folder, and CI runs from the same one each
+    // time. Run from another, only those cases may differ: the ones whose answer changes
+    // when Kalibre is asked again from other folders.
+    if (differ > 0 && std::getenv ("CI") == nullptr)
+    {
+        std::vector<bool> restsOnFolder (ours.size(), false);
+        const auto here = std::filesystem::current_path();
+        const auto elsewhere = std::filesystem::temp_directory_path();
+        for (const auto& from : { elsewhere.root_path(), elsewhere })
+        {
+            std::filesystem::current_path (from);
+            const auto there = paths<Kalibre>();
+            for (size_t i = 0; i < ours.size(); ++i) if (there[i] != ours[i]) restsOnFolder[i] = true;
+        }
+        std::filesystem::current_path (here);
+        const auto cases = refs::casesApart (refs::perSystem ("files/paths"), ours);
+        const auto folders = (int) std::count_if (cases.begin(), cases.end(), [&] (size_t i) { return restsOnFolder[i]; });
+        std::printf ("  %d of those are the folder this is run from\n", folders);
+        differ -= folders;
+    }
+    CHECK_EQ (apart ("paths", differ, ours.size()), 0);
     CHECK_EQ (failures, 0);
 }
 
