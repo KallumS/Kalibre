@@ -134,10 +134,14 @@ std::vector<PortInfo> infos (const std::vector<md::Port>& ports)
     return v;
 }
 #endif
+std::unique_ptr<Ports>& tests() { static std::unique_ptr<Ports> p; return p; }
 } // namespace
+
+void listPortsForTests (std::unique_ptr<Ports> p) { tests() = std::move (p); }
 
 std::vector<PortInfo> inputPorts()
 {
+    if (tests() != nullptr) return tests()->inputs;
    #if KAL_OWN_MIDI
     return infos (md::sources());
    #else
@@ -147,6 +151,7 @@ std::vector<PortInfo> inputPorts()
 
 std::vector<PortInfo> outputPorts()
 {
+    if (tests() != nullptr) return tests()->outputs;
    #if KAL_OWN_MIDI
     return infos (md::destinations());
    #else
