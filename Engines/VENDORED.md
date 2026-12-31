@@ -14,10 +14,10 @@ fix them there, then copy them here again and update this table. Unchanged
 | --- | --- | --- | --- |
 | `good-idea/` | KallumS/Good-Idea | 26330bf | gi_theory.lua, gi_idea.lua |
 | `midi-suggester/` | KallumS/Midi-Suggester, `claude/review-fixes` (until it's merged) | bdc3842 | ms_theory.lua, ms_read.lua, ms_harmony.lua, ms_melody.lua (decision 0100) |
-| `jsfx/` | KallumS/Midi-Evolver | 559839b | Midi Evolver.jsfx |
+| `jsfx/` | KallumS/Midi-Evolver | 7391155 | Midi Evolver.jsfx |
 | `jsfx/` | KallumS/Transient-Shuffler | ee49492 | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
 | `jsfx/` | KallumS/Reese-Basser | e65a4e4 | Reese Basser.jsfx (ReeseBasser.jsfx) |
-| `jsfx/` | KallumS/Reverberator | 7c65544 | Reverberator.jsfx |
+| `jsfx/` | KallumS/Reverberator | bede17d | Reverberator.jsfx |
 | `jsfx/` | KallumS/Instrument-Creator | 90953d3 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | c806475 | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix/stuck-and-lost-notes` (version 1.4, held there until Kalibre can do 1.5's Export) | 861052b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
