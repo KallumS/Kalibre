@@ -858,9 +858,13 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 
 #include "Uikf.h"
 #include "Messages.h"
+#include "Folders.h"
 
-TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window are compared, an accented name is found, Command+D keeps the page, and the song keeps it")
+TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window are compared, an accented name is found, Command+D keeps the page, the same in every song")
 {
+    // Favourites are Kalibre's own, one list for every song: none before this test or after it.
+    const auto list = kf::folders::support().getChildFile ("Data").getChildFile ("Orchestration Helper").getChildFile ("favourites.txt");
+    struct Clean { kf::File f; Clean (kf::File file) : f (std::move (file)) { f.deleteFile(); } ~Clean() { f.deleteFile(); } } clean (list);
     for (const auto& spec : luaTools())
     {
         if (String (spec.id) != "orchestration-helper") continue;
@@ -892,28 +896,50 @@ TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window ar
         // Whether it has drawn these words.
         luaToolRun (*inst, "seen = {} local draw = gfx.drawstr gfx.drawstr = function(s, ...) seen[tostring(s)] = true return draw(s, ...) end");
         auto shows = [&] (const char* what) { return luaToolRun (*inst, "return tostring(seen['" + String (what) + "'] == true)") == String ("true"); };
-        auto kept = [&] (DeviceInstance& d) { return luaToolRun (d, "return reaper.GetExtState('OrchestrationHelper', 'favourites')"); };
+        // The list itself, and the list as a tool is given it.
+        auto kept = [&] { return list.loadFileAsString().removeCharacters ("\r").replaceCharacter ('\n', '|'); };
+        auto given = [] (DeviceInstance& d) { return luaToolRun (d, "return (reaper.GetExtState('OrchestrationHelper', 'favourites'):gsub('\\t', '|'))"); };
+        // Another song's tool, started before anything is kept.
+        testing::Made other = makeLuaTool (luaToolRef (spec));
+        luaToolRun (*other, "startedOnce = true");
 
         type (U"Dvo\u0159\u00e1k");
         CHECK (until ([&] { return shows ("Dvo\xc5\x99\xc3\xa1k"); }));   // what was typed, in the box
         view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
-        CHECK (until ([&] { return kept (*inst).isNotEmpty(); }));
-        const auto first = kept (*inst);
+        CHECK (until ([&] { return kept().isNotEmpty(); }));
+        const auto first = kept();
         CHECK (! first.containsChar ('/'));
 
         view->keyPressed (kf::ui::Key (kf::ui::Key::escape));
         type (U"flute and oboe");
         view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
-        CHECK (until ([&] { return kept (*inst) != first; }));
-        const auto both = kept (*inst);
-        std::printf ("    favourites: %s\n", both.replaceCharacter ('\t', '|').toRawUTF8());
-        CHECK_EQ (both, first + "\tflute/oboe");
-        CHECK_EQ (luaToolError (*inst), String());
+        CHECK (until ([&] { return kept() != first; }));
+        std::printf ("    favourites: %s\n", kept().toRawUTF8());
+        CHECK_EQ (kept(), first + "flute/oboe|");
 
+        // The other, which knows of neither, keeps one of its own: nothing is lost.
+        luaToolRun (*other, "reaper.SetExtState('OrchestrationHelper', 'favourites', 'horn', true)");
+        CHECK_EQ (kept(), first + "flute/oboe|horn|");
+        // And takes it off again: only that one goes.
+        luaToolRun (*other, "reaper.SetExtState('OrchestrationHelper', 'favourites', '', true)");
+        CHECK_EQ (kept(), first + "flute/oboe|");
+        // Its window opened, its script starts again and has them all; opened once more, it carries on.
+        { auto w = testing::openedWindow (*other); }
+        CHECK_EQ (luaToolRun (*other, "return tostring(startedOnce)"), String ("nil"));
+        CHECK_EQ (given (*other), first + "flute/oboe");
+        luaToolRun (*other, "startedOnce = true");
+        { auto w = testing::openedWindow (*other); }
+        CHECK_EQ (luaToolRun (*other, "return tostring(startedOnce)"), String ("true"));
+
+        // A new song has them. A song saved with them and opened after they're gone doesn't bring them back.
+        testing::Made fresh = makeLuaTool (luaToolRef (spec));
+        CHECK_EQ (given (*fresh), first + "flute/oboe");
         const auto state = inst->getStateInformation();
-        testing::Made again = makeLuaTool (luaToolRef (spec));
-        again->setStateInformation (state.data(), (int) state.size());
-        CHECK_EQ (kept (*again), both);
+        list.deleteFile();
+        fresh->setStateInformation (state.data(), (int) state.size());
+        CHECK_EQ (given (*fresh), String());
+        CHECK_EQ (luaToolError (*inst), String());
+        CHECK_EQ (luaToolError (*other), String());
         return;
     }
     CHECK (false);

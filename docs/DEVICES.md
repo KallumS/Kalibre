@@ -933,7 +933,8 @@ CC1, CC11 or both, for libraries that swell with the mod wheel), *Panic*.
 > **In Kalibre:** to keep what it plays, **right-click the track's arm button**
 > (arm for MIDI) and record: what Midi Evolver plays is recorded as a MIDI
 > clip. Its own **Drag Out…** and **Insert** buttons need a REAPER helper
-> script and don't work in Kalibre.
+> script and don't work in Kalibre, so **Insert On** and **Place Take**, which
+> say where Insert puts a take, do nothing here.
 
 ### Midular
 
@@ -1235,8 +1236,9 @@ the standard literature agrees on, each with its source.
   every cited item that names the two together.
 - **Favourites**: ⌘D (Ctrl+D on Windows and Linux), or the button on the page,
   adds the page or takes it off. They're listed on the Index with **Recent**,
-  the last eight pages you stayed on. In Kalibre both are saved with the song,
-  on that device: a new one starts with none.
+  the last eight pages you stayed on. Favourites are the same in every song;
+  Recent is saved with the song. A window already open shows a favourite added
+  in another one once it's closed and opened again.
 - A citation marked **Pending** is from a source not yet read in full.
 - The **Index** opens twelve families: Strings, Woodwind, Brass, Percussion,
   Plucked, Voices, Combining, Craft, Character, Reference, Composers, Film
@@ -1259,7 +1261,7 @@ All the sound passes through it untouched.
 
 | Device | What | Instead |
 | --- | --- | --- |
-| Midi Evolver | **Drag Out…**, **Insert** | Arm the track for MIDI (right-click its arm button) and record. |
+| Midi Evolver | **Drag Out…**, **Insert** (and its **Insert On** and **Place Take**) | Arm the track for MIDI (right-click its arm button) and record. |
 | Good Idea, Starting Blocks, Midi Catalogue | Dragging a block out; **Choose Folder…** | Insert at Cursor; exports go to Music/(the tool's name). |
 
 *Where these devices come from: Good Idea, Midi Evolver, Transient Shuffler,

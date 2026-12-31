@@ -13,12 +13,18 @@ nothing to do with the versions since.
 
 ## 1.1.14 (31 December 2026)
 
-(1.1.12 and 1.1.13 are other tools' updates, in pull requests of their own.)
+(1.1.13 is another tool's update, in a pull request of its own.)
 
 - **Orchestration Helper compares two instruments** (0068): type both, `flute and oboe`, or click **Compare With…** on an instrument's page, for what the sources say about them together.
-- **It keeps favourites and the pages you opened last** (0068), on its index. ⌘D (Ctrl+D) adds the page you're on. They're saved with the song, like its other settings.
+- **It keeps favourites and the pages you opened last** (0068), on its index. ⌘D (Ctrl+D) adds the page you're on. Favourites are the same in every song; the last pages are each song's own.
 - **Its search reads the text before it guesses at typos** (0068): `mute` opened Flute, and `arco` Harp. It says where it found each match, and `Dvořák` can be typed with its accents.
 - **Citations from sources not yet read in full say Pending** (0068). It's now version 1.4.
+
+## 1.1.12 (30 December 2026)
+
+- **Midi Evolver never leaves notes stuck** (0066) when you change **MIDI In** or **Held Keys** while holding a chord. It's now its version 1.4.
+- **Midi Evolver's bass no longer clashes** with inverted, augmented and diminished chords: it plays the fifth above its root only when you're holding it. A song with a Locked variation over such chords has a plainer bass than before.
+- **Midi Evolver's own takes are never lost or mixed**: Record during a hold keeps that hold, and Undo after Clear brings the whole take back. To keep what it plays in Kalibre, still arm its track for MIDI and record.
 
 ## 1.1.11 (30 December 2026)
 

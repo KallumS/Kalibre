@@ -102,6 +102,16 @@ script isn't there, as before.
 ⌘D (Ctrl+D) is the script's while its window has the keys: it keeps the page,
 and doesn't reach Kalibre's Duplicate. Anywhere else it's Duplicate.
 
-Its favourites and recent pages are ExtState, which Kalibre keeps with each
-device in the song and REAPER keeps for the whole program. So each song has
-its own.
+Its favourites and recent pages are ExtState, which REAPER keeps for the whole
+program and Kalibre with each device in the song. The musician wants the same
+favourites in every song (31 December), so that one setting is Kalibre's own:
+`Data/Orchestration Helper/favourites.txt` in `kf::folders::support()`, a page
+a line (`GfxTool.cpp`, `sharedFile`). It isn't written in the song, and Undo
+doesn't touch it. Recent stays the song's.
+
+The script reads its favourites once, when it starts, and writes the whole
+list back. With two of them open, the second to write would lose what the first
+added. So Kalibre compares what a script writes with what that script last knew,
+and adds or removes only that. A window opened after the list changed elsewhere
+starts its script again, so it shows the list as it is. A list that can't be
+read is never written over, and one that can't be saved is said.
