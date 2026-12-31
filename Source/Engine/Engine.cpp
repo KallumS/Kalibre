@@ -18,6 +18,7 @@
 #include "PluginApartWorkgroup.h"
 
 #include <unordered_map>
+#include <utility>
 #include "NetworkMidi.h"
 #include "JsfxDevice.h"
 
@@ -1187,7 +1188,7 @@ kf::String Engine::soundMissing (const Project& project, const kf::File& folder,
     for (auto& t : project.tracks) if (silent.count (t.id) == 0) listens (t);
     listens (project.master);
     const double last = o.end + o.tail + (o.tillSilent ? o.ringOutMax : 0.0);
-    struct Wanted { Clip clip; kf::String name; };
+    struct Wanted { Clip clip; kf::String name; bool askedBefore = false; };
     std::vector<Wanted> wanted;
     const auto nameOf = [] (const std::string& path) { return kf::String (projecttools::fileNameOf (path)); };
     for (auto& t : project.tracks)
@@ -1208,8 +1209,13 @@ kf::String Engine::soundMissing (const Project& project, const kf::File& folder,
             if (! c.isMidi() && ! c.muted && ! c.audio.file.empty() && project.tempo.secondsAt (c.end()) > o.start && project.tempo.secondsAt (c.start) < last)
                 wanted.push_back ({ c, nameOf (c.audio.renderedFile.empty() ? c.audio.file : c.audio.renderedFile) });
     }
-    // Asked for, one that failed before too: its file may be back.
-    for (auto& w : wanted) cache.forClip (w.clip, project.tempo, folder);
+    // Asked for, one that failed before too: its file may be back. One that was being read already may
+    // have been put back since that began: if nothing comes of it, it's read once more.
+    for (auto& w : wanted)
+    {
+        w.askedBefore = cache.stateOf (w.clip, project.tempo, folder) == AudioCache::Is::loading;
+        cache.forClip (w.clip, project.tempo, folder);
+    }
     std::vector<kf::String> missing;
     const auto began = kf::time::msCounter();
     for (auto& w : wanted)
@@ -1217,6 +1223,7 @@ kf::String Engine::soundMissing (const Project& project, const kf::File& folder,
         {
             const auto is = cache.stateOf (w.clip, project.tempo, folder);
             if (is == AudioCache::Is::ready) break;
+            if (is == AudioCache::Is::failed && std::exchange (w.askedBefore, false)) { cache.forClip (w.clip, project.tempo, folder); continue; }
             if (is == AudioCache::Is::failed) { if (! kf::contains (missing, w.name)) missing.push_back (w.name); break; }
             if (is == AudioCache::Is::unasked) cache.forClip (w.clip, project.tempo, folder);
             // As long as it takes, but for a disk that never answers.
