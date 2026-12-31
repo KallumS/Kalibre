@@ -18,6 +18,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <optional>
 
 #include <pluginterfaces/base/funknown.h>
@@ -740,11 +741,19 @@ static int jobsDone = 0, jobsTooLate = 0;  // jobs of its own queued: run, and r
 static bool asksWhenStretched = false;     // its next window, stretched by the host's view, asks for more (Melodya)
 static int asksDeep = 0, asksDeepest = 0;  // how many such asks are inside one another
 
+// In a helper (0192) the tests can't read those: each thing is a line in the file they name instead.
+static void tell (const std::string& what)
+{
+    if (const char* file = std::getenv ("KALIBRE_TEST_TELL"); file != nullptr && *file != 0) std::ofstream (file, std::ios::app) << what << "\n";
+}
+static void nowIn() { ++viewsIn; tell ("in"); }
+static void nowOut() { --viewsIn; tell ("out"); }
+
 class View final : public Com<IPlugView, IPlugViewContentScaleSupport>
 {
 public:
     explicit View (Controller& c) : controller (c), late (c.shared != nullptr && c.shared->plugin.sizeLate), wide (c.shared != nullptr && c.shared->plugin.staysWide) { controller.addRef(); controller.view = this; }
-    ~View() override { if (native != nullptr) --viewsIn; native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
+    ~View() override { if (native != nullptr) nowOut(); native.reset(); frameLoop.reset(); if (controller.view == this) controller.view = nullptr; controller.release(); }
 
     tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
     {
@@ -768,12 +777,13 @@ public:
         if (parent == nullptr || isPlatformTypeSupported (type) != kResultTrue || controller.shared == nullptr) return kResultFalse;
         frameLoop.emplace (frame);   // the run loop from the frame
         native = makeNativeView (parent, width, height, controller.shared->plugin);
-        if (native != nullptr) ++viewsIn;
-        if (native != nullptr && asksWhenStretched)
+        if (native != nullptr) nowIn();
+        if (native != nullptr && (asksWhenStretched || std::getenv ("KALIBRE_TEST_ASK_WHEN_STRETCHED") != nullptr))
             native->stretch ([this] (int w, int h)
             {
                 if (frame == nullptr || inOnSize || asksDeep >= 20) return;   // stopped here: macOS stops the program
                 asksDeepest = std::max (asksDeepest, ++asksDeep);
+                tell ("asks " + std::to_string (asksDeep));
                 ViewRect r (0, 0, w + 60, h + 40);
                 frame->resizeView (this, &r);
                 --asksDeep;
@@ -786,7 +796,7 @@ public:
         }
         return native != nullptr ? kResultTrue : kResultFalse;
     }
-    tresult PLUGIN_API removed() override { if (native != nullptr) { --viewsIn; if (! native->inWindow()) ++closedOutside; } native.reset(); frameLoop.reset(); return kResultTrue; }
+    tresult PLUGIN_API removed() override { if (native != nullptr) { nowOut(); if (! native->inWindow()) { ++closedOutside; tell ("outside"); } } native.reset(); frameLoop.reset(); return kResultTrue; }
     tresult PLUGIN_API onWheel (float) override { return kResultFalse; }
     tresult PLUGIN_API onKeyDown (char16, int16, int16) override { return kResultFalse; }
     tresult PLUGIN_API onKeyUp (char16, int16, int16) override { return kResultFalse; }
@@ -842,6 +852,7 @@ IPlugView* PLUGIN_API Controller::createView (FIDString name)
 {
     if (shared == nullptr || name == nullptr || std::strcmp (name, Vst::ViewType::kEditor) != 0 || view != nullptr) return nullptr;
     ++viewsMade;
+    tell ("made");
     return new View (*this);
 }
 

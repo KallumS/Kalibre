@@ -20,17 +20,21 @@
 #include "Uikf.h"
 #include "TheLook.h"
 #include "References.h"
+#include "WaitUntil.h"
+#include "Tree.h"
 #include "KeptUi.h"
 #include "ReaperScripts.h"
 #include "AudioFormats.h"
 #include "Base64.h"
 #include "Files.h"
+#include "Tree.h"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <sstream>
 
 using namespace kal;
 using kf::String;
@@ -2506,4 +2510,416 @@ TEST ("devices (0205): every change Kalibre makes to its copies of the family's 
         }
     }
     std::printf ("  %d changes of Kalibre's own\n", checked);
+}
+
+// ---- Starting Blocks 2.10 and Starting Blocks Notation 1.7 (0068, amended 30 December) ----
+
+namespace
+{
+const std::vector<std::pair<const char*, String>> startingBlocks { { "starting-blocks", "StartingBlocks" }, { "starting-blocks-notation", "StartingBlocksNotation" } };
+testing::Made toolNamed (const char* id)
+{
+    for (auto& s : luaTools()) if (String (s.id) == id) return testing::Made (makeLuaTool (luaToolRef (s)));
+    return {};
+}
+String extOf (DeviceInstance& p, const String& section, const char* key) { return luaToolRun (p, "return reaper.GetExtState ('" + section + "', '" + key + "')"); }
+void setExtOf (DeviceInstance& p, const String& section, const char* key, const String& value) { luaToolRun (p, "reaper.SetExtState ('" + section + "', '" + key + "', '" + value + "', true)"); }
+// Saved with the song, and opened with it again.
+testing::Made reopened (DeviceInstance& p, const char* id)
+{
+    const auto state = p.getStateInformation();
+    auto again = toolNamed (id);
+    again->setStateInformation (state.data(), (int) state.size());
+    return again;
+}
+// Its block, auditioned: every note's pitch and the sample it starts and stops at.
+struct Heard { std::string pitches, all; int left = 0; };
+Heard auditioned (DeviceInstance& p, int seconds = 12)
+{
+    static StoppedAt120 head;
+    Heard h;
+    p.prepareToPlay (48000, 512);
+    p.setPlayHead (&head);
+    luaToolRun (p, "host.audition (true)");
+    kf::audio::Buffer<float> b (2, 512);
+    std::map<int, int> down;
+    for (int i = 0; i < seconds * 48000 / 512; ++i)
+    {
+        kf::midi::Buffer m;
+        p.processBlock (b, m);
+        for (const auto md : m)
+        {
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
+            const int pitch = msg.getNoteNumber(), at = i * 512 + md.samplePosition;
+            if (msg.isNoteOn()) { ++down[pitch]; h.pitches += std::to_string (pitch) + " "; h.all += "+" + std::to_string (pitch) + "@" + std::to_string (at) + " "; }
+            else if (msg.isNoteOff()) { --down[pitch]; h.all += "-" + std::to_string (pitch) + "@" + std::to_string (at) + " "; }
+        }
+    }
+    for (auto& [pitch, n] : down) h.left += std::abs (n);
+    p.setPlayHead (nullptr);
+    return h;
+}
+} // namespace
+
+TEST ("starting blocks: a song saved with 2.7, or the Notation's 1.4, opens with its settings and plays the same notes")
+{
+    for (auto& [id, section] : startingBlocks)
+    {
+        // Kept from those versions themselves: a dotted arpeggio in D flat Dorian, larger text, a theme, the light page.
+        const auto kept = refs::folder().getChildFile ("family/" + String (id) + "-before-shared-window.state");
+        const auto notes = refs::folder().getChildFile ("family/" + String (id) + "-before-shared-window.txt");
+        std::string bytes;
+        CHECK (kept.loadFileAsData (bytes));
+        auto inst = toolNamed (id);
+        inst->setStateInformation (bytes.data(), (int) bytes.size());
+        CHECK_EQ (luaToolError (*inst), String());
+        const auto was = notes.loadFileAsString().replace ("\r\n", "\n").toStdString();
+        const auto now = auditioned (*inst);
+        CHECK (now.pitches.size() > 20);
+        CHECK_EQ (now.left, 0);
+        // The same notes on and off in the same order, each within a sample or two (systems round apart).
+        std::istringstream a (now.all), b (was);
+        int events = 0;
+        for (std::string x, y;; ++events)
+        {
+            const bool one = (bool) (a >> x), other = (bool) (b >> y);
+            CHECK_EQ (one, other);
+            if (! one || ! other) break;
+            CHECK_EQ (x.substr (0, x.find ('@')), y.substr (0, y.find ('@')));
+            CHECK (std::abs (std::stoi (x.substr (x.find ('@') + 1)) - std::stoi (y.substr (y.find ('@') + 1))) <= 2);
+        }
+        CHECK_EQ (events, 56);
+        // Every setting it wrote is written again as it was (new ones may join them).
+        const auto then = kf::ValueTree::readFromData (bytes.data(), bytes.size()).getChildWithName ("ext");
+        int asked = 0;
+        for (const auto& item : then)
+        {
+            const auto key = item.getProperty ("key").toString();
+            if (! key.startsWith (section + "/")) continue;
+            const auto value = extOf (*inst, section, key.fromFirstOccurrenceOf ("/", false, false).toRawUTF8()).toStdString();
+            std::string part;
+            for (const char c : item.getProperty ("value").toString().toStdString() + ";")
+            {
+                if (c != ';') { part += c; continue; }
+                ++asked;
+                if ((";" + value + ";").find (";" + part + ";") == std::string::npos) check::fail (__FILE__, __LINE__, std::string (id) + " lost " + part + ": " + value);
+                part.clear();
+            }
+        }
+        CHECK (asked > 22);
+    }
+}
+
+TEST ("starting blocks: Random keeps its order, and a length in bars is kept, when the song is saved and opened again")
+{
+    for (auto& [id, section] : startingBlocks)
+    {
+        auto first = toolNamed (id);
+        setExtOf (*first, section, "state", "cat=Arpeggio;pattern=5;octaves=2;rate=4;lengthMode=Bars;bars=2;gate=80");
+        auto made = reopened (*first, id);
+        const auto was = auditioned (*made);
+        CHECK (was.pitches.size() > 20);
+        CHECK_EQ (std::count (was.pitches.begin(), was.pitches.end(), ' '), std::ptrdiff_t (16));   // two bars of 1/8
+        auto again = reopened (*made, id);
+        CHECK_EQ (auditioned (*again).all, was.all);
+        // Another setting changed: shorter notes, in the same order.
+        setExtOf (*again, section, "state", extOf (*again, section, "state").replace ("gate=80", "gate=40"));
+        const auto shorter = auditioned (*reopened (*again, id));
+        CHECK_EQ (shorter.pitches, was.pitches);
+        CHECK (shorter.all != was.all);
+        CHECK_EQ (luaToolError (*again), String());
+    }
+}
+
+TEST ("starting blocks: with its window open, a bar is as long as the song's where the playhead is")
+{
+    struct Head : kf::audio::PlayHead
+    {
+        int beats = 4;
+        std::optional<kf::audio::Position> getPosition() const override
+        {
+            kf::audio::Position i;
+            i.bpm = 120.0; i.ppq = 0.0; i.playing = false;
+            i.metre = kf::audio::Position::Metre { beats, 4 };
+            return i;
+        }
+    } head;
+    for (auto& [id, section] : startingBlocks)
+    {
+        auto inst = toolNamed (id);
+        CHECK_EQ (luaToolRun (*inst, "local was = host.setBlock host.setBlock = function (n, b) handed = b return was (n, b) end return 'ok'"), String ("ok"));
+        inst->prepareToPlay (48000, 512);
+        inst->setPlayHead (&head);
+        auto e = testing::openedWindow (*inst);
+        e->showOnScreen();   // a script draws, and looks at the song, only while it's seen
+        for (const int beats : { 3, 5, 4 })
+        {
+            head.beats = beats;
+            kf::audio::Buffer<float> b (2, 512);
+            kf::midi::Buffer m;
+            inst->processBlock (b, m);
+            const auto handed = [&] { return luaToolRun (*inst, "return handed").getDoubleValue(); };
+            testing::waitUntil ([&] { return handed() == beats; });
+            CHECK_EQ (handed(), (double) beats);
+        }
+        CHECK_EQ (luaToolError (*inst), String());
+        inst->setPlayHead (nullptr);
+    }
+}
+
+TEST ("starting blocks: Kalibre's sb_place.lua has everything the window asks of it, and says when a block couldn't go into the song or a file")
+{
+    for (auto& [id, section] : startingBlocks)
+    {
+        auto inst = toolNamed (id);
+        const String place = "local P = dofile ('<embedded>/tools/" + String (id) + "/sb_place.lua') ";
+        // What the plug-in only has (dragging out) is asked for first, and Insert at Cursor shown without it.
+        int asked = 0;
+        for (const auto& f : embedded::files())
+        {
+            const std::string name (f.name), folder = std::string ("tools/") + id + "/";
+            if (name.compare (0, folder.size(), folder) != 0) continue;
+            const std::string script (f.data, f.size);
+            const std::regex call ("\\bPlace\\.(\\w+)");
+            for (std::sregex_iterator i (script.begin(), script.end(), call), end; i != end; ++i)
+            {
+                const auto what = (*i)[1].str();
+                if (what == "dragOut") continue;
+                ++asked;
+                if (luaToolRun (*inst, place + "return type (P." + what + ")") == "nil") check::fail (__FILE__, __LINE__, "sb_place.lua has no " + what);
+            }
+        }
+        CHECK (asked > 15);
+
+        // Not on a track that takes clips (here, on none): told as it is, not as "No track is selected."
+        const String block = "local block = { name = 'Lift', beats = 4, notes = { { start = 0, len = 1, pitch = 60, vel = 100 } } } ";
+        CHECK_EQ (luaToolRun (*inst, place + block + "return P.INSERT_FAILED ~= nil and P.insert (block) == P.INSERT_FAILED"), String ("true"));
+
+        // A full disk says so only when the file is written or closed: told, and no half a file left.
+        const auto dir = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-starting-blocks");
+        dir.deleteRecursively();
+        const String full = place + block + "P.setMidi (dofile ('<embedded>/tools/" + id + "/sb_midi.lua')) "
+                            "host.exportDir = function() return [[" + dir.getFullPathName() + "]] end host.reveal = function() end "
+                            "local open = io.open "
+                            "if WHEN ~= 'never' then io.open = function (path, mode) local f = open (path, mode) if not f or mode ~= 'wb' then return f end "
+                            "return { write = function (_, s) f:write (s:sub (1, 10)) if WHEN ~= 'write' then return f end end, "
+                            "close = function() f:close() if WHEN ~= 'close' then return true end end } end end "
+                            "local r = P.export (block) io.open = open "
+                            "return r == P.OK and 'saved' or r == P.WRITE_FAILED and 'failed' or tostring (r)";
+        for (const char* when : { "write", "close", "never" })
+        {
+            CHECK_EQ (luaToolRun (*inst, "WHEN = '" + String (when) + "' " + full), String (String (when) == "never" ? "saved" : "failed"));
+            CHECK_EQ (dir.findChildFiles (kf::File::findFiles, false).size(), String (when) == "never" ? 1 : 0);
+        }
+        dir.deleteRecursively();
+    }
+}
+
+// Midi Evolver 1.4 (0066), carried from its own repository.
+namespace
+{
+// Midi Evolver played `blocks` blocks of 512, keys pressed or let go in the first. Every
+// channel and pitch still sounding is kept in `sounding`.
+void evolve (DeviceInstance& p, int blocks, const std::vector<kf::midi::Message>& first, std::map<std::pair<int, int>, int>* sounding = nullptr)
+{
+    static StoppedAt120 head;
+    p.setPlayHead (&head);
+    kf::audio::Buffer<float> b (2, 512);
+    for (int i = 0; i < blocks; ++i)
+    {
+        kf::midi::Buffer m;
+        if (i == 0) for (const auto& k : first) m.addEvent (k, 0);
+        b.clear();
+        p.processBlock (b, m);
+        head.samples += 512;
+        if (sounding == nullptr) continue;
+        for (const auto md : m)
+        {
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
+            if (msg.isNoteOn()) (*sounding)[{ msg.getChannel(), msg.getNoteNumber() }] = 1;
+            if (msg.isNoteOff()) sounding->erase ({ msg.getChannel(), msg.getNoteNumber() });
+        }
+    }
+}
+std::vector<kf::midi::Message> chord (bool down, int channel = 1)
+{
+    std::vector<kf::midi::Message> m;
+    for (int k : { 48, 52, 55 }) m.push_back (down ? kf::midi::Message::noteOn (channel, k, (std::uint8_t) 100) : kf::midi::Message::noteOff (channel, k));
+    return m;
+}
+kf::audio::Parameter* named (DeviceInstance& p, const char* name)
+{
+    for (auto* q : p.getParameters()) if (q->getName (64) == name) return q;
+    return nullptr;
+}
+double inUnits (DeviceInstance& p, const char* name)
+{
+    double v = -1000, lo = 0, hi = 0;
+    if (auto* q = named (p, name)) jsfxSliderValue (*q, v, lo, hi);
+    return v;
+}
+kf::ValueTree stateTree (DeviceInstance& p)
+{
+    const auto s = p.getStateInformation();
+    return kf::ValueTree::readFromData (s.data(), s.size());
+}
+} // namespace
+
+TEST ("family devices: a song saved with Midi Evolver 1.3 opens in 1.4 with its settings, its automation and its take")
+{
+    // Kept from 1.3 itself (559839b): five settings moved, and a chord held for about four seconds.
+    const auto kept = refs::folder().getChildFile ("family/midi-evolver-1.3.state");
+    std::string bytes;
+    CHECK (kept.loadFileAsData (bytes));
+    const auto was = kf::ValueTree::readFromData (bytes.data(), bytes.size());
+    CHECK (was.hasType ("jsfx"));
+
+    testing::Made inst = makeJsfx (jsfxRef (spec ("midi-evolver")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    CHECK_EQ (jsfxLoadError (*inst), String());
+    // What 1.3 had no word for is changed first, to see the song put it back to New Track.
+    if (auto* on = named (*inst, "Insert On")) setJsfxSlider (*on, 1);
+    inst->setStateInformation (bytes.data(), (int) bytes.size());
+    CHECK_EQ (inUnits (*inst, "Shape"), 1.0);
+    CHECK_EQ (inUnits (*inst, "Pace (bars)"), 2.0);
+    CHECK_EQ (inUnits (*inst, "Variation"), 1.0);
+    CHECK_EQ (inUnits (*inst, "Variation Number"), 1234.0);
+    CHECK_EQ (inUnits (*inst, "Place Take"), 1.0);
+    CHECK_EQ (inUnits (*inst, "Insert On"), 0.0);
+    // Automation finds a setting by its place: 1.3's 33 are where they were, the new one after them.
+    CHECK_EQ (inst->getParameters().size(), (size_t) 34);
+    if (inst->getParameters().size() != 34) return;
+    CHECK_EQ (inst->getParameters()[0]->getName (64), String ("Shape"));
+    CHECK_EQ (inst->getParameters()[32]->getName (64), String ("Place Take"));
+    CHECK_EQ (inst->getParameters()[33]->getName (64), String ("Insert On"));
+    // The take, byte for byte, saved again.
+    CHECK (jsfxVariable (*inst, "rec_n") > 20);
+    CHECK_EQ (jsfxVariable (*inst, "take_ready"), 1.0);
+    const auto now = stateTree (*inst);
+    CHECK_EQ (now.getProperty ("data").toString(), was.getProperty ("data").toString());
+    // And it plays.
+    inst->prepareToPlay (48000, 512);
+    std::map<std::pair<int, int>, int> sounding;
+    evolve (*inst, 100, chord (true), &sounding);
+    CHECK (! sounding.empty());
+}
+
+TEST ("family devices: Midi Evolver leaves no note sounding when MIDI In changes while a chord is held")
+{
+    testing::Made inst = makeJsfx (jsfxRef (spec ("midi-evolver")));
+    inst->prepareToPlay (48000, 512);
+    std::map<std::pair<int, int>, int> sounding;
+    evolve (*inst, 300, chord (true), &sounding);
+    CHECK (! sounding.empty());
+    setJsfxSlider (*named (*inst, "MIDI In"), 5);   // another channel than the keys'
+    evolve (*inst, 50, {}, &sounding);
+    evolve (*inst, 600, chord (false), &sounding);
+    CHECK_EQ (sounding.size(), (size_t) 0);
+    CHECK_EQ (jsfxVariable (*inst, "holding"), 0.0);
+}
+
+TEST ("family devices: Midi Evolver's Undo brings back the longest take whole, after another hold")
+{
+    testing::Made inst = makeJsfx (jsfxRef (spec ("midi-evolver")));
+    inst->prepareToPlay (48000, 512);
+    // A take as long as one can be (100,000 messages): its copy for Undo ends where 1.4's memory does.
+    constexpr int most = 100000;
+    auto tree = stateTree (*inst);
+    std::string blob;
+    kf::base64::fromBase64 (tree.getProperty ("data").toString(), blob);
+    std::vector<float> values (blob.size() / sizeof (float));
+    std::memcpy (values.data(), blob.data(), values.size() * sizeof (float));
+    CHECK_EQ (values.size(), (size_t) 14);   // @serialize's, no take yet
+    if (values.size() != 14) return;
+    values[4] = (float) most;      // rec_n
+    values[5] = 5000;              // take_len
+    values[11] = 1;                // take_ready
+    values[12] = 1;                // take_kind: a hold
+    values[13] = most / 2;         // rec_notes
+    for (int i = 0; i < most; ++i)
+        for (float v : { (float) i / 20, i % 2 == 0 ? 144.0f : 128.0f, (float) (i / 2 % 128), (float) (1 + i % 100) }) values.push_back (v);
+    tree.setProperty ("data", kf::base64::toBase64 (values.data(), values.size() * sizeof (float)), nullptr);
+    const auto bytes = tree.toBytes();
+    inst->setStateInformation (bytes.data(), (int) bytes.size());
+    CHECK_EQ (jsfxVariable (*inst, "rec_n"), (double) most);
+
+    auto e = testing::openedWindow (*inst);
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
+    kf::ui::View* view = nullptr;
+    for (auto* child : (*e)->children()) if (child->getWidth() > 100) view = child;
+    CHECK (view != nullptr);
+    if (! view) return;
+    auto waitFor = [&] (std::function<bool()> done)
+    {
+        const auto until = kf::time::msCounter() + 10000;
+        while (! done() && kf::time::msCounter() < until)
+        {
+            kf::messages::runDispatchLoopUntil (10);
+            evolve (*inst, 1, {});
+        }
+        return done();
+    };
+    // A button of its window by its number, found in the list its keyboard stops are kept in.
+    auto click = [&] (int id)
+    {
+        kf::ui::Mouse ev;
+        const bool found = waitFor ([&]
+        {
+            const int n = (int) jsfxVariable (*inst, "fl_n");
+            for (int i = 0; i < n; ++i)
+            {
+                const auto at = [&] (int k) { return jsfxArray (*inst, "focus_base", i * 6 + k); };
+                if ((int) at (0) != id) continue;
+                ev.position = ev.screenPosition = ev.downPosition = { inView (*inst, at (1) + at (3) / 2), inView (*inst, at (2) + at (4) / 2) };
+                return true;
+            }
+            return false;
+        });
+        CHECK (found);
+        if (! found) return;
+        ev.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+        ev.clicks = 1;
+        ev.time = ev.downTime = kf::time::msCounterHiRes() / 1000.0;
+        view->mouseMove (ev);
+        view->mouseDown (ev);
+        // Its buttons are read as it draws: three frames for the press, and for letting go,
+        // or the next press looks like the same one still down.
+        auto drawn = [&]
+        {
+            double last = jsfxVariable (*inst, "now_t");
+            int frames = 0;
+            return waitFor ([&] { const double t = jsfxVariable (*inst, "now_t"); if (t != last) { last = t; ++frames; } return frames >= 3; });
+        };
+        CHECK (drawn());
+        ev.mods = kf::ui::Modifiers();
+        view->mouseUp (ev);
+        CHECK (drawn());
+    };
+    if (const auto pictures = environment ("KALIBRE_TEST_PICTURES"); pictures.isNotEmpty())   // the window, to see
+    {
+        CHECK (waitFor ([&] { return jsfxVariable (*inst, "fl_n") > 0; }));
+        for (int width : { 430, 800 })
+        {
+            e->setSize (width, 1400);
+            for (int k = 0; k < 10; ++k) kf::messages::runDispatchLoopUntil (50);
+            const auto f = kf::File (pictures).getChildFile ("midi-evolver-" + String (width) + ".png");
+            f.deleteFile();
+            e->snapshot().writePng (kf::File (f.getFullPathName().toStdString()));
+        }
+    }
+    click (121);   // Clear
+    CHECK (waitFor ([&] { return jsfxVariable (*inst, "rec_n") == 0; }));
+    evolve (*inst, 200, chord (true));     // a hold in between writes over the take
+    evolve (*inst, 50, chord (false));
+    CHECK (jsfxVariable (*inst, "rec_n") > 0);
+    click (114);   // Undo
+    CHECK (waitFor ([&] { return jsfxVariable (*inst, "rec_n") == most; }));
+    int wrong = 0;
+    for (int i = 0; i < most; i += i < 1000 || i > most - 1000 ? 1 : 97)
+        for (int k = 0; k < 4; ++k)
+            if (jsfxArray (*inst, "rec_base", i * 4 + k) != (double) values[(size_t) (14 + i * 4 + k)]) ++wrong;
+    CHECK_EQ (wrong, 0);
 }

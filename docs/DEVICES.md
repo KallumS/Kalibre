@@ -933,7 +933,8 @@ CC1, CC11 or both, for libraries that swell with the mod wheel), *Panic*.
 > **In Kalibre:** to keep what it plays, **right-click the track's arm button**
 > (arm for MIDI) and record: what Midi Evolver plays is recorded as a MIDI
 > clip. Its own **Drag Out…** and **Insert** buttons need a REAPER helper
-> script and don't work in Kalibre.
+> script and don't work in Kalibre, so **Insert On** and **Place Take**, which
+> say where Insert puts a take, do nothing here.
 
 ### Midular
 
@@ -1169,6 +1170,8 @@ runs, melodic steps, leaps and held notes, picked by key, scale and degree.
 3. Lengths: chords in bars (a quarter to eight); arpeggios and runs in bars
    or **repeats**. A chord can be **chopped** (1/64 to 1/1). Every block can
    be straight, triplet or dotted. A melody can **sustain** one note.
+4. An arpeggio's or a run's **Random** order stays as it is, whatever else you
+   change, until you click **Shuffle** beside it. It's saved with the song.
 
 78 named chords (with the Tristan chord voiced as in the prelude). Every
 note leaves at velocity 100.
@@ -1248,7 +1251,7 @@ All the sound passes through it untouched.
 
 | Device | What | Instead |
 | --- | --- | --- |
-| Midi Evolver | **Drag Out…**, **Insert** | Arm the track for MIDI (right-click its arm button) and record. |
+| Midi Evolver | **Drag Out…**, **Insert** (and its **Insert On** and **Place Take**) | Arm the track for MIDI (right-click its arm button) and record. |
 | Good Idea, Starting Blocks, Midi Catalogue | Dragging a block out; **Choose Folder…** | Insert at Cursor; exports go to Music/(the tool's name). |
 
 *Where these devices come from: Good Idea, Midi Evolver, Transient Shuffler,

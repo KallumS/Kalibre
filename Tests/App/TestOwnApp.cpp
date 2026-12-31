@@ -16,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -186,7 +187,41 @@ void describePostWait (const char* loop)
     std::printf ("    %s: %zu posted messages waited: least %.2f, median %.2f, most %.2f ms\n", loop, waits.size(), waits.front(), waits[waits.size() / 2], waits.back());
 }
 
-// A timer's calls in a second at each rate, on one loop.
+// What this computer gives a plain thread that waits as the timers' own does, at the same
+// priority: each interval counted from when it last came due. How promptly a waiting thread
+// is woken is the system's: CI's Macs take 45 ms where one of 10 was asked for, and not the
+// same from one run to the next, so a count kept from another day says little of the timers.
+class PlainWaits final : private kf::Thread
+{
+public:
+    PlainWaits() : Thread ("Plain waits") { startThread (Priority::high); }
+    ~PlainWaits() override { stop(); }
+    void stop()
+    {
+        signalThreadShouldExit();
+        stopThread (2000);
+    }
+    int fast = 0, slow = 0;   // read once it's stopped
+
+private:
+    void run() override
+    {
+        std::mutex m;
+        std::condition_variable never;
+        std::unique_lock<std::mutex> l (m);
+        auto fastFrom = nowMs(), slowFrom = fastFrom;
+        while (! threadShouldExit())
+        {
+            const auto now = nowMs();
+            if (now - fastFrom >= 10) { ++fast; fastFrom = now; }
+            if (now - slowFrom >= 50) { ++slow; slowFrom = now; }
+            const auto next = std::min (fastFrom + 10, slowFrom + 50) - now;
+            never.wait_for (l, std::chrono::milliseconds (std::max (1, (int) std::ceil (next))));
+        }
+    }
+};
+
+// A timer's calls in a second at each rate, on one loop, and a plain thread's in the same second.
 std::vector<int> ticks (bool kalibres)
 {
     std::optional<OnKalibresLoop> on;
@@ -195,15 +230,21 @@ std::vector<int> ticks (bool kalibres)
     Ticks fast, slow;
     fast.startTimer (10);
     slow.startTimer (50);
-    const auto end = nowMs() + 1000;
+    PlainWaits plain;
+    const auto from = nowMs(), end = from + 1000;
     while (nowMs() < end) kf::messages::runDispatchLoopUntil (5);
     fast.stopTimer();
     slow.stopTimer();
+    const int took = (int) std::ceil (nowMs() - from);
+    plain.stop();
     describeGaps (kalibres ? "Kalibre's loop" : "JUCE's loop", fast);
     describePostWait (kalibres ? "Kalibre's loop" : "JUCE's loop");
     counts.push_back (fast.count);
     counts.push_back (slow.count);
     counts.push_back (fast.offThread + slow.offThread);
+    counts.push_back (plain.fast);
+    counts.push_back (plain.slow);
+    counts.push_back (took);
     return counts;
 }
 } // namespace
@@ -223,10 +264,11 @@ TEST ("kf::app (0199 layer 7, piece 7): Kalibre's own message loop runs what's p
     }
 }
 
-TEST ("kf::app (0199 layer 7, piece 7): kf's timers on Kalibre's own loop are called as often as on JUCE's, at 10 and 50 ms, on the message thread")
+TEST ("kf::app (0199 layer 7, piece 7): kf's timers on Kalibre's own loop are called as often as this computer wakes a thread, never more often than asked, at 10 and 50 ms, on the message thread")
 {
-    // JUCE's counts, kept when recording: they're times, a few apart each run, so held
-    // within the same share as when JUCE's ran beside Kalibre's.
+    // JUCE's counts are told, not judged by: they're another day's on another computer
+    // (CI's Mac's, 22 and 14, failed Kalibre's 30 for being quicker). While JUCE's ran in the
+    // same second as Kalibre's they were 2 apart at most.
     std::vector<int> theirs;
     {
         std::istringstream in (refs::kept (refs::perSystem ("app/timers")).toStdString());
@@ -235,12 +277,15 @@ TEST ("kf::app (0199 layer 7, piece 7): kf's timers on Kalibre's own loop are ca
     CHECK_EQ (theirs.size(), (size_t) 3);
     theirs.resize (3);
     const auto mine = ticks (true);
-    std::printf ("    in a second, JUCE's loop: %d at 10 ms, %d at 50 ms; Kalibre's: %d and %d\n", theirs[0], theirs[1], mine[0], mine[1]);
-    // Both within a fifth and two: JUCE's are kept from another run, on another day's load
-    // (Build 916's Mac on CI: its 10 ms timer's gaps 47 ms in the middle, 11 at 50 ms against
-    // JUCE's kept 14; while JUCE's ran in the same second, 2 apart at most was enough).
-    CHECK (std::abs (mine[0] - theirs[0]) <= theirs[0] / 5 + 2);
-    CHECK (std::abs (mine[1] - theirs[1]) <= theirs[1] / 5 + 2);
+    const int plain[] = { mine[3], mine[4] }, every[] = { 10, 50 };
+    std::printf ("    in %d ms, Kalibre's: %d at 10 ms, %d at 50 ms; a plain thread's: %d and %d; JUCE's, kept: %d and %d\n",
+                 mine[5], mine[0], mine[1], plain[0], plain[1], theirs[0], theirs[1]);
+    for (int i = 0; i < 2; ++i)
+    {
+        CHECK (plain[i] > 0);
+        CHECK (mine[(size_t) i] >= plain[i] - plain[i] / 5 - 2);
+        CHECK (mine[(size_t) i] <= mine[5] / every[i] + 1);
+    }
     CHECK_EQ (mine[2], 0);
     CHECK_EQ (theirs[2], 0);
 }
