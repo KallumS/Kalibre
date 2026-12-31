@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.13**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.17**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,12 +11,18 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.13 (31 December 2026)
+## 1.1.17 (31 December 2026)
 
 - **Audio Drawer plays each note at its exact moment** (0153). Notes were pulled to the start of the audio buffer, and one shorter than the buffer could be silent.
 - **Audio Drawer's sustain pedal holds only its own MIDI channel's notes** (0153), and so do All Notes Off and All Sound Off. It's now its version 1.3.1.
 - **Filter Drawer changed from Natural to Linear while playing no longer sounds everything twice** (0154). Changing to or from Linear, or Linear's Quality, makes a short silence instead. It's now its version 1.4.1.
 - **Waveshape Drawer says that Soft Clip Output can go a little over full level** (0154) with Oversampling on: up to about 0.6 dB, on loud and very high notes. Its sound is the same. It's now its version 1.4.1, and EQ Drawer 1.3.1.
+
+## 1.1.12 (30 December 2026)
+
+- **Midi Evolver never leaves notes stuck** (0066) when you change **MIDI In** or **Held Keys** while holding a chord. It's now its version 1.4.
+- **Midi Evolver's bass no longer clashes** with inverted, augmented and diminished chords: it plays the fifth above its root only when you're holding it. A song with a Locked variation over such chords has a plainer bass than before.
+- **Midi Evolver's own takes are never lost or mixed**: Record during a hold keeps that hold, and Undo after Clear brings the whole take back. To keep what it plays in Kalibre, still arm its track for MIDI and record.
 
 ## 1.1.11 (30 December 2026)
 

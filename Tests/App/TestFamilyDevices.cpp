@@ -27,6 +27,7 @@
 #include "AudioFormats.h"
 #include "Base64.h"
 #include "Files.h"
+#include "Tree.h"
 
 #include <nlohmann/json.hpp>
 
@@ -2821,4 +2822,213 @@ TEST ("starting blocks: Kalibre's sb_place.lua has everything the window asks of
         }
         dir.deleteRecursively();
     }
+}
+
+// Midi Evolver 1.4 (0066), carried from its own repository.
+namespace
+{
+// Midi Evolver played `blocks` blocks of 512, keys pressed or let go in the first. Every
+// channel and pitch still sounding is kept in `sounding`.
+void evolve (DeviceInstance& p, int blocks, const std::vector<kf::midi::Message>& first, std::map<std::pair<int, int>, int>* sounding = nullptr)
+{
+    static StoppedAt120 head;
+    p.setPlayHead (&head);
+    kf::audio::Buffer<float> b (2, 512);
+    for (int i = 0; i < blocks; ++i)
+    {
+        kf::midi::Buffer m;
+        if (i == 0) for (const auto& k : first) m.addEvent (k, 0);
+        b.clear();
+        p.processBlock (b, m);
+        head.samples += 512;
+        if (sounding == nullptr) continue;
+        for (const auto md : m)
+        {
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
+            if (msg.isNoteOn()) (*sounding)[{ msg.getChannel(), msg.getNoteNumber() }] = 1;
+            if (msg.isNoteOff()) sounding->erase ({ msg.getChannel(), msg.getNoteNumber() });
+        }
+    }
+}
+std::vector<kf::midi::Message> chord (bool down, int channel = 1)
+{
+    std::vector<kf::midi::Message> m;
+    for (int k : { 48, 52, 55 }) m.push_back (down ? kf::midi::Message::noteOn (channel, k, (std::uint8_t) 100) : kf::midi::Message::noteOff (channel, k));
+    return m;
+}
+kf::audio::Parameter* named (DeviceInstance& p, const char* name)
+{
+    for (auto* q : p.getParameters()) if (q->getName (64) == name) return q;
+    return nullptr;
+}
+double inUnits (DeviceInstance& p, const char* name)
+{
+    double v = -1000, lo = 0, hi = 0;
+    if (auto* q = named (p, name)) jsfxSliderValue (*q, v, lo, hi);
+    return v;
+}
+kf::ValueTree stateTree (DeviceInstance& p)
+{
+    const auto s = p.getStateInformation();
+    return kf::ValueTree::readFromData (s.data(), s.size());
+}
+} // namespace
+
+TEST ("family devices: a song saved with Midi Evolver 1.3 opens in 1.4 with its settings, its automation and its take")
+{
+    // Kept from 1.3 itself (559839b): five settings moved, and a chord held for about four seconds.
+    const auto kept = refs::folder().getChildFile ("family/midi-evolver-1.3.state");
+    std::string bytes;
+    CHECK (kept.loadFileAsData (bytes));
+    const auto was = kf::ValueTree::readFromData (bytes.data(), bytes.size());
+    CHECK (was.hasType ("jsfx"));
+
+    testing::Made inst = makeJsfx (jsfxRef (spec ("midi-evolver")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    CHECK_EQ (jsfxLoadError (*inst), String());
+    // What 1.3 had no word for is changed first, to see the song put it back to New Track.
+    if (auto* on = named (*inst, "Insert On")) setJsfxSlider (*on, 1);
+    inst->setStateInformation (bytes.data(), (int) bytes.size());
+    CHECK_EQ (inUnits (*inst, "Shape"), 1.0);
+    CHECK_EQ (inUnits (*inst, "Pace (bars)"), 2.0);
+    CHECK_EQ (inUnits (*inst, "Variation"), 1.0);
+    CHECK_EQ (inUnits (*inst, "Variation Number"), 1234.0);
+    CHECK_EQ (inUnits (*inst, "Place Take"), 1.0);
+    CHECK_EQ (inUnits (*inst, "Insert On"), 0.0);
+    // Automation finds a setting by its place: 1.3's 33 are where they were, the new one after them.
+    CHECK_EQ (inst->getParameters().size(), (size_t) 34);
+    if (inst->getParameters().size() != 34) return;
+    CHECK_EQ (inst->getParameters()[0]->getName (64), String ("Shape"));
+    CHECK_EQ (inst->getParameters()[32]->getName (64), String ("Place Take"));
+    CHECK_EQ (inst->getParameters()[33]->getName (64), String ("Insert On"));
+    // The take, byte for byte, saved again.
+    CHECK (jsfxVariable (*inst, "rec_n") > 20);
+    CHECK_EQ (jsfxVariable (*inst, "take_ready"), 1.0);
+    const auto now = stateTree (*inst);
+    CHECK_EQ (now.getProperty ("data").toString(), was.getProperty ("data").toString());
+    // And it plays.
+    inst->prepareToPlay (48000, 512);
+    std::map<std::pair<int, int>, int> sounding;
+    evolve (*inst, 100, chord (true), &sounding);
+    CHECK (! sounding.empty());
+}
+
+TEST ("family devices: Midi Evolver leaves no note sounding when MIDI In changes while a chord is held")
+{
+    testing::Made inst = makeJsfx (jsfxRef (spec ("midi-evolver")));
+    inst->prepareToPlay (48000, 512);
+    std::map<std::pair<int, int>, int> sounding;
+    evolve (*inst, 300, chord (true), &sounding);
+    CHECK (! sounding.empty());
+    setJsfxSlider (*named (*inst, "MIDI In"), 5);   // another channel than the keys'
+    evolve (*inst, 50, {}, &sounding);
+    evolve (*inst, 600, chord (false), &sounding);
+    CHECK_EQ (sounding.size(), (size_t) 0);
+    CHECK_EQ (jsfxVariable (*inst, "holding"), 0.0);
+}
+
+TEST ("family devices: Midi Evolver's Undo brings back the longest take whole, after another hold")
+{
+    testing::Made inst = makeJsfx (jsfxRef (spec ("midi-evolver")));
+    inst->prepareToPlay (48000, 512);
+    // A take as long as one can be (100,000 messages): its copy for Undo ends where 1.4's memory does.
+    constexpr int most = 100000;
+    auto tree = stateTree (*inst);
+    std::string blob;
+    kf::base64::fromBase64 (tree.getProperty ("data").toString(), blob);
+    std::vector<float> values (blob.size() / sizeof (float));
+    std::memcpy (values.data(), blob.data(), values.size() * sizeof (float));
+    CHECK_EQ (values.size(), (size_t) 14);   // @serialize's, no take yet
+    if (values.size() != 14) return;
+    values[4] = (float) most;      // rec_n
+    values[5] = 5000;              // take_len
+    values[11] = 1;                // take_ready
+    values[12] = 1;                // take_kind: a hold
+    values[13] = most / 2;         // rec_notes
+    for (int i = 0; i < most; ++i)
+        for (float v : { (float) i / 20, i % 2 == 0 ? 144.0f : 128.0f, (float) (i / 2 % 128), (float) (1 + i % 100) }) values.push_back (v);
+    tree.setProperty ("data", kf::base64::toBase64 (values.data(), values.size() * sizeof (float)), nullptr);
+    const auto bytes = tree.toBytes();
+    inst->setStateInformation (bytes.data(), (int) bytes.size());
+    CHECK_EQ (jsfxVariable (*inst, "rec_n"), (double) most);
+
+    auto e = testing::openedWindow (*inst);
+    CHECK (*e);
+    if (! *e) return;
+    e->showOnScreen();
+    kf::ui::View* view = nullptr;
+    for (auto* child : (*e)->children()) if (child->getWidth() > 100) view = child;
+    CHECK (view != nullptr);
+    if (! view) return;
+    auto waitFor = [&] (std::function<bool()> done)
+    {
+        const auto until = kf::time::msCounter() + 10000;
+        while (! done() && kf::time::msCounter() < until)
+        {
+            kf::messages::runDispatchLoopUntil (10);
+            evolve (*inst, 1, {});
+        }
+        return done();
+    };
+    // A button of its window by its number, found in the list its keyboard stops are kept in.
+    auto click = [&] (int id)
+    {
+        kf::ui::Mouse ev;
+        const bool found = waitFor ([&]
+        {
+            const int n = (int) jsfxVariable (*inst, "fl_n");
+            for (int i = 0; i < n; ++i)
+            {
+                const auto at = [&] (int k) { return jsfxArray (*inst, "focus_base", i * 6 + k); };
+                if ((int) at (0) != id) continue;
+                ev.position = ev.screenPosition = ev.downPosition = { inView (*inst, at (1) + at (3) / 2), inView (*inst, at (2) + at (4) / 2) };
+                return true;
+            }
+            return false;
+        });
+        CHECK (found);
+        if (! found) return;
+        ev.mods = kf::ui::Modifiers (kf::ui::Modifiers::leftButton);
+        ev.clicks = 1;
+        ev.time = ev.downTime = kf::time::msCounterHiRes() / 1000.0;
+        view->mouseMove (ev);
+        view->mouseDown (ev);
+        // Its buttons are read as it draws: three frames for the press, and for letting go,
+        // or the next press looks like the same one still down.
+        auto drawn = [&]
+        {
+            double last = jsfxVariable (*inst, "now_t");
+            int frames = 0;
+            return waitFor ([&] { const double t = jsfxVariable (*inst, "now_t"); if (t != last) { last = t; ++frames; } return frames >= 3; });
+        };
+        CHECK (drawn());
+        ev.mods = kf::ui::Modifiers();
+        view->mouseUp (ev);
+        CHECK (drawn());
+    };
+    if (const auto pictures = environment ("KALIBRE_TEST_PICTURES"); pictures.isNotEmpty())   // the window, to see
+    {
+        CHECK (waitFor ([&] { return jsfxVariable (*inst, "fl_n") > 0; }));
+        for (int width : { 430, 800 })
+        {
+            e->setSize (width, 1400);
+            for (int k = 0; k < 10; ++k) kf::messages::runDispatchLoopUntil (50);
+            const auto f = kf::File (pictures).getChildFile ("midi-evolver-" + String (width) + ".png");
+            f.deleteFile();
+            e->snapshot().writePng (kf::File (f.getFullPathName().toStdString()));
+        }
+    }
+    click (121);   // Clear
+    CHECK (waitFor ([&] { return jsfxVariable (*inst, "rec_n") == 0; }));
+    evolve (*inst, 200, chord (true));     // a hold in between writes over the take
+    evolve (*inst, 50, chord (false));
+    CHECK (jsfxVariable (*inst, "rec_n") > 0);
+    click (114);   // Undo
+    CHECK (waitFor ([&] { return jsfxVariable (*inst, "rec_n") == most; }));
+    int wrong = 0;
+    for (int i = 0; i < most; i += i < 1000 || i > most - 1000 ? 1 : 97)
+        for (int k = 0; k < 4; ++k)
+            if (jsfxArray (*inst, "rec_base", i * 4 + k) != (double) values[(size_t) (14 + i * 4 + k)]) ++wrong;
+    CHECK_EQ (wrong, 0);
 }
