@@ -18,6 +18,10 @@ nothing to do with the versions since.
 - **With its window open, a block follows the song's time signature** (0068) at the playhead. It waited until you changed a setting.
 - **They say when something didn't work** (0068): a block that couldn't be put in the song, a MIDI file that couldn't be saved whole, and how many notes are too high or low for MIDI. They're now versions 2.10 and 1.7.
 
+## 1.1.10 (30 December 2026)
+
+- **A plug-in in a process of its own keeps a knob turned while nothing plays** (0192; plug-ins are only run so when asked, `KALIBRE_PLUGINS_APART`). A save before anything had played left it out, and it came back over Undo's settings or a program chosen after it.
+
 ## 1.1.9 (30 December 2026)
 
 - **The Random Settings Report has Kalibre's own devices in it** (0104). It left them out.

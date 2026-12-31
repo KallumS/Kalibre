@@ -975,6 +975,7 @@ struct Helper
     }
     std::vector<uint32_t> fromKalibreSeen;
     uint32_t kalibreChangesSeen = 0;
+    std::atomic_flag takingSets = ATOMIC_FLAG_INIT;   // held while Kalibre's sets are taken
     std::uint32_t workgroupVersion = 0;   // of Kalibre's audio workgroup, as last fetched (layer 5)
     kf::midi::Buffer midi, piece, out;
     std::string request, answer;
@@ -1035,6 +1036,35 @@ struct Helper
         if (index < 0 || index >= parameterCount || applying()) return;
         mirror()[index].gestures.fetch_add (1, std::memory_order_release);
         s().pluginChanged.fetch_add (1, std::memory_order_release);
+    }
+
+    // Kalibre's parameter sets since they were last taken: at the start of each block, and before
+    // the plug-in's settings are read or replaced, as nothing may be playing. The sound thread
+    // never waits for the message thread: what that's taking is in this block or the next.
+    void takeKalibresSets (bool wait)
+    {
+        while (takingSets.test_and_set (std::memory_order_acquire))
+        {
+            if (! wait) return;
+            std::this_thread::yield();
+        }
+        if (const auto k = s().kalibreChanged.load (std::memory_order_acquire); k != kalibreChangesSeen)
+        {
+            kalibreChangesSeen = k;
+            applying() = true;
+            for (int i = 0; i < parameterCount; ++i)
+                if (const auto f = mirror()[i].fromKalibre.load (std::memory_order_acquire); f != fromKalibreSeen[(size_t) i])
+                {
+                    fromKalibreSeen[(size_t) i] = f;
+                    plugin->setValue (i, mirror()[i].wanted.load (std::memory_order_relaxed));
+                    // Read back as the plug-in has it (rounded to its steps), as Kalibre would see it in
+                    // Kalibre; unless Kalibre has set it again meanwhile: that's applied next call.
+                    if (mirror()[i].fromKalibre.load (std::memory_order_acquire) == f)
+                        mirror()[i].value.store (plugin->value (i), std::memory_order_relaxed);
+                }
+            applying() = false;
+        }
+        takingSets.clear (std::memory_order_release);
     }
 
     //==========================================================================
@@ -1101,6 +1131,7 @@ struct Helper
             case wire::Op::SetOffline: plugin->setNonRealtime (in.readBool()); return true;
             case wire::Op::GetState:
             {
+                takeKalibresSets (true);
                 const auto state = plugin->state();
                 o.write (state.data(), state.size());
                 return true;
@@ -1109,6 +1140,7 @@ struct Helper
             {
                 std::string state;
                 in.readIntoString (state);
+                takeKalibresSets (true);   // before it, not over it at the next block
                 plugin->setState (state);
                 return true;
             }
@@ -1122,6 +1154,7 @@ struct Helper
                 return ok;
             }
             case wire::Op::OpenWindow:
+                takeKalibresSets (true);
                 window.reset();
                 window = plugin->openWindow (s().window);
                 window->writeOpened (o);
@@ -1178,7 +1211,7 @@ struct Helper
             case wire::Op::AraEnd:
                 if (ara != nullptr) whileStopped ([this] { ara.reset(); });
                 return true;
-            case wire::Op::SetProgram: plugin->setProgram (in.readInt()); o.writeInt (plugin->latency()); return true;
+            case wire::Op::SetProgram: takeKalibresSets (true); plugin->setProgram (in.readInt()); o.writeInt (plugin->latency()); return true;
             case wire::Op::ParameterText:
             {
                 const int i = in.readInt();
@@ -1279,23 +1312,7 @@ struct Helper
                 continue;
             }
             plugin->setPerNote (w.perNote != 0);
-            // Kalibre's parameter sets since the last call.
-            if (const auto k = w.kalibreChanged.load (std::memory_order_acquire); k != kalibreChangesSeen)
-            {
-                kalibreChangesSeen = k;
-                applying() = true;
-                for (int i = 0; i < parameterCount; ++i)
-                    if (const auto f = mirror()[i].fromKalibre.load (std::memory_order_acquire); f != fromKalibreSeen[(size_t) i])
-                    {
-                        fromKalibreSeen[(size_t) i] = f;
-                        plugin->setValue (i, mirror()[i].wanted.load (std::memory_order_relaxed));
-                        // Read back as the plug-in has it (rounded to its steps), as Kalibre would see it in
-                        // Kalibre; unless Kalibre has set it again meanwhile: that's applied next call.
-                        if (mirror()[i].fromKalibre.load (std::memory_order_acquire) == f)
-                            mirror()[i].value.store (plugin->value (i), std::memory_order_relaxed);
-                    }
-                applying() = false;
-            }
+            takeKalibresSets (false);
             midi.clear();
             for (uint32_t i = 0; i < w.midiIn.count && i < (uint32_t) wire::maxMidiEvents; ++i)
                 midi.addEvent (w.midiIn.data + w.midiIn.events[i].at, (int) w.midiIn.events[i].size, w.midiIn.events[i].sample);

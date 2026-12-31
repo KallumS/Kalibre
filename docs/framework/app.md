@@ -122,7 +122,7 @@ to. `KALIBRE_FOLDERS` moves the lock with everything else.
 | Feature | Checked by | JUCE's way | Kalibre's own |
 | --- | --- | --- | --- |
 | Posted messages in order, one posted while running after what waited, an async update once, from four threads, the message thread held after what's queued, `runDispatchLoopUntil`'s time | "kf::app (0199 layer 7, piece 7): Kalibre's own message loop runs what's posted as JUCE's does…" (the same scene on both loops, line for line) | passes | passes |
-| Timers as often, at 10 and 50 ms | "…kf's timers on Kalibre's own loop are called as often as on JUCE's…" | passes | passes |
+| Timers as often, at 10 and 50 ms | "…kf's timers on Kalibre's own loop are called as often as this computer wakes a thread…": beside a plain thread waiting the same in the same second, and never more often than asked (JUCE's kept counts, another day's, are only told) | passes | passes |
 | Nothing posted after Quit | "…once quit is asked, nothing more is posted…" | (JUCE's `MessageBase::post`) | passes |
 | The command line as JUCE joined it | "…the command line is the arguments as JUCE joined them…" | — | passes |
 | One Kalibre at a time | "…one Kalibre at a time: the lock in Kalibre's own folder…" (another program can't take it while it's held) | — | passes |
