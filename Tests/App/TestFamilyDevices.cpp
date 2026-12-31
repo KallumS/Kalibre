@@ -20,6 +20,8 @@
 #include "Uikf.h"
 #include "TheLook.h"
 #include "References.h"
+#include "WaitUntil.h"
+#include "Tree.h"
 #include "KeptUi.h"
 #include "ReaperScripts.h"
 #include "AudioFormats.h"
@@ -31,6 +33,7 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <sstream>
 
 using namespace kal;
 using kf::String;
@@ -2506,4 +2509,207 @@ TEST ("devices (0205): every change Kalibre makes to its copies of the family's 
         }
     }
     std::printf ("  %d changes of Kalibre's own\n", checked);
+}
+
+// ---- Starting Blocks 2.10 and Starting Blocks Notation 1.7 (0068, amended 30 December) ----
+
+namespace
+{
+const std::vector<std::pair<const char*, String>> startingBlocks { { "starting-blocks", "StartingBlocks" }, { "starting-blocks-notation", "StartingBlocksNotation" } };
+testing::Made toolNamed (const char* id)
+{
+    for (auto& s : luaTools()) if (String (s.id) == id) return testing::Made (makeLuaTool (luaToolRef (s)));
+    return {};
+}
+String extOf (DeviceInstance& p, const String& section, const char* key) { return luaToolRun (p, "return reaper.GetExtState ('" + section + "', '" + key + "')"); }
+void setExtOf (DeviceInstance& p, const String& section, const char* key, const String& value) { luaToolRun (p, "reaper.SetExtState ('" + section + "', '" + key + "', '" + value + "', true)"); }
+// Saved with the song, and opened with it again.
+testing::Made reopened (DeviceInstance& p, const char* id)
+{
+    const auto state = p.getStateInformation();
+    auto again = toolNamed (id);
+    again->setStateInformation (state.data(), (int) state.size());
+    return again;
+}
+// Its block, auditioned: every note's pitch and the sample it starts and stops at.
+struct Heard { std::string pitches, all; int left = 0; };
+Heard auditioned (DeviceInstance& p, int seconds = 12)
+{
+    static StoppedAt120 head;
+    Heard h;
+    p.prepareToPlay (48000, 512);
+    p.setPlayHead (&head);
+    luaToolRun (p, "host.audition (true)");
+    kf::audio::Buffer<float> b (2, 512);
+    std::map<int, int> down;
+    for (int i = 0; i < seconds * 48000 / 512; ++i)
+    {
+        kf::midi::Buffer m;
+        p.processBlock (b, m);
+        for (const auto md : m)
+        {
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
+            const int pitch = msg.getNoteNumber(), at = i * 512 + md.samplePosition;
+            if (msg.isNoteOn()) { ++down[pitch]; h.pitches += std::to_string (pitch) + " "; h.all += "+" + std::to_string (pitch) + "@" + std::to_string (at) + " "; }
+            else if (msg.isNoteOff()) { --down[pitch]; h.all += "-" + std::to_string (pitch) + "@" + std::to_string (at) + " "; }
+        }
+    }
+    for (auto& [pitch, n] : down) h.left += std::abs (n);
+    p.setPlayHead (nullptr);
+    return h;
+}
+} // namespace
+
+TEST ("starting blocks: a song saved with 2.7, or the Notation's 1.4, opens with its settings and plays the same notes")
+{
+    for (auto& [id, section] : startingBlocks)
+    {
+        // Kept from those versions themselves: a dotted arpeggio in D flat Dorian, larger text, a theme, the light page.
+        const auto kept = refs::folder().getChildFile ("family/" + String (id) + "-before-shared-window.state");
+        const auto notes = refs::folder().getChildFile ("family/" + String (id) + "-before-shared-window.txt");
+        std::string bytes;
+        CHECK (kept.loadFileAsData (bytes));
+        auto inst = toolNamed (id);
+        inst->setStateInformation (bytes.data(), (int) bytes.size());
+        CHECK_EQ (luaToolError (*inst), String());
+        const auto was = notes.loadFileAsString().replace ("\r\n", "\n").toStdString();
+        const auto now = auditioned (*inst);
+        CHECK (now.pitches.size() > 20);
+        CHECK_EQ (now.left, 0);
+        // The same notes on and off in the same order, each within a sample or two (systems round apart).
+        std::istringstream a (now.all), b (was);
+        int events = 0;
+        for (std::string x, y;; ++events)
+        {
+            const bool one = (bool) (a >> x), other = (bool) (b >> y);
+            CHECK_EQ (one, other);
+            if (! one || ! other) break;
+            CHECK_EQ (x.substr (0, x.find ('@')), y.substr (0, y.find ('@')));
+            CHECK (std::abs (std::stoi (x.substr (x.find ('@') + 1)) - std::stoi (y.substr (y.find ('@') + 1))) <= 2);
+        }
+        CHECK_EQ (events, 56);
+        // Every setting it wrote is written again as it was (new ones may join them).
+        const auto then = kf::ValueTree::readFromData (bytes.data(), bytes.size()).getChildWithName ("ext");
+        int asked = 0;
+        for (const auto& item : then)
+        {
+            const auto key = item.getProperty ("key").toString();
+            if (! key.startsWith (section + "/")) continue;
+            const auto value = extOf (*inst, section, key.fromFirstOccurrenceOf ("/", false, false).toRawUTF8()).toStdString();
+            std::string part;
+            for (const char c : item.getProperty ("value").toString().toStdString() + ";")
+            {
+                if (c != ';') { part += c; continue; }
+                ++asked;
+                if ((";" + value + ";").find (";" + part + ";") == std::string::npos) check::fail (__FILE__, __LINE__, std::string (id) + " lost " + part + ": " + value);
+                part.clear();
+            }
+        }
+        CHECK (asked > 22);
+    }
+}
+
+TEST ("starting blocks: Random keeps its order, and a length in bars is kept, when the song is saved and opened again")
+{
+    for (auto& [id, section] : startingBlocks)
+    {
+        auto first = toolNamed (id);
+        setExtOf (*first, section, "state", "cat=Arpeggio;pattern=5;octaves=2;rate=4;lengthMode=Bars;bars=2;gate=80");
+        auto made = reopened (*first, id);
+        const auto was = auditioned (*made);
+        CHECK (was.pitches.size() > 20);
+        CHECK_EQ (std::count (was.pitches.begin(), was.pitches.end(), ' '), std::ptrdiff_t (16));   // two bars of 1/8
+        auto again = reopened (*made, id);
+        CHECK_EQ (auditioned (*again).all, was.all);
+        // Another setting changed: shorter notes, in the same order.
+        setExtOf (*again, section, "state", extOf (*again, section, "state").replace ("gate=80", "gate=40"));
+        const auto shorter = auditioned (*reopened (*again, id));
+        CHECK_EQ (shorter.pitches, was.pitches);
+        CHECK (shorter.all != was.all);
+        CHECK_EQ (luaToolError (*again), String());
+    }
+}
+
+TEST ("starting blocks: with its window open, a bar is as long as the song's where the playhead is")
+{
+    struct Head : kf::audio::PlayHead
+    {
+        int beats = 4;
+        std::optional<kf::audio::Position> getPosition() const override
+        {
+            kf::audio::Position i;
+            i.bpm = 120.0; i.ppq = 0.0; i.playing = false;
+            i.metre = kf::audio::Position::Metre { beats, 4 };
+            return i;
+        }
+    } head;
+    for (auto& [id, section] : startingBlocks)
+    {
+        auto inst = toolNamed (id);
+        CHECK_EQ (luaToolRun (*inst, "local was = host.setBlock host.setBlock = function (n, b) handed = b return was (n, b) end return 'ok'"), String ("ok"));
+        inst->prepareToPlay (48000, 512);
+        inst->setPlayHead (&head);
+        auto e = testing::openedWindow (*inst);
+        e->showOnScreen();   // a script draws, and looks at the song, only while it's seen
+        for (const int beats : { 3, 5, 4 })
+        {
+            head.beats = beats;
+            kf::audio::Buffer<float> b (2, 512);
+            kf::midi::Buffer m;
+            inst->processBlock (b, m);
+            const auto handed = [&] { return luaToolRun (*inst, "return handed").getDoubleValue(); };
+            testing::waitUntil ([&] { return handed() == beats; });
+            CHECK_EQ (handed(), (double) beats);
+        }
+        CHECK_EQ (luaToolError (*inst), String());
+        inst->setPlayHead (nullptr);
+    }
+}
+
+TEST ("starting blocks: Kalibre's sb_place.lua has everything the window asks of it, and says when a block couldn't go into the song or a file")
+{
+    for (auto& [id, section] : startingBlocks)
+    {
+        auto inst = toolNamed (id);
+        const String place = "local P = dofile ('<embedded>/tools/" + String (id) + "/sb_place.lua') ";
+        // What the plug-in only has (dragging out) is asked for first, and Insert at Cursor shown without it.
+        int asked = 0;
+        for (const auto& f : embedded::files())
+        {
+            const std::string name (f.name), folder = std::string ("tools/") + id + "/";
+            if (name.compare (0, folder.size(), folder) != 0) continue;
+            const std::string script (f.data, f.size);
+            const std::regex call ("\\bPlace\\.(\\w+)");
+            for (std::sregex_iterator i (script.begin(), script.end(), call), end; i != end; ++i)
+            {
+                const auto what = (*i)[1].str();
+                if (what == "dragOut") continue;
+                ++asked;
+                if (luaToolRun (*inst, place + "return type (P." + what + ")") == "nil") check::fail (__FILE__, __LINE__, "sb_place.lua has no " + what);
+            }
+        }
+        CHECK (asked > 15);
+
+        // Not on a track that takes clips (here, on none): told as it is, not as "No track is selected."
+        const String block = "local block = { name = 'Lift', beats = 4, notes = { { start = 0, len = 1, pitch = 60, vel = 100 } } } ";
+        CHECK_EQ (luaToolRun (*inst, place + block + "return P.INSERT_FAILED ~= nil and P.insert (block) == P.INSERT_FAILED"), String ("true"));
+
+        // A full disk says so only when the file is written or closed: told, and no half a file left.
+        const auto dir = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-starting-blocks");
+        dir.deleteRecursively();
+        const String full = place + block + "P.setMidi (dofile ('<embedded>/tools/" + id + "/sb_midi.lua')) "
+                            "host.exportDir = function() return [[" + dir.getFullPathName() + "]] end host.reveal = function() end "
+                            "local open = io.open "
+                            "if WHEN ~= 'never' then io.open = function (path, mode) local f = open (path, mode) if not f or mode ~= 'wb' then return f end "
+                            "return { write = function (_, s) f:write (s:sub (1, 10)) if WHEN ~= 'write' then return f end end, "
+                            "close = function() f:close() if WHEN ~= 'close' then return true end end } end end "
+                            "local r = P.export (block) io.open = open "
+                            "return r == P.OK and 'saved' or r == P.WRITE_FAILED and 'failed' or tostring (r)";
+        for (const char* when : { "write", "close", "never" })
+        {
+            CHECK_EQ (luaToolRun (*inst, "WHEN = '" + String (when) + "' " + full), String (String (when) == "never" ? "saved" : "failed"));
+            CHECK_EQ (dir.findChildFiles (kf::File::findFiles, false).size(), String (when) == "never" ? 1 : 0);
+        }
+        dir.deleteRecursively();
+    }
 }

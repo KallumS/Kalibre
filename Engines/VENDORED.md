@@ -30,8 +30,8 @@ fix them there, then copy them here again and update this table. Unchanged
 | `jsfx/audio-gen/` | KallumS/Audio-Gen, `main` (its work branch merged in, 8 December) | aa6f545 | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
 | `scripts/midular/` | KallumS/Midular | c806475 | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |
-| `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 32237c5 | Starting Blocks.lua, sb_engine.lua, sb_look.lua, sb_midi.lua; `tools/imgui.lua` from its plugin/lua |
-| `tools/starting-blocks-notation/` | KallumS/Starting-Blocks-Notation, `plugin` branch | 2392803 | Starting Blocks Notation.lua, sb_look.lua, sb_draw.lua, sb_engine.lua, sb_glyphs.lua (and its OFL notice), sb_midi.lua, sb_notate.lua |
+| `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 6d34c8c | Starting Blocks.lua, sb_engine.lua, sb_look.lua, sb_midi.lua, sb_window.lua; `tools/imgui.lua` from its plugin/lua |
+| `tools/starting-blocks-notation/` | KallumS/Starting-Blocks-Notation, `plugin` branch | 411c9c4 | Starting Blocks Notation.lua, sb_look.lua, sb_draw.lua, sb_engine.lua, sb_glyphs.lua (and its OFL notice), sb_midi.lua, sb_notate.lua, sb_window.lua |
 | `tools/midi-catalogue/` | KallumS/Midi-Catalogue | 41feb4f | Midi Catalogue.lua, mc_look.lua, mc_catalogue.lua, mc_midi.lua, mc_orchestra.lua, mc_theory.lua |
 | `tools/good-idea/` | KallumS/Good-Idea | 26330bf | Good Idea.lua, gi_idea.lua, gi_look.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
 | `tools/daw-battle-pass/` | KallumS/DAW-Battle-Pass | 45492e3 | bp_theory.lua, bp_fx.lua unchanged; DAW Battle Pass.lua, bp_game.lua, bp_loot.lua, bp_watch.lua in Kalibre's words, REAPER's start-up option taken out (decision 0112); its `reaper` calls answered by Kalibre's `App/BattlePass.cpp` (0111) |
