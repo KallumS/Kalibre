@@ -12,6 +12,7 @@
 #include "Files.h"
 #include "PluginManager.h"
 #include "Folders.h"
+#include "KeptViews.h"
 #include "PluginApart.h"
 #include "AuHost.h"
 #include "CrashReports.h"
@@ -52,6 +53,8 @@ int main (int argc, char** argv)
         kf::String error;
         kal::au::registerFile (kf::File (KALIBRE_TEST_AU), d, error);
        #endif
+        // Whose windows are kept (KeptViews.h), as a test asked: its own list isn't its helpers'.
+        if (const char* maker = std::getenv ("KALIBRE_TEST_KEEP_VIEWS"); maker != nullptr) kal::KeptViews::makers().push_back (maker);
         return kal::PluginApart::runHelper (argc, argv);
     }
     // The crash reports' test runs this program again to crash it (on Windows, which can't fork: 0129).

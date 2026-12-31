@@ -1262,7 +1262,9 @@ TEST ("stage 6 (0199, layer 3): the family's ReaImGui and gfx tools are processo
     }
     CHECK_EQ (made, (int) luaTools().size());
     if (auto* to = std::getenv ("KALIBRE_SEEN_TO")) kf::File (to).getChildFile ("lua-tools.txt").replaceWithText (text);
-    CHECK_EQ (fnv (text), (std::uint64_t) 11100990506717367936ull);   // recorded from JUCE's
+    // Recorded from JUCE's (11100990506717367936), then again for 1.1.11: Starting Blocks and its
+    // Notation save two settings more, lengthMode and seed. Without those two it's JUCE's still.
+    CHECK_EQ (fnv (text), (std::uint64_t) 17258448819606567073ull);
 }
 
 #include "Dsp.h"

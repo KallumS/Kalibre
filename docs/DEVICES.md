@@ -1170,6 +1170,8 @@ runs, melodic steps, leaps and held notes, picked by key, scale and degree.
 3. Lengths: chords in bars (a quarter to eight); arpeggios and runs in bars
    or **repeats**. A chord can be **chopped** (1/64 to 1/1). Every block can
    be straight, triplet or dotted. A melody can **sustain** one note.
+4. An arpeggio's or a run's **Random** order stays as it is, whatever else you
+   change, until you click **Shuffle** beside it. It's saved with the song.
 
 78 named chords (with the Tristan chord voiced as in the prelude). Every
 note leaves at velocity 100.

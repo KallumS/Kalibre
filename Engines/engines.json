@@ -318,7 +318,7 @@
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",
-      "commit": "32237c574da53a70215bd6333fa385d74f2ec95b",
+      "commit": "6d34c8ca4def1f74e13a9f67dbc4f6171123f99c",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -327,7 +327,8 @@
         "reascripts/sb_midi.lua": "Engines/tools/starting-blocks/sb_midi.lua",
         "plugin/lua/imgui.lua": "Engines/tools/imgui.lua",
         "LICENSE": "Engines/tools/starting-blocks/LICENSE",
-        "reascripts/sb_look.lua": "Engines/tools/starting-blocks/sb_look.lua"
+        "reascripts/sb_look.lua": "Engines/tools/starting-blocks/sb_look.lua",
+        "reascripts/sb_window.lua": "Engines/tools/starting-blocks/sb_window.lua"
       },
       "standins": {
         "plugin/lua/sb_place.lua": "Engines/tools/sb_place.lua"
@@ -345,7 +346,7 @@
       "name": "Starting Blocks Notation",
       "repo": "KallumS/Starting-Blocks-Notation",
       "ref": "plugin",
-      "commit": "2392803ba323acab8a59d02ca46c52c99d764864",
+      "commit": "411c9c46b7fda9ae7afc81fb98888764a368cbd0",
       "kind": "lua-window",
       "decision": "0068",
       "files": {
@@ -357,7 +358,8 @@
         "reascripts/sb_midi.lua": "Engines/tools/starting-blocks-notation/sb_midi.lua",
         "reascripts/sb_notate.lua": "Engines/tools/starting-blocks-notation/sb_notate.lua",
         "LICENSE": "Engines/tools/starting-blocks-notation/LICENSE",
-        "reascripts/sb_look.lua": "Engines/tools/starting-blocks-notation/sb_look.lua"
+        "reascripts/sb_look.lua": "Engines/tools/starting-blocks-notation/sb_look.lua",
+        "reascripts/sb_window.lua": "Engines/tools/starting-blocks-notation/sb_window.lua"
       },
       "standins": {
         "plugin/lua/sb_place.lua": "Engines/tools/sb_place.lua"
@@ -414,8 +416,8 @@
     {
       "name": "Instant Virtual Instrument",
       "repo": "KallumS/Instant-Virtual-Instrument",
-      "ref": "claude/review-fixes",
-      "commit": "2acbedc240da70713318a845bdfbf937befb71d8",
+      "ref": "main",
+      "commit": "0a151c57f6b4cbba582ff0d2d12f663c868d04be",
       "kind": "juce",
       "decision": "0067",
       "folders": {

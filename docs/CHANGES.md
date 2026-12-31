@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.10**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.12**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,11 +11,22 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.10 (30 December 2026)
+## 1.1.12 (30 December 2026)
 
 - **Midi Evolver never leaves notes stuck** (0066) when you change **MIDI In** or **Held Keys** while holding a chord. It's now its version 1.4.
 - **Midi Evolver's bass no longer clashes** with inverted, augmented and diminished chords: it plays the fifth above its root only when you're holding it. A song with a Locked variation over such chords has a plainer bass than before.
 - **Midi Evolver's own takes are never lost or mixed**: Record during a hold keeps that hold, and Undo after Clear brings the whole take back. To keep what it plays in Kalibre, still arm its track for MIDI and record.
+
+## 1.1.11 (30 December 2026)
+
+- **Random keeps its order in Starting Blocks and Starting Blocks Notation** (0068). It was dealt again with every change. The new **Shuffle** button deals another, and the order is saved with the song.
+- **A block measured in Bars comes back in Bars** (0068) when the song is opened again. It came back in Repeats.
+- **With its window open, a block follows the song's time signature** (0068) at the playhead. It waited until you changed a setting.
+- **They say when something didn't work** (0068): a block that couldn't be put in the song, a MIDI file that couldn't be saved whole, and how many notes are too high or low for MIDI. They're now versions 2.10 and 1.7.
+
+## 1.1.10 (30 December 2026)
+
+- **A plug-in in a process of its own keeps a knob turned while nothing plays** (0192; plug-ins are only run so when asked, `KALIBRE_PLUGINS_APART`). A save before anything had played left it out, and it came back over Undo's settings or a program chosen after it.
 
 ## 1.1.9 (30 December 2026)
 

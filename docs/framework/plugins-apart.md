@@ -123,6 +123,8 @@ beside it:
   with its name, steps and words. Their values are mirrored in the sound
   line's memory: a value Kalibre sets is applied by the helper before the
   next block, then read back as the plug-in has it (rounded to its steps).
+  They're also taken before its settings are read or replaced, a program is
+  chosen or its window opens, as nothing may be playing (`takeKalibresSets`).
   The plug-in's own changes and gestures (a knob turned in its window)
   are told to Kalibre's listeners after the block they happened in, so
   automation writing and Last Touched work as before.
@@ -390,7 +392,7 @@ have gone and helpers left running.
 
 | A plug-in won't load apart: "its helper has gone (its helper ended with N)" | The helper ended while opening it. N is its exit code, or minus the signal that ended it (−11: a crash, −9: ended) | Run the program by hand with `--kalibre-plugin`? It needs the handles, so instead: the plug-in in Kalibre with the switch off; the helper's crash report |
 | "its helper ended with 0" at once, before opening anything | The helper's message loop returned (AppKit's `[NSApp run]` does in a program with no app around it) | `runHelper` runs the loop in steps (`runDispatchLoopUntil`): found while building layer 2 |
-| A parameter reads back what was set, not the plug-in's step | Until the next block: the helper reads it back as the plug-in has it after applying it | A block played since? |
+| A parameter reads back what was set, not the plug-in's step | Until the next block, or its settings are read: the helper reads it back as the plug-in has it after applying it | A block played since? |
 | A sidechain or second output can't be turned on apart | The layout is asked of the plug-in itself (`CheckLayout`, `SetLayout`) | The helper's answer; the plug-in with the switch off |
 | A plug-in's window apart is in the wrong place, or stays when it shouldn't | Where Kalibre last wrote, against where the helper last showed it (`wire::Window`'s `placed`/`shown`, `shownX`…) | Run "its own window" with `KALIBRE_APART_LOOK=10000` to watch it, `KALIBRE_APART_PICTURES=<folder>` for the helper's pictures |
 | Its window lags a moment behind Kalibre's window while that's dragged | It follows 60 times a second, and the Mac may tell Kalibre of a move only when it ends | By hand; expected with the window over Kalibre's (layer 3) |
@@ -399,6 +401,14 @@ have gone and helpers left running.
 
 ## Measures
 
+- 30 December 2026: Kalibre's own parameter sets taken before the
+  plug-in's settings are read or replaced too (1.1.10): CI's run with every
+  plug-in apart had failed on it, and on three tests that counted a
+  plug-in's windows in Kalibre's process, not its helper's. Those are now
+  always played in Kalibre, and each has its like for a helper, told what
+  its windows do through a file (`KALIBRE_TEST_TELL`, `ToldByHelpers` in
+  `Tests/App/TestOwnHosting.cpp`). A window kept instead of closed
+  (`KeptViews`) is kept in a helper as in Kalibre.
 The channel's round trip, measured on the musician's Mac: 29 us for most
 blocks, 114 us at the slowest, with real-time threads
 ([apart-channel.md](apart-channel.md)). KalibreBench's "apart" measures:

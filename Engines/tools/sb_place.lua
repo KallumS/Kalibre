@@ -14,7 +14,7 @@
 
 local M = {}
 
-M.OK, M.NO_TRACK, M.WRITE_FAILED, M.NOTHING = 0, 1, 2, 3
+M.OK, M.NO_TRACK, M.WRITE_FAILED, M.NOTHING, M.INSERT_FAILED = 0, 1, 2, 3, 4
 -- As the plug-in: the window belongs to its host, and plays through MIDI out.
 M.HOST = "plugin"
 
@@ -56,11 +56,12 @@ function M.setPlayingWithSong(on) host.setWithSong(on and true or false) end
 -- Into the song, and out to a file
 ------------------------------------------------------------------------------
 
--- On the device's own track, at the playhead.
+-- On the device's own track, at the playhead. That is never a track not chosen:
+-- if it can't go there, it couldn't be inserted.
 function M.insert(block)
   if #block.notes == 0 then return M.NOTHING end
   local ok = host.insert({ { name = block.name, notes = block.notes } }, block.beats, block.name)
-  return ok and M.OK or M.NO_TRACK
+  return ok and M.OK or M.INSERT_FAILED
 end
 
 function M.binPath() return host.exportDir() end
@@ -91,8 +92,11 @@ function M.export(block)
   local num, den = M.timeSig()
   local f = io.open(path, "wb")
   if not f then return M.WRITE_FAILED end
-  f:write(M.midi.build(block.notes, block.beats, block.name, M.tempo(), num, den))
-  f:close()
+  -- A full disk may only show when the file is closed, so both are asked, and
+  -- half a file is not left behind.
+  local wrote  = f:write(M.midi.build(block.notes, block.beats, block.name, M.tempo(), num, den))
+  local closed = f:close()
+  if not (wrote and closed) then os.remove(path); return M.WRITE_FAILED end
   host.reveal(path)
   return M.OK, path
 end

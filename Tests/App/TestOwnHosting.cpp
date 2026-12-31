@@ -34,6 +34,7 @@
 #include <functional>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <tuple>
 #include <type_traits>
 
@@ -1586,8 +1587,57 @@ static kf::File insideTheTestVst3 (const kf::plugins::Description& d)
    #endif
 }
 
-TEST ("UAT 23 December: choosing a track makes its plug-in's window once, not three times (Kontakt 8 held Kalibre up for seconds)")
+namespace
 {
+// The test VST3 played in Kalibre, or in a helper of its own, whichever way the tests are run
+// (KALIBRE_PLUGINS_APART): what its windows did is counted where they are.
+struct PlayedWhere
+{
+    explicit PlayedWhere (bool apart)
+    {
+        PluginApart::rule() = [apart, id = refOf (testVst3()).identifier] (const PluginRef& r) { return apart && r.identifier == id; };
+    }
+    ~PlayedWhere() { PluginApart::rule() = before; }
+    std::function<bool (const PluginRef&)> before = PluginApart::rule();
+};
+
+// Set for the helpers a test starts, while it lives.
+struct ForHelpers
+{
+    ForHelpers (const char* n, const std::string& value) : name (n) { set (value.c_str()); }
+    ~ForHelpers() { set (nullptr); }
+    void set (const char* value)
+    {
+       #if KF_WINDOWS
+        _putenv_s (name, value != nullptr ? value : "");
+       #else
+        if (value != nullptr) ::setenv (name, value, 1); else ::unsetenv (name);
+       #endif
+    }
+    const char* name;
+};
+
+// What the test plug-in's windows did in its helpers, as it told it (Tests/Plugin/Own/Vst3.cpp).
+struct ToldByHelpers
+{
+    kf::File file = [] { const auto f = kf::File::createTempFile (".txt"); f.deleteFile(); return f; }();
+    ForHelpers where { "KALIBRE_TEST_TELL", file.getFullPathName().toStdString() };
+    ~ToldByHelpers() { file.deleteFile(); }
+    int times (const std::string& what) const
+    {
+        int n = 0;
+        std::istringstream lines (file.loadFileAsString().toStdString());
+        for (std::string l; std::getline (lines, l);) if (! l.empty() && l.substr (0, l.find_last_not_of ('\r') + 1) == what) ++n;
+        return n;
+    }
+    int in() const { return times ("in") - times ("out"); }
+};
+} // namespace
+
+static void windowMadeOnce (bool apart)
+{
+    const PlayedWhere where (apart);
+    const ToldByHelpers told;
     kal::testing::TheLook look;
     const auto d = testVst3();
     CHECK (d.name.isNotEmpty());
@@ -1612,11 +1662,13 @@ TEST ("UAT 23 December: choosing a track makes its plug-in's window once, not th
     kf::messages::runDispatchLoopUntil (100);
     kf::DynamicLibrary lib;
     CHECK (lib.open (insideTheTestVst3 (d).getFullPathName()));
-    auto* made = (int (*)()) lib.getFunction ("kalibreTestViewsMade");
-    CHECK (made != nullptr);
+    auto* here = (int (*)()) lib.getFunction ("kalibreTestViewsMade");
+    CHECK (here != nullptr);
     auto* rack = rackIn (view);
     CHECK (rack != nullptr);
-    if (made == nullptr || rack == nullptr) { window.setVisible (false); return; }
+    if (here == nullptr || rack == nullptr) { window.setVisible (false); return; }
+    CHECK_EQ (kfOf<PluginApart> (engine.deviceInstance (dev)) != nullptr, apart);
+    const auto made = [&] { return apart ? told.times ("made") : here(); };
     const int before = made();
     c.focusOn (t);
     CHECK (waitUntil ([&] { return rack->editorOf (dev) != nullptr; }));
@@ -1638,6 +1690,9 @@ TEST ("UAT 23 December: choosing a track makes its plug-in's window once, not th
     window.setVisible (false);
 }
 
+TEST ("UAT 23 December: choosing a track makes its plug-in's window once, not three times (Kontakt 8 held Kalibre up for seconds)") { windowMadeOnce (false); }
+TEST ("plug-ins apart: choosing a track makes its plug-in's window once in its helper too") { windowMadeOnce (true); }
+
 // Every plug-in opened in 1.0.0, 24 December: Melodya crashed Kalibre just after it was taken off its
 // track, a job it had queued for its window run once that was gone; and, opened again, by asking for a
 // bigger window from inside its last ask, over and over.
@@ -1647,6 +1702,7 @@ namespace
 // A main window with the test plug-in on its one track, its window in the rack.
 struct InTheRack
 {
+    PlayedWhere where;
     kal::testing::TheLook look;
     PluginManager plugins;
     Engine engine { plugins };
@@ -1657,7 +1713,7 @@ struct InTheRack
     kf::DynamicLibrary lib;
     Id track {}, other {};
 
-    InTheRack()
+    explicit InTheRack (bool apart = false) : where (apart)
     {
         c.project = Project();
         other = edit::addTrack (c.project, TrackKind::Track, "Other");
@@ -1787,6 +1843,90 @@ TEST ("after 1.0.0: a plug-in that asks for a bigger window from inside its last
     CHECK (deepest() <= 2);
     if (e != nullptr) CHECK (e->getWidth() < 800);
     stretched (false);
+    r.takeOut (dev);
+    kf::messages::runDispatchLoopUntil (300);
+}
+
+// The same two in a helper of its own, where a crash would take the plug-in's sound with it.
+TEST ("plug-ins apart: a plug-in whose window can't be closed safely (Melodya) has it hidden and shown again in its helper too")
+{
+    const ForHelpers keep ("KALIBRE_TEST_KEEP_VIEWS", testVst3().manufacturerName.toStdString());
+    const ToldByHelpers told;
+    InTheRack r (true);
+    if (r.rack == nullptr) return;
+    const auto letGo = [&] { r.engine.letGoOfOld (kf::time::msCounter() + 60000); };
+    letGo();
+    const auto waiting = r.engine.waitingToGo();
+    const Id dev = r.add();
+    auto* stand = r.engine.deviceInstance (dev) != nullptr ? kfOf<PluginApart> (r.engine.deviceInstance (dev)) : nullptr;
+    CHECK (stand != nullptr);
+    if (stand == nullptr) return;
+    const auto shown = [&] { return waitUntil ([&] { return r.rack->editorOf (dev) != nullptr && stand->windowShared().shownVisible.load() == 1; }); };
+    const auto drawn = [&] (DevicePanel* p)
+    {
+        auto* e = dynamic_cast<PluginApartEditor*> (p);
+        CHECK (e != nullptr);
+        if (e == nullptr) return;
+        const auto picture = e->picture();
+        CHECK (picture.isValid() && ! pictures::looksBlank (picture));
+    };
+    CHECK (waitUntil ([&] { return told.in() == 1; }));
+    const int made = told.times ("made");   // with the one made as it loads, to see whether it has a window
+    const auto once = [&]
+    {
+        CHECK (! stand->hasGone());
+        CHECK_EQ (told.times ("made"), made);
+        CHECK_EQ (told.in(), 1);
+        CHECK_EQ (told.times ("outside"), 0);
+    };
+    CHECK (shown());
+    once();
+    const int wide = r.rack->editorOf (dev) != nullptr ? r.rack->editorOf (dev)->getWidth() : 0;
+    // Another track, and back, twice: the same window, drawn again.
+    for (int i = 0; i < 2; ++i)
+    {
+        r.c.focusOn (r.other);
+        CHECK (waitUntil ([&] { return r.rack->editorOf (dev) == nullptr; }));
+        kf::messages::runDispatchLoopUntil (100);
+        once();
+        r.c.focusOn (r.track);
+        CHECK (shown());
+        kf::messages::runDispatchLoopUntil (100);
+        once();
+        if (auto* e = r.rack->editorOf (dev)) { CHECK_EQ (e->getWidth(), wide); drawn (e); }
+    }
+    // A window of its own, and back.
+    r.rack->float_ (dev);
+    CHECK (waitUntil ([&] { return stand->windowShared().shownVisible.load() == 1; }));
+    kf::messages::runDispatchLoopUntil (100);
+    once();
+    if (auto* w = r.rack->floatingWindow (dev); w != nullptr && w->panel() != nullptr) drawn (w->panel());
+    r.rack->dock (dev);
+    CHECK (shown());
+    once();
+    // Taken off: its helper ends, and what was kept with it, so nothing's left waiting here.
+    r.takeOut (dev);
+    CHECK (waitUntil ([&] { return r.engine.deviceInstance (dev) == nullptr; }));
+    kf::messages::runDispatchLoopUntil (100);
+    letGo();
+    CHECK_EQ (r.engine.waitingToGo(), waiting);
+}
+
+TEST ("plug-ins apart: a plug-in that asks for a bigger window from inside its last ask isn't followed for ever in its helper either")
+{
+    const ForHelpers asking ("KALIBRE_TEST_ASK_WHEN_STRETCHED", "1");
+    const ToldByHelpers told;
+    InTheRack r (true);
+    if (r.rack == nullptr) return;
+    const Id dev = r.add();
+    auto* e = dynamic_cast<PluginApartEditor*> (r.rack->editorOf (dev));
+    CHECK (e != nullptr);
+    if (e == nullptr) return;
+    e->setSize (500, 360);
+    kf::messages::runDispatchLoopUntil (300);
+    CHECK (told.times ("asks 1") >= 1);
+    CHECK_EQ (told.times ("asks 3"), 0);
+    CHECK (e->getWidth() < 800);
     r.takeOut (dev);
     kf::messages::runDispatchLoopUntil (300);
 }

@@ -1415,7 +1415,7 @@ Drawers' windows have their own controls for them, so there they start
 folded away: **Show Sliders** opens them, **Hide Sliders** folds them; the
 song remembers which. More than eight scroll.
 | **Midular**, **MIDI Production Center** | MIDI effects | MIDI samplers: right-click > **Load the Chosen MIDI Clip** (MIDI Production Center's own **Load Item** button works too). The phrase is saved with the song. |
-| **Starting Blocks**, **Starting Blocks Notation**, **Midi Catalogue** | MIDI effects | Ideas to start from, in their own windows. **Audition** and **Play with the Song** play through the instrument after them; **Insert at Cursor** puts the block on the track at the playhead (Midi Catalogue's sections a track per instrument). |
+| **Starting Blocks**, **Starting Blocks Notation**, **Midi Catalogue** | MIDI effects | Ideas to start from, in their own windows. **Audition** and **Play with the Song** play through the instrument after them; **Insert at Cursor** puts the block on the track at the playhead (Midi Catalogue's sections a track per instrument). In Starting Blocks and its Notation, an arpeggio or a run on **Random** keeps its order until you click **Shuffle**. |
 | **Good Idea** | MIDI effect | Ideas for starting a track. **Insert** puts the idea in the song at the playhead; drums on channel 10. |
 | **Orchestration Helper** | Tool | Its database beside the track: search, pages, Text Size. |
 

@@ -203,6 +203,34 @@ TEST ("plug-ins apart: parameters, their words, and the state go across and back
     CHECK (back == backTogether);   // the same as the synth in Kalibre gives back
 }
 
+TEST ("plug-ins apart: a knob turned while nothing plays is in its settings at once, and settings put back after it aren't undone by it")
+{
+    PluginManager pm;
+    auto together = make (pm, false), apart = make (pm, true);
+    CHECK (together != nullptr && apart != nullptr);
+    if (together == nullptr || apart == nullptr) return;
+    const auto both = [&] (const std::function<void (DeviceInstance&)>& f) { f (*together); f (*apart); };
+    const auto before = together->getStateInformation();
+    const float was = together->getParameters()[6]->getValue();
+    both ([] (DeviceInstance& p) { p.getParameters()[6]->setValue (0.9f); });
+    CHECK (together->getStateInformation() != before);
+    CHECK (apart->getStateInformation() == together->getStateInformation());
+    CHECK_EQ (apart->getParameters()[6]->getValue(), together->getParameters()[6]->getValue());
+    // Turned, then settings put back, as Undo does: those are what it has, once it plays too.
+    both ([&] (DeviceInstance& p)
+    {
+        p.getParameters()[6]->setValue (0.3f);
+        p.setStateInformation (before.data(), (int) before.size());
+        kf::audio::Buffer<float> b (channelsOf (p), block);
+        kf::midi::Buffer m;
+        b.clear();
+        p.processBlock (b, m);
+    });
+    CHECK_EQ (together->getParameters()[6]->getValue(), was);
+    CHECK_EQ (apart->getParameters()[6]->getValue(), was);
+    CHECK (apart->getStateInformation() == together->getStateInformation());
+}
+
 TEST ("plug-ins apart: a helper that goes is silence at once, never a hang")
 {
     PluginManager pm;
@@ -974,6 +1002,21 @@ TEST ("plug-ins apart: programs: the list, the one chosen, renamed, and the soun
     CHECK (loudest (a) > 0.01f);
     CHECK_EQ (leftAfterCancelling (a, b), 0.0);
     CHECK (together->getStateInformation() == apart->getStateInformation());
+}
+
+TEST ("plug-ins apart: a program chosen after a knob turned while nothing plays isn't undone by it")
+{
+    PluginManager pm;
+    auto together = makeTestPlugin (pm, false), apart = makeTestPlugin (pm, true);
+    CHECK (together != nullptr && apart != nullptr);
+    if (together == nullptr || apart == nullptr) return;
+    for (auto* p : { together.get(), apart.get() })
+    {
+        for (auto* k : p->getParameters()) k->setValue (0.35f);
+        p->setCurrentProgram (1);
+        playNotes (*p, 4);
+    }
+    CHECK (apart->getStateInformation() == together->getStateInformation());
 }
 
 TEST ("plug-ins apart: a knob the plug-in turns itself reaches Kalibre's listeners as in Kalibre, gestures and all")
