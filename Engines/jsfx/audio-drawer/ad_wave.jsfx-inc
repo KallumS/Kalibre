@@ -39,7 +39,10 @@ function wave_setup()
   HMETA = TMP + 16384;        // start, len, mode, root per history entry
   VOX = HMETA + 4 * HMAX;     // the voices' fields (ad_voice)
   USERUSED = VOX + 16 * 16;  // 1 where a user slot holds a wave
-  MEMTOP = USERUSED + USERN;
+  SUS = USERUSED + USERN;     // each channel's sustain pedal, 16 (ad_voice)
+  MQMAX = 1024;
+  MQ = SUS + 16;              // the block's MIDI still to play, 4 each (ad_voice)
+  MEMTOP = MQ + 4 * MQMAX;
   SCR2 = 7340032;             // a second scratch copy, MAXLEN
   options_maxmem = 8388608;
   // strings
