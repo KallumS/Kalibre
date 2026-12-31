@@ -13,11 +13,15 @@ nothing to do with the versions since.
 
 ## 1.1.13 (31 December 2026)
 
-(1.1.12 is Midi Evolver 1.4, in a pull request of its own.)
-
 - **Reverberator's materials always play at their own pitch** (0066). A Steel Handpan chosen after Cling Film or Leather came out about a semitone sharp. It's now its version 1.4.
 - **Reverberator's Decay does what it says** (0066): Aluminium Foil rings longer when you turn it up, and PVC Pipe stays in tune. Below 100%, Aluminium Foil, Car Body Panel, Corrugated Tin Roof, Ice Sheet and Metal Barrel sound a little different in your songs, up to about 4 dB quieter at 50%.
 - **Reverberator's knobs don't click when they move**, by hand or by automation (0066): Decay, Brightness, Pre-Delay, Drive, Low Cut and High Cut glide. Material, Size and Tuning still start the tail again.
+
+## 1.1.12 (30 December 2026)
+
+- **Midi Evolver never leaves notes stuck** (0066) when you change **MIDI In** or **Held Keys** while holding a chord. It's now its version 1.4.
+- **Midi Evolver's bass no longer clashes** with inverted, augmented and diminished chords: it plays the fifth above its root only when you're holding it. A song with a Locked variation over such chords has a plainer bass than before.
+- **Midi Evolver's own takes are never lost or mixed**: Record during a hold keeps that hold, and Undo after Clear brings the whole take back. To keep what it plays in Kalibre, still arm its track for MIDI and record.
 
 ## 1.1.11 (30 December 2026)
 
