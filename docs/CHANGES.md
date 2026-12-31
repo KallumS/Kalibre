@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.13**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.16**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,13 +11,19 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.13 (31 December 2026)
+## 1.1.16 (31 December 2026)
 
-*1.1.12 is Midi Evolver 1.4, on its own branch.*
+*1.1.13 to 1.1.15 are other updates, each on its own branch.*
 
 - **A sustain pedal that isn't holding anything no longer changes AutoCC's curves** (0060, 0147), in the device and in the piano roll's **Auto**. Low pedal values restarted the fall again and again, and a pedal-up just before a note stopped it swelling.
 - **AutoCC never leaves a CC stuck high** (0147) when you change **Mode**, **CC Out**, **MIDI In** or a lane's CC number, or clear a lane, while it plays. It's now its version 1.7.
 - **AutoCC keeps MIDI channels apart** (0060, 0147): one channel's pedal or key-up no longer ends another's line, and each channel gets every lane's value with its first note. Auto does the same for a clip with notes on several channels.
+
+## 1.1.12 (30 December 2026)
+
+- **Midi Evolver never leaves notes stuck** (0066) when you change **MIDI In** or **Held Keys** while holding a chord. It's now its version 1.4.
+- **Midi Evolver's bass no longer clashes** with inverted, augmented and diminished chords: it plays the fifth above its root only when you're holding it. A song with a Locked variation over such chords has a plainer bass than before.
+- **Midi Evolver's own takes are never lost or mixed**: Record during a hold keeps that hold, and Undo after Clear brings the whole take back. To keep what it plays in Kalibre, still arm its track for MIDI and record.
 
 ## 1.1.11 (30 December 2026)
 
