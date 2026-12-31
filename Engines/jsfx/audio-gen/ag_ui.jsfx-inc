@@ -671,6 +671,14 @@ function remove_sine() local(k, j)
   );
 );
 
+// n numbers from buf, turned to the Volume slider: Insert puts in the project
+// what Play plays.
+function at_volume(buf, n) local(i, g)
+(
+  g = 10 ^ (slider1 / 20);
+  i = 0; while (i < n) ( buf[i] *= g; i += 1; );
+);
+
 // Insert in Project: the loop (twice round, the second kept, so what rings
 // over its end is heard at its start: it loops without a gap) or the
 // chosen sound, as an item on this track.
@@ -686,6 +694,7 @@ function insert(loop) local(track, n, L, sd)
       say("The loop is too long to insert at this tempo. Choose 16 steps or a faster tempo.", 1);
     ) : (
       render_loop_st(REN, 2 * L, srate, 0, tempo, 2);
+      at_volume(REN + 2 * L, 2 * L);
       export_buffer_to_project(REN + 2 * L, L, 2, srate, track);
       sprintf(#t, "Inserted the loop on this track: %d steps at %.1f BPM, %.2f seconds. It loops without a gap.", steps, tempo, L / srate);
       say(#t, 0);
@@ -694,6 +703,7 @@ function insert(loop) local(track, n, L, sd)
     n = min(RENMAX, floor(snd_len(cur) * srate) + 1);
     memset(REN, 0, n);
     snd_render_add(cur, REN, n, 1, 1, 7, srate, n);
+    at_volume(REN, n);
     export_buffer_to_project(REN, n, 1, srate, track);
     note_text(#t2, sndb(cur)[F_ROOT]);
     sprintf(#t, "Inserted sound %d on this track: %.2f seconds, at its own pitch (%s).", cur + 1, n / srate, #t2);
@@ -704,9 +714,14 @@ function insert(loop) local(track, n, L, sd)
 // Listening, once audio is in ORIG.
 function do_listen(name) local(n, sc)
 (
+  // listening writes over the loop: if nothing comes of it (silence, or
+  // clicks no sound fits), the loop goes back as it was
+  snap_save(BEFORE);
   n = listen(orate, tempo);
   n == 0 ? (
-    sprintf(#t, "Nothing in “%s” was loud enough to hear. Try a louder sound.", name);
+    snap_load(BEFORE);
+    olen = 0;   // no original to play
+    sprintf(#t, "Nothing in “%s” could be heard as a sound, so your loop is as it was. Try a louder or longer sound.", name);
     say(#t, 1);
   ) : (
     sc = match_score(orate);
@@ -773,8 +788,13 @@ function do_action(a) local(k, sd)
   a == A_STEPS16 ? ( steps != 16 ? ( steps = 16; changed("16 Steps"); ); ) :
   a == A_STEPS32 ? (
     steps != 32 ? (
-      // the second bar starts as a copy of the first
-      k = 0; while (k < SNDN) ( memcpy(PAT + k * STEPMAX + 16, PAT + k * STEPMAX, 16); k += 1; );
+      // the second bar starts as a copy of the first, notes and all
+      k = 0;
+      while (k < SNDN) (
+        memcpy(PAT + k * STEPMAX + 16, PAT + k * STEPMAX, 16);
+        memcpy(PITCH + k * STEPMAX + 16, PITCH + k * STEPMAX, 16);
+        k += 1;
+      );
       steps = 32; changed("32 Steps");
     );
   ) :

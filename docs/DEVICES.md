@@ -490,7 +490,8 @@ that one note.
 | G♯1 | Fortepiano |
 
 The library grid lights up as you play; click a cell to hear it. **Export
-SFZ…** writes the whole library out for any SFZ sampler. The sample is kept in
+SFZ…** writes the whole library out for any SFZ sampler, held notes looped, in
+a new folder each time; Legato is live only, as samples can't glide. The sample is kept in
 the song. Made for pitched sounds; far from the original note it sounds more
 synthetic.
 
@@ -1002,8 +1003,9 @@ pad's range), Thru Other Notes, output channel, level.
 **Out** (notes sent). An empty pad shows "-": click Transfer to Pads. An
 instrument must come after it on the same track.
 
-*Untried on your Mac yet. Kalibre carries a fix for its pads that's on its
-own branch, not yet merged into MIDI Production Center itself.*
+*Untried on your Mac yet. Kalibre has MIDI Production Center 1.4. Its 1.5 adds
+Export, which makes a MIDI clip of what you just played: Kalibre can't do that
+yet.*
 
 ### AutoCC
 
@@ -1073,6 +1075,10 @@ C♯ D♯ E♯ F♯ G♯ A♯ B♯). Notes you play are ringed, and the label na
 **chord you're holding**: `Cmin7`, `Bsus2`, `C/E`, inversions as slash chords,
 extensions and alterations named (`C13b9`, `C7b5#9`). It sees every note on
 its track, clips included. The sound is unchanged.
+
+It follows what's **sounding**: notes the sustain pedal holds stay ringed and
+named until it lifts. The name waits a moment for your fingers to land, so a
+chord isn't misnamed on the way; the rings appear at once.
 
 | Click | Does |
 | --- | --- |

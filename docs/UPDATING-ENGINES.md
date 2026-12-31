@@ -96,7 +96,9 @@ ScaleView…"). When the original changes, make the same change in the copy
 until those tests pass; a change they don't cover gets a test there first.
 Its `ScaleModel.h` is also Kalibre's own chord reader
 (`Source/Core/ScaleModel.h`), used by the copy: both copies move together,
-or the two halves of the app read chords differently.
+or the two halves of the app read chords differently. Its `HeldNotes.h` (what's
+sounding, and when a chord has settled, 0249) is `Source/Core/HeldNotes.h`, the
+same file too.
 
 **Trombolese** is the exception: Kalibre runs a C++ translation of its Python
 model (`Source/Core/Trombolese.cpp`), checked against the Python's own renders
@@ -117,4 +119,9 @@ sample by sample. When its model changes:
 A bug in an engine is fixed in its own repository first, then copied in
 (`CLAUDE.md`'s rule). Until it's merged there, Kalibre can take it from the
 fix's branch: set `ref` in `engines.json` to the branch (Midi
-Suggester does now, `claude/automatic-checks`, its pull request 9), and back to `main` once merged.
+Suggester does now, `claude/review-fixes`, built on its pull requests 9 and 10; and Instant Virtual Instrument, `claude/review-fixes`), and back to `main` once merged.
+
+MIDI Production Center is held back on purpose: its `ref` is the merged branch
+`fix/stuck-and-lost-notes`, which is its version 1.4. From 1.5 its scripts make
+tracks and MIDI items, which Kalibre's stand-in for REAPER doesn't do yet. Once
+it does, set `ref` to `main`. Until then, don't delete that branch.

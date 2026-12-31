@@ -226,7 +226,7 @@ kf::String randomReportText (const std::vector<PluginManager::PluginControls>& a
     text.reserve (lines * 48 + 512);
     auto add = [&text] (const kf::String& s) { text += s.toStdString(); };
     add ("Kalibre: Random Settings Report, " + kf::Time::now().toString (true, true) + "\n\n"
-         "Every control of every plug-in Kalibre has scanned, and whether a plug-in's Random button changes it\n"
+         "Every control of every plug-in Kalibre has scanned, and of its own devices, and whether a plug-in's Random button changes it\n"
          "(decision 0104). \"random\": chance may change it. \"kept\": it's left as it is, and why.\n\n");
     int plugins = 0, random = 0, keptCount = 0;
     for (auto& pc : all)

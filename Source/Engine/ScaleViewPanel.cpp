@@ -2,6 +2,7 @@
 // PluginEditor.cpp draws and answers, on Kalibre's own view.
 #include "ScaleViewPanel.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
+#include "Clock.h"
 #include "Menu.h"
 #include "Theme.h"
 #include "Uikf.h"
@@ -75,25 +76,37 @@ ScaleViewPanel::ScaleViewPanel (ScaleViewDevice& d) : device (d)
     setWantsKeyboardFocus (true);
     // The audio thread can't tell the window anything safely, so it looks, each frame.
     onEachFrame ([this] { look(); });
-    look();
+    lastHeld = device.getHeldMask();
+    lastChanges = device.changes();
+    settle.settleAt (lastHeld);   // notes already sounding are named at once
+    ringNotes();
+    nameChord();
 }
 
-void ScaleViewPanel::look()
+void ScaleViewPanel::look() { look (kf::time::msCounterHiRes()); }
+
+void ScaleViewPanel::look (double nowMs)
 {
     const auto mask = device.getHeldMask();
     const int changes = device.changes();
-    if (mask == lastHeld && changes == lastChanges) return;
+    const bool notesChanged = mask != lastHeld, keyChanged = changes != lastChanges;
     lastHeld = mask;
     lastChanges = changes;
-    refreshChord();
-    repaint();
+    if (notesChanged) ringNotes();
+    const bool settledNow = settle.look (mask, nowMs);
+    if (settledNow || keyChanged) nameChord();
+    if (notesChanged || settledNow || keyChanged) repaint();
 }
 
-void ScaleViewPanel::refreshChord()
+void ScaleViewPanel::ringNotes()
 {
-    const auto notes = device.getHeldNotes();
     heldClasses = {};
-    for (const int n : notes) heldClasses[(size_t) (n % 12)] = true;
+    for (const int n : ScaleViewDevice::notesIn (lastHeld)) heldClasses[(size_t) (n % 12)] = true;
+}
+
+void ScaleViewPanel::nameChord()
+{
+    const auto notes = ScaleViewDevice::notesIn (settle.settled());
     const auto key = device.getKey();
     chordLabel = scaleview::chordName (notes, key);
     // Heard as a picture with a caption: the key, and what's being played.

@@ -1186,10 +1186,11 @@ TEST ("clap hosting (0199, layer 4): the test CLAP's window is a view the system
         std::printf ("  its picture: %dx%d\n", img.getWidth(), img.getHeight());
         CHECK_EQ (img.getHeight(), (int) std::lround (220 * pixels));
         // Made bigger by its window: passed on, and the plug-in draws that big.
+        const int inside = (int) std::lround (20 * pixels);   // past its orange edge, 10 points wide (20 pixels on a Retina screen)
         w.setSize (420, 300);
         CHECK (waitUntil ([&] { return shown->getWidth() == 420 && shown->getHeight() == 300; }));
         CHECK (waitUntil ([&] { img = pictures::grab (*shown); return showsTestPlugin (img) && img.getWidth() == (int) std::lround (420 * pixels)
-                                                                      && kf::draw::Colour (img.pixel (img.getWidth() - 20, img.getHeight() - 20)).getBlue() > 100; }));
+                                                                      && kf::draw::Colour (img.pixel (img.getWidth() - inside, img.getHeight() - inside)).getBlue() > 100; }));
         std::printf ("  made bigger: %dx%d\n", img.getWidth(), img.getHeight());
         // Smaller than it allows: it stays as small as it can be (200 by 100).
         w.setSize (120, 60);

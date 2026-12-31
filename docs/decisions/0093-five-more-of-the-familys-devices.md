@@ -87,3 +87,10 @@ choose a clip instead.
   decibels, and its peaks are held under a ceiling (0.4 before Volume): its
   note table's levels differ up to four hundredfold, and a slide from D5 to
   B4 went 30 dB over full scale. The voice is as it was.
+- Amended 29 December: Good Idea's own fixes brought in (its 0033, its
+  `26330bf`). Kalibre's `gi_place.lua` answers what its window newly asks:
+  Insert at the playhead or at the start of its bar (`host.insert`'s fourth
+  argument), a MIDI file in the idea's own time signature, and a file that
+  couldn't be written whole reported and taken away. Its keeping out of a
+  recording, and its following of REAPER's play cursor, have nothing to do
+  here. A test asks that every function its window calls is there.

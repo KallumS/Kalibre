@@ -5,7 +5,7 @@
       "name": "Good Idea",
       "repo": "KallumS/Good-Idea",
       "ref": "main",
-      "commit": "7eb51789601e3bed355396d7ab25f53d593804ba",
+      "commit": "26330bf64919a7002e98297d398f3d9a29241b9b",
       "kind": "lua-window",
       "decision": "0062, 0093",
       "files": {
@@ -79,7 +79,7 @@
       "name": "Instrument Creator",
       "repo": "KallumS/Instrument-Creator",
       "ref": "main",
-      "commit": "6e558fe03f4ae62b530e24632ee6fc5269097af1",
+      "commit": "90953d3040b9c3716e50b3064e266f18dbde8954",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -106,11 +106,11 @@
     {
       "name": "MIDI Production Center",
       "repo": "KallumS/MIDI-Production-Center",
-      "ref": "main",
-      "commit": "1e1a3dd8891a8685cae226b8d34355c6ecb90e5c",
+      "ref": "fix/stuck-and-lost-notes",
+      "commit": "861052bb46a549248df2debbf6ea92ef952baede",
       "kind": "jsfx",
       "decision": "0093",
-      "note": "Taken from its fix-pad-stride-case branch until that is merged; then set ref to main.",
+      "note": "Held at 1.4: its fix/stuck-and-lost-notes branch, merged there, is exactly what 1.4 published. From 1.5 its scripts make tracks and MIDI items (Export), which Kalibre doesn't answer yet; once it does, set ref to main.",
       "files": {
         "Effects/MIDI Production Center/MIDI_Production_Center.jsfx": "Engines/jsfx/midi-production-center/MIDI_Production_Center.jsfx",
         "Effects/MIDI Production Center/mpc_core.jsfx-inc": "Engines/jsfx/midi-production-center/mpc_core.jsfx-inc",
@@ -287,7 +287,7 @@
       "name": "Audio Gen",
       "repo": "KallumS/Audio-Gen",
       "ref": "main",
-      "commit": "ec6007be8e43bf432d13238268d3b1ced2dc9708",
+      "commit": "aa6f545d6c08f4cb5209b6804755716349574233",
       "kind": "jsfx",
       "decision": "0156",
       "files": {
@@ -414,8 +414,8 @@
     {
       "name": "Instant Virtual Instrument",
       "repo": "KallumS/Instant-Virtual-Instrument",
-      "ref": "main",
-      "commit": "5c267933755f41a794546579207f3f8de9297adf",
+      "ref": "claude/review-fixes",
+      "commit": "2acbedc240da70713318a845bdfbf937befb71d8",
       "kind": "juce",
       "decision": "0067",
       "folders": {
@@ -467,8 +467,8 @@
     {
       "name": "Midi Suggester",
       "repo": "KallumS/Midi-Suggester",
-      "ref": "claude/automatic-checks",
-      "commit": "45ce3213f2a774d0447965d98d197f565aed9edf",
+      "ref": "claude/review-fixes",
+      "commit": "bdc3842e8c8cd42dd5f44e8b1b61ab527f591051",
       "kind": "lua-engine",
       "decision": "0100",
       "files": {
@@ -483,7 +483,7 @@
       "name": "DAW Battle Pass",
       "repo": "KallumS/DAW-Battle-Pass",
       "ref": "main",
-      "commit": "c2f60f9d876e7a1ce30762d7531ea1389d2cc5e8",
+      "commit": "45492e3c7b054ba09a70bb0e33ad0683bfbc45f7",
       "kind": "lua-window",
       "decision": "0111, 0112",
       "files": {

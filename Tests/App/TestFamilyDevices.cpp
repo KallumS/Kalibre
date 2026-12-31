@@ -247,7 +247,66 @@ TEST ("family devices: MIDI Production Center loads the chosen clip, from its me
     CHECK (c.reaperScripts->backgroundLoader() == nullptr);
 }
 
+// MIDI Production Center's review (its ADRs 0012 and 0013): a duplicated track's copy had the
+// original's Instance ID, so a clip loaded into one replaced the other's phrase too.
+TEST ("family devices: MIDI Production Center on a duplicated track keeps its own phrase when the other is loaded")
+{
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Pads");
+    const Id dev = edit::addDevice (c.project, t, jsfxRef (spec ("midi-production-center")), DeviceRole::MidiFx);
+    const Id clip = edit::addMidiClip (c.project, t, 0, PPQ * 4);
+    for (int i = 0; i < 8; ++i) edit::addNote (c.project, clip, { 0, i * PPQ / 2, PPQ / 4, 40 + i, 110 });
+    c.refresh();
+    auto* first = engine.deviceInstance (dev);
+    CHECK (first != nullptr);
+    if (! first) return;
+    first->prepareToPlay (48000, 512);
+    play (*first, 4);
+
+    c.duplicateTracks ({ t }, 1);
+    c.refresh();
+    Id copyId = 0;
+    for (auto& tr : c.project.tracks) for (auto& d : tr.devices) if (d.id != dev && d.plugin.identifier == "jsfx:midi-production-center") copyId = d.id;
+    CHECK (copyId != 0);
+    auto* copy = copyId != 0 ? engine.deviceInstance (copyId) : nullptr;
+    CHECK (copy != nullptr);
+    if (! copy) return;
+    first = engine.deviceInstance (dev);
+    // The copy as it comes with everything the original had, its ID among it.
+    const auto state = first->getStateInformation();
+    copy->setStateInformation (state.data(), (int) state.size());
+    copy->prepareToPlay (48000, 512);
+    for (int i = 0; i < 20; ++i) { play (*first, 1); play (*copy, 1); }
+
+    const auto idOf = [] (DeviceInstance& p)
+    {
+        double id = 0, lo = 0, hi = 0;
+        for (auto* q : p.getParameters()) if (q->getName (64) == "Instance ID") jsfxSliderValue (*q, id, lo, hi);
+        return id;
+    };
+    // Its new ID reaches Kalibre as the script's own changes do, by the device's timer.
+    const auto told = [&] { return idOf (*copy) == jsfxVariable (*copy, "slider48") && idOf (*first) == jsfxVariable (*first, "slider48"); };
+    for (const auto until = kf::time::msCounter() + 10000; ! told() && kf::time::msCounter() < until;) kf::messages::runDispatchLoopUntil (20);
+    CHECK (told());
+    CHECK (idOf (*first) > 0 && idOf (*copy) > 0);
+    CHECK (idOf (*first) != idOf (*copy));
+
+    const double had = jsfxVariable (*copy, "src_n");
+    CHECK (had > 8);   // the demo groove
+    c.selectedClips = { clip };
+    CHECK (c.loadChosenClipsInto (dev));
+    for (int i = 0; i < 5; ++i) { settle (*c.reaperScripts, *first); play (*copy, 1); }
+    CHECK_EQ (jsfxVariable (*first, "src_n"), 8.0);
+    CHECK_EQ (jsfxVariable (*copy, "src_n"), had);
+}
+
 #include "LuaTool/LuaTool.h"
+#include "EmbeddedLua.h"
+#include <regex>
+#include <set>
 
 TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays with the song and goes into the song, drums on channel 10")
 {
@@ -314,10 +373,40 @@ TEST ("family devices: Good Idea's own engine makes an idea; it auditions, plays
         CHECK (! clips[0].midi.notes.empty());
         for (auto& n : clips[0].midi.notes) CHECK_EQ (n.channel, 9);
     }
+
+    // Start at (Good Idea's 0033): the playhead, or the start of its bar.
+    c.locate (PPQ * 10);
+    CHECK_EQ (luaToolRun (*inst, place + "return P.insert(idea.block, nil, nil, 'Bar')"), String ("0"));
+    c.locate (PPQ * 22);
+    CHECK_EQ (luaToolRun (*inst, place + "return P.insert(idea.block, nil, nil, 'Cursor')"), String ("0"));
+    std::vector<Tick> starts;
+    for (auto& clip : c.project.track (t)->clips()) starts.push_back (clip.start);
+    for (const Tick at : { PPQ * 8, PPQ * 22 })
+        CHECK (std::find (starts.begin(), starts.end(), Tick (at)) != starts.end());
+
+    // Kalibre stands in for its gi_place.lua: everything its window asks of that is there.
+    int asked = 0;
+    for (const auto& f : embedded::files())
+    {
+        if (std::string (f.name) != "tools/good-idea/Good Idea.lua") continue;
+        const std::string script (f.data, f.size);
+        const std::regex call ("Place\\.(\\w+)");
+        std::set<std::string> names;
+        for (std::sregex_iterator i (script.begin(), script.end(), call), end; i != end; ++i) names.insert ((*i)[1].str());
+        for (const auto& name : names)
+        {
+            ++asked;
+            if (luaToolRun (*inst, place + "return type(P." + name + ")") == "nil")
+                check::fail (__FILE__, __LINE__, "gi_place.lua has no " + name);
+        }
+    }
+    CHECK (asked > 20);
 }
 
 #include "Editors.h"
+#include "Clock.h"
 #include "ScaleViewDevice.h"
+#include "ScaleViewPanel.h"
 
 namespace
 {
@@ -382,6 +471,77 @@ TEST ("family devices: ScaleView names the chord played through it, and leaves t
         }
     CHECK (loudest > 0.01f);
     CHECK_EQ (worst, 0.0f);
+}
+
+TEST ("family devices: ScaleView names a chord the sustain pedal holds, keeps channels apart, and lets a pedal go when the song stops (0249)")
+{
+    DeviceInstance own (std::make_unique<ScaleViewDevice>());
+    auto& o = *kfOf<ScaleViewDevice> (&own);
+    own.prepareToPlay (48000, 64);
+    kf::audio::Buffer<float> b (2, 64);
+    b.clear();
+    const auto play = [&] (std::vector<kf::midi::Message> messages)
+    {
+        kf::midi::Buffer m;
+        for (const auto& x : messages) m.addEvent (x, 0);
+        own.processBlock (b, m);
+    };
+    using M = kf::midi::Message;
+    const std::vector<M> pedalled { M::controllerEvent (1, 64, 127), M::noteOn (1, 60, (std::uint8_t) 100), M::noteOn (1, 64, (std::uint8_t) 100), M::noteOn (1, 67, (std::uint8_t) 100),
+                                    M::noteOff (1, 60, (std::uint8_t) 0), M::noteOff (1, 64, (std::uint8_t) 0), M::noteOff (1, 67, (std::uint8_t) 0) };
+    play (pedalled);
+    CHECK_EQ (o.getHeldNotes(), (std::vector<int> { 60, 64, 67 }));
+    play ({ M::controllerEvent (1, 64, 0) });
+    CHECK (o.getHeldNotes().empty());
+    play ({ M::noteOn (1, 60, (std::uint8_t) 100), M::noteOn (2, 60, (std::uint8_t) 100), M::noteOff (1, 60, (std::uint8_t) 0) });
+    CHECK_EQ (o.getHeldNotes(), (std::vector<int> { 60 }));
+    own.prepareToPlay (48000, 64);
+
+    struct Head : kf::audio::PlayHead
+    {
+        bool playing = true;
+        std::optional<kf::audio::Position> getPosition() const override { kf::audio::Position p; p.playing = playing; return p; }
+    } head;
+    own.setPlayHead (&head);
+    play (pedalled);
+    CHECK_EQ (o.getHeldNotes(), (std::vector<int> { 60, 64, 67 }));
+    head.playing = false;
+    play ({});
+    CHECK (o.getHeldNotes().empty());
+    own.setPlayHead (nullptr);
+}
+
+TEST ("family devices: ScaleView's window names only the chord meant, not the ones passed through as fingers land (0249)")
+{
+    kal::testing::TheLook look;
+    DeviceInstance own (std::make_unique<ScaleViewDevice>());
+    auto& o = *kfOf<ScaleViewDevice> (&own);
+    own.prepareToPlay (48000, 64);
+    testing::Held<ScaleViewPanel> panel (o);
+    panel.setSize (400, 200);
+    kf::audio::Buffer<float> b (2, 64);
+    b.clear();
+    double now = kf::time::msCounterHiRes() + 1.0e6;   // ahead of the window's own frames, which see nothing new
+    std::vector<std::string> heard;
+    const auto wait = [&] (int ms)
+    {
+        for (int t = 0; t < ms; t += 5)
+        {
+            panel->look (now += 5.0);
+            const auto title = panel->heardTitle().toStdString();
+            if (heard.empty() || heard.back() != title) heard.push_back (title);
+        }
+    };
+    wait (20);
+    for (int k : { 60, 64, 67, 71 })
+    {
+        kf::midi::Buffer m;
+        m.addEvent (kf::midi::Message::noteOn (1, k, (std::uint8_t) 100), 0);
+        own.processBlock (b, m);
+        wait (15);
+    }
+    wait (100);
+    CHECK_EQ (heard, (std::vector<std::string> { "ScaleView: No scale selected", "ScaleView: No scale selected, playing Cmaj7" }));
 }
 
 TEST ("family devices: ScaleView added to a song starts on the song's scale, not 'No scale selected' (UAT 23 November)")
@@ -515,7 +675,7 @@ std::vector<std::string> scaleViewSays (P& p, const ScaleSide& side)
                 case 0: case 1: case 2: midi.addEvent (kf::midi::Message::noteOn (ch, note, (std::uint8_t) r.nextInt (128)), at); break;   // 0 is a note off
                 case 3: case 4: midi.addEvent (kf::midi::Message::noteOff (ch, note, (std::uint8_t) r.nextInt (128)), at); break;
                 case 5: midi.addEvent (r.nextBool() ? kf::midi::Message::allNotesOff (ch) : kf::midi::Message::allSoundOff (ch), at); break;
-                case 6: midi.addEvent (kf::midi::Message::controllerEvent (ch, r.nextInt (128), r.nextInt (128)), at); break;
+                case 6: { const int number = r.nextInt (128), value = r.nextInt (128); midi.addEvent (kf::midi::Message::controllerEvent (ch, number, value), at); break; }   // in order: a call's arguments are drawn in each compiler's own
                 default: midi.addEvent (kf::midi::Message::pitchWheel (ch, r.nextInt (16384)), at); break;
             }
         }
@@ -570,8 +730,9 @@ TEST ("stage 6 (0199, layer 4): ScaleView is a processor of Kalibre's own, as th
     const auto says = scaleViewSays (o, sideOf (own));
     ours.insert (ours.end(), says.begin(), says.end());
 
-    // A file per system: the notes it holds rest on the system's MIDI timing (Build 910:
-    // Linux's JUCE held none where the Mac's held them).
+    // A file per system, though they say the same now: they differed only in the notes held,
+    // as each compiler drew a controller's number and value in its own order (Build 910). The
+    // "held" lines are the original's with the pedal and the channels kept apart (0249).
     const std::vector<std::string> juceSaid;
     CHECK_EQ (ours, refs::juceWordsOnThisSystem ("family/scaleview-says", juceSaid));
 
@@ -1187,6 +1348,68 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
 }
 
 #include "ysfx.h"
+
+// Its review's other findings, on the device as Kalibre plays it.
+TEST ("family devices: MIDI Production Center leaves no note stuck")
+{
+    testing::Made p = makeJsfx (jsfxRef (spec ("midi-production-center")));
+    CHECK (p != nullptr);
+    if (! p) return;
+    p->prepareToPlay (48000, 2048);
+    auto set = [&] (const char* name, double v)
+    {
+        auto* q = ysfx_find_var (jsfxEffect (*p), name);
+        CHECK (q != nullptr);
+        if (q) *q = v;
+    };
+    std::map<int, int> sounding;   // by channel and pitch
+    auto block = [&] (std::initializer_list<kf::midi::Message> in)
+    {
+        const int samples = 512;
+        static StoppedAt120 head;
+        p->setPlayHead (&head);
+        kf::audio::Buffer<float> b (2, samples);
+        b.clear();
+        kf::midi::Buffer m;
+        int at = 5;
+        for (auto& x : in) { m.addEvent (x, at); at += 200; }
+        p->processBlock (b, m);
+        head.samples += samples;
+        for (const auto md : m)
+        {
+            const kf::midi::Message msg (md.data, md.numBytes, md.samplePosition);
+            const int key = msg.getChannel() * 128 + msg.getNoteNumber();
+            if (msg.isNoteOn()) sounding[key] = 1;
+            else if (msg.isNoteOff()) sounding.erase (key);
+        }
+    };
+    const auto on = [] (int n) { return kf::midi::Message::noteOn (1, n, (std::uint8_t) 100); };
+    const auto off = [] (int n) { return kf::midi::Message::noteOff (1, n); };
+    block ({}); block ({});
+
+    // A pad's key held while Sample is armed, and let go after it's put off again.
+    set ("ui_req_cap", 1); block ({});
+    block ({ on (36) });
+    CHECK_EQ ((int) sounding.size(), 1);
+    set ("ui_req_cap", 1); block ({});
+    block ({ off (36) });
+    CHECK (sounding.empty());
+
+    // Panic reaches a note passed through.
+    sounding.clear();
+    block ({ on (20) });
+    CHECK_EQ ((int) sounding.size(), 1);
+    set ("ui_req_panic", 1); block ({});
+    CHECK (sounding.empty());
+    block ({ off (20) });
+
+    // A key held while it's made a pad's note.
+    sounding.clear();
+    block ({ on (20) });
+    set ("ui_learn", 1); block ({ on (20) });
+    block ({ off (20) });
+    CHECK (sounding.empty());
+}
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kalibre's own view as from ysfx's, and its gfx_showmenu is Kalibre's own menu, the one chosen answered on the JSFX's thread")
 {

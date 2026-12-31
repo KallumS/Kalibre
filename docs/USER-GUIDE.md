@@ -3125,6 +3125,8 @@ celebrations, crates, gear, ideas and achievements.
 - **Your progress** is kept in Kalibre's folder
   (`~/Library/Application Support/Kalibre/Data/DAW Battle Pass/`). The first
   time, the progress your REAPER copy saved is brought over, if there is one.
+  Three backups are kept beside it, and used if the save is damaged. If it
+  can't be saved, a full disk say, the window says so, and the Stats page why.
 - It looks like the rest of Kalibre (rounded buttons and boxes) and speaks
   Kalibre's language: songs, clips, sections, plug-ins. There's
   no "start with REAPER" setting: it always runs with Kalibre. Its quests ask

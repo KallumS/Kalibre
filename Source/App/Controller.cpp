@@ -1388,7 +1388,7 @@ bool Controller::placeToolBlock (DeviceInstance& from, const ToolBlock& b)
             if (engine.deviceInstance (d.id) == &from) track = t.id;
     if (track == 0 || b.parts.empty()) return false;
 
-    const Tick at = playhead();
+    const Tick at = b.onBar ? project.tempo.barStart (project.tempo.barAt (playhead())) : playhead();
     const Tick length = std::max<Tick> (PPQ / 4, (Tick) std::llround (b.beats * PPQ));
     auto clipOf = [&] (const ToolBlock::Part& part, const std::string& name)
     {

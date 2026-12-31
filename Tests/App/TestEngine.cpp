@@ -705,6 +705,57 @@ TEST ("jsfx: Reese Basser and Instrument Creator play a note; Reverberator rings
     }
 }
 
+TEST ("jsfx: Instrument Creator plays every note of a chord")
+{
+    // Its free voices were scored as the worst ones to take, so a chord was its last note.
+    PluginManager plugins;
+    Engine engine (plugins);
+    const JsfxSpec* spec = nullptr;
+    for (auto& s : jsfxDevices()) if (String (s.id) == "instrument-creator") spec = &s;
+    CHECK (spec != nullptr);
+    if (spec == nullptr) return;
+    const std::vector<int> chord { 48, 55, 64, 71 };
+    // How strong a pitch is in the chord without one of its notes (-1: the whole chord).
+    auto strength = [&] (int pitch, int without)
+    {
+        Project p;
+        const Id t = edit::addTrack (p, TrackKind::Track, "Chord");
+        edit::addDevice (p, t, jsfxRef (*spec), DeviceRole::Instrument);
+        const Id clip = edit::addMidiClip (p, t, 0, PPQ * 4);
+        for (int n : chord) if (n != without) edit::addNote (p, clip, { .start = 0, .length = PPQ * 3, .pitch = n, .velocity = 100 });
+        Engine::RenderOptions o;
+        o.start = 0; o.end = 1.2; o.tail = 0; o.dither = false; o.bitDepth = 32;
+        kf::String error;
+        const auto out = tempFolder().getChildFile ("instrument-creator-chord.wav");
+        CHECK (engine.render (p, tempFolder(), out, o, {}, error));
+        auto r = kf::audio::Reader::open (out);
+        if (! r) return 0.0;
+        kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+        r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
+        const int from = (int) (0.2 * r->sampleRate), n = b.getNumSamples() - from;
+        const double hz = 440.0 * std::pow (2.0, (pitch - 69) / 12.0);
+        double best = 0;
+        for (double f = hz * 0.98; f <= hz * 1.02; f += 0.5)      // an instrument is never quite in tune
+        {
+            double re = 0, im = 0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (2 * 3.14159265358979 * i / n), a = 2 * 3.14159265358979 * f * i / r->sampleRate;
+                re += w * b.getSample (0, from + i) * std::cos (a);
+                im += w * b.getSample (0, from + i) * std::sin (a);
+            }
+            best = std::max (best, std::sqrt (re * re + im * im) / n);
+        }
+        return best;
+    };
+    for (int n : chord)
+    {
+        const double with = strength (n, -1), without = strength (n, n);
+        CHECK (with > 0.0001 && with > 2 * without);
+        if (! (with > 0.0001 && with > 2 * without)) std::printf ("    note %d: %f in the chord, %f without it\n", n, with, without);
+    }
+}
+
 TEST ("instant virtual instrument: built in, its parameters passed on, its window, its demo played, its state kept")
 {
     testing::Made inst = makeInstantVirtualInstrument();

@@ -43,19 +43,24 @@ public:
 
     void showScaleMenu();
     void showOptionsMenu();
-    // The keys held, or the selection, changed since it last looked: named again, drawn again.
+    // What's sounding, or the selection, changed since it last looked: drawn again. A
+    // note's ring comes and goes at once; the chord's name waits for the notes to settle
+    // (Core/HeldNotes.h, 0249).
     void look();
+    void look (double nowMs);   // at a time of its own, for the tests to keep
 
 private:
-    void refreshChord();
+    void ringNotes();
+    void nameChord();   // from the notes that have settled
     struct Layout { float originX, step, radius, topY, bottomY, labelY, labelHeight, boxWidth; };
     Layout layout() const;
     void drawCircle (kf::draw::Canvas&, float x, float y, float radius, int pitchClass,
                      const scaleview::Key&, kf::draw::Colour highlight) const;
 
     ScaleViewDevice& device;
-    std::pair<std::uint64_t, std::uint64_t> lastHeld { 0, 0 };
-    int lastChanges = -1;
+    ScaleViewDevice::HeldMask lastHeld { 0, 0 };
+    scaleview::ChordSettle settle;
+    int lastChanges = 0;
     std::array<bool, 12> heldClasses {};
     std::string chordLabel;   // empty when nothing is held
     theme::Passing passing { *this };   // from one scale to the next (0207)

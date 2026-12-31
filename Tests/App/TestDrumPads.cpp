@@ -1,6 +1,7 @@
 // Drum Pads (decision 0128): 128 pads, a note each; samples and plug-ins;
 // volume, pan, mute, solo and choke groups; its window of sixteen; undo.
 #include "Check.h"
+#include "WaitUntil.h"
 #include "AudioFormats.h"
 #include "DeviceInstance.h"
 #include "Files.h"
@@ -340,6 +341,7 @@ TEST ("drum pads: its window shows sixteen pads, the lowest at the bottom left; 
         auto* m = buttonNamed (*tiles[0], "M");
         CHECK (m != nullptr);
         if (m) { m->triggerClick(); kf::messages::runDispatchLoopUntil (20); }
+        kal::testing::waitUntil ([&] { return d->kit().pads[36].mute; });
         CHECK (d->kit().pads[36].mute);
         CHECK_EQ (c.history.size(), steps + 3);
         auto* unsolo = buttonNamed (**ed, "Unsolo All");
