@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.11**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.15**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,11 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.15 (31 December 2026)
+
+- **Transient Shuffler 1.4** (0066) has new controls. **Attack blend** mixes the borrowed attack with the sample's own, **Offset** and **Flip** line the two up by ear, and **Attack** and **Body** play one part of the result alone. The result's peak is shown beside it.
+- **Its results are cleaner**: a peak inside the crossfade no longer turns the attack up too far, the body isn't shifted when that doesn't help, a short attack sample no longer leaves a silence, and a file too long to hold says so. A song that uses it may sound a little different at the splice.
 
 ## 1.1.11 (30 December 2026)
 
