@@ -33,7 +33,7 @@ What's in `support()`: `Audio.xml` (the audio device), `Plug-ins.xml` and
 `Kalibre.settings` (the window's choices), `Patches.json`, `Patch Maps.json`,
 `Library Index.json`, `Library Settings.json`, `MCP.json` (0099), and the
 folders `Autosave`, `Backups`, `Scripts`, `Templates`, `Track Presets`,
-`Workspaces`, `JSFX`, `Data` (the Lua tools' own: DAW Battle Pass's progress, Orchestration Helper's favourites), `Plug-in Pictures`
+`Workspaces`, `JSFX`, `Data` (the Lua tools' own: DAW Battle Pass's progress, Orchestration Helper's favourites and recent pages), `Plug-in Pictures`
 (0138), `Crash Reports` (0073).
 
 Not here: **other apps' folders** (REAPER's, Kontakt's, SINE's, UVI's,

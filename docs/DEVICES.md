@@ -1236,9 +1236,9 @@ the standard literature agrees on, each with its source.
   every cited item that names the two together.
 - **Favourites**: ⌘D (Ctrl+D on Windows and Linux), or the button on the page,
   adds the page or takes it off. They're listed on the Index with **Recent**,
-  the last eight pages you stayed on. Favourites are the same in every song;
-  Recent is saved with the song. A window already open shows a favourite added
-  in another one once it's closed and opened again.
+  the last eight pages you stayed on. Both are the same in every song. A window
+  already open shows a favourite added in another one once it's closed and
+  opened again, and the other's recent pages once its song is opened again.
 - A citation marked **Pending** is from a source not yet read in full.
 - The **Index** opens twelve families: Strings, Woodwind, Brass, Percussion,
   Plucked, Voices, Combining, Craft, Character, Reference, Composers, Film

@@ -862,9 +862,10 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 
 TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window are compared, an accented name is found, Command+D keeps the page, the same in every song")
 {
-    // Favourites are Kalibre's own, one list for every song: none before this test or after it.
-    const auto list = kf::folders::support().getChildFile ("Data").getChildFile ("Orchestration Helper").getChildFile ("favourites.txt");
-    struct Clean { kf::File f; Clean (kf::File file) : f (std::move (file)) { f.deleteFile(); } ~Clean() { f.deleteFile(); } } clean (list);
+    // Favourites and recent pages are Kalibre's own, one list for every song: none before this test or after it.
+    const auto folder = kf::folders::support().getChildFile ("Data").getChildFile ("Orchestration Helper");
+    const auto list = folder.getChildFile ("favourites.txt"), visited = folder.getChildFile ("recent.txt");
+    struct Clean { kf::File f; Clean (kf::File file) : f (std::move (file)) { f.deleteFile(); } ~Clean() { f.deleteFile(); } } clean (list), cleanToo (visited);
     for (const auto& spec : luaTools())
     {
         if (String (spec.id) != "orchestration-helper") continue;
@@ -938,6 +939,22 @@ TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window ar
         list.deleteFile();
         fresh->setStateInformation (state.data(), (int) state.size());
         CHECK_EQ (given (*fresh), String());
+
+        // Recent: a page stayed on goes in by itself. Another song's tool puts its own before it.
+        CHECK (until ([&] { return visited.loadFileAsString().startsWith ("flute/oboe"); }));
+        auto recent = [&] { return visited.loadFileAsString().removeCharacters ("\r").replaceCharacter ('\n', '|'); };
+        auto visit = [] (DeviceInstance& d, const char* pages) { luaToolRun (d, "reaper.SetExtState('OrchestrationHelper', 'recent', '" + String (pages) + "', true)"); };
+        const auto was = recent();
+        visit (*other, "horn");
+        CHECK_EQ (recent(), "horn|" + was);
+        testing::Made later = makeLuaTool (luaToolRef (spec));
+        CHECK_EQ (luaToolRun (*later, "return (reaper.GetExtState('OrchestrationHelper', 'recent'):gsub('\\t', '|')) .. '|'"), "horn|" + was);
+        // Eight at most, the newest first; one visited again only moves.
+        for (auto* p : { "a", "b", "c", "d", "e", "f", "g", "h", "c" }) visit (*other, p);
+        CHECK_EQ (recent(), String ("c|h|g|f|e|d|b|a|"));
+        // Clear Recent in one song clears it for all.
+        visit (*later, "");
+        CHECK_EQ (recent(), String());
         CHECK_EQ (luaToolError (*inst), String());
         CHECK_EQ (luaToolError (*other), String());
         return;
