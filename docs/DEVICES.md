@@ -560,7 +560,7 @@ the way a plate reverb sends it through steel. Click a material's tile.
 | **Width**, **Low Cut**, **High Cut**, **Output** | On the reverb. |
 
 Changing Material, Size or Tuning rebuilds the object, so the tail starts
-again. All 20 are level-matched. **What's ringing** shows the material's
+again; the other controls glide. All 20 are level-matched. **What's ringing** shows the material's
 resonances, glowing as they sound.
 
 ![Reese Basser and Reverberator in the rack](guide/jsfx.png)
