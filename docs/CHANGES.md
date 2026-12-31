@@ -16,6 +16,13 @@ nothing to do with the versions since.
 - **Transient Shuffler 1.4** (0066) has new controls. **Attack blend** mixes the borrowed attack with the sample's own, **Offset** and **Flip** line the two up by ear, and **Attack** and **Body** play one part of the result alone. The result's peak is shown beside it.
 - **Its results are cleaner**: a peak inside the crossfade no longer turns the attack up too far, the body isn't shifted when that doesn't help, a short attack sample no longer leaves a silence, and a file too long to hold says so. A song that uses it may sound a little different at the splice.
 
+## 1.1.14 (31 December 2026)
+
+- **Orchestration Helper compares two instruments** (0068): type `flute vs oboe`, or click **Compare With…** on an instrument's page, for what the sources say about them together.
+- **It keeps favourites and the pages you opened last** (0068), on its index. ⌘D (Ctrl+D) adds the page you're on. Both are the same in every song.
+- **Its search reads the text before it guesses at typos** (0068): `mute` opened Flute, and `arco` Harp. It says where it found each match, and `Dvořák` can be typed with its accents.
+- **Citations from sources not yet read in full say Pending** (0068). It's now version 1.4.
+
 ## 1.1.13 (31 December 2026)
 
 - **Reverberator's materials always play at their own pitch** (0066). A Steel Handpan chosen after Cling Film or Leather came out about a semitone sharp. It's now its version 1.4.

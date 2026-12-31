@@ -35,7 +35,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `tools/midi-catalogue/` | KallumS/Midi-Catalogue | 41feb4f | Midi Catalogue.lua, mc_look.lua, mc_catalogue.lua, mc_midi.lua, mc_orchestra.lua, mc_theory.lua |
 | `tools/good-idea/` | KallumS/Good-Idea | 26330bf | Good Idea.lua, gi_idea.lua, gi_look.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
 | `tools/daw-battle-pass/` | KallumS/DAW-Battle-Pass | 45492e3 | bp_theory.lua, bp_fx.lua unchanged; DAW Battle Pass.lua, bp_game.lua, bp_loot.lua, bp_watch.lua in Kalibre's words, REAPER's start-up option taken out (decision 0112); its `reaper` calls answered by Kalibre's `App/BattlePass.cpp` (0111) |
-| `tools/orchestration-helper/` | KallumS/Orchestration-Helper | 56f70f1 | Orchestration Helper.lua, orchestration_look.lua, orchestration_data.lua, orchestration_composers.lua |
+| `tools/orchestration-helper/` | KallumS/Orchestration-Helper | dafcdd9 | Orchestration Helper.lua, orchestration_look.lua, orchestration_data.lua, orchestration_composers.lua |
 
 The JSFX are run by ysfx (fetched by CMake, decision 0066), through a device
 adapted from the wrapper the plugin branches of Reese Basser, Reverberator

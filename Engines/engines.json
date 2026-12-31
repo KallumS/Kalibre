@@ -397,7 +397,7 @@
       "name": "Orchestration Helper",
       "repo": "KallumS/Orchestration-Helper",
       "ref": "main",
-      "commit": "56f70f1271b03e7d4da201b976659a1f838ea1be",
+      "commit": "dafcdd96610b349130e97b77d79af279db73fdc4",
       "kind": "lua-gfx",
       "decision": "0068",
       "files": {

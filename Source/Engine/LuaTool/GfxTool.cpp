@@ -3,6 +3,7 @@
 #include "DeviceInstance.h"
 #include "BuiltFor.h"   // KF_MAC, KF_WINDOWS, KF_LINUX (0199 layer 7)
 #include "Maths.h"
+#include "Folders.h"
 #include "GfxTool.h"
 #include "Uikf.h"
 #include "Messages.h"
@@ -372,8 +373,76 @@ static int r_get_action_context (lua_State* L)
 
 static kf::String extKey (lua_State* L) { return kf::String (luaL_checkstring (L, 1)) + "/" + luaL_checkstring (L, 2); }
 
+// Orchestration Helper's favourites and recent pages are the same in every song (0068): two
+// files of Kalibre's own, a page a line (between tabs as the script has them), never in the song.
+static const char* const favouritesKey = "OrchestrationHelper/favourites";
+static const char* const recentKey = "OrchestrationHelper/recent";
+static constexpr std::size_t recentPages = 8;   // as many as the script keeps (RECENT_MAX)
+static bool isShared (const kf::String& key) { return key == favouritesKey || key == recentKey; }
+static kf::File sharedFile (const kf::String& key)
+{
+    return kf::folders::support().getChildFile ("Data").getChildFile ("Orchestration Helper")
+        .getChildFile (key == recentKey ? "recent.txt" : "favourites.txt");
+}
+
+static std::vector<kf::String> pagesIn (const kf::String& list)
+{
+    std::vector<kf::String> pages;
+    for (auto& p : kf::fromTokens (list, "\t\r\n", "")) if (p.isNotEmpty() && kf::indexOf (pages, p) < 0) pages.push_back (p);
+    return pages;
+}
+
+// As the script has it. Nothing if there's a file and it can't be read.
+static std::optional<kf::String> readShared (const kf::String& key)
+{
+    const auto file = sharedFile (key);
+    if (! file.existsAsFile()) return kf::String();
+    std::string bytes;
+    if (! file.loadFileAsData (bytes)) return std::nullopt;
+    return kf::join (pagesIn (kf::String::fromUTF8 (bytes.c_str())), "\t");
+}
+
+// The favourites with only what the script changed since it last knew them: another song's
+// tool may have changed them too.
+static std::vector<kf::String> favouritesNow (const std::vector<kf::String>& now, const std::vector<kf::String>& before, const std::vector<kf::String>& after)
+{
+    std::vector<kf::String> pages;
+    for (auto& p : now) if (kf::indexOf (before, p) < 0 || kf::indexOf (after, p) >= 0) pages.push_back (p);
+    for (auto& p : after) if (kf::indexOf (before, p) < 0 && kf::indexOf (pages, p) < 0) pages.push_back (p);
+    return pages;
+}
+
+// The recent pages, newest first: the script writes them when a page has just been visited,
+// which goes before everyone's, or with none (Clear Recent), which clears them all.
+static std::vector<kf::String> recentNow (const std::vector<kf::String>& now, const std::vector<kf::String>& after)
+{
+    if (after.empty()) return {};
+    std::vector<kf::String> pages { after.front() };
+    for (auto& p : now) if (p != after.front() && pages.size() < recentPages) pages.push_back (p);
+    return pages;
+}
+
+static bool writeShared (const kf::String& key, const kf::String& knew, const kf::String& wants)
+{
+    const auto now = readShared (key);
+    if (! now) return false;
+    const auto pages = key == recentKey ? recentNow (pagesIn (*now), pagesIn (wants))
+                                        : favouritesNow (pagesIn (*now), pagesIn (knew), pagesIn (wants));
+    if (kf::join (pages, "\t") == *now) return true;
+    const auto file = sharedFile (key);
+    file.getParentDirectory().createDirectory();
+    return file.replaceWithText (pages.empty() ? kf::String() : kf::join (pages, "\n") + "\n");
+}
+
 static int r_getext (lua_State* L)
 {
+    if (const auto key = extKey (L); isShared (key))
+    {
+        const auto now = readShared (key).value_or (kf::String());
+        self (L)->sharedKnown[key] = now;
+        lua_pushstring (L, now.toRawUTF8());
+        return 1;
+    }
     const auto& ext = self (L)->processor.ext;
     const auto it = ext.find (extKey (L));
     lua_pushstring (L, it == ext.end() ? "" : it->second.toRawUTF8());
@@ -382,12 +451,27 @@ static int r_getext (lua_State* L)
 
 static int r_setext (lua_State* L)
 {
+    if (const auto key = extKey (L); isShared (key))
+    {
+        auto& s = *self (L);
+        const auto wants = kf::String::fromUTF8 (luaL_checkstring (L, 3));
+        const bool saved = writeShared (key, s.sharedKnown[key], wants);
+        if (saved) s.sharedKnown[key] = wants;   // not saved: the next change tries this one again
+        else if (key == favouritesKey)           // a recent page is written at every visit: nothing said
+        {
+            kf::ui::Question w (s.processor.spec.name, "Your favourites couldn't be saved.");
+            w.addButton ("OK", 1, kf::ui::Question::Key::returnKey);
+            uikf::ask (w);
+        }
+        return 0;
+    }
     self (L)->processor.ext[extKey (L)] = kf::String::fromUTF8 (luaL_checkstring (L, 3));
     return 0;
 }
 
 static int r_hasext (lua_State* L)
 {
+    if (const auto key = extKey (L); isShared (key)) { lua_pushboolean (L, readShared (key).value_or (kf::String()).isNotEmpty()); return 1; }
     const auto& ext = self (L)->processor.ext;
     const auto it = ext.find (extKey (L));
     lua_pushboolean (L, it != ext.end() && it->second.isNotEmpty());
@@ -604,6 +688,16 @@ GfxProcessor::GfxProcessor (const LuaToolSpec& s)
 }
 
 GfxProcessor::~GfxProcessor() { current.reset(); }
+
+void GfxProcessor::catchUpShared()
+{
+    // Not for the recent pages: they change at every page, and starting again leaves the page it's on.
+    if (current == nullptr || current->inFrame || current->sharedKnown.count (favouritesKey) == 0) return;
+    const auto now = readShared (favouritesKey);
+    if (! now || *now == current->sharedKnown[favouritesKey]) return;
+    current.reset();
+    current = std::make_unique<GfxSession> (*this);
+}
 
 kf::audio::Processor::Description GfxProcessor::describe() const
 {
@@ -851,6 +945,10 @@ public:
 };
 } // namespace
 
-DevicePanel* makeGfxEditor (DeviceInstance& held, GfxProcessor& p) { return new GfxEditor (held, p); }
+DevicePanel* makeGfxEditor (DeviceInstance& held, GfxProcessor& p)
+{
+    p.catchUpShared();
+    return new GfxEditor (held, p);
+}
 
 } // namespace kal::tools
