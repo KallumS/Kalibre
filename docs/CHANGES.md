@@ -13,12 +13,16 @@ nothing to do with the versions since.
 
 ## 1.1.14 (31 December 2026)
 
-(1.1.13 is another tool's update, in a pull request of its own.)
-
 - **Orchestration Helper compares two instruments** (0068): type both, `flute and oboe`, or click **Compare With…** on an instrument's page, for what the sources say about them together.
 - **It keeps favourites and the pages you opened last** (0068), on its index. ⌘D (Ctrl+D) adds the page you're on. Both are the same in every song.
 - **Its search reads the text before it guesses at typos** (0068): `mute` opened Flute, and `arco` Harp. It says where it found each match, and `Dvořák` can be typed with its accents.
 - **Citations from sources not yet read in full say Pending** (0068). It's now version 1.4.
+
+## 1.1.13 (31 December 2026)
+
+- **Reverberator's materials always play at their own pitch** (0066). A Steel Handpan chosen after Cling Film or Leather came out about a semitone sharp. It's now its version 1.4.
+- **Reverberator's Decay does what it says** (0066): Aluminium Foil rings longer when you turn it up, and PVC Pipe stays in tune. Below 100%, Aluminium Foil, Car Body Panel, Corrugated Tin Roof, Ice Sheet and Metal Barrel sound a little different in your songs, up to about 4 dB quieter at 50%.
+- **Reverberator's knobs don't click when they move**, by hand or by automation (0066): Decay, Brightness, Pre-Delay, Drive, Low Cut and High Cut glide. Material, Size and Tuning still start the tail again.
 
 ## 1.1.12 (30 December 2026)
 
