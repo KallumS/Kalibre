@@ -48,9 +48,9 @@ words '' placed 33 @362,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
 words 'Attack blend (%)' placed 34 @20,480 100x40
-words '' placed 33 @362,480 50x40
-slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 156x20
-words '100.0' placed 36 @282,490 80x20
+words '' placed 33 @370,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 164x20
+words '100.0' placed 36 @290,490 80x20
 == every row
 size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
