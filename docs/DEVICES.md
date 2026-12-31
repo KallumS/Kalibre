@@ -1231,8 +1231,8 @@ the standard literature agrees on, each with its source.
 - Searching knows aliases (`tbn`, `kettledrums`, `french horn`), reads the
   text when no name matches and says where it found the match, and forgives
   spelling.
-- **Comparing two instruments**: type both (`flute and oboe`,
-  `oboe vs clarinet`), or click **Compare With…** on an instrument's page, for
+- **Comparing two instruments**: type `flute vs oboe` or
+  `compare oboe with clarinet`, or click **Compare With…** on an instrument's page, for
   every cited item that names the two together.
 - **Favourites**: ⌘D (Ctrl+D on Windows and Linux), or the button on the page,
   adds the page or takes it off. They're listed on the Index with **Recent**,
@@ -1246,8 +1246,8 @@ the standard literature agrees on, each with its source.
 - **Composers**: 36 concert and 13 film composers, each answering "what did
   they put together for this sound?"; instrument pages list the composers
   noted for them.
-- Buttons along the top: **Back**, **Text Size**, **Help**, **Index**,
-  **Sources**. Click any name or *See also* link to go there.
+- Buttons along the top: **Back**, **Options** (Text Size, Theme, Fades),
+  **Help**, **Index**, **Sources**. Click any name or *See also* link to go there.
 - Keys: ↑ / ↓ move through the matches, Return opens one, Esc clears the
   search, ⌥← goes back, F1 is Help; scroll, Page Up and Page Down.
 

@@ -904,15 +904,15 @@ TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window ar
         testing::Made other = makeLuaTool (luaToolRef (spec));
         luaToolRun (*other, "startedOnce = true");
 
-        type (U"Dvo\u0159\u00e1k");
-        CHECK (until ([&] { return shows ("Dvo\xc5\x99\xc3\xa1k"); }));   // what was typed, in the box
+        type (U"dvo\u0159\u00e1k");
+        CHECK (until ([&] { return shows ("dvo\xc5\x99\xc3\xa1k"); }));   // what was typed, in the box (the page has a capital)
         view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
         CHECK (until ([&] { return kept().isNotEmpty(); }));
         const auto first = kept();
         CHECK (! first.containsChar ('/'));
 
         view->keyPressed (kf::ui::Key (kf::ui::Key::escape));
-        type (U"flute and oboe");
+        type (U"flute vs oboe");
         view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
         CHECK (until ([&] { return kept() != first; }));
         std::printf ("    favourites: %s\n", kept().toRawUTF8());

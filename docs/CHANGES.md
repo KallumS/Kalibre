@@ -13,7 +13,7 @@ nothing to do with the versions since.
 
 ## 1.1.14 (31 December 2026)
 
-- **Orchestration Helper compares two instruments** (0068): type both, `flute and oboe`, or click **Compare With…** on an instrument's page, for what the sources say about them together.
+- **Orchestration Helper compares two instruments** (0068): type `flute vs oboe`, or click **Compare With…** on an instrument's page, for what the sources say about them together.
 - **It keeps favourites and the pages you opened last** (0068), on its index. ⌘D (Ctrl+D) adds the page you're on. Both are the same in every song.
 - **Its search reads the text before it guesses at typos** (0068): `mute` opened Flute, and `arco` Harp. It says where it found each match, and `Dvořák` can be typed with its accents.
 - **Citations from sources not yet read in full say Pending** (0068). It's now version 1.4.
