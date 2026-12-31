@@ -784,6 +784,9 @@ undo step.
 | **Find attack** | Measures where the attack ends and splices there (on to start with). Dragging the splice line turns it off. |
 | **Crossfade** | How long the attack blends into the body. |
 | **Attack trim** | The borrowed attack up or down. |
+| **Attack blend** | How much of the attack is borrowed: 100% all of it, lower keeps more of the sample's own, 0% the sample as it was. |
+| **Offset** | The attack up to 10 ms later or earlier against the body, on top of what Align phase did. |
+| **Flip** | The attack upside down from how Align phase left it: keep whichever sounds fuller. |
 | **Snap to zero crossings** | Moves the splice up to 5 ms so it can't click. |
 | **Match level** | The borrowed attack's peak matched to the one it replaces. |
 | **Align phase** | Shifts the body up to 2.5 ms so the splice adds up. |
@@ -792,20 +795,16 @@ undo step.
 | **Output** | The level of what plays. |
 
 Play it with the Play buttons, by clicking a waveform, or with MIDI notes
-(velocity sets the level). Keys in its window: Space plays the result, A and
+(velocity sets the level). **Attack** and **Body** play one part of the
+result alone, and its peak is shown beside **Result**. Keys in its window: Space plays the result, A and
 B play the samples, Esc stops.
 
-**What differs in Kalibre:** its count of voices is named `N_VOICES`, not
-`NV` (15 December, Build 887). JSFX names ignore case, so the window's `nv`
-was the same variable: once its window had drawn, it played one voice at a
-time (none with Align Phase off), and while a frame was drawn the sound
-could reach past its voices and lengthen the samples. The same fix is in
-the family's own Transient Shuffler as a pull request
-(KallumS/Transient-Shuffler#4); until it's merged, updating the engines
-would bring the bug back.
+**What differs in Kalibre:** nothing in its code: it's version 1.4, a plain
+copy. Its Theme and Fades aren't in its Options menu, as Kalibre's own are
+used (0210).
 
-*Tried: drag from the Sounds tab and Print, in the tests. Not yet on your
-Mac, nor dropping from the Finder there.*
+*Tried: drag from the Sounds tab and Print, in the tests. 1.4's new controls
+haven't been heard in Kalibre yet. Not yet on your Mac, nor dropping from the Finder there.*
 
 ### Container
 
@@ -1228,16 +1227,26 @@ cited items. Type an instrument (`trombone`, `cor anglais`), a section
 (`mysterious`, `luminous`) and get the doublings, pairings and combinations
 the standard literature agrees on, each with its source.
 
-- Searching forgives spelling and knows aliases (`tbn`, `kettledrums`,
-  `french horn`), and searches the text when no name matches.
+- Searching knows aliases (`tbn`, `kettledrums`, `french horn`), reads the
+  text when no name matches and says where it found the match, and forgives
+  spelling.
+- **Comparing two instruments**: type `flute vs oboe` or
+  `compare oboe with clarinet`, or click **Compare With…** on an instrument's page, for
+  every cited item that names the two together.
+- **Favourites**: ⌘D (Ctrl+D on Windows and Linux), or the button on the page,
+  adds the page or takes it off. They're listed on the Index with **Recent**,
+  the last eight pages you stayed on. Both are the same in every song. A window
+  already open shows a favourite added in another one once it's closed and
+  opened again, and the other's recent pages once its song is opened again.
+- A citation marked **Pending** is from a source not yet read in full.
 - The **Index** opens twelve families: Strings, Woodwind, Brass, Percussion,
   Plucked, Voices, Combining, Craft, Character, Reference, Composers, Film
   Composers.
 - **Composers**: 36 concert and 13 film composers, each answering "what did
   they put together for this sound?"; instrument pages list the composers
   noted for them.
-- Buttons along the top: **Back**, **Text Size**, **Help**, **Index**,
-  **Sources**. Click any name or *See also* link to go there.
+- Buttons along the top: **Back**, **Options** (Text Size, Theme, Fades),
+  **Help**, **Index**, **Sources**. Click any name or *See also* link to go there.
 - Keys: ↑ / ↓ move through the matches, Return opens one, Esc clears the
   search, ⌥← goes back, F1 is Help; scroll, Page Up and Page Down.
 

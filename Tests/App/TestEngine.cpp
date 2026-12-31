@@ -858,6 +858,109 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 
 #include "Uikf.h"
 #include "Messages.h"
+#include "Folders.h"
+
+TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window are compared, an accented name is found, Command+D keeps the page, the same in every song")
+{
+    // Favourites and recent pages are Kalibre's own, one list for every song: none before this test or after it.
+    const auto folder = kf::folders::support().getChildFile ("Data").getChildFile ("Orchestration Helper");
+    const auto list = folder.getChildFile ("favourites.txt"), visited = folder.getChildFile ("recent.txt");
+    struct Clean { kf::File f; Clean (kf::File file) : f (std::move (file)) { f.deleteFile(); } ~Clean() { f.deleteFile(); } } clean (list), cleanToo (visited);
+    for (const auto& spec : luaTools())
+    {
+        if (String (spec.id) != "orchestration-helper") continue;
+        testing::Made inst = makeLuaTool (luaToolRef (spec));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        auto e = testing::openedWindow (*inst);
+        CHECK (*e);
+        if (! *e) return;
+        e->setSize (480, 380);   // small, so a busy computer keeps up
+        e->showOnScreen();       // a gfx tool draws only on screen
+        // Until it's so, or ten seconds: how fast frames come is the computer's business.
+        auto until = [] (const std::function<bool()>& done)
+        {
+            const auto start = kf::time::msCounterHiRes();
+            while (! done() && kf::time::msCounterHiRes() - start < 10000.0) kf::messages::runDispatchLoopUntil (20);
+            return done();
+        };
+        // The script's own view: the one that takes the keys.
+        std::function<kf::ui::View* (kf::ui::View&)> taker = [&] (kf::ui::View& v) -> kf::ui::View*
+        {
+            for (auto* ch : v.children()) if (auto* t = taker (*ch)) return t;
+            return v.keyPressed (kf::ui::Key (kf::ui::Key::escape)) ? &v : nullptr;
+        };
+        auto* view = taker (**e);
+        CHECK (view != nullptr);
+        if (view == nullptr) return;
+        auto type = [&] (const std::u32string& s) { for (auto ch : s) view->keyPressed (kf::ui::Key (ch < 127 ? (int) ch : 0, {}, ch)); };
+        // Whether it has drawn these words.
+        luaToolRun (*inst, "seen = {} local draw = gfx.drawstr gfx.drawstr = function(s, ...) seen[tostring(s)] = true return draw(s, ...) end");
+        auto shows = [&] (const char* what) { return luaToolRun (*inst, "return tostring(seen['" + String (what) + "'] == true)") == String ("true"); };
+        // The list itself, and the list as a tool is given it.
+        auto kept = [&] { return list.loadFileAsString().removeCharacters ("\r").replaceCharacter ('\n', '|'); };
+        auto given = [] (DeviceInstance& d) { return luaToolRun (d, "return (reaper.GetExtState('OrchestrationHelper', 'favourites'):gsub('\\t', '|'))"); };
+        // Another song's tool, started before anything is kept.
+        testing::Made other = makeLuaTool (luaToolRef (spec));
+        luaToolRun (*other, "startedOnce = true");
+
+        type (U"dvo\u0159\u00e1k");
+        CHECK (until ([&] { return shows ("dvo\xc5\x99\xc3\xa1k"); }));   // what was typed, in the box (the page has a capital)
+        view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
+        CHECK (until ([&] { return kept().isNotEmpty(); }));
+        const auto first = kept();
+        CHECK (! first.containsChar ('/'));
+
+        view->keyPressed (kf::ui::Key (kf::ui::Key::escape));
+        type (U"flute vs oboe");
+        view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
+        CHECK (until ([&] { return kept() != first; }));
+        std::printf ("    favourites: %s\n", kept().toRawUTF8());
+        CHECK_EQ (kept(), first + "flute/oboe|");
+
+        // The other, which knows of neither, keeps one of its own: nothing is lost.
+        luaToolRun (*other, "reaper.SetExtState('OrchestrationHelper', 'favourites', 'horn', true)");
+        CHECK_EQ (kept(), first + "flute/oboe|horn|");
+        // And takes it off again: only that one goes.
+        luaToolRun (*other, "reaper.SetExtState('OrchestrationHelper', 'favourites', '', true)");
+        CHECK_EQ (kept(), first + "flute/oboe|");
+        // Its window opened, its script starts again and has them all; opened once more, it carries on.
+        { auto w = testing::openedWindow (*other); }
+        CHECK_EQ (luaToolRun (*other, "return tostring(startedOnce)"), String ("nil"));
+        CHECK_EQ (given (*other), first + "flute/oboe");
+        luaToolRun (*other, "startedOnce = true");
+        { auto w = testing::openedWindow (*other); }
+        CHECK_EQ (luaToolRun (*other, "return tostring(startedOnce)"), String ("true"));
+
+        // A new song has them. A song saved with them and opened after they're gone doesn't bring them back.
+        testing::Made fresh = makeLuaTool (luaToolRef (spec));
+        CHECK_EQ (given (*fresh), first + "flute/oboe");
+        const auto state = inst->getStateInformation();
+        list.deleteFile();
+        fresh->setStateInformation (state.data(), (int) state.size());
+        CHECK_EQ (given (*fresh), String());
+
+        // Recent: a page stayed on goes in by itself. Another song's tool puts its own before it.
+        CHECK (until ([&] { return visited.loadFileAsString().startsWith ("flute/oboe"); }));
+        auto recent = [&] { return visited.loadFileAsString().removeCharacters ("\r").replaceCharacter ('\n', '|'); };
+        auto visit = [] (DeviceInstance& d, const char* pages) { luaToolRun (d, "reaper.SetExtState('OrchestrationHelper', 'recent', '" + String (pages) + "', true)"); };
+        const auto was = recent();
+        visit (*other, "horn");
+        CHECK_EQ (recent(), "horn|" + was);
+        testing::Made later = makeLuaTool (luaToolRef (spec));
+        CHECK_EQ (luaToolRun (*later, "return (reaper.GetExtState('OrchestrationHelper', 'recent'):gsub('\\t', '|')) .. '|'"), "horn|" + was);
+        // Eight at most, the newest first; one visited again only moves.
+        for (auto* p : { "a", "b", "c", "d", "e", "f", "g", "h", "c" }) visit (*other, p);
+        CHECK_EQ (recent(), String ("c|h|g|f|e|d|b|a|"));
+        // Clear Recent in one song clears it for all.
+        visit (*later, "");
+        CHECK_EQ (recent(), String());
+        CHECK_EQ (luaToolError (*inst), String());
+        CHECK_EQ (luaToolError (*other), String());
+        return;
+    }
+    CHECK (false);
+}
 
 TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx.showmenu is Kalibre's own menu: REAPER's string's items, ticks, greyed ones, lines and submenus, the one chosen answered by its number")
 {
