@@ -316,7 +316,7 @@ note's pitch, so a drawn shape becomes an instrument, in tune at any length
 and clean up to the top of the keyboard; **Sample**, played once at its own
 speed on its root note, higher above it, lower below (**Loop Sample** plays
 it round while the key is held). Eight notes at once, with the sustain
-pedal.
+pedal (each MIDI channel its own).
 
 **The tools**, with Photoshop's keys: Move (V), Select (M; drag its edges
 to stretch it in time or make it louder), Pencil (N), Brush (B), Line (U),
@@ -592,7 +592,7 @@ Boost, Air, Tilt, Smile, Telephone, Next Door, three vowels, and your own
 | **Shift** | Moves the whole curve up or down in pitch, up to four octaves: automate it to sweep what you drew (a vowel becomes a talking wah). |
 | **Mix** | The filtered sound against the plain sound. |
 | **Output** | The level coming out. |
-| **Natural / Linear** | Natural, like an analogue filter, the least delay (11 ms); Linear keeps every frequency's timing (96 ms at Normal, 181 at High, 352 at Highest), with a little pre-echo before sharp sounds. |
+| **Natural / Linear** | Natural, like an analogue filter, the least delay (11 ms); Linear keeps every frequency's timing (96 ms at Normal, 181 at High, 352 at Highest), with a little pre-echo before sharp sounds. Changing to or from Linear, or its Quality, while playing makes a short silence. |
 | **Quality** | Normal, High, Highest: a longer filter for finer detail in the bass. More work for the computer. |
 | **Bypass** | The plain sound, to compare. |
 
@@ -684,7 +684,7 @@ Expander, Diode, Square, and your own.
 | **Mix** | The bent sound against the plain sound, in time. |
 | **Output** | The level coming out. |
 | **Oversampling** | Off, 2×, 4× (at first) or 8×: keeps the harmonics distortion makes above hearing from folding back as harsh tones. 1.4 ms of delay at 2×, 1.6 ms at 4× or 8×. |
-| **Soft Clip Output** | Rounds off what comes out so it never goes over full level (off at first). |
+| **Soft Clip Output** | Rounds off loud peaks toward full level (off at first). With Oversampling on, a loud and very high note can still go up to about 0.6 dB over it. |
 | **Bypass** | The plain sound, to compare. |
 
 > **In Kalibre:** its window has its own controls for its sliders, so

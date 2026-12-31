@@ -23,10 +23,10 @@ fix them there, then copy them here again and update this table. Unchanged
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix/stuck-and-lost-notes` (version 1.4, held there until Kalibre can do 1.5's Export) | 861052b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
 | `jsfx/` | KallumS/AutoCC | be8a362 | AutoCC.jsfx (decision 0147) |
 | `jsfx/legato-creator/` | KallumS/Legato-Creator, `ccr-e1aa53e4-3cytjx` branch (it has no `main` yet) | e24a52f | Legato Creator MIDI.jsfx, Legato Creator.jsfx (decision 0153) |
-| `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (it has no `main` yet) | 0f39791 | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
-| `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `main` (its work branch merged in, 8 December) | 158fc51 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
-| `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `main` (its work branch merged in, 8 December) | fa17baf | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
-| `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `main` (its work branch merged in, 8 and 9 December) | 397181e | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
+| `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (its `main` is the same) | c0af78d | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
+| `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `main` (its work branch merged in, 8 December) | c53b1e3 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
+| `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `main` (its work branch merged in, 8 December) | 94b183d | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
+| `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `main` (its work branch merged in, 8 and 9 December) | b1e18f3 | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
 | `jsfx/audio-gen/` | KallumS/Audio-Gen, `main` (its work branch merged in, 8 December) | aa6f545 | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
 | `scripts/midular/` | KallumS/Midular | c806475 | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |

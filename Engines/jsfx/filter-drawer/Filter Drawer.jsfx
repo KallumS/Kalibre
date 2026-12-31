@@ -1,6 +1,6 @@
 desc:Filter Drawer
 //author: kallums
-//version: 1.4
+//version: 1.4.1
 //tags: filter equalizer eq drawing spectrum
 //about:
 //  # Filter Drawer
@@ -53,7 +53,7 @@ dsp_setup();
   ui_welcome();
 );
 design_now();
-pdc_delay = dsp_latency();
+pdc_delay = lat_on;
 pdc_bot_ch = 0; pdc_top_ch = 2;
 
 @slider

@@ -1750,6 +1750,65 @@ TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in 
     CHECK (std::abs (hz - 440.0) < 5.0);
 }
 
+TEST ("family devices: Audio Drawer plays each note at its own sample, however short, and a pedal holds its own channel's only (0153, its 1.3.1)")
+{
+    auto made = []
+    {
+        testing::Made inst = makeJsfx (jsfxRef (spec ("audio-drawer")));
+        if (inst) inst->prepareToPlay (48000, 512);
+        return inst;
+    };
+    StoppedAt120 head;
+    // Both ways a note comes: held past its block, and begun and let go inside one (1.3 played nothing).
+    for (const int off : { -1, 192 })
+    {
+        testing::Made inst = made();
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        inst->setPlayHead (&head);
+        std::vector<float> out;
+        for (int i = 0; i < 6; ++i)
+        {
+            kf::midi::Buffer m;
+            if (i == 2)
+            {
+                m.addEvent (kf::midi::Message::noteOn (1, 69, (std::uint8_t) 110), 64);
+                if (off >= 0) m.addEvent (kf::midi::Message::noteOff (1, 69), off);
+            }
+            kf::audio::Buffer<float> b (2, 512);
+            b.clear();
+            inst->processBlock (b, m);
+            out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+        }
+        CHECK_EQ (jsfxLoadError (*inst), String());
+        int first = -1;
+        for (size_t i = 0; i < out.size() && first < 0; ++i) if (std::abs (out[i]) > 1e-5f) first = (int) i;
+        std::printf ("    a note at sample 64 of its block%s: heard from %d\n", off >= 0 ? ", let go at 192" : "", first < 0 ? -1 : first - 1024);
+        CHECK (first >= 1024 + 64 && first < 1024 + 64 + 16);   // a sine starts from nothing, under a 2 ms attack
+    }
+    // Channel 1's pedal down, a note on channel 2 let go: it ends. On channel 1 it's held.
+    for (const int channel : { 1, 2 })
+    {
+        testing::Made inst = made();
+        if (! inst) return;
+        inst->setPlayHead (&head);
+        float late = 0;
+        for (int i = 0; i < 100; ++i)
+        {
+            kf::midi::Buffer m;
+            if (i == 0) m.addEvent (kf::midi::Message::controllerEvent (1, 64, 127), 0);
+            if (i == 1) m.addEvent (kf::midi::Message::noteOn (channel, 69, (std::uint8_t) 110), 0);
+            if (i == 20) m.addEvent (kf::midi::Message::noteOff (channel, 69), 0);
+            kf::audio::Buffer<float> b (2, 512);
+            b.clear();
+            inst->processBlock (b, m);
+            if (i >= 90) late = std::max (late, b.getMagnitude (0, 0, 512));   // 0.75 s after it's let go; Release is 0.12
+        }
+        std::printf ("    channel 1's pedal down, channel %d's note let go: %.4f\n", channel, late);
+        CHECK (channel == 1 ? late > 0.05f : late < 0.001f);
+    }
+}
+
 TEST ("family devices: a JSFX's sliders that REAPER would show are shown above its window, and move it; one with none shows none (0153)")
 {
     kal::testing::TheLook look;
@@ -1849,6 +1908,56 @@ TEST ("family devices: the Drawers load, and as they start (a flat filter, a fla
         CHECK (db < -40.0);
         if (String (id) != "waveshape-drawer") CHECK (db < -120.0 && best == latency);
     }
+}
+
+TEST ("family devices: Filter Drawer changed from Natural to Linear while playing sounds nothing twice, then comes out as late as Kalibre makes up for (0154, its 1.4.1)")
+{
+    testing::Made inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    StoppedAt120 head;
+    inst->setPlayHead (&head);
+    inst->prepareToPlay (48000, 512);
+    CHECK_EQ (jsfxLoadError (*inst), String());
+    kf::audio::Parameter* phase = nullptr;
+    for (auto* p : inst->getParameters()) if (p->getName (64) == "Phase") phase = p;
+    CHECK (phase != nullptr);
+    if (! phase) return;
+    // A single click in, at the end of the block before the change; then one long after it.
+    const int change = 20, second = 120, blocks = 160;
+    std::vector<float> out;
+    int latency = 0;
+    for (int i = 0; i < blocks; ++i)
+    {
+        if (i == change) phase->setValueNotifyingHost (1.0f);
+        if (i == second)
+        {
+            // The delay told to the host, on the timer: waited for.
+            const auto end = kf::time::msCounter() + 5000;
+            while (inst->getLatencySamples() < 4000 && kf::time::msCounter() < end) kf::messages::runDispatchLoopUntil (20);
+            latency = inst->getLatencySamples();
+        }
+        kf::audio::Buffer<float> b (2, 512);
+        b.clear();
+        if (i == change - 1) for (int ch = 0; ch < 2; ++ch) b.setSample (ch, 500, 0.5f);
+        if (i == second) for (int ch = 0; ch < 2; ++ch) b.setSample (ch, 0, 0.5f);
+        kf::midi::Buffer m;
+        inst->processBlock (b, m);
+        head.samples += 512;
+        out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+    }
+    auto heard = [&] (int from, int to)
+    {
+        std::vector<int> at;
+        for (int i = from; i < to; ++i) if (std::abs (out[(size_t) i]) > 0.02f) at.push_back (i - from);
+        return at;
+    };
+    const auto across = heard ((change - 1) * 512, second * 512), after = heard (second * 512, blocks * 512);
+    std::printf ("    a click across the change: heard %d time(s); one after it: %d late, %d told\n",
+                 (int) across.size(), after.empty() ? -1 : after.front(), latency);
+    CHECK (across.size() <= 1);
+    CHECK_EQ (after.size(), size_t (1));
+    if (! after.empty()) CHECK_EQ (after.front(), latency);
 }
 
 TEST ("family devices: a Drawer's window has its own controls, so REAPER's sliders start folded away: one click shows them, and the song keeps which (0154)")
