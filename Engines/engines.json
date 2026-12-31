@@ -46,7 +46,7 @@
       "name": "Transient Shuffler",
       "repo": "KallumS/Transient-Shuffler",
       "ref": "main",
-      "commit": "49195ff98618dec79d5a5e0ce566749291d41e2d",
+      "commit": "ee49492d319ea79d6f57e872dd5f9eb4c43bb49f",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
