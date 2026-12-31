@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.11**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.14**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,15 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.14 (31 December 2026)
+
+(1.1.12 and 1.1.13 are other tools' updates, in pull requests of their own.)
+
+- **Orchestration Helper compares two instruments** (0068): type both, `flute and oboe`, or click **Compare With…** on an instrument's page, for what the sources say about them together.
+- **It keeps favourites and the pages you opened last** (0068), on its index. ⌘D (Ctrl+D) adds the page you're on. They're saved with the song, like its other settings.
+- **Its search reads the text before it guesses at typos** (0068): `mute` opened Flute, and `arco` Harp. It says where it found each match, and `Dvořák` can be typed with its accents.
+- **Citations from sources not yet read in full say Pending** (0068). It's now version 1.4.
 
 ## 1.1.11 (30 December 2026)
 

@@ -1227,8 +1227,17 @@ cited items. Type an instrument (`trombone`, `cor anglais`), a section
 (`mysterious`, `luminous`) and get the doublings, pairings and combinations
 the standard literature agrees on, each with its source.
 
-- Searching forgives spelling and knows aliases (`tbn`, `kettledrums`,
-  `french horn`), and searches the text when no name matches.
+- Searching knows aliases (`tbn`, `kettledrums`, `french horn`), reads the
+  text when no name matches and says where it found the match, and forgives
+  spelling.
+- **Comparing two instruments**: type both (`flute and oboe`,
+  `oboe vs clarinet`), or click **Compare With…** on an instrument's page, for
+  every cited item that names the two together.
+- **Favourites**: ⌘D (Ctrl+D on Windows and Linux), or the button on the page,
+  adds the page or takes it off. They're listed on the Index with **Recent**,
+  the last eight pages you stayed on. In Kalibre both are saved with the song,
+  on that device: a new one starts with none.
+- A citation marked **Pending** is from a source not yet read in full.
 - The **Index** opens twelve families: Strings, Woodwind, Brass, Percussion,
   Plucked, Voices, Combining, Craft, Character, Reference, Composers, Film
   Composers.

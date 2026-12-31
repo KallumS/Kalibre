@@ -859,6 +859,66 @@ TEST ("lua tools: Starting Blocks, its Notation, Midi Catalogue, Good Idea and O
 #include "Uikf.h"
 #include "Messages.h"
 
+TEST ("Orchestration Helper 1.4 (0068): two instruments typed into its window are compared, an accented name is found, Command+D keeps the page, and the song keeps it")
+{
+    for (const auto& spec : luaTools())
+    {
+        if (String (spec.id) != "orchestration-helper") continue;
+        testing::Made inst = makeLuaTool (luaToolRef (spec));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        auto e = testing::openedWindow (*inst);
+        CHECK (*e);
+        if (! *e) return;
+        e->setSize (480, 380);   // small, so a busy computer keeps up
+        e->showOnScreen();       // a gfx tool draws only on screen
+        // Until it's so, or ten seconds: how fast frames come is the computer's business.
+        auto until = [] (const std::function<bool()>& done)
+        {
+            const auto start = kf::time::msCounterHiRes();
+            while (! done() && kf::time::msCounterHiRes() - start < 10000.0) kf::messages::runDispatchLoopUntil (20);
+            return done();
+        };
+        // The script's own view: the one that takes the keys.
+        std::function<kf::ui::View* (kf::ui::View&)> taker = [&] (kf::ui::View& v) -> kf::ui::View*
+        {
+            for (auto* ch : v.children()) if (auto* t = taker (*ch)) return t;
+            return v.keyPressed (kf::ui::Key (kf::ui::Key::escape)) ? &v : nullptr;
+        };
+        auto* view = taker (**e);
+        CHECK (view != nullptr);
+        if (view == nullptr) return;
+        auto type = [&] (const std::u32string& s) { for (auto ch : s) view->keyPressed (kf::ui::Key (ch < 127 ? (int) ch : 0, {}, ch)); };
+        // Whether it has drawn these words.
+        luaToolRun (*inst, "seen = {} local draw = gfx.drawstr gfx.drawstr = function(s, ...) seen[tostring(s)] = true return draw(s, ...) end");
+        auto shows = [&] (const char* what) { return luaToolRun (*inst, "return tostring(seen['" + String (what) + "'] == true)") == String ("true"); };
+        auto kept = [&] (DeviceInstance& d) { return luaToolRun (d, "return reaper.GetExtState('OrchestrationHelper', 'favourites')"); };
+
+        type (U"Dvo\u0159\u00e1k");
+        CHECK (until ([&] { return shows ("Dvo\xc5\x99\xc3\xa1k"); }));   // what was typed, in the box
+        view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
+        CHECK (until ([&] { return kept (*inst).isNotEmpty(); }));
+        const auto first = kept (*inst);
+        CHECK (! first.containsChar ('/'));
+
+        view->keyPressed (kf::ui::Key (kf::ui::Key::escape));
+        type (U"flute and oboe");
+        view->keyPressed (kf::ui::Key ('D', kf::ui::Modifiers (kf::ui::Modifiers::command), 0));
+        CHECK (until ([&] { return kept (*inst) != first; }));
+        const auto both = kept (*inst);
+        std::printf ("    favourites: %s\n", both.replaceCharacter ('\t', '|').toRawUTF8());
+        CHECK_EQ (both, first + "\tflute/oboe");
+        CHECK_EQ (luaToolError (*inst), String());
+
+        const auto state = inst->getStateInformation();
+        testing::Made again = makeLuaTool (luaToolRef (spec));
+        again->setStateInformation (state.data(), (int) state.size());
+        CHECK_EQ (kept (*again), both);
+        return;
+    }
+    CHECK (false);
+}
+
 TEST ("stage 6 (0199, layer 7, piece 6, step 9): a Lua tool's gfx.showmenu is Kalibre's own menu: REAPER's string's items, ticks, greyed ones, lines and submenus, the one chosen answered by its number")
 {
     for (const auto& spec : luaTools())

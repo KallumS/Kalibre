@@ -91,3 +91,17 @@ enough before playing.
 
 The window looks at the time signature only when it draws. With it closed, a
 block keeps the bar it was last given, as before.
+
+## Amended 31 December: Orchestration Helper 1.4
+
+A plain copy, its four files unchanged. Its Mac app now takes typed and pasted
+letters past ASCII; Kalibre's `GfxView` already hands typed ones on as REAPER
+does (`'u'` over the code point), so nothing there changed. Pasting into the
+script isn't there, as before.
+
+⌘D (Ctrl+D) is the script's while its window has the keys: it keeps the page,
+and doesn't reach Kalibre's Duplicate. Anywhere else it's Duplicate.
+
+Its favourites and recent pages are ExtState, which Kalibre keeps with each
+device in the song and REAPER keeps for the whole program. So each song has
+its own.
