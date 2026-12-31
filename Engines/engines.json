@@ -171,7 +171,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "0f39791a50bd7967275166ca30d5a44affec36f5",
+      "commit": "c0af78d30118ab03b66d476e17d7db2f576831f5",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -199,7 +199,7 @@
       "name": "Filter Drawer",
       "repo": "KallumS/Filter-Drawer",
       "ref": "main",
-      "commit": "158fc51f8c894d3fd2b771e145bb6d2b666aa596",
+      "commit": "c53b1e33d51a4a566ae1fbeb8cee0bb48d6451ab",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -227,7 +227,7 @@
       "name": "EQ Drawer",
       "repo": "KallumS/EQ-Drawer",
       "ref": "main",
-      "commit": "fa17baf942f6af8164bf5f3dfbe4f156f6e2d683",
+      "commit": "94b183db18336ede149d35f849bc0d2dffd28653",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -258,7 +258,7 @@
       "name": "Waveshape Drawer",
       "repo": "KallumS/Waveshape-Drawer",
       "ref": "main",
-      "commit": "397181eeab33af573ba9b63f947d295d92a13bca",
+      "commit": "b1e18f3788dd559756123ac4392ed9f48c3c5c84",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -336,6 +336,7 @@
         "tests/test_listen.py",
         "tests/test_ui.py",
         "tests/test_visuals.py",
+        "tools/bite.py",
         "tools/build_host.sh",
         "tools/case_check.py",
         "tools/cost.py",

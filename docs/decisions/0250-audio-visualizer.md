@@ -17,4 +17,4 @@ The musician asked for a Kalibre device with twenty-five visualizers drawn by co
 
 - It draws on the processor, on the message thread, like every script. At 1040 by 640 on a sharp screen a frame takes 5 to 20 ms in a release build, on an M1 busy with other work. A very large window costs more.
 - ysfx tells a script a modifier is down only while a mouse button is, so ⇧Tab and ⌘+ don't reach it. That is so for every script in Kalibre. Its menus do the same.
-- `Engines/engines.json` and `VENDORED.md` need its commit once its repository has one.
+- Its list of controls is kept in `Tests/App/References/generic/`, as every device's is.

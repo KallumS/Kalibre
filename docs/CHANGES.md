@@ -15,6 +15,13 @@ nothing to do with the versions since.
 
 - New: **Audio Visualizer** (Add > Kalibre > Audio Effects; 0250): twenty-five pictures that move with the music on the track, from an oscilloscope to fireworks, a tunnel and a city at night. The sound is unchanged. Choose one, or let it change every few bars.
 
+## 1.1.17 (31 December 2026)
+
+- **Audio Drawer plays each note at its exact moment** (0153). Notes were pulled to the start of the audio buffer, and one shorter than the buffer could be silent.
+- **Audio Drawer's sustain pedal holds only its own MIDI channel's notes** (0153), and so do All Notes Off and All Sound Off. It's now its version 1.3.1.
+- **Filter Drawer changed from Natural to Linear while playing no longer sounds everything twice** (0154). Changing to or from Linear, or Linear's Quality, makes a short silence instead. It's now its version 1.4.1.
+- **Waveshape Drawer says that Soft Clip Output can go a little over full level** (0154) with Oversampling on: up to about 0.6 dB, on loud and very high notes. Its sound is the same. It's now its version 1.4.1, and EQ Drawer 1.3.1.
+
 ## 1.1.12 (30 December 2026)
 
 - **Midi Evolver never leaves notes stuck** (0066) when you change **MIDI In** or **Held Keys** while holding a chord. It's now its version 1.4.
