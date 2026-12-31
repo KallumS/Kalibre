@@ -231,11 +231,12 @@ struct Engine
     std::array<Lane, 4> lanes;
     Settings s;
     std::array<std::array<double, curvePoints>, 4> riseCurve {}, fallCurve {};
-    struct State { int stage = 0; double t = 0, val = 0, start = 0, relst = 0, vsc = 1; int last = -1; };
+    struct State { int stage = 0; double t = 0, val = 0, start = 0, relst = 0, vsc = 1; };
     std::array<State, 4> st;
-    std::array<bool, 128> held {};
+    std::array<std::array<int, 4>, 16> sent;     // by channel: a value one has had is news to another
+    std::array<std::array<bool, 128>, 16> held {};
     int count = 0;
-    bool pedalDown = false;
+    unsigned pedalsDown = 0;                     // a bit for each channel's
     long long keyupAt = -1000000000LL;
     int channel = 0;
     long long pos = 0, phase = 0, step = 240;
@@ -251,6 +252,7 @@ struct Engine
                 riseCurve[i][(size_t) k] = std::pow (p, std::clamp (lanes[i].riseShape, 0.08, 8.0));
                 fallCurve[i][(size_t) k] = std::pow (p, std::clamp (lanes[i].fallShape, 0.08, 8.0));
             }
+        for (auto& c : sent) c.fill (-1);
         for (size_t i = 0; i < 4; ++i) st[i].val = st[i].start = st[i].relst = floorOf (i);
     }
 
@@ -272,8 +274,9 @@ struct Engine
     void emit (size_t i, double v)
     {
         const int iv = std::clamp ((int) std::floor (v + 0.5), 0, 127);
-        if (iv == st[i].last) return;
-        st[i].last = iv;
+        int& last = sent[(size_t) channel][i];
+        if (iv == last) return;
+        last = iv;
         MidiEvent e;
         e.type = EventType::Controller;
         e.channel = channel;
@@ -281,6 +284,11 @@ struct Engine
         e.value = iv;
         out.push_back ({ pos, e });
     }
+
+    bool keysHold() const { return count > 0 || (s.pedalHolds && pedalsDown != 0); }
+
+    // A lane is rising or held, not falling or at rest.
+    bool lineHeld() const { for (auto& x : st) if (x.stage != 0 && x.stage != 4) return true; return false; }
 
     bool idle() const { for (auto& x : st) if (x.stage != 0) return false; return true; }
 
@@ -361,7 +369,6 @@ struct Engine
             r.t = 0;
             const double va = lanes[i].velocity * 0.01;
             r.vsc = 1 - va + va * (velocity / 127.0);
-            emit (i, r.start);
         }
     }
 
@@ -371,17 +378,19 @@ struct Engine
             if (st[i].stage == 4) { st[i].relst = st[i].val - floorOf (i); st[i].stage = 5; st[i].t = 0; }
     }
 
-    void release (bool force)
+    // A lane already falling is left alone, or each call would start its fall again.
+    void release()
     {
-        if (! force && s.mode != Settings::Mode::Gated) return;
+        if (s.mode != Settings::Mode::Gated) return;
         for (auto& r : st)
-            if (r.stage != 0) { r.relst = r.val; r.stage = 4; r.t = 0; }
+            if (r.stage != 0 && r.stage != 4) { r.relst = r.val; r.stage = 4; r.t = 0; }
     }
 
     void noteOn (int pitch, int velocity, int ch)
     {
-        channel = ch;
-        if (! held[(size_t) pitch]) { held[(size_t) pitch] = true; ++count; }
+        channel = std::clamp (ch, 0, 15);
+        bool& key = held[(size_t) channel][(size_t) pitch];
+        if (! key) { key = true; ++count; }
         if (count == 1 || s.retrigger || idle())
         {
             if (count == 1 && ! s.retrigger && s.mode == Settings::Mode::Gated && ! idle() && (double) (pos - keyupAt) < restartGap * rate)
@@ -389,19 +398,27 @@ struct Engine
             else
                 startEnv (velocity);
         }
+        // Whether or not it began an arc: it may be its channel's first.
+        for (size_t i = 0; i < 4; ++i) emit (i, st[i].val);
     }
 
-    void noteOff (int pitch)
+    void noteOff (int pitch, int ch)
     {
-        if (held[(size_t) pitch]) { held[(size_t) pitch] = false; count = std::max (0, count - 1); }
-        if (count == 0) keyupAt = pos;
-        if (count == 0 && ! (s.pedalHolds && pedalDown)) release (false);
+        bool& key = held[(size_t) std::clamp (ch, 0, 15)][(size_t) pitch];
+        if (! key) return;
+        key = false;
+        if (--count == 0) keyupAt = pos;
+        if (! keysHold()) release();
     }
 
-    void pedal (int value)
+    // The line ends when the pedal holding it lifts. A pedal-up that ends
+    // nothing isn't a key-up, or the next note would be taken for a
+    // continuation and not swell.
+    void pedal (int value, int ch)
     {
-        pedalDown = value >= 64;
-        if (! pedalDown && count == 0) { keyupAt = pos; release (false); }
+        const unsigned was = pedalsDown, bit = 1u << std::clamp (ch, 0, 15);
+        pedalsDown = value >= 64 ? was | bit : was & ~bit;
+        if (was != 0 && s.pedalHolds && ! keysHold() && lineHeld()) { keyupAt = pos; release(); }
     }
 };
 } // namespace
@@ -436,8 +453,8 @@ std::vector<MidiEvent> render (const Clip& clip, const TempoMap& tempo, Family f
     {
         eng.advance (e.at);
         if (e.order == 2) eng.noteOn (std::clamp (e.a, 0, 127), e.b, e.ch);
-        else if (e.order == 0) eng.noteOff (std::clamp (e.a, 0, 127));
-        else eng.pedal (e.b);
+        else if (e.order == 0) eng.noteOff (std::clamp (e.a, 0, 127), e.ch);
+        else eng.pedal (e.b, e.ch);
     }
     // Let the last arc finish, as far as the clip goes.
     const long long end = sampleAt (to);

@@ -181,6 +181,109 @@ TEST ("autocc: a note soon after the last carries the line on; after a long brea
     CHECK_EQ (lowestAfter (again, (Tick) (3.5 * 2 * PPQ), (Tick) (6.01 * 2 * PPQ)), 85);
 }
 
+// The sustain pedal and several channels, as AutoCC 1.7 plays them (0060).
+namespace
+{
+void pedalAt (Song& s, double seconds, int value, int channel = 0)
+{
+    MidiEvent e;
+    e.type = EventType::Controller;
+    e.number = 64;
+    e.value = value;
+    e.channel = channel;
+    e.tick = (Tick) std::llround (seconds * 2.0 * PPQ);
+    s.c().midi.events.push_back (e);
+}
+Tick tickOf (double seconds) { return (Tick) std::llround (seconds * 2.0 * PPQ); }
+bool same (const std::vector<MidiEvent>& a, const std::vector<MidiEvent>& b)
+{
+    return std::equal (a.begin(), a.end(), b.begin(), b.end(), [] (const MidiEvent& x, const MidiEvent& y)
+    { return x.tick == y.tick && x.number == y.number && x.value == y.value && x.channel == y.channel; });
+}
+int valueAt (const std::vector<MidiEvent>& evs, Tick at)
+{
+    int v = -1;
+    for (auto& e : evs) if (e.tick <= at) v = e.value;
+    return v;
+}
+} // namespace
+
+TEST ("autocc: a pedal that isn't holding anything changes nothing: not the fall, and not whether the next note swells")
+{
+    // Low values all through the fall, as a half-pedal or a pedal at rest sends them.
+    Song plain, s;
+    for (auto* x : { &plain, &s }) x->note (0.5, 3.0);
+    for (int i = 0; i < 20; ++i) pedalAt (s, 3.55 + i * 0.1, i % 2 ? 0 : 20);
+    CHECK (same (autocc::render (s.c(), s.p.tempo, autocc::Family::Strings), autocc::render (plain.c(), plain.p.tempo, autocc::Family::Strings)));
+
+    // A note 0.7 s after the key came up swells again, though a pedal-up came 0.2 s before it.
+    Song a, b;
+    for (auto* x : { &a, &b }) { x->note (0.5, 3.0); x->note (4.2, 3.0); }
+    pedalAt (b, 4.0, 0);
+    const auto want = autocc::render (a.c(), a.p.tempo, autocc::Family::Strings);
+    CHECK_EQ (valueAt (lane (want, 1), tickOf (7.0)), 116);
+    CHECK (same (autocc::render (b.c(), b.p.tempo, autocc::Family::Strings), want));
+}
+
+TEST ("autocc: the pedal still holds the arc, and lifting it lets go once")
+{
+    Song s;
+    s.note (0.5, 3.0);
+    pedalAt (s, 1.0, 127);
+    pedalAt (s, 5.0, 40);
+    pedalAt (s, 5.3, 20);   // on its way up: the fall isn't begun again
+    pedalAt (s, 5.6, 0);
+    const auto cc1 = lane (autocc::render (s.c(), s.p.tempo, autocc::Family::Strings), 1);
+    CHECK_EQ (valueAt (cc1, tickOf (4.95)), 116);
+    CHECK_EQ (cc1.back().value, 85);
+    CHECK (cc1.back().tick <= tickOf (6.05));
+}
+
+TEST ("autocc: another channel's pedal doesn't let go of a held line")
+{
+    Song s;
+    s.note (0.5, 3.0);
+    pedalAt (s, 1.0, 127, 0);
+    pedalAt (s, 4.0, 0, 1);
+    const auto cc1 = lane (autocc::render (s.c(), s.p.tempo, autocc::Family::Strings), 1);
+    CHECK_EQ (valueAt (cc1, tickOf (8.0)), 116);
+}
+
+TEST ("autocc: a key held on two channels is two keys, and a second note-off for one already up isn't a key-up")
+{
+    Song s;
+    s.note (0.5, 4.5);
+    Note other = s.c().midi.notes.front();
+    other.channel = 1;
+    other.length = tickOf (2.0);
+    s.c().midi.notes.push_back (other);
+    const auto two = autocc::render (s.c(), s.p.tempo, autocc::Family::Strings);
+    int last = -1;
+    for (auto& e : two) if (e.number == 1 && e.tick <= tickOf (4.9)) last = e.value;
+    CHECK_EQ (last, 116);
+
+    // One pitch written twice over: the first note-off ends it, the second changes nothing.
+    Song once, twice;
+    once.note (0.5, 3.0);
+    twice.note (0.5, 3.0);
+    Note n = twice.c().midi.notes.front();
+    n.length = tickOf (3.5);
+    twice.c().midi.notes.push_back (n);
+    CHECK (same (autocc::render (twice.c(), twice.p.tempo, autocc::Family::Strings), autocc::render (once.c(), once.p.tempo, autocc::Family::Strings)));
+}
+
+TEST ("autocc: a channel's first note brings it every lane's value, the held levels too")
+{
+    Song s;
+    s.note (0.5, 1.0);
+    s.note (3.0, 1.0);
+    for (auto& n : s.c().midi.notes) n.channel = n.start < tickOf (2.0) ? 0 : 3;
+    std::vector<int> got;
+    for (auto& e : autocc::render (s.c(), s.p.tempo, autocc::Family::Strings))
+        if (e.channel == 3 && e.tick <= tickOf (3.0)) got.push_back (e.number * 1000 + e.value);
+    CHECK (got == std::vector<int> ({ 1085, 11094, 7094, 21092 }));
+}
+
 TEST ("autocc: brass starts high and blooms; woodwinds start low")
 {
     Song s;

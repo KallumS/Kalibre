@@ -75,6 +75,11 @@ violin (strings) curves.
   their words (choir, chorus, soprano, drum, timpani, bells, harp, piano,
   celesta, …) make a name none of AutoCC's, even with a word of ours in it:
   "Choir Basses" isn't strings, "Orchestra Bells" isn't the orchestra.
+- **As AutoCC 1.7 plays them** (amended 31 December): a pedal-up counts only
+  when it lifts a pedal that was holding the line, and a lane already falling
+  isn't made to fall again; pedals, held keys and the values sent are kept by
+  channel; a note-off for a key already up is nothing; a channel's first note
+  brings it every lane's value.
 - AutoCC's other settings (Mode, Trigger, Depth, Time, Dynamic) are at its
   defaults; not yet shown in Kalibre.
 

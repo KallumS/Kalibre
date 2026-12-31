@@ -21,7 +21,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `jsfx/` | KallumS/Instrument-Creator | 90953d3 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | c806475 | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix/stuck-and-lost-notes` (version 1.4, held there until Kalibre can do 1.5's Export) | 861052b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
-| `jsfx/` | KallumS/AutoCC | be8a362 | AutoCC.jsfx (decision 0147) |
+| `jsfx/` | KallumS/AutoCC | 611fe3e | AutoCC.jsfx (decision 0147) |
 | `jsfx/legato-creator/` | KallumS/Legato-Creator, `ccr-e1aa53e4-3cytjx` branch (it has no `main` yet) | e24a52f | Legato Creator MIDI.jsfx, Legato Creator.jsfx (decision 0153) |
 | `jsfx/audio-drawer/` | KallumS/Audio-Drawer, `ccr-b3194c5b-duj9aq` branch (it has no `main` yet) | 0f39791 | Audio Drawer.jsfx, ad_wave/voice/ui.jsfx-inc (decision 0153) |
 | `jsfx/filter-drawer/` | KallumS/Filter-Drawer, `main` (its work branch merged in, 8 December) | 158fc51 | Filter Drawer.jsfx, fd_curve.jsfx-inc, fd_dsp.jsfx-inc, fd_ui.jsfx-inc (decision 0154) |
