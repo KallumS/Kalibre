@@ -351,11 +351,16 @@ TEST ("battle pass (0205): it follows the theme while it's open, and its coins a
     // The welcome, put away before the first picture.
     bp.run ("ui.modals = {}; return 'ok'");
     kf::messages::runDispatchLoopUntil (600);
-    // Of each picture: pixels of the theme's ground, of what's chosen, and by hue (gold: the coins; orange: Legendary's crate).
-    struct Seen { int ground = 0, chosen = 0, gold = 0, orange = 0; };
+    // Six tiers in, so there's a good length of the season's track to see.
+    CHECK_EQ (bp.run ("st.pass.tier = 6; return tostring(st.pass.tier)"), String ("6"));
+    // Of each picture: pixels of the theme's ground, of what's chosen, by hue (gold: the coins), and of the season's track:
+    // the very orange it has in this theme. By hue, what was counted was the month's rewards, as a theme may soften the
+    // track's own orange past counting: from 4 in the morning of 1 January 2027 they had too little, on every system.
+    struct Seen { int ground = 0, chosen = 0, gold = 0, track = 0; };
     const auto see = [] (const kf::draw::Image& im)
     {
         Seen s;
+        const auto track = theme::deviceColourKeepingGolds (theme::Colour (0xffff8a1c));   // the script's PASS_COL
         const auto on = theme::deviceColour (theme::palettes().front().accent), under = theme::deviceColour (theme::palettes().front().ground);
         for (int y = 0; y < im.getHeight(); ++y)
             for (int x = 0; x < im.getWidth(); ++x)
@@ -363,10 +368,10 @@ TEST ("battle pass (0205): it follows the theme while it's open, and its coins a
                 const theme::Colour c (im.pixel (x, y));
                 if (c.getARGB() == on.getARGB()) { ++s.chosen; continue; }
                 if (c.getARGB() == under.getARGB()) { ++s.ground; continue; }
+                if (c.getARGB() == track.getARGB()) { ++s.track; continue; }
                 if (c.getSaturation() < 0.6f || c.getBrightness() < 0.4f) continue;
                 const float h = c.getHue();
                 if (h > 0.105f && h < 0.135f) ++s.gold;
-                if (h > 0.065f && h < 0.095f) ++s.orange;
             }
         return s;
     };
@@ -374,6 +379,10 @@ TEST ("battle pass (0205): it follows the theme while it's open, and its coins a
     {
         main->setTheme (i);
         const auto& p = theme::palettes()[(size_t) i];
+        // Orange still, if a softer or a deeper one.
+        const auto track = theme::deviceColourKeepingGolds (theme::Colour (0xffff8a1c));
+        CHECK (track.getHue() > 0.065f && track.getHue() < 0.095f);
+        CHECK (track.getSaturation() > 0.4f);
         for (auto* page : { "pass", "shop", "loot" })
         {
             bp.run (String ("ui.modals = {}; ui.tab = '") + page + "'; return 'ok'");
@@ -382,11 +391,11 @@ TEST ("battle pass (0205): it follows the theme while it's open, and its coins a
             bp.frameNow();
             const auto im = w->snapshot (1.0f);
             const auto s = see (im);
-            std::printf ("    %s, %s: ground %d, chosen %d, gold %d, orange %d\n", p.name, page, s.ground, s.chosen, s.gold, s.orange);
+            std::printf ("    %s, %s: ground %d, chosen %d, gold %d, track %d\n", p.name, page, s.ground, s.chosen, s.gold, s.track);
             CHECK (s.ground > 20000);
             CHECK (s.chosen > 400);     // the page's own button
             CHECK (s.gold > 300);       // the coin, and how many: gold in a light theme too, not nearly black
-            if (String (page) == "pass") CHECK (s.orange > 100);   // the season's track is Legendary's orange
+            if (String (page) == "pass") CHECK (s.track > 100);   // the season's track is Legendary's orange
             if (std::getenv ("KALIBRE_TEST_PICTURES") != nullptr)
             {
                 const auto f = folder.getChildFile (String ("bp-") + page + "-" + String (p.name).replaceCharacter (' ', '-') + ".png");
