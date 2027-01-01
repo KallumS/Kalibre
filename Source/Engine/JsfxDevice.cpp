@@ -648,6 +648,19 @@ private:
     uikf::Children jucePart { *this };   // last: lets go of its JUCE controls first
 };
 
+// The keys each script uses itself with Command: its alone while its window has the keys, where
+// Kalibre would have them too (0251). A test reads the Drawers' and Audio Gen's from the scripts.
+const char* commandKeysOf (const kf::String& id)
+{
+    if (id == "audio-drawer") return "ZYXCVADJIN=+-0";
+    if (id == "eq-drawer") return "ZYCVADIFN=+-0";
+    if (id == "filter-drawer" || id == "waveshape-drawer") return "ZYCVADIN=+-0";
+    if (id == "audio-gen") return "ZYG=+-0";
+    if (id == "legato-creator" || id == "audio-visualizer") return "=+-0";
+    if (id == "autocc") return "ZY";
+    return "";
+}
+
 class JsfxEditor : public DevicePanel, public kf::ui::DropTarget
 {
 public:
@@ -687,6 +700,7 @@ public:
             view = std::make_unique<JsfxView>();   // Kalibre's own (0199 layer 7, piece 6, step 9)
             addAndMakeVisible (*view);
             view->setEffect (p.effect());
+            view->setCommandKeys (commandKeysOf (s.id));
             view->onHand = [this] (bool down) { if (jsfxHand() && proc.holder != nullptr) jsfxHand() (*proc.holder, down); };
             ysfx_get_gfx_dim (p.effect(), dim);
         }

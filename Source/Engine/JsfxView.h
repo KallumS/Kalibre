@@ -9,7 +9,8 @@
     each frame's picture is copied, its colours made opaque, and shown, in the
     theme's colours (theme::deviceColours, as Kalibre's ThemedGraphicsView
     did). Keys, the mouse, the wheel, focus, the pointer's shape, menus and
-    dropped files go to the JSFX as ysfx gave them.
+    dropped files go to the JSFX as ysfx gave them, but for the keys, which go
+    as REAPER gives them (0251).
 
     Kept from Kalibre's changes to ysfx's view (cmake/App.cmake, 0199 layer
     4): a file dropped goes to the JSFX with the next frame's pointer, so it
@@ -27,7 +28,9 @@
 #include "Image.h"
 #include "Messages.h"
 
+#include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 struct ysfx_s;
@@ -62,6 +65,10 @@ public:
     void mouseDrag (const kf::ui::Mouse&) override;
     void mouseUp (const kf::ui::Mouse&) override;
     void mouseWheel (const kf::ui::Mouse&, const kf::ui::Wheel&) override;
+    // The keys this JSFX uses itself with Command (Ctrl on Windows and Linux), letters in upper
+    // case: its alone, and not the app's too (0251).
+    void setCommandKeys (const std::string& keys) { commandKeys = keys; }
+
     // The mouse pressed on the JSFX's own drawing, or a wheel turned over it (true, before the
     // script hears), and let go (false).
     std::function<void (bool down)> onHand;
@@ -73,6 +80,8 @@ public:
 
 private:
     void timerCallback() override;
+    bool takesCommand (const kf::ui::Key&) const;
+    std::string commandKeys;
     std::shared_ptr<Impl> impl;
     std::unique_ptr<theme::Passing> passing;   // a click's change fades in (0207)
 };

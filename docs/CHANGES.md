@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.21**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.22**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,13 +11,18 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.21 (1 January 2027)
+## 1.1.22 (1 January 2027)
 
-*1.1.20 is on its own branch. There is no 1.1.16: it was this update's number until others went in first.*
+*1.1.21 is on its own branch. There is no 1.1.16: it was this update's number until others went in first.*
 
 - **A sustain pedal that isn't holding anything no longer changes AutoCC's curves** (0060, 0147), in the device and in the piano roll's **Auto**. Low pedal values restarted the fall again and again, and a pedal-up just before a note stopped it swelling.
 - **AutoCC never leaves a CC stuck high** (0147) when you change **Mode**, **CC Out**, **MIDI In** or a lane's CC number, or clear a lane, while it plays. It's now its version 1.7.
 - **AutoCC keeps MIDI channels apart** (0060, 0147): one channel's pedal or key-up no longer ends another's line, and each channel gets every lane's value with its first note. Auto does the same for a clip with notes on several channels.
+
+## 1.1.20 (1 January 2027)
+
+- **The Drawers' and Audio Gen's own keys work** (0251). Click in the window first. Tab and ⇧Tab move between controls, the arrows move the one you're on, ⌘Z undoes a stroke, ⌘= and ⌘- change the size of the words, and Delete and Esc do what they do in REAPER. The other devices made from REAPER scripts get these keys too, where they use them.
+- **A ⌘ key a device uses itself no longer acts on the song too** (0251). With a Drawer in use, ⌘Z undoes its stroke and leaves the song alone, and ⌘D doesn't duplicate a clip. Keys it doesn't use, such as ⌘S, are still Kalibre's. Click outside the Drawer to undo in the song.
 
 ## 1.1.19 (31 December 2026)
 

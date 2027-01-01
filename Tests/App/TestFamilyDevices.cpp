@@ -1427,7 +1427,7 @@ TEST ("family devices: MIDI Production Center leaves no note stuck")
     CHECK (sounding.empty());
 }
 
-TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kalibre's own view as from ysfx's, and its gfx_showmenu is Kalibre's own menu, the one chosen answered on the JSFX's thread")
+TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kalibre's own view, and its gfx_showmenu is Kalibre's own menu, the one chosen answered on the JSFX's thread")
 {
     // A JSFX of the test's own: the keys it's given, in turn, and a menu on a right-click.
     const auto file = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-view-test.jsfx");
@@ -1450,17 +1450,9 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kal
     };
     auto var = [] (ysfx_t* fx, const char* name) { const auto* v = ysfx_find_var (fx, name); return v != nullptr ? (double) *v : -99.0; };
     auto run = [] (int ms) { const auto until = kf::time::msCounter() + (std::uint32_t) ms; while (kf::time::msCounter() < until) kf::messages::runDispatchLoopUntil (20); };
-    auto keysOf = [&] (ysfx_t* fx) { return kf::String (var (fx, "n")) + ": " + kf::String (var (fx, "k0")) + " " + kf::String (var (fx, "k1")) + " " + kf::String (var (fx, "k2")) + " " + kf::String (var (fx, "k3")); };
 
-    // F3, Ctrl+A, x, the left arrow: ysfx's view, then Kalibre's (one at a time: ysfx's issue 44).
-    kf::String theirKeys, myKeys;
-    // ysfx's view's answer kept, a file per system (0199 layer 7, piece 8, step d).
-    {
-        std::vector<std::string> live;
-        if (theirKeys.isNotEmpty()) live.push_back (theirKeys.toStdString());
-        const auto kept = refs::juceWordsOnThisSystem ("family/jsfx-keys", live);
-        theirKeys = kept.empty() ? kf::String() : kf::String (kept[0].c_str());
-    }
+    // F3, Ctrl+A, x, the left arrow, as REAPER gives them. (ysfx's own view's answers were kept here
+    // until 0251: 13158 257 120 and the arrow backwards, ysfx's faults and not REAPER's.)
     {
         auto fx = load();
         kal::JsfxView mine;
@@ -1473,10 +1465,11 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kal
         mine.keyPressed (K ('X', {}, 'x'));
         mine.keyPressed (K (K::left));
         run (400);
-        myKeys = keysOf (fx.get());
-        std::printf ("  keys: ysfx's view gave %s; Kalibre's %s\n", theirKeys.toRawUTF8(), myKeys.toRawUTF8());
-        CHECK (myKeys == theirKeys);
-        CHECK (myKeys.startsWith ("4: "));
+        CHECK_EQ (var (fx.get(), "n"), 4.0);
+        CHECK_EQ (var (fx.get(), "k0"), (double) (('f' << 8) | '3'));
+        CHECK_EQ (var (fx.get(), "k1"), 1.0);
+        CHECK_EQ (var (fx.get(), "k2"), (double) 'x');
+        CHECK_EQ (var (fx.get(), "k3"), (double) (('l' << 24) | ('e' << 16) | ('f' << 8) | 't'));
 
         // A right-click: the JSFX asks for its menu (on its own thread, which waits); chosen once it's open.
         std::string seen;
@@ -1503,6 +1496,299 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's keys reach it from Kal
         CHECK_EQ (var (fx.get(), "chosen"), 5.0);
     }
     file.deleteFile();
+}
+
+TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as EEL2 writes them, letters with Command, and Command and Shift told with no button down (0251)")
+{
+    // A JSFX of the test's own: each key it's given with mouse_cap as it reads it, and whether it's
+    // EEL2's own spelling of it, as the family's scripts ask (c == 'left').
+    const auto file = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-keys-test.jsfx");
+    const auto plain = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-no-keys-test.jsfx");
+    file.replaceWithText ("desc:Kalibre's keys test\n"
+                          "@init\nn = 0; named = 0; drawn = 0;\n"
+                          "@gfx 320 200\n"
+                          "cap = mouse_cap;\n"
+                          "while ((c = gfx_getchar()) > 0) (\n"
+                          "  1000[n] = c; 2000[n] = mouse_cap;\n"
+                          "  c == (n == 0 ? 'left' : n == 1 ? 'rght' : n == 2 ? 'up' : n == 3 ? 'down' : n == 4 ? 'pgup' : n == 5 ? 'pgdn'\n"
+                          "      : n == 6 ? 'home' : n == 7 ? 'end' : n == 8 ? 'ins' : n == 9 ? 'del' : n == 10 ? 'f1' : n == 11 ? 'f12' : -1) ? named += 1;\n"
+                          "  last = c; lastcap = mouse_cap; before = n > 0 ? 1000[n - 1]; beforecap = n > 0 ? 2000[n - 1];\n"
+                          "  n += 1;\n"
+                          ");\ndrawn += 1;\n");
+    plain.replaceWithText ("desc:Kalibre's test of a script that never asks for keys\n@init\ndrawn = 0;\n@gfx 320 200\ncap = mouse_cap;\ndrawn += 1;\n");
+    auto load = [] (const kf::File& f)
+    {
+        ysfx_config_u config { ysfx_config_new() };
+        ysfx_u fx { ysfx_new (config.get()) };
+        CHECK (ysfx_load_file (fx.get(), f.getFullPathName().toRawUTF8(), 0) && ysfx_compile (fx.get(), 0));
+        ysfx_set_sample_rate (fx.get(), 48000);
+        ysfx_set_block_size (fx.get(), 512);
+        ysfx_init (fx.get());
+        return fx;
+    };
+    auto var = [] (ysfx_t* fx, const char* name) { const auto* v = ysfx_find_var (fx, name); return v != nullptr ? (double) *v : -99.0; };
+    // However slow its frames are (CI's Mac can take longer than any time guessed here): until it has drawn
+    // with what it's been told. Two frames can be on their way already, so the fourth from now.
+    auto settle = [&] (ysfx_t* fx) { const double from = var (fx, "drawn"); testing::waitUntil ([&] { return var (fx, "drawn") >= from + 4; }); CHECK (var (fx, "drawn") >= from + 4); };
+    // Until it has had so many keys, and that frame is over.
+    auto had = [&] (ysfx_t* fx, double keys) { testing::waitUntil ([&] { return var (fx, "n") >= keys; }); settle (fx); };
+    using K = kf::ui::Key;
+    using M = kf::ui::Modifiers;
+    {
+        auto fx = load (file);
+        kal::JsfxView view;
+        view.setBounds ({ 0, 0, 320, 200 });
+        view.setEffect (fx.get());
+        view.focusGained();
+        settle (fx.get());
+        // As each system's window gives them: no character with a key that types none.
+        for (int code : { (int) K::left, (int) K::right, (int) K::up, (int) K::down, (int) K::pageUp, (int) K::pageDown, (int) K::home,
+                          (int) K::end, (int) K::insert, (int) K::deleteForward, (int) K::F1, (int) K::F1 + 11 })
+            view.keyPressed (K (code));
+        had (fx.get(), 12);
+        CHECK_EQ (var (fx.get(), "n"), 12.0);
+        CHECK_EQ (var (fx.get(), "named"), 12.0);
+        // One key: what it arrives as, and mouse_cap with it.
+        auto gives = [&] (K k, double code, double cap)
+        {
+            const double before = var (fx.get(), "n");
+            view.keyPressed (k);
+            had (fx.get(), before + 1);
+            CHECK_EQ (var (fx.get(), "n"), before + 1.0);
+            CHECK_EQ (var (fx.get(), "last"), code);
+            CHECK_EQ (var (fx.get(), "lastcap"), cap);
+        };
+        gives (K (K::tab), 9, 0);
+        gives (K (K::tab, M (M::shift)), 9, 8);
+        gives (K (K::enter), 13, 0);
+        gives (K (K::escape), 27, 0);
+        gives (K (K::backspace), 8, 0);
+        gives (K ('Z', M (M::command), U'z'), 26, 4);          // the Mac's: Command types its letter
+        gives (K ('Z', M (M::command)), 26, 4);                // Windows': with Ctrl, none typed. And twice running.
+        gives (K ('Z', M (M::command | M::shift), U'z'), 26, 12);
+        gives (K ('Z', M (M::command | M::alt)), 282, 20);
+        gives (K ('A', M (M::alt)), 321, 16);
+        gives (K ('=', M (M::command), U'='), '=', 4);
+        gives (K ('B', M (M::shift), U'B'), 'B', 8);
+        gives (K ('B', {}, U'b'), 'b', 0);
+       #if KF_MAC
+        gives (K ('A', M (M::ctrl)), 1, 32);                   // the Mac's Control: a letter's number too, but not Command's bit
+       #endif
+        // Two before the next frame: each with the modifiers it was pressed with.
+        const double before = var (fx.get(), "n");
+        view.keyPressed (K (K::tab, M (M::shift)));
+        view.keyPressed (K ('X', {}, U'x'));
+        had (fx.get(), before + 2);
+        CHECK_EQ (var (fx.get(), "before"), 9.0);
+        CHECK_EQ (var (fx.get(), "beforecap"), 8.0);
+        CHECK_EQ (var (fx.get(), "last"), (double) 'x');
+        CHECK_EQ (var (fx.get(), "lastcap"), 0.0);
+        // Without the keys, no modifiers (REAPER's rule).
+        view.focusLost();
+        view.keyPressed (K ('Q', M (M::command), U'q'));
+        had (fx.get(), before + 3);
+        CHECK_EQ (var (fx.get(), "lastcap"), 0.0);
+    }
+    {
+        // Nor to a script that never asks for a key.
+        auto fx = load (plain);
+        kal::JsfxView view;
+        view.setBounds ({ 0, 0, 320, 200 });
+        view.setEffect (fx.get());
+        view.focusGained();
+        settle (fx.get());
+        kf::ui::Mouse e;
+        e.position = { 40, 30 };
+        kf::ui::noteModifiers (M (M::shift));
+        view.mouseMove (e);
+        settle (fx.get());
+        CHECK_EQ (var (fx.get(), "cap"), 0.0);
+        // With a button down it's told them, as before.
+        e.mods = M (M::leftButton | M::shift);
+        view.mouseDown (e);
+        settle (fx.get());
+        CHECK_EQ (var (fx.get(), "cap"), 9.0);
+        view.mouseUp (e);
+        kf::ui::noteModifiers (M());
+    }
+    file.deleteFile();
+    plain.deleteFile();
+}
+
+TEST ("family devices: the Drawers' keys work: Tab and the arrows move a slider, Shift+Tab goes back, Command+Z undoes a stroke, Command+= makes the words bigger (0251)")
+{
+    kal::testing::TheLook look;
+    using K = kf::ui::Key;
+    using M = kf::ui::Modifiers;
+    testing::Made inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    inst->prepareToPlay (48000, 512);
+    auto ed = testing::openedWindow (*inst);
+    ed->showOnScreen();
+    kal::JsfxView* view = nullptr;
+    for (auto* ch : (*ed)->children()) if (auto* v = dynamic_cast<kal::JsfxView*> (ch)) view = v;
+    CHECK (view != nullptr);
+    if (! view) return;
+    auto var = [&] (const char* name) { return jsfxVariable (*inst, name); };
+    auto until = [&] (const std::function<bool()>& so) { testing::waitUntil ([&] { play (*inst, 1); return so(); }); return so(); };
+    // Until it has drawn with what it's been told: two frames can be on their way already.
+    auto settle = [&] { const double from = var ("frame_no"); CHECK (until ([&] { return var ("frame_no") >= from + 4; })); };
+    view->grabKeyboardFocus();
+    CHECK (until ([&] { return var ("cvw") > 100 && var ("cvh") > 100; }));
+    settle();
+    // Through its window, as the system's keys come, then until the script has answered. (A fixed 120 ms was
+    // too short for CI's Mac: a Tab answered late moved the focus past Amount before the arrows.)
+    auto press = [&] (K k, const char* changes)
+    {
+        const double was = var (changes);
+        ed->in().key (k);
+        const bool answered = until ([&] { return var (changes) != was; });
+        CHECK (answered);
+        settle();
+        return answered;
+    };
+    // A stroke with the pencil.
+    CHECK_EQ (var ("hist_cur"), 0.0);
+    const double cvx = var ("cvx"), cvy = var ("cvy"), cvw = var ("cvw"), cvh = var ("cvh");
+    CHECK (cvw > 100 && cvh > 100);
+    kf::ui::Mouse e;
+    e.mods = M (M::leftButton);
+    auto at = [&] (double f, double g) { e.position = { inView (*inst, cvx + f * cvw), inView (*inst, cvy + g * cvh) }; };
+    at (0.3, 0.3); view->mouseMove (e); settle(); view->mouseDown (e); settle();
+    for (int i = 1; i <= 5; ++i) { at (0.3 + 0.05 * i, 0.3 + 0.05 * i); view->mouseDrag (e); settle(); }
+    e.mods = M(); view->mouseUp (e); settle();
+    CHECK_EQ (var ("hist_cur"), 1.0);
+    press (K ('Z', M (M::command), U'z'), "hist_cur");
+    CHECK_EQ (var ("hist_cur"), 0.0);
+    press (K ('Z', M (M::command | M::shift), U'z'), "hist_cur");
+    CHECK_EQ (var ("hist_cur"), 1.0);
+    press (K ('Z', M (M::command), U'z'), "hist_cur");
+    CHECK_EQ (var ("hist_cur"), 0.0);
+    // Tab to Amount (its control 210), then the arrows.
+    for (int i = 0; i < 80 && var ("ui_focus") != 210.0; ++i) if (! press (K (K::tab), "ui_focus")) break;
+    CHECK_EQ (var ("ui_focus"), 210.0);
+    const double amount = var ("slider1");
+    press (K (K::right), "slider1");
+    const double up = var ("slider1");
+    CHECK (up > amount);
+    press (K (K::left), "slider1");
+    press (K (K::left), "slider1");
+    CHECK (var ("slider1") < amount);
+    // Shift+Tab: back one, and Tab to it again.
+    press (K (K::tab, M (M::shift)), "ui_focus");
+    CHECK (var ("ui_focus") != 210.0);
+    press (K (K::tab), "ui_focus");
+    CHECK_EQ (var ("ui_focus"), 210.0);
+    const double words = var ("ui_text");
+    press (K ('=', M (M::command), U'='), "ui_text");
+    CHECK (var ("ui_text") > words);
+    press (K (K::escape), "ui_focus");
+    CHECK_EQ (var ("ui_focus"), -1.0);
+}
+
+TEST ("family devices: a Command key a device's own script uses is its alone, and every other one is Kalibre's (0251)")
+{
+    kal::testing::TheLook look;
+    using K = kf::ui::Key;
+    using M = kf::ui::Modifiers;
+    // What each script's keys are, read from the script itself, so an updated one can't come apart from Kalibre's list.
+    struct Script { const char* id; const char* file; };
+    for (const auto& d : { Script { "audio-drawer", "audio-drawer/ad_ui.jsfx-inc" }, Script { "filter-drawer", "filter-drawer/fd_ui.jsfx-inc" },
+                           Script { "eq-drawer", "eq-drawer/ed_ui.jsfx-inc" }, Script { "waveshape-drawer", "waveshape-drawer/ws_ui.jsfx-inc" },
+                           Script { "audio-gen", "audio-gen/ag_ui.jsfx-inc" }, Script { "legato-creator", nullptr }, Script { "autocc", nullptr },
+                           Script { "audio-visualizer", nullptr }, Script { "reverberator", nullptr } })
+    {
+        std::string uses = String (d.id) == "legato-creator" || String (d.id) == "audio-visualizer" ? "=+-0" : String (d.id) == "autocc" ? "ZY" : "";
+        if (d.file != nullptr)
+        {
+            const auto text = kf::File (KALIBRE_SOURCE_DIR).getChildFile ("Engines/jsfx").getChildFile (d.file).loadFileAsString().toStdString();
+            const auto from = text.find ("c >= 1 && c <= 26 && cmd"), to = text.find (") : cmd &&", from);
+            CHECK (from != std::string::npos && to != std::string::npos);
+            if (from == std::string::npos || to == std::string::npos) continue;
+            const auto part = text.substr (from, to - from);
+            for (size_t i = part.find ("c == "); i != std::string::npos; i = part.find ("c == ", i + 1))
+                uses += (char) ('A' + std::atoi (part.c_str() + i + 5) - 1);
+            CHECK (uses.size() >= 3);
+            uses += "=+-0";
+        }
+        testing::Made inst = makeJsfx (jsfxRef (spec (d.id)));
+        CHECK (inst != nullptr);
+        if (! inst) continue;
+        inst->prepareToPlay (48000, 512);
+        auto ed = testing::openedWindow (*inst);
+        kal::JsfxView* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (auto* v = dynamic_cast<kal::JsfxView*> (ch)) view = v;
+        CHECK (view != nullptr);
+        if (! view) continue;
+        // True: the device's alone. False: left for Kalibre.
+        std::string kept, wanted;
+        for (char c : std::string ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789=+-"))
+        {
+            if (view->keyPressed (K (c, M (M::command), (char32_t) std::tolower (c)))) kept += c;
+            if (uses.find (c) != std::string::npos) wanted += c;
+        }
+        std::printf ("    %s keeps Command with %s\n", d.id, kept.empty() ? "nothing" : kept.c_str());
+        CHECK_EQ (kept, wanted);
+        // Redo is Command+Shift+Z; with Option it's another shortcut, Kalibre's.
+        CHECK_EQ (view->keyPressed (K ('Z', M (M::command | M::shift), U'z')), uses.find ('Z') != std::string::npos);
+        CHECK (! view->keyPressed (K ('Z', M (M::command | M::alt))));
+    }
+}
+
+TEST ("family devices: in Kalibre's window, Command+Z in a Drawer leaves the song alone, and after a click outside it is the song's again (0251)")
+{
+    kal::testing::TheLook look;
+    using K = kf::ui::Key;
+    using M = kf::ui::Modifiers;
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    c.project = Project();
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Lead");
+    edit::addDevice (c.project, t, jsfxRef (spec ("filter-drawer")), DeviceRole::AudioFx);
+    testing::MainHeld main (c);
+    main.setSize (1600, 1300);
+    c.selectTracks ({ t });
+    c.focusTrack = t;
+    c.zoneTab = ZoneTab::Devices;
+    main->showLowerZone();
+    c.refresh();
+    kal::JsfxView* view = nullptr;
+    std::function<void (kf::ui::View&)> findDrawing = [&] (kf::ui::View& v)
+    {
+        if (auto* j = dynamic_cast<kal::JsfxView*> (&v)) view = j;
+        for (auto* k : v.children()) findDrawing (*k);
+    };
+    for (int i = 0; i < 100 && view == nullptr; ++i) { kf::messages::runDispatchLoopUntil (30); findDrawing (*main); }
+    CHECK (view != nullptr);
+    if (! view) return;
+    c.apply ("Rename", [&] (Project& p) { p.tracks[0].name = "Changed"; });
+    const auto name = [&] { return c.project.tracks[0].name; };
+    view->grabKeyboardFocus();
+    CHECK (main.window.focused() == view);
+    main.window.key (K ('Z', M (M::command), U'z'));
+    CHECK_EQ (name(), std::string ("Changed"));
+    // Kalibre's own keys still come through it: Command+B, the browser.
+    CHECK (main.window.key (K ('B', M (M::command), U'b')));
+    main.window.key (K ('B', M (M::command), U'b'));
+    // A click on the empty arrangement.
+    kf::ui::View* arrangement = nullptr;
+    std::function<void (kf::ui::View&)> findArrangement = [&] (kf::ui::View& v)
+    {
+        if (dynamic_cast<Arrange*> (&v) != nullptr) arrangement = &v;
+        for (auto* k : v.children()) findArrangement (*k);
+    };
+    findArrangement (*main);
+    CHECK (arrangement != nullptr);
+    if (! arrangement) return;
+    kf::draw::Point empty { (float) arrangement->getWidth() * 0.7f, (float) arrangement->getHeight() * 0.8f };
+    for (auto* v = arrangement; v != nullptr && v != &*main; v = v->parent()) { empty.x += v->bounds().x; empty.y += v->bounds().y; }
+    main.window.mouseDown (empty, M (M::leftButton), 1.0);
+    main.window.mouseUp (empty, M(), 1.1);
+    CHECK (main.window.focused() != view);
+    main.window.key (K ('Z', M (M::command), U'z'));
+    CHECK_EQ (name(), std::string ("Lead"));
 }
 
 TEST ("family devices: Trombolese plays the UAT's melody (A4 to G5, at 100 BPM) without blowing up: no louder at its end than through it (found in the UAT)")
