@@ -277,6 +277,7 @@ The comparisons with Cubase, Bitwig and Studio Pro are in `docs/sessions/2026-12
 1.0.1 to 1.1.1, with the themes and the two reviews, is in `docs/sessions/2026-12-31-after-1.0.2-chat-history.md`.
 MIDI Production Center's review, the busy Mac's tests and 1.1.10 are in `docs/sessions/2027-01-01-midi-production-center-chat-history.md`.
 The keys of the Drawers and the other JSFX devices (0251, pull request 88) are in `docs/sessions/2027-01-01-jsfx-keys-chat-history.md`.
+DAW Battle Pass's review fixes (1.1.5, 0112) are in `docs/sessions/2027-01-01-battle-pass-chat-history.md`.
 The next session starts from [`docs/sessions/2026-12-24-after-1.0.0-prompt.md`](docs/sessions/2026-12-24-after-1.0.0-prompt.md): what was left after 1.0.0, and the musician's rules; what came after it is at the top of the session record's "Left, in order".
 
 ## Working in it
