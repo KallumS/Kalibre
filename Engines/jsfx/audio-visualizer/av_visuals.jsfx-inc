@@ -1,0 +1,977 @@
+// Audio Visualizer - the twenty-five pictures.
+//
+// Each is one function drawing into the canvas (vx, vy, vw, vh; its middle
+// vcx, vcy; vr half its shorter side; vu a hundredth of it), from what
+// listen() found. vis_new is 1 on a picture's first frame: set STATE and PART
+// up then. dt is real seconds, dm seconds at the Motion control's pace, tt
+// their sum. Nothing may flash the whole canvas: a hit moves or lights a part
+// of it, and never more than three times a second (docs/decisions/0005).
+//
+// A picture may draw past the canvas's edges; the window is drawn after it.
+
+@init
+
+// ================================================================= Waves ==
+
+// Where the wave crosses zero going up, so it stands still.
+function wave_start() local(i, best, m)
+(
+  best = 200; i = 200; m = 0;                  // 200: the ring reads a little before it
+  while (i < FN / 2) (
+    WM[i - 1] < 0 && WM[i] >= 0 && WM[i + 12] > m ? ( m = WM[i + 12]; best = i; );
+    i += 1;
+  );
+  best;
+);
+// Loud peaks bend, so a picture stays on the canvas.
+function soft(x) ( x / (1 + abs(x) * 0.55); );
+
+function v_oscilloscope() local(st, k, n, x, y, px1, py1, u, pass, a)
+(
+  // the trace glides to each new wave, so a busy one doesn't flicker
+  st = wave_start(); n = 320; a = vis_new ? 1 : ease(0.03 + 0.09 * smooth_k);
+  k = 0;
+  while (k <= n) ( x = WM[st + floor(k / n * (FN / 2 - 1))]; STATE[k] += (x - STATE[k]) * a; k += 1; );
+  hexset(C_BEAT);
+  k = 1; while (k < 8) ( gfx_line(vx + vw * k / 8, vy, vx + vw * k / 8, vy + vh); k += 1; );
+  k = 1; while (k < 4) ( gfx_line(vx, vy + vh * k / 4, vx + vw, vy + vh * k / 4); k += 1; );
+  pass = 0;
+  while (pass < 2) (
+    k = 0;
+    while (k <= n) (
+      u = k / n;
+      x = vx + u * vw;
+      y = vcy - soft(STATE[k] * 2.8) * vh * 0.52;
+      k > 0 ? (
+        pass == 0 ? pc(0.5 + env_lo * 0.4, 0.16) : pc(0.62 + 0.38 * min(1, abs(y - vcy) / vh * 3 + env_lo * 0.4), 1);
+        ln(px1, py1, x, y, pass == 0 ? vu * (2.4 + 3 * env_lo) : max(1.8, vu * 0.55));
+      );
+      px1 = x; py1 = y;
+      k += 1;
+    );
+    pass += 1;
+  );
+);
+
+function v_twin() local(k, n, row, w, x, a, b, h, t)
+(
+  n = HN - 2; w = vw / n;
+  k = 0;
+  while (k < n) (
+    row = hist_row(k);
+    x = vx + vw - (k + 1 + hist_acc) * w;
+    a = row[64]; b = row[65];
+    h = vh * 0.46;
+    t = 1 - k / n * 0.75;
+    pc(0.25 + 0.75 * a * t, 0.35 + 0.65 * t); gfx_rect(x + w * 0.14, vcy - vu - h * a, w * 0.72, h * a);
+    pc(0.25 + 0.75 * b * t, 0.35 + 0.65 * t); gfx_rect(x + w * 0.14, vcy + vu, w * 0.72, h * b);
+    k += 1;
+  );
+  hexset(C_RULE); gfx_rect(vx, vcy - vu * 0.3, vw, max(1, vu * 0.6));
+);
+
+function v_stereo() local(k, n, x, y, px1, py1, l, r, q)
+(
+  hexset(C_BEAT);
+  q = vr * 0.92;
+  gfx_line(vcx - q, vcy, vcx, vcy - q); gfx_line(vcx, vcy - q, vcx + q, vcy);
+  gfx_line(vcx + q, vcy, vcx, vcy + q); gfx_line(vcx, vcy + q, vcx - q, vcy);
+  gfx_line(vcx - q * 0.5, vcy - q * 0.5, vcx + q * 0.5, vcy + q * 0.5); gfx_line(vcx - q * 0.5, vcy + q * 0.5, vcx + q * 0.5, vcy - q * 0.5);
+  n = 900; k = 0;
+  while (k < n) (
+    l = WL[FN - n + k]; r = WR[FN - n + k];
+    x = vcx + soft((r - l) * 3.4) * q;
+    y = vcy - soft((l + r) * 3) * q;
+    k > 0 ? ( pc(0.35 + 0.65 * k / n, 0.12 + 0.75 * (k / n) ^ 2); ln(px1, py1, x, y, max(1, vu * 0.45)); );
+    px1 = x; py1 = y;
+    k += 1;
+  );
+);
+
+function v_ring() local(k, n, a, rr, x, y, px1, py1, pass, w, st, m)
+(
+  st = wave_start();
+  glow(vcx, vcy, vr * (0.32 + 0.35 * env_lo + 0.1 * av_lo), 0.7, 0.5 + env_lo);
+  pc(0.55 + 0.45 * env_lo, 0.9); gfx_circle(vcx, vcy, vr * (0.05 + 0.12 * av_lo + 0.08 * env_lo), 1, 1);
+  pass = 0;
+  while (pass < 3) (
+    n = 240; k = 0;
+    while (k <= n) (
+      // the last eighth slides into the first, so the ring closes
+      m = k % n;
+      w = WM[st + m * 6];
+      m > n * 0.875 ? w = mix(w, WM[st + (m - n) * 6], (m - n * 0.875) / (n * 0.125));
+      a = k / n * 2 * $pi + tt * 0.12 * (pass == 1 ? -1 : 1);
+      rr = vr * (0.5 + pass * 0.12) * (1 + 0.1 * env_lo) + soft(w * 1.5) * vr * (0.36 - pass * 0.09);
+      x = vcx + rr * cos(a); y = vcy + rr * sin(a);
+      k > 0 ? ( pc(0.95 - pass * 0.32, 1 - pass * 0.3); ln(px1, py1, x, y, max(1, vu * (0.7 - pass * 0.18))); );
+      px1 = x; py1 = y;
+      k += 1;
+    );
+    pass += 1;
+  );
+);
+
+function v_ridges() local(j, k, n, row, x, y, px1, py1, base, u, b, amp, rows, w)
+(
+  rows = 26; n = 56;
+  w = min(vw * 0.86, vh * 1.5);
+  j = rows - 1;
+  while (j >= 0) (
+    row = hist_row(j * 3);
+    base = vy + vh * 0.9 - j / rows * vh * 0.68;
+    k = 0;
+    while (k <= n) (
+      u = k / n;
+      // low notes in the middle, mirrored out, calm at both ends
+      b = abs(u - 0.5) * 2;
+      amp = max(0, 1 - b * b * 1.15);
+      b = b * 50; x = floor(b); b -= x;
+      y = base - (mix(row[x], row[x + 1], b) ^ 1.6) * amp * vh * 0.26 - hash(k + j * 71) * amp * vu * 0.8;
+      x = vcx + (u - 0.5) * w;
+      k > 0 ? (
+        hexa(C_ROLL, 1); quad(px1, py1, x, y, x, base + vu * 2, px1, base + vu * 2);
+        pc(0.4 + 0.6 * min(1, (base - min(y, py1)) / vh * 5), 1 - j / rows * 0.6);
+        ln(px1, py1, x, y, max(1, vu * 0.34));
+      );
+      px1 = x; py1 = y;
+      k += 1;
+    );
+    j -= 1;
+  );
+);
+
+// ============================================================== Spectrum ==
+
+function v_bars() local(k, n, x, w, h, seg, q, m, y, v)
+(
+  n = 48; w = vw * 0.94 / n; q = 26;
+  seg = vh * 0.9 / q;
+  k = 0;
+  while (k < n) (
+    v = band_at(k / (n - 1));
+    x = vx + vw * 0.03 + k * w;
+    h = floor(v * q + 0.5);
+    m = 0;
+    while (m < q) (
+      y = vy + vh * 0.95 - (m + 1) * seg;
+      m < h ? pc(0.12 + 0.88 * m / q, 1) : hexa(C_BEAT, 0.55);
+      gfx_rect(x + w * 0.1, y + seg * 0.16, w * 0.8, seg * 0.68);
+      m += 1;
+    );
+    m = PEAK[floor(k / (n - 1) * (NB - 1))];
+    m > 0.03 ? (
+      hexa(C_RING, 0.9);
+      gfx_rect(x + w * 0.1, vy + vh * 0.95 - min(q, ceil(m * q)) * seg - seg * 0.1, w * 0.8, max(1, seg * 0.2));
+    );
+    k += 1;
+  );
+);
+
+function v_radial() local(k, n, a, v, r0, r1, c, q, w)
+(
+  n = 128;
+  r0 = vr * (0.34 + 0.07 * env_lo);
+  w = max(1.7, 2 * $pi * r0 / n * 0.62);
+  glow(vcx, vcy, r0 * 1.25, 0.6, 0.3 + env_lo);
+  k = 0;
+  while (k < n) (
+    // low notes at the top, mirrored down both sides
+    v = band_at((k < n / 2 ? k : n - 1 - k) / (n / 2 - 1));
+    a = (k + 0.5) / n * 2 * $pi - $pi / 2 + 0.25 * sin(tt * 0.2);
+    r1 = r0 + vu + v ^ 1.3 * vr * 0.62;
+    c = cos(a); q = sin(a);
+    pc(0.15 + 0.85 * v, 1);
+    ln(vcx + r0 * c, vcy + r0 * q, vcx + r1 * c, vcy + r1 * q, w);
+    r1 = r0 - vu * 1.5 - v * r0 * 0.4;
+    pc(0.15 + 0.6 * v, 0.55);
+    ln(vcx + (r0 - vu * 1.5) * c, vcy + (r0 - vu * 1.5) * q, vcx + r1 * c, vcy + r1 * q, w * 0.7);
+    k += 1;
+  );
+);
+
+function v_waterfall() local(k, n, row, x, y, w, h, b, run, v, was)
+(
+  n = HN - 2; w = vw / n; h = vh / NB;
+  k = 0;
+  while (k < n) (
+    row = hist_row(k);
+    x = vx + vw - (k + 1 + hist_acc) * w;
+    // bands of one shade are one block
+    b = 0; run = 0; was = -1;
+    while (b <= NB) (
+      v = b < NB ? floor(row[b] * 20 + 0.3) : -2;
+      v != was ? (
+        was > 1 ? ( pc(was / 20, min(1, was / 7)); y = floor(vy + vh - b * h); gfx_rect(floor(x), y, floor(x + w) - floor(x), floor(vy + vh - run * h) - y); );
+        run = b; was = v;
+      );
+      b += 1;
+    );
+    k += 1;
+  );
+);
+
+function v_mountains() local(j, k, n, row, z, foot, y, x, base, w, rows, v, px1, py1, fog, hz)
+(
+  rows = 28; n = 28;
+  hz = vy + vh * 0.24;
+  j = rows - 1;
+  while (j >= 0) (
+    row = hist_row(j + 1);
+    z = 1 / (1 + (j + hist_acc) * 0.14);
+    base = hz + (vh * 0.74) * z ^ 1.15;
+    w = vw * (0.35 + 1.05 * z);
+    fog = min(1, (rows - j) / 16) * (0.35 + 0.65 * z);
+    foot = j == 0 ? vy + vh : base + vh * 0.06 * z; // the nearest row reaches the edge
+    k = 0;
+    while (k <= n) (
+      v = row[floor(abs(k / n - 0.5) * 2 * (NB - 4))];
+      x = vcx + (k / n - 0.5) * w;
+      y = base - v ^ 1.5 * vh * 0.42 * z;
+      k > 0 ? (
+        hexa(C_ROLL, 1); quad(px1, py1, x, y, x, foot, px1, foot);
+        pc(0.1 + 0.9 * v, fog * 0.28); quad(px1, py1, x, y, x, j == 0 ? foot : base, px1, j == 0 ? foot : base);
+        pc(0.2 + 0.8 * v, fog); ln(px1, py1, x, y, max(1, vu * 0.5 * z));
+      );
+      px1 = x; py1 = y;
+      k += 1;
+    );
+    j -= 1;
+  );
+);
+
+function note_name(k)
+(
+  k == 0 ? "C" : k == 1 ? "C♯" : k == 2 ? "D" : k == 3 ? "D♯" : k == 4 ? "E" : k == 5 ? "F" :
+  k == 6 ? "F♯" : k == 7 ? "G" : k == 8 ? "G♯" : k == 9 ? "A" : k == 10 ? "A♯" : "B";
+);
+
+function v_notes() local(k, j, a, b, v, r0, r1, nx, ny, w, h)
+(
+  r0 = vr * 0.2; k = 0;
+  while (k < 12) (
+    v = CHROMA[k];
+    a = (k - 0.44) / 12 * 2 * $pi - $pi / 2;
+    r1 = r0 + vr * 0.56;
+    j = 0;
+    while (j < 6) (
+      b = a + 0.88 / 12 * 2 * $pi / 6;
+      hexa(C_BEAT, 1);
+      quad(vcx + r0 * cos(a), vcy + r0 * sin(a), vcx + r1 * cos(a), vcy + r1 * sin(a), vcx + r1 * cos(b), vcy + r1 * sin(b), vcx + r0 * cos(b), vcy + r0 * sin(b));
+      h = r0 + (r1 - r0) * v;
+      pc(0.2 + 0.8 * v, 1);
+      v > 0.02 ? quad(vcx + r0 * cos(a), vcy + r0 * sin(a), vcx + h * cos(a), vcy + h * sin(a), vcx + h * cos(b), vcy + h * sin(b), vcx + r0 * cos(b), vcy + r0 * sin(b));
+      a = b; j += 1;
+    );
+    a = k / 12 * 2 * $pi - $pi / 2;
+    gfx_setfont(2, "Arial", max(px(13), floor(vu * 5)));
+    gfx_measurestr(note_name(k), w, h);
+    hexset(v > 0.6 ? C_RING : C_DIM);
+    gfx_x = vcx + vr * 0.87 * cos(a) - w / 2; gfx_y = vcy + vr * 0.87 * sin(a) - h / 2;
+    gfx_drawstr(note_name(k));
+    k += 1;
+  );
+  gfx_setfont(1);
+  pc(0.4 + 0.6 * env_lo, 1); gfx_circle(vcx, vcy, r0 * (0.35 + 0.4 * av_lev + 0.15 * env_lo), 1, 1);
+);
+
+// ================================================================ Motion ==
+// Particles: PART, PN of PW: 0 life left, 1 x, 2 y, 3 speed x, 4 speed y,
+// 5 colour, 6 size, 7 its whole life, 8 kind, 9 spare. In canvas sizes: x, y
+// from 0 to 1 of the shorter side, from the middle.
+
+function part_clear() ( memset(PART, 0, PN * PW); part_at = 0; );
+function part_add(x, y, sx, sy, t, size, life, kind) local(p)
+(
+  p = PART + part_at * PW;
+  part_at = (part_at + 1) % PN;
+  p[0] = life; p[1] = x; p[2] = y; p[3] = sx; p[4] = sy; p[5] = t; p[6] = size; p[7] = life; p[8] = kind;
+  p;
+);
+
+function burst(x, y, t, power) local(k, n, a, v)
+(
+  n = floor(44 + 50 * power); k = 0;
+  while (k < n) (
+    a = rnd() * 2 * $pi; v = (0.25 + 0.75 * sqrt(rnd())) * (0.6 + 0.5 * power);
+    part_add(x, y, v * cos(a), v * sin(a) - 0.08, clamp(t + (rnd() - 0.5) * 0.25, 0.3, 1), 0.7 + 0.7 * rnd(), 1.1 + 1.1 * rnd(), 1);
+    k += 1;
+  );
+);
+
+function v_fireworks() local(k, p, x, y, f, half)
+(
+  vis_new ? ( part_clear(); shell_wait = 0; );
+  half = vw / vr / 2;
+  shell_wait -= dt;
+  (hit_lo || (hit_md && env_md > 0.7)) && shell_wait <= 0 ? (
+    shell_wait = 0.16;
+    x = (rnd() - 0.5) * 1.5 * half;
+    part_add(x, 1, (rnd() - 0.5) * 0.25, -2.1 - 0.5 * rnd(), 0.35 + 0.65 * rnd(), 0.6 + 0.4 * env_lo, 0.75 + 0.25 * rnd(), 2);
+  );
+  hexa(C_BEAT, 1); gfx_rect(vx, vy + vh * 0.985, vw, vh * 0.015 + 1);
+  k = 0;
+  while (k < PN) (
+    p = PART + k * PW;
+    p[0] > 0 ? (
+      p[0] -= dm;
+      p[1] += p[3] * dm; p[2] += p[4] * dm;
+      p[4] += (p[8] == 2 ? 1.4 : 0.42) * dm;
+      p[8] == 1 ? ( f = exp(-dm * 1.5); p[3] *= f; p[4] *= f; );
+      x = vcx + p[1] * vr; y = vcy + p[2] * vr;
+      f = clamp(p[0] / p[7], 0, 1);
+      p[8] == 2 ? (
+        pc(0.7, 0.9); ln(x, y, x - p[3] * vr * 0.05, y - p[4] * vr * 0.05, vu * 0.7);
+        p[0] <= 0 ? ( burst(p[1], p[2], p[5], p[6]); );
+      ) : (
+        pc(p[5] * (0.55 + 0.45 * f), f * 0.35);
+        ln(x, y, x - p[3] * vr * 0.3, y - p[4] * vr * 0.3, max(1, vu * 0.55 * p[6]));
+        pc(p[5] * (0.55 + 0.45 * f), f ^ 0.6);
+        ln(x, y, x - p[3] * vr * 0.12, y - p[4] * vr * 0.12, max(1, vu * 0.75 * p[6]));
+        dot(x, y, vu * p[6] * 0.62 * (0.4 + 0.6 * f));
+      );
+    );
+    k += 1;
+  );
+);
+
+function v_fountain() local(k, p, x, y, f, n, a, v, b)
+(
+  vis_new ? ( part_clear(); jet_acc = 0; );
+  jet_acc += dm * (12 + 330 * av_lev);
+  jet_acc > 40 ? jet_acc = 40;
+  while (jet_acc >= 1) (
+    jet_acc -= 1;
+    b = rnd();                        // which band this drop is
+    v = band_at(b);
+    a = (rnd() - 0.5) * (0.28 + 0.55 * av_hi);
+    n = 1.05 + 1.15 * v + 0.35 * env_lo;
+    part_add((rnd() - 0.5) * 0.05, 0.92, n * sin(a), -n * cos(a), 0.15 + 0.85 * v, 0.5 + 0.9 * (1 - b), 2.4, 0);
+  );
+  k = 0;
+  while (k < PN) (
+    p = PART + k * PW;
+    p[0] > 0 ? (
+      p[0] -= dm;
+      p[4] += 1.55 * dm;
+      p[1] += p[3] * dm; p[2] += p[4] * dm;
+      // a drop that lands bounces once, small
+      p[2] > 0.94 && p[4] > 0 ? ( p[8] < 1 ? ( p[8] = 1; p[4] *= -0.28; p[3] *= 0.7; p[2] = 0.94; ) : p[0] = 0; );
+      x = vcx + p[1] * vr; y = vcy + p[2] * vr;
+      f = min(1, p[0]);
+      pc(p[5], 0.9 * f);
+      ln(x, y, x - p[3] * vr * 0.03, y - p[4] * vr * 0.03, max(1, vu * 0.75 * p[6]));
+    );
+    k += 1;
+  );
+  pc(0.35 + 0.65 * env_lo, 0.8);
+  gfx_rect(vcx - vr * (0.12 + 0.05 * env_lo), vcy + vr * 0.94, vr * (0.24 + 0.1 * env_lo), vu * 1.6);
+);
+
+function v_stars() local(k, p, z, x, y, x2, y2, sp, n, f, q)
+(
+  n = 320;
+  vis_new ? (
+    k = 0;
+    while (k < n) ( p = STATE + 4 * k; p[0] = (rnd() - 0.5) * 2.6; p[1] = (rnd() - 0.5) * 2; p[2] = 0.05 + rnd() * 0.95; p[3] = rnd(); k += 1; );
+    star_speed = 0.1;
+  );
+  star_speed += (0.06 + 0.75 * av_lev + 0.9 * env_lo - star_speed) * ease(0.12);
+  sp = star_speed;
+  glow(vcx, vcy, vr * (0.12 + 0.25 * av_lo), 0.6, 0.3 + 0.6 * env_lo);
+  k = 0;
+  while (k < n) (
+    p = STATE + 4 * k;
+    p[2] -= sp * dm;
+    z = p[2];
+    z < 0.04 ? ( p[0] = (rnd() - 0.5) * 2.6; p[1] = (rnd() - 0.5) * 2; p[2] = 1; z = 1; );
+    q = vw * 0.32;
+    x = vcx + p[0] / z * q; y = vcy + p[1] / z * q;
+    f = z + 0.02 + sp * 0.06;
+    x2 = vcx + p[0] / f * q; y2 = vcy + p[1] / f * q;
+    x > vx && x < vx + vw && y > vy && y < vy + vh ? (
+      f = (1 - z) ^ 0.7;
+      pc(0.3 + 0.7 * band_at(p[3]) * f + 0.2 * f, min(1, 0.2 + f));
+      ln(x2, y2, x, y, max(1, vu * 0.7 * f));
+      dot(x, y, vu * 0.38 * f + 0.3);
+    ) : z < 0.5 ? p[2] = 0;
+    k += 1;
+  );
+);
+
+// An ellipse drawn as an outline.
+function oval(x, y, rx, ry, n) local(k, a, ex, ey, fx1, fy1)
+(
+  k = 0;
+  while (k <= n) (
+    a = k / n * 2 * $pi; ex = x + rx * cos(a); ey = y + ry * sin(a);
+    k > 0 ? gfx_line(fx1, fy1, ex, ey, 1);
+    fx1 = ex; fy1 = ey; k += 1;
+  );
+);
+
+function v_rain() local(k, p, x, y, half, f)
+(
+  vis_new ? ( part_clear(); rain_acc = 0; );
+  half = vw / vr / 2;
+  rain_acc += dm * (10 + 90 * av_lev + 170 * av_hi);
+  rain_acc > 25 ? rain_acc = 25;
+  while (rain_acc >= 1) (
+    rain_acc -= 1;
+    k = rnd();
+    // 9: where on the water it lands
+    p = part_add((rnd() - 0.5) * 2.1 * half, -1.1, 0.06, 1.7 + 0.9 * k, 0.25 + 0.6 * band_at(rnd()), 0.4 + 0.7 * k, 3, 0);
+    p[9] = 0.42 + 0.55 * k;
+  );
+  hit_lo ? ( p = part_add((rnd() - 0.5) * 1.5 * half, 0.5 + 0.35 * rnd(), 0, 0, 0.95, 2.6 + 2 * env_lo, 1.5, 3); );
+  hexa(C_BEAT, 0.5); gfx_rect(vx, vcy + vr * 0.36, vw, vy + vh - vcy - vr * 0.36);
+  k = 0;
+  while (k < PN) (
+    p = PART + k * PW;
+    p[0] > 0 ? (
+      p[0] -= dm;
+      x = vcx + p[1] * vr;
+      p[8] == 0 ? (
+        p[1] += p[3] * dm; p[2] += p[4] * dm;
+        y = vcy + p[2] * vr;
+        pc(p[5], 0.55 + 0.35 * p[6]);
+        ln(x, y, x - p[3] * vr * 0.06, y - p[4] * vr * 0.06, max(1, vu * 0.4 * p[6]));
+        p[2] >= p[9] ? ( p[8] = 3; p[2] = p[9]; p[0] = 0.8; p[7] = 0.8; );
+      ) : (
+        f = 1 - clamp(p[0] / p[7], 0, 1);
+        y = vcy + p[2] * vr;
+        pc(p[5], (1 - f) * 0.9);
+        oval(x, y, vu * (1 + 9 * f) * p[6], vu * (0.35 + 3 * f) * p[6], p[6] > 2 ? 32 : 14);
+        p[6] > 2 ? oval(x, y, vu * (0.5 + 6 * f) * p[6], vu * (0.2 + 2 * f) * p[6], 24);
+      );
+    );
+    k += 1;
+  );
+);
+
+function v_constellation() local(k, j, p, q, n, d, half, reach, v)
+(
+  n = 72; half = vw / vr / 2;
+  vis_new ? (
+    k = 0;
+    while (k < n) (
+      p = STATE + 8 * k;
+      p[0] = (rnd() - 0.5) * 2 * half; p[1] = (rnd() - 0.5) * 2; p[2] = rnd() * 2 * $pi; p[3] = 0.4 + rnd(); p[4] = k / n;
+      k += 1;
+    );
+  );
+  reach = 0.3 + 0.14 * av_lev + 0.06 * env_lo;
+  k = 0;
+  while (k < n) (
+    p = STATE + 8 * k;
+    v = band_at(p[4]);
+    p[2] += (sin(tt * 0.7 * p[3] + k) * 0.9) * dm;
+    d = (0.05 + 0.32 * v + 0.2 * env_lo) * dm;
+    p[0] += cos(p[2]) * d; p[1] += sin(p[2]) * d;
+    abs(p[0]) > half * 1.02 ? p[0] *= -0.98;
+    abs(p[1]) > 1.02 ? p[1] *= -0.98;
+    p[5] = vcx + p[0] * vr; p[6] = vcy + p[1] * vr; p[7] = v;
+    k += 1;
+  );
+  k = 0;
+  while (k < n) (
+    p = STATE + 8 * k; j = k + 1;
+    while (j < n) (
+      q = STATE + 8 * j;
+      abs(p[0] - q[0]) < reach && abs(p[1] - q[1]) < reach ? (
+        d = sqrt((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1])) / reach;
+        d < 1 ? ( pc(0.2 + 0.8 * max(p[7], q[7]), (1 - d) * 0.9); ln(p[5], p[6], q[5], q[6], max(1, vu * 0.5 * (1 - d))); );
+      );
+      j += 1;
+    );
+    k += 1;
+  );
+  k = 0;
+  while (k < n) (
+    p = STATE + 8 * k; v = p[7];
+    pc(0.3 + 0.7 * v, 0.16); gfx_circle(p[5], p[6], vu * (1.6 + 4.5 * v), 1, 1);
+    pc(0.35 + 0.65 * v, 1); dot(p[5], p[6], vu * (0.5 + 1.5 * v));
+    k += 1;
+  );
+);
+
+// ================================================================ Shapes ==
+
+function v_tunnel() local(j, k, n, z, f, a, rr, row, x, y, px1, py1, ox, oy, rings, v)
+(
+  rings = 26; n = 36;
+  vis_new ? tun_at = 0;
+  tun_at += dm * (1.2 + 5 * av_lev + 5 * env_lo);
+  f = tun_at - floor(tun_at);
+  j = rings - 1;
+  while (j >= 0) (
+    z = (j + 1 - f) * 0.42 + 0.1;
+    row = hist_row(min(HN - 1, j * 3));
+    rr = vr * 0.95 / z;
+    // the far end sways
+    ox = vcx + sin(tt * 0.45) * vr * 0.35 * (1 - 1 / (1 + z * 0.35));
+    oy = vcy + cos(tt * 0.33) * vr * 0.25 * (1 - 1 / (1 + z * 0.35));
+    rr < vw * 1.4 ? (
+      k = 0;
+      while (k <= n) (
+        v = row[floor(abs((k % n) / n - 0.5) * 2 * 54)];
+        a = k / n * 2 * $pi + tt * 0.1 + floor(tun_at + j) * 0.09 + $pi / 2;
+        x = rr * (0.8 + 0.5 * v ^ 1.4); y = oy + x * sin(a); x = ox + x * cos(a);
+        k > 0 ? (
+          pc(0.15 + 0.85 * v, clamp((rings - j) / rings, 0, 1) ^ 1.2 * min(1, z * 1.6));
+          ln(px1, py1, x, y, clamp(vu * 1.5 / z, 1, vu * 1.6));
+        );
+        px1 = x; py1 = y; k += 1;
+      );
+    );
+    j -= 1;
+  );
+);
+
+function v_kaleidoscope() local(j, k, m, n, a1, a2, a3, r1, r2, r3, c, q, x1, y1, x2, y2, x3, y3, v, sg, a)
+(
+  n = 10; k = 0;
+  kal_turn += dm * (0.08 + 0.35 * av_md);
+  while (k < n) (
+    v = band_at(k / n);
+    // a triangle inside one wedge, wandering
+    a1 = ($pi / 8) * (0.5 + 0.5 * sin(tt * (0.23 + k * 0.031) + k * 1.7));
+    a2 = ($pi / 8) * (0.5 + 0.5 * sin(tt * (0.31 + k * 0.023) + k * 2.9));
+    a3 = ($pi / 8) * (0.5 + 0.5 * cos(tt * (0.19 + k * 0.027) + k * 0.8));
+    r1 = vr * (0.12 + 0.1 * k * (0.7 + 0.3 * sin(tt * 0.2 + k)));
+    r2 = r1 + vr * (0.08 + 0.34 * v);
+    r3 = r1 + vr * (0.03 + 0.2 * v + 0.12 * env_lo) * (1 + sin(tt * 0.5 + k));
+    pc(0.12 + 0.88 * (0.35 * (k % 3) / 2 + 0.65 * v), 0.3 + 0.5 * v);
+    j = 0;
+    while (j < 16) (
+      sg = (j % 2) ? -1 : 1;
+      a = floor(j / 2) * $pi / 4 + kal_turn;
+      c = a + sg * a1; q = a + sg * a2; m = a + sg * a3;
+      x1 = vcx + r1 * cos(c); y1 = vcy + r1 * sin(c);
+      x2 = vcx + r2 * cos(q); y2 = vcy + r2 * sin(q);
+      x3 = vcx + r3 * cos(m); y3 = vcy + r3 * sin(m);
+      gfx_triangle(x1, y1, x2, y2, x3, y3);
+      gfx_line(x1, y1, x2, y2, 1); gfx_line(x2, y2, x3, y3, 1); gfx_line(x3, y3, x1, y1, 1);
+      j += 1;
+    );
+    k += 1;
+  );
+  pc(0.6 + 0.4 * env_lo, 1); gfx_circle(vcx, vcy, vr * (0.03 + 0.06 * av_lo + 0.05 * env_lo), 1, 1);
+);
+
+function cry_face(a, b, c) local(e) ( e = STATE + 200 + 3 * cry_n; e[0] = a; e[1] = b; e[2] = c; cry_n += 1; );
+function cry_vert(k, x, y, z) local(e, d) ( e = STATE + 3 * k; d = sqrt(x * x + y * y + z * z); e[0] = x / d; e[1] = y / d; e[2] = z / d; );
+
+function v_crystal() local(g, k, e, p, x, y, z, ca, sa, cb, sb, v, a, b, c, nx, ny, nz, d, sz)
+(
+  vis_new ? (
+    g = 1.618034; cry_n = 0;
+    cry_vert(0, -1, g, 0); cry_vert(1, 1, g, 0); cry_vert(2, -1, -g, 0); cry_vert(3, 1, -g, 0);
+    cry_vert(4, 0, -1, g); cry_vert(5, 0, 1, g); cry_vert(6, 0, -1, -g); cry_vert(7, 0, 1, -g);
+    cry_vert(8, g, 0, -1); cry_vert(9, g, 0, 1); cry_vert(10, -g, 0, -1); cry_vert(11, -g, 0, 1);
+    cry_face(0, 11, 5); cry_face(0, 5, 1); cry_face(0, 1, 7); cry_face(0, 7, 10); cry_face(0, 10, 11);
+    cry_face(1, 5, 9); cry_face(5, 11, 4); cry_face(11, 10, 2); cry_face(10, 7, 6); cry_face(7, 1, 8);
+    cry_face(3, 9, 4); cry_face(3, 4, 2); cry_face(3, 2, 6); cry_face(3, 6, 8); cry_face(3, 8, 9);
+    cry_face(4, 9, 5); cry_face(2, 4, 11); cry_face(6, 2, 10); cry_face(8, 6, 7); cry_face(9, 8, 1);
+    cry_a = 0; cry_b = 0;
+  );
+  cry_a += dm * (0.3 + 0.9 * av_md); cry_b += dm * (0.21 + 0.5 * av_lo);
+  ca = cos(cry_a); sa = sin(cry_a); cb = cos(cry_b); sb = sin(cry_b);
+  sz = vr * (0.5 + 0.12 * env_lo + 0.08 * av_lev);
+  glow(vcx, vcy, sz * 1.55, 0.55, 0.25 + 0.5 * env_lo);
+  // each corner turned, and pushed out by its own band
+  k = 0;
+  while (k < 12) (
+    e = STATE + 3 * k; p = STATE + 100 + 4 * k;
+    v = 1 + 0.75 * band_at(k / 11) ^ 1.6;
+    x = e[0] * ca + e[2] * sa; z = e[2] * ca - e[0] * sa;
+    y = e[1] * cb - z * sb; z = z * cb + e[1] * sb;
+    d = 1 / (1 - z * v * 0.22);
+    p[0] = vcx + x * v * sz * d; p[1] = vcy + y * v * sz * d; p[2] = z * v; p[3] = v;
+    k += 1;
+  );
+  // far faces first as lines, then the near ones filled
+  g = 0;
+  while (g < 2) (
+    k = 0;
+    while (k < 20) (
+      e = STATE + 200 + 3 * k;
+      a = STATE + 100 + 4 * e[0]; b = STATE + 100 + 4 * e[1]; c = STATE + 100 + 4 * e[2];
+      nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      d = (a[2] + b[2] + c[2]) / 3;
+      g == 0 && d < 0 ? (
+        pc(0.3, 0.45);
+        gfx_line(a[0], a[1], b[0], b[1], 1); gfx_line(b[0], b[1], c[0], c[1], 1); gfx_line(c[0], c[1], a[0], a[1], 1);
+      );
+      g == 1 && d >= 0 ? (
+        v = (a[3] + b[3] + c[3]) / 3 - 1;
+        pc(clamp(0.12 + 0.35 * d + v * 1.1 + 0.15 * env_lo, 0, 1), 0.3 + 0.35 * d);
+        gfx_triangle(a[0], a[1], b[0], b[1], c[0], c[1]);
+        pc(0.65 + 0.35 * env_lo, 0.5 + 0.5 * d);
+        ln(a[0], a[1], b[0], b[1], vu * 0.5); ln(b[0], b[1], c[0], c[1], vu * 0.5); ln(c[0], c[1], a[0], a[1], vu * 0.5);
+      );
+      k += 1;
+    );
+    g += 1;
+  );
+);
+
+function v_spirograph() local(k, n, a, x, y, px1, py1, w1, w2, w3, r1, r2, r3, q)
+(
+  vis_new ? ( spi_a = 5; spi_b = 13; spi_wa = 5; spi_wb = 13; );
+  // a strong hit changes the gears; the drawing glides to the new ones
+  hit_lo && env_lo > 0.6 && spi_wait <= 0 ? ( spi_wa = 3 + floor(rnd() * 7); spi_wb = 8 + floor(rnd() * 14); spi_wait = 4; );
+  spi_wait -= dm;
+  spi_a += (spi_wa - spi_a) * ease(0.5); spi_b += (spi_wb - spi_b) * ease(0.5);
+  r1 = 0.42 + 0.12 * env_lo; r2 = 0.12 + 0.36 * av_lo; r3 = 0.05 + 0.3 * av_md + 0.1 * av_hi;
+  q = vr * 0.95 / max(1, r1 + r2 + r3);
+  n = 900; k = 0;
+  while (k <= n) (
+    a = k / n * 2 * $pi;
+    w1 = a + tt * 0.1; w2 = -a * spi_a + tt * 0.37; w3 = a * spi_b - tt * 0.6;
+    x = vcx + q * (r1 * cos(w1) + r2 * cos(w2) + r3 * cos(w3));
+    y = vcy + q * (r1 * sin(w1) + r2 * sin(w2) + r3 * sin(w3));
+    k > 0 ? (
+      pc(0.25 + 0.75 * (0.5 + 0.5 * sin(a * 3 + tt)) * (0.35 + av_lev), 0.85);
+      ln(px1, py1, x, y, max(1.7, vu * (0.3 + 0.5 * av_lev)));
+    );
+    px1 = x; py1 = y; k += 1;
+  );
+);
+
+function petal(a, r0, r1, wide) local(k, u, w, x1, y1, x2, y2, ox1, oy1, ox2, oy2, c, q, r)
+(
+  c = cos(a); q = sin(a); k = 0;
+  while (k <= 8) (
+    u = k / 8; r = r0 + (r1 - r0) * u;
+    w = wide * sin($pi * u ^ 0.75);
+    x1 = vcx + r * c - w * q; y1 = vcy + r * q + w * c;
+    x2 = vcx + r * c + w * q; y2 = vcy + r * q - w * c;
+    k > 0 ? ( quad(ox1, oy1, x1, y1, x2, y2, ox2, oy2); gfx_line(ox1, oy1, x1, y1, 1); gfx_line(ox2, oy2, x2, y2, 1); );
+    ox1 = x1; oy1 = y1; ox2 = x2; oy2 = y2; k += 1;
+  );
+);
+
+function v_flower() local(j, k, n, v, a, r1)
+(
+  flo_turn += dm * (0.06 + 0.25 * av_lev);
+  j = 4;
+  while (j >= 0) (
+    n = 8 + 2 * j; k = 0;
+    while (k < n) (
+      // the outer petals are the low bands, the inner ones the high; both sides alike
+      v = band_at(((4 - j) + abs(k / n - 0.5) * 2) / 5);
+      a = k / n * 2 * $pi + flo_turn * (j % 2 ? -1 : 1) - $pi / 2 + j * 0.2;
+      r1 = vr * (0.17 + j * 0.12 + v * 0.3 + 0.05 * env_lo);
+      hexa(C_ROLL, 0.35); petal(a, vr * 0.05, r1 + vu, vr * (0.05 + 0.016 * j) * (0.8 + v) + vu * 0.7);
+      pc(0.1 + 0.62 * v + 0.07 * (4 - j), 0.75); petal(a, vr * 0.05, r1, vr * (0.05 + 0.016 * j) * (0.8 + v));
+      k += 1;
+    );
+    j -= 1;
+  );
+  pc(0.75 + 0.25 * env_lo, 1); gfx_circle(vcx, vcy, vr * (0.07 + 0.05 * env_lo), 1, 1);
+);
+
+// ================================================================ Scenes ==
+
+function sky_stars(n, bottom) local(k, v)
+(
+  k = 0;
+  while (k < n) (
+    v = 0.25 + 0.5 * hash(k + 900) + 0.5 * env_hi * (hash(k + 77) > 0.6);
+    hexa(C_RING, v * (0.6 + 0.4 * sin(tt * (1 + hash(k)) + k)));
+    dot(vx + hash(k + 300) * vw, vy + hash(k + 500) * (bottom - vy), max(0.5, vu * (0.12 + 0.18 * hash(k + 40))));
+    k += 1;
+  );
+);
+
+function v_city() local(j, k, n, x, w, h, v, cols, rows, a, b, ground, m)
+(
+  ground = vy + vh * 0.93;
+  sky_stars(70, vy + vh * 0.6);
+  glow(vx + vw * 0.8, vy + vh * 0.2, vr * 0.24, 0.7, 0.25 + 0.4 * env_lo);
+  pc(0.62, 1); gfx_circle(vx + vw * 0.8, vy + vh * 0.2, vr * 0.09, 1, 1);
+  // a far row, then the near one
+  n = 26; w = vw / n; k = 0;
+  while (k < n) (
+    h = vh * (0.18 + 0.2 * hash(k + 20) + 0.25 * band_at(1 - k / n));
+    hexa(C_BEAT, 1); gfx_rect(vx + k * w, ground - h, w + 1, h);
+    k += 1;
+  );
+  n = 18; w = vw / n; k = 0;
+  while (k < n) (
+    v = band_at(k / (n - 1));
+    h = vh * (0.12 + 0.08 * hash(k + 3) + 0.62 * v);
+    x = vx + k * w + w * 0.06;
+    hexa(C_GROUND, 1); gfx_rect(x, ground - h, w * 0.88, h);
+    pc(0.2 + 0.8 * v, 1); gfx_rect(x, ground - h, w * 0.88, max(1, vu * 0.7));
+    cols = 4; a = w * 0.88 / (cols + 0.5); rows = floor(h / (vu * 4.6)); j = 0;
+    while (j < rows) (
+      b = 0;
+      while (b < cols) (
+        // a window's light goes on and off slowly, more of them when it's loud
+        m = hash(k * 131 + j * 17 + b * 7 + floor(tt * 0.35 + hash(k + j * 9 + b) * 5) * 3);
+        m < 0.16 + 0.7 * av_lev ? pc(0.45 + 0.55 * m + 0.3 * env_hi, 0.95) : hexa(C_SUNKEN, 1);
+        gfx_rect(x + a * 0.4 + b * a, ground - h + vu * 2.6 + j * vu * 4.6, a * 0.65, vu * 2.6);
+        b += 1;
+      );
+      j += 1;
+    );
+    k += 1;
+  );
+  hexa(C_RULE, 1); gfx_rect(vx, ground, vw, max(1, vu * 0.5));
+  // the road, its lights passing in time
+  k = 0; n = 12;
+  while (k < n) (
+    a = (k + (beat_now / 4 - floor(beat_now / 4))) / n;
+    pc(0.55 + 0.45 * env_lo, 0.9); gfx_rect(vx + a * vw, ground + vh * 0.035, vw * 0.03, max(1, vu * 0.6));
+    k += 1;
+  );
+);
+
+function v_drive() local(k, j, n, y, hz, r, w, x, v, px1, py1, a, h)
+(
+  hz = vy + vh * 0.58; r = vr * (0.52 + 0.05 * env_lo);
+  sky_stars(60, hz);
+  glow(vcx, hz - r * 0.35, r * 1.5, 0.6, 0.18 + 0.4 * env_lo);
+  // the sun, in slices that thin toward the horizon
+  n = 44; k = 0;
+  while (k < n) (
+    y = -1 + (k + 0.5) / n * 1.35;
+    w = y > -1 && y < 1 ? r * sqrt(1 - y * y) : 0;
+    h = r * 1.35 / n;
+    a = k < 18 ? 1 : 1 - (k - 18) / 30;
+    (k < 18 || k % 4 != 0) ? ( pc(1 - 0.75 * k / n, 1); gfx_rect(vcx - w, hz - r * 0.35 + y * r, 2 * w, k < 18 ? h + 1 : h * a + 1); );
+    k += 1;
+  );
+  // hills each side, from the bands
+  n = 64; k = 0;
+  while (k <= n) (
+    a = abs(k / n - 0.5) * 2;
+    v = band_at(1 - a);
+    x = vx + k / n * vw;
+    y = hz - vh * (a ^ 1.5) * (0.05 + 0.3 * v + 0.05 * hash(k));
+    k > 0 ? (
+      hexa(C_BAR, 1); quad(px1, py1, x, y, x, hz + 1, px1, hz + 1);
+      pc(0.3 + 0.7 * v, 1); ln(px1, py1, x, y, max(1, vu * 0.5));
+    );
+    px1 = x; py1 = y; k += 1;
+  );
+  hexa(C_ROLL, 1); gfx_rect(vx, hz, vw, vy + vh - hz + 1);
+  // the road: lines coming, one a beat
+  vis_new ? drv_at = 0;
+  drv_at += dm * (song_on ? tempo_now / 60 : 1 + 2 * av_lev);
+  k = 0; n = 14;
+  while (k < n) (
+    a = k + 1 - (drv_at - floor(drv_at));
+    y = hz + (vh * 0.42) / (a * 0.55 + 0.45);
+    y < vy + vh ? ( pc(0.4 + 0.6 * env_lo, clamp(1.1 - a / n, 0, 1)); ln(vx, y, vx + vw, y, clamp(vu * 0.9 / a, 1, vu)); );
+    k += 1;
+  );
+  k = -12;
+  while (k <= 12) (
+    pc(0.35 + 0.4 * env_lo, 0.65);
+    gfx_line(vcx + k * vw * 0.035, hz, vcx + k * vw * 0.24, vy + vh, 1);
+    k += 1;
+  );
+  pc(0.9, 1); gfx_rect(vx, hz - 1, vw, max(1, vu * 0.4));
+);
+
+function v_ocean() local(j, k, n, x, y, px1, py1, base, amp, v, a, hz, mr)
+(
+  hz = vy + vh * 0.42; mr = vr * (0.2 + 0.03 * env_lo);
+  sky_stars(60, hz);
+  glow(vcx + vw * 0.18, vy + vh * 0.22, mr * 2.2, 0.8, 0.22 + 0.4 * env_lo);
+  pc(0.8, 1); gfx_circle(vcx + vw * 0.18, vy + vh * 0.22, mr, 1, 1);
+  j = 0;
+  while (j < 7) (
+    v = band_at(1 - j / 6);                      // far water the highs, near water the bass
+    base = hz + vh * (0.03 + 0.09 * j);
+    amp = vh * (0.006 + 0.012 * j) * (0.5 + 2.6 * v) ;
+    n = 72; k = 0;
+    while (k <= n) (
+      a = k / n * vw / vr;
+      x = vx + k / n * vw;
+      y = base - amp * (sin(a * (7 - j * 0.6) + tt * (0.7 + j * 0.12) + j * 2) + 0.5 * sin(a * (13 - j) - tt * (0.9 + j * 0.07) + j) + 0.25 * sin(a * 23 + tt * 2 + j * 5) * av_hi * 2);
+      k > 0 ? (
+        hexa(C_ROLL, 1); quad(px1, py1, x, y, x, base + vh * 0.3, px1, base + vh * 0.3);
+        pc(0.08 + 0.1 * j + 0.25 * v, 0.42); quad(px1, py1, x, y, x, base + vh * 0.3, px1, base + vh * 0.3);
+        pc(0.3 + 0.7 * v, 0.9); ln(px1, py1, x, y, max(1, vu * (0.2 + 0.09 * j)));
+      );
+      px1 = x; py1 = y; k += 1;
+    );
+    j += 1;
+  );
+  // the moon on the water
+  k = 0;
+  while (k < 16) (
+    a = mr * (0.35 + 0.8 * hash(k + 9)) * (0.6 + 0.4 * sin(tt * 2 + k * 1.9)) * (0.6 + 0.8 * av_lev);
+    y = hz + vh * (0.05 + 0.52 * k / 16);
+    pc(0.8, 0.55 * (1 - k / 20)); gfx_rect(vcx + vw * 0.18 - a + sin(tt + k) * vu, y, 2 * a, max(1, vu * 0.6));
+    k += 1;
+  );
+);
+
+// A bolt: its points kept in STATE, 0 its age, 1 its strength, 2 how many, 3 its colour, then x, y.
+function bolt_make(b, power) local(k, x, y, n)
+(
+  n = 26; b[0] = 0.0001; b[1] = power; b[2] = n; b[3] = 0.8 + 0.2 * rnd();
+  x = (rnd() - 0.5) * vw / vr * 0.8; y = -0.68; k = 0;
+  while (k < n) (
+    b[8 + 2 * k] = x; b[9 + 2 * k] = y;
+    x += (rnd() - 0.5) * 0.17; y += 1.56 / n;
+    k += 1;
+  );
+  // two branches: where they leave, and which way
+  b[4] = 5 + floor(rnd() * 8); b[5] = rnd() < 0.5 ? -1 : 1; b[6] = 12 + floor(rnd() * 8); b[7] = rnd();
+);
+function bolt_branch(b, from, way, f) local(k, x, y, x2, y2, p)
+(
+  p = b + 8 + 2 * from; x = p[0]; y = p[1]; k = 0;
+  while (k < 8) (
+    x2 = x + way * (0.02 + 0.06 * hash(b[7] * 99 + k + from)); y2 = y + 0.045;
+    pc(b[3], f * (1 - k / 9)); ln(vcx + x * vr, vcy + y * vr, vcx + x2 * vr, vcy + y2 * vr, vu * 0.45 * b[1]);
+    x = x2; y = y2; k += 1;
+  );
+);
+function v_lightning() local(k, j, b, f, x1, y1, x2, y2, v, w)
+(
+  vis_new ? ( memset(STATE, 0, 512); bolt_at = 0; bolt_wait = 0; );
+  bolt_wait -= dt;
+  (hit_lo || hit_md) && bolt_wait <= 0 ? (
+    bolt_make(STATE + 80 * bolt_at, max(env_lo, env_md));
+    bolt_at = (bolt_at + 1) % 5;
+    bolt_wait = calm ? 1.2 : 0.36;               // never three a second
+  );
+  k = 0;
+  while (k < 5) (
+    b = STATE + 80 * k;
+    b[0] > 0 ? (
+      b[0] += dt;
+      f = 1 - b[0] / 0.9;
+      f <= 0 ? b[0] = 0 : (
+        f = f ^ 1.4; j = 1;
+        // where it strikes
+        x1 = vcx + b[8 + 2 * (b[2] - 1)] * vr; y1 = vcy + vr * 0.86;
+        pc(b[3], 0.5 * f); oval(x1, y1, vr * 0.34 * (1.15 - f), vr * 0.05 * (1.15 - f), 28);
+        while (j < b[2]) (
+          x1 = vcx + b[6 + 2 * j] * vr; y1 = vcy + b[7 + 2 * j] * vr;
+          x2 = vcx + b[8 + 2 * j] * vr; y2 = vcy + b[9 + 2 * j] * vr;
+          pc(b[3], f * 0.13); ln(x1, y1, x2, y2, vu * 7 * b[1]);
+          pc(b[3], f * 0.3); ln(x1, y1, x2, y2, vu * 2.6 * b[1]);
+          pc(1, f); ln(x1, y1, x2, y2, vu * 0.9 * b[1]);
+          j += 1;
+        );
+        bolt_branch(b, b[4], b[5], f); bolt_branch(b, b[6], -b[5], f);
+      );
+    );
+    k += 1;
+  );
+  // the clouds, swelling with the bands
+  k = 0;
+  while (k < 46) (
+    v = band_at((k % 23) / 22);
+    w = vr * (0.13 + 0.07 * hash(k) + 0.11 * v);
+    x1 = vx + ((k % 23) + 0.5 * (k >= 23)) / 22 * vw + sin(tt * 0.3 + k) * vu * 1.5;
+    y1 = vy + vh * (k < 23 ? 0.03 : 0.1) + hash(k + 60) * vh * 0.05;
+    k >= 23 ? pc(0.1 + 0.35 * v + 0.3 * max(env_lo, env_md) * v, 0.55) : hexa(C_RULE, 0.8);
+    gfx_circle(x1, y1, w, 1, 1);
+    k += 1;
+  );
+  hexa(C_BEAT, 1); gfx_rect(vx, vcy + vr * 0.9, vw, vy + vh - vcy - vr * 0.9 + 1);
+);
+
+function v_aurora() local(j, k, m, n, x, y, w, v, h, a, u, t, v2, u2, px1, py1)
+(
+  sky_stars(110, vy + vh * 0.95);
+  j = 0;
+  while (j < 3) (
+    n = 84; w = vw / n; k = 0;
+    while (k < n) (
+      u = k / n;
+      v = band_at(0.08 + 0.3 * j + 0.28 * (0.5 + 0.5 * sin(u * 7 + tt * 0.22 + j * 2)));
+      y = vy + vh * (0.62 + 0.06 * j) + vh * (0.1 * sin(u * 5 + tt * (0.25 + 0.06 * j) + j * 2.1) + 0.045 * sin(u * 13 - tt * 0.42 + j));
+      h = vh * (0.1 + 0.52 * v) * (0.72 + 0.28 * sin(u * 31 + tt * 0.9 + j * 3));
+      x = vx + k * w; m = 0;
+      while (m < 9) (
+        a = m / 9; t = (1 - a) ^ 1.6;
+        pc(clamp(0.95 - a * 0.85 - j * 0.12, 0, 1), t * (0.12 + 0.6 * v));
+        v2 = floor(y - h * (m + 1) / 9); u2 = floor(y - h * m / 9);
+        gfx_rect(floor(x), v2, floor(x + w) - floor(x), u2 - v2);
+        m += 1;
+      );
+      k += 1;
+    );
+    j += 1;
+  );
+  // hills
+  hexa(C_BAR, 1);
+  k = 0; n = 60;
+  while (k <= n) (
+    x = vx + k / n * vw;
+    y = vy + vh - vh * (0.07 + 0.03 * sin(k * 0.21) + 0.02 * sin(k * 0.53 + 2));
+    k > 0 ? quad(px1, py1, x, y, x, vy + vh + 1, px1, vy + vh + 1);
+    px1 = x; py1 = y; k += 1;
+  );
+);
+
+// ============================================================ the whole set ==
+
+VN = 25;
+
+function vis_draw(v)
+(
+  v < 5 ? ( v == 0 ? v_oscilloscope() : v == 1 ? v_twin() : v == 2 ? v_stereo() : v == 3 ? v_ring() : v_ridges(); ) :
+  v < 10 ? ( v == 5 ? v_bars() : v == 6 ? v_radial() : v == 7 ? v_waterfall() : v == 8 ? v_mountains() : v_notes(); ) :
+  v < 15 ? ( v == 10 ? v_fireworks() : v == 11 ? v_fountain() : v == 12 ? v_stars() : v == 13 ? v_rain() : v_constellation(); ) :
+  v < 20 ? ( v == 15 ? v_tunnel() : v == 16 ? v_kaleidoscope() : v == 17 ? v_crystal() : v == 18 ? v_spirograph() : v_flower(); ) :
+  ( v == 20 ? v_city() : v == 21 ? v_drive() : v == 22 ? v_ocean() : v == 23 ? v_lightning() : v_aurora(); );
+  gfx_a = 1;
+);
+
+function vis_name(v)
+(
+  v < 5 ? ( v == 0 ? "Oscilloscope" : v == 1 ? "Twin Waves" : v == 2 ? "Stereo Scope" : v == 3 ? "Wave Ring" : "Ridgelines"; ) :
+  v < 10 ? ( v == 5 ? "Bars" : v == 6 ? "Radial Bars" : v == 7 ? "Waterfall" : v == 8 ? "Mountains" : "Note Wheel"; ) :
+  v < 15 ? ( v == 10 ? "Fireworks" : v == 11 ? "Fountain" : v == 12 ? "Starfield" : v == 13 ? "Rain" : "Constellation"; ) :
+  v < 20 ? ( v == 15 ? "Tunnel" : v == 16 ? "Kaleidoscope" : v == 17 ? "Crystal" : v == 18 ? "Spirograph" : "Flower"; ) :
+  ( v == 20 ? "City" : v == 21 ? "Night Drive" : v == 22 ? "Ocean" : v == 23 ? "Lightning" : "Aurora"; );
+);
+
+// What it shows, in a sentence: its tip, and the line under the canvas.
+function vis_hint(v)
+(
+  v < 5 ? (
+    v == 0 ? "The sound’s wave itself, held still." :
+    v == 1 ? "The last few seconds’ loudness, left above and right below." :
+    v == 2 ? "Left against right: a tall shape is mono, a wide one is stereo." :
+    v == 3 ? "The wave bent into rings around a bass drum’s pulse." :
+    "The last few seconds of the spectrum as a stack of ridges, low notes in the middle.";
+  ) : v < 10 ? (
+    v == 5 ? "Low notes on the left, high on the right, with peaks that fall slowly." :
+    v == 6 ? "The spectrum around a circle, low notes at the top." :
+    v == 7 ? "The spectrum over time: low notes at the bottom, the newest on the right." :
+    v == 8 ? "The spectrum as a landscape rolling away, low notes in the middle." :
+    "How strongly each of the twelve notes sounds, whatever its octave.";
+  ) : v < 15 ? (
+    v == 10 ? "A rocket goes up on each strong beat." :
+    v == 11 ? "Louder music throws the drops higher." :
+    v == 12 ? "Flying through stars, faster when the music is loud." :
+    v == 13 ? "High sounds make it rain; bass makes the big ripples." :
+    "Each star listens to its own pitch, and joins its neighbors.";
+  ) : v < 20 ? (
+    v == 15 ? "Flying down a tunnel shaped by the spectrum as it was." :
+    v == 16 ? "Ten triangles, each on its own pitch, mirrored sixteen times." :
+    v == 17 ? "A turning crystal, each corner pushed out by its own pitch." :
+    v == 18 ? "Three turning gears sized by low, middle and high; strong beats change them." :
+    "Petals for every pitch, low ones outside and high ones inside.";
+  ) : (
+    v == 20 ? "Buildings as tall as each pitch is loud; more windows light as it gets louder." :
+    v == 21 ? "A road that passes a line on every beat, between hills made of the spectrum." :
+    v == 22 ? "Bass moves the near waves, high sounds the far ones." :
+    v == 23 ? "A bolt on strong beats, from clouds that swell with the spectrum." :
+    "Curtains of light, each following its own part of the spectrum.";
+  );
+);
+
+function group_name(g) ( g == 0 ? "Waves" : g == 1 ? "Spectrum" : g == 2 ? "Motion" : g == 3 ? "Shapes" : "Scenes"; );

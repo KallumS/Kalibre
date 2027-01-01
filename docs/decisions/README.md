@@ -251,3 +251,4 @@ One record per choice that could reasonably have gone the other way. Referred to
 - [0247. Songs that move, and what saving and loading got wrong](0247-songs-that-move.md)
 - [0248. Kept whole: archives, stems, long MIDI takes, and no guessing](0248-kept-whole.md)
 - [0249. ScaleView names what's sounding, once it settles](0249-scaleview-names-what-sounds.md)
+- [0250. Audio Visualizer](0250-audio-visualizer.md)

@@ -1314,8 +1314,8 @@ int main (int argc, char** argv)
             c.refresh();
         }
         // Legato Creator either side of Kalibre Synth, and Audio Drawer, in the rack (decision 0153).
-        // Filter Drawer, EQ Drawer and Waveshape Drawer, each alone (decision 0154); Audio Gen (0156).
-        for (const char* which : { "legato", "drawer", "filter-drawer", "eq-drawer", "waveshape-drawer", "audio-gen" })
+        // Filter Drawer, EQ Drawer and Waveshape Drawer, each alone (decision 0154); Audio Gen (0156); Audio Visualizer (0250).
+        for (const char* which : { "legato", "drawer", "filter-drawer", "eq-drawer", "waveshape-drawer", "audio-gen", "audio-visualizer" })
         {
             const bool legato = kf::String (which) == "legato";
             const Id jt = edit::addTrack (c.project, TrackKind::Track, legato ? "Violins" : kf::String (which) == "audio-gen" ? "Drums" : "Drawn");
@@ -1331,7 +1331,26 @@ int main (int argc, char** argv)
             c.zoneTab = ZoneTab::Devices;
             c.refresh();
             window->lowerHeight = legato ? 420 : 720;
-            for (int i = 0; i < 12; ++i) kf::messages::runDispatchLoopUntil (40);   // their windows draw on a timer
+            const bool pictures = kf::String (which) == "audio-visualizer";   // the Mountains, a chord and a beat playing
+            auto* heard = pictures ? engine.deviceInstance (c.project.track (jt)->devices.front().id) : nullptr;
+            if (heard != nullptr) for (auto* p : heard->getParameters()) if (p->getName (64) == "Visualizer") p->setValueNotifyingHost (8.0f / 24.0f);
+            double at = 0;
+            for (int i = 0; i < (heard != nullptr ? 60 : 12); ++i)
+            {
+                for (int k = 0; heard != nullptr && k < 4; ++k)
+                {
+                    kf::audio::Buffer<float> b (2, 480);
+                    kf::midi::Buffer none;
+                    for (int n = 0; n < 480; ++n, at += 1.0 / 48000)
+                    {
+                        double v = 0.5 * std::sin (346 * at) * std::exp (-9 * std::fmod (at, 0.5));
+                        for (double f : { 220.0, 277.2, 329.6, 660.0, 1318.5, 2637.0 }) v += 0.06 * std::sin (6.2832 * f * at) * (0.6 + 0.4 * std::sin (at * f / 90));
+                        b.setSample (0, n, (float) v); b.setSample (1, n, (float) v);
+                    }
+                    heard->processBlock (b, none);
+                }
+                kf::messages::runDispatchLoopUntil (40);   // their windows draw on a timer
+            }
             const kf::String w (which);
             shoot (legato ? "21e-legato-creator" : w == "drawer" ? "21f-audio-drawer" : "21g-" + w);
             window->lowerHeight = 320;

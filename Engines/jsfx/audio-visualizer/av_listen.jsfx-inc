@@ -1,0 +1,343 @@
+// Audio Visualizer - the listening.
+//
+// @sample copies what goes by into a ring (RING) and leaves the sound alone;
+// @block writes down where the ring has got to and where the song is (PUB).
+// All the rest runs in the window, from those two: the newest samples, the
+// spectrum in 64 bands, the twelve notes, how loud it is, and the hits (low,
+// middle and high). In Live the ring is a buffer~ the window reads, so the
+// same code works there: nothing here may count on sharing variables with
+// @sample, only on RING and PUB.
+//
+// No gfx_ here.
+
+@init
+
+// ---------------------------------------------------------------- memory --
+RING = 0;             // left, then right, RN each
+RN = 16384;
+PUB = 32768;          // 0 the ring's place, 1 tempo, 2 beat, 3 playing, 4 sample rate, 5 quarter notes a bar
+FFTB = 65536;         // FN complex values, inside one 65536 block
+FN = 4096;
+WL = 73728;           // the newest FN samples, oldest first: left, right, both
+WR = 77824;
+WM = 81920;
+HANN = 86016;
+TWID = 90112;         // cos, sin
+REVB = 94208;         // each place's bit-reversed one
+BAND = 98304;         // 64 bands, 0 to 1
+NB = 64;
+PEAK = 98368;         // their peaks, falling
+BLO = 98432;          // each band's edges, in fft places
+BHI = 98496;
+CHROMA = 98560;       // twelve notes, 0 to 1, C first
+CHRNEW = 98576;
+BNEW = 107008;        // the bands as last read, before smoothing
+HIT = 98592;          // three rows (low, middle, high) of eight: energy, average, quick, since, armed, heard, shown, strength
+LUT = 98688;          // 256 colours (av_look)
+HIST = 100352;        // the last HN rows of the bands, HW apart: 64 bands, then left, right, loudness
+HN = 96;
+HW = 68;
+PART = 107520;        // particles, PN of PW
+PN = 700;
+PW = 10;
+STATE = 115200;       // a visualizer's own, 16384
+UIMEM = 131072;       // the window's (av_ui)
+
+// ------------------------------------------------------- the sound's side --
+function ring_sample()
+(
+  RING[ring_at] = spl0;
+  RING[ring_at + RN] = spl1;
+  ring_at += 1;
+  ring_at >= RN ? ring_at = 0;
+);
+
+function ring_block()
+(
+  PUB[0] = ring_at;
+  PUB[1] = tempo;
+  PUB[2] = beat_position;
+  PUB[3] = play_state;
+  PUB[4] = srate;
+  PUB[5] = ts_num * 4 / max(1, ts_denom);
+);
+
+// ----------------------------------------------------------- small things --
+function clamp(x, a, b) ( min(b, max(a, x)); );
+// A saved value that is a number in range, or the default (NaN fails both tests).
+function sane(x, a, b, d) ( x >= a && x <= b ? x : d; );
+function mix(a, b, k) ( a + (b - a) * k; );
+// Our own random numbers, 0 to 1: the same in every host.
+function rnd()
+(
+  rnd_seed = rnd_seed * 16807;
+  rnd_seed = rnd_seed - 2147483647 * floor(rnd_seed / 2147483647);
+  rnd_seed / 2147483647;
+);
+// A fixed "random" number for a place: always the same for the same k.
+function hash(k) local(q) ( q = sin(k * 127.1 + 11.7) * 43758.5453; q - floor(q); );
+// How far to go toward a target in dt seconds, for a time constant.
+function ease(tc) ( 1 - exp(-dt / tc); );
+
+// ------------------------------------------------------------------ tables --
+function listen_setup(rate) local(i, j, b, k, f, r)
+(
+  rnd_seed = 20261231;
+  i = 0;
+  while (i < FN) (
+    HANN[i] = 0.5 - 0.5 * cos(2 * $pi * i / FN);
+    j = 0; k = i; b = 0;
+    while (b < 12) ( j = j * 2 + (k & 1); k = floor(k / 2); b += 1; );
+    REVB[i] = j;
+    i += 1;
+  );
+  i = 0;
+  while (i < FN / 2) (
+    TWID[2 * i] = cos(2 * $pi * i / FN);
+    TWID[2 * i + 1] = -sin(2 * $pi * i / FN);
+    i += 1;
+  );
+  // 30 Hz to 16 kHz, each band the same musical width
+  r = (16000 / 30) ^ (1 / NB);
+  f = 30; i = 0;
+  while (i < NB) (
+    BLO[i] = min(FN / 2 - 2, f * FN / rate);
+    BHI[i] = min(FN / 2 - 1, f * r * FN / rate);
+    f *= r;
+    i += 1;
+  );
+  i = 0;
+  while (i < 3) ( HIT[8 * i + 3] = 1; HIT[8 * i + 4] = 1; i += 1; );
+  lis_rate = rate;
+  lis_pos = PUB[0];
+  auto_env = 0.1;
+);
+
+// ------------------------------------------------------------ the spectrum --
+// Radix 2, in place, from bit-reversed order (our own: Live's runtime has none).
+function fft_run() local(len, hf, st, i, k, a, b, cr, ci, xr, xi)
+(
+  len = 2;
+  while (len <= FN) (
+    hf = len / 2; st = FN / len;
+    k = 0;
+    while (k < hf) (
+      cr = TWID[2 * k * st]; ci = TWID[2 * k * st + 1];
+      i = k;
+      while (i < FN) (
+        a = FFTB + 2 * i; b = a + len;
+        xr = b[0] * cr - b[1] * ci;
+        xi = b[0] * ci + b[1] * cr;
+        b[0] = a[0] - xr; b[1] = a[1] - xi;
+        a[0] += xr; a[1] += xi;
+        i += len;
+      );
+      k += 1;
+    );
+    len *= 2;
+  );
+);
+
+function bin_mag(i) local(a) ( a = FFTB + 2 * i; sqrt(a[0] * a[0] + a[1] * a[1]) * 4 / FN; );
+
+// The newest FN samples as 64 bands (BNEW) and twelve notes (CHRNEW).
+function bands_read() local(i, k, a, b, m, v, top, f)
+(
+  i = 0;
+  while (i < FN) (
+    a = FFTB + 2 * REVB[i];
+    a[0] = WM[i] * HANN[i]; a[1] = 0;
+    i += 1;
+  );
+  fft_run();
+  i = 0;
+  while (i < NB) (
+    a = BLO[i]; b = BHI[i];
+    b - a < 1.5 ? (
+      // narrower than a place: read between two
+      v = (a + b) * 0.5; k = floor(v); v -= k;
+      m = mix(bin_mag(k), bin_mag(k + 1), v);
+    ) : (
+      m = 0; k = ceil(a);
+      while (k < b) ( m = max(m, bin_mag(k)); k += 1; );
+    );
+    // music falls about 3 dB an octave: tilted back, so the top moves too
+    v = 20 * log10(m + 0.0000001) + 3 * (i / NB * 9.06 - 4);
+    BNEW[i] = clamp((v + 56) / 38, 0, 1);
+    i += 1;
+  );
+  // the twelve notes, from 65 Hz to 2 kHz
+  memset(CHRNEW, 0, 12);
+  k = ceil(65 * FN / lis_rate); b = min(FN / 2 - 1, 2000 * FN / lis_rate);
+  while (k < b) (
+    m = bin_mag(k);
+    // a place that stands above its neighbours is a note; its pitch, between places
+    m > 0.0005 && m > bin_mag(k - 1) && m >= bin_mag(k + 1) ? (
+      a = bin_mag(k - 1); f = bin_mag(k + 1);
+      f = k + 0.5 * (a - f) / min(-0.0000001, a - 2 * m + f);
+      f = 12 * log(f * lis_rate / FN / 261.6256) / log(2) + 1200;
+      a = floor(f + 0.5) % 12;
+      CHRNEW[a] += m * m;
+    );
+    k += 1;
+  );
+  top = 0; k = 0;
+  while (k < 12) ( top = max(top, CHRNEW[k]); k += 1; );
+  k = 0;
+  while (k < 12) ( CHRNEW[k] = top > 0 ? sqrt(CHRNEW[k] / top) : 0; k += 1; );
+);
+
+// The bands and notes shown: quick up, slower down.
+function bands_follow() local(i, k, v, up, down)
+(
+  up = ease(0.012);
+  down = ease(0.04 + 0.5 * smooth_k * smooth_k);
+  av_lo = 0; av_md = 0; av_hi = 0;
+  i = 0;
+  while (i < NB) (
+    v = BNEW[i];
+    BAND[i] += (v - BAND[i]) * (v > BAND[i] ? up : down);
+    PEAK[i] = max(BAND[i], PEAK[i] - dt * 0.35);
+    i < 16 ? ( av_lo += BAND[i] / 16; ) : i < 42 ? ( av_md += BAND[i] / 26; ) : ( av_hi += BAND[i] / 22; );
+    i += 1;
+  );
+  k = 0;
+  while (k < 12) (
+    v = CHRNEW[k] * min(1, av_lev * 3);
+    CHROMA[k] += (v - CHROMA[k]) * ease(v > CHROMA[k] ? 0.05 : 0.12 + 0.5 * smooth_k);
+    k += 1;
+  );
+);
+
+// -------------------------------------------------------------- the hits --
+// Three plain filters over every new sample, judged 188 times a second: a
+// hit is a sudden rise over the last quarter second's average.
+function hit_judge(h, e) local(q)
+(
+  e = sqrt(e / 256) * gain;
+  h[2] += (e - h[2]) * 0.45;
+  h[3] += 256 / lis_rate;
+  h[2] < h[1] * 1.12 ? h[4] = 1;
+  h[4] && h[3] > 0.14 && h[2] > h[1] * 1.45 + 0.012 ? (
+    h[4] = 0; h[3] = 0; h[5] += 1;
+    h[7] = clamp(0.45 + h[2] * 1.5, 0, 1);
+  );
+  h[1] += (h[2] - h[1]) * 0.018;
+  h[0] = 0;
+);
+
+function hits_update(n) local(k, p, x, a1, a3)
+(
+  a1 = 1 - exp(-2 * $pi * 140 / lis_rate);
+  a3 = 1 - exp(-2 * $pi * 3500 / lis_rate);
+  k = 0; p = lis_pos;
+  while (k < n) (
+    x = (RING[p] + RING[p + RN]) * 0.5;
+    flt_a += a1 * (x - flt_a);
+    flt_b += a1 * (flt_a - flt_b);
+    flt_c += a3 * (x - flt_c);
+    HIT[0] += flt_b * flt_b;
+    HIT[8] += (flt_c - flt_a) * (flt_c - flt_a);
+    HIT[16] += (x - flt_c) * (x - flt_c);
+    new_sum += x * x;
+    hit_n += 1;
+    hit_n >= 256 ? (
+      hit_n = 0;
+      hit_judge(HIT, HIT[0]); hit_judge(HIT + 8, HIT[8]); hit_judge(HIT + 16, HIT[16]);
+    );
+    p += 1; p >= RN ? p = 0;
+    k += 1;
+  );
+);
+
+// ------------------------------------------------------------- a frame --
+// dt: seconds since the last frame. After it: WL WR WM (already at the
+// right level), BAND, PEAK, CHROMA, HIST; av_lev, av_lo, av_md, av_hi (0 to
+// 1); hit_lo, hit_md, hit_hi (1 on the frame a hit is heard); env_lo,
+// env_md, env_hi (1 at a hit, falling); beat_now, tempo_now, song_on.
+function listen() local(n, p, k, rms, want, l, r, peak_l, peak_r, a)
+(
+  PUB[4] > 0 && PUB[4] != lis_rate ? listen_setup(PUB[4]);
+  !lis_rate ? listen_setup(48000);
+  smooth_k = clamp(slider3 / 100, 0, 1);
+  n = PUB[0] - lis_pos;
+  n < 0 ? n += RN;
+  // The host stops running effects when it stops, or rests them in silence:
+  // what is left in the ring is old then, not music.
+  n == 0 ? lis_still += dt : lis_still = 0;
+  lis_quiet = lis_still > 0.12;
+  new_sum = 0;
+  hits_update(n);
+  lis_pos = PUB[0];
+  // Auto Level: the loudest of the last few seconds comes out at the same size
+  // (found quickly when sound first comes, then held steady)
+  n > 0 ? (
+    rms = sqrt(new_sum / n);
+    rms > 0.0006 ? auto_seen = min(6, auto_seen + dt);
+    rms > auto_env ? auto_env += (rms - auto_env) * ease(0.15) : rms > 0.0006 ? auto_env += (rms - auto_env) * ease(max(0.2, auto_seen));
+  );
+  want = (slider7 >= 0.5 ? clamp(0.22 / max(auto_env, 0.0001), 0.2, 40) : 1) * 10 ^ (slider2 / 20);
+  gain = want;
+  // the newest samples, oldest first
+  lis_quiet ? (
+    !lis_blank ? ( memset(WL, 0, FN * 3); lis_blank = 1; );
+    rms = 0;
+  ) : (
+    lis_blank = 0;
+    p = lis_pos - FN; p < 0 ? p += RN;
+    k = 0;
+    while (k < FN) (
+      l = RING[p] * gain; r = RING[p + RN] * gain;
+      WL[k] = l; WR[k] = r;
+      WM[k] = (l + r) * 0.5;
+      p += 1; p >= RN ? p = 0;
+      k += 1;
+    );
+    // how loud, over the last 1024
+    peak_l = 0; peak_r = 0; k = FN - 1024;
+    while (k < FN) ( peak_l += WL[k] * WL[k]; peak_r += WR[k] * WR[k]; k += 1; );
+    lev_l = sqrt(peak_l / 1024); lev_r = sqrt(peak_r / 1024);
+    rms = max(lev_l, lev_r);
+  );
+  lis_quiet ? ( lev_l = 0; lev_r = 0; );
+  // the spectrum is read thirty times a second (WM already has the gain); the bands glide between
+  fft_wait -= dt;
+  lis_quiet ? ( memset(BNEW, 0, NB); memset(CHRNEW, 0, 12); ) : fft_wait <= 0.004 ? ( bands_read(); fft_wait = max(0, fft_wait + 1 / 30); );
+  bands_follow();
+  rms = min(1, rms * 2.2);
+  av_lev += (rms - av_lev) * ease(rms > av_lev ? 0.03 : 0.1 + 0.4 * smooth_k);
+  hit_lo = HIT[5] != HIT[6]; HIT[6] = HIT[5];
+  hit_md = HIT[13] != HIT[14]; HIT[14] = HIT[13];
+  hit_hi = HIT[21] != HIT[22]; HIT[22] = HIT[21];
+  env_lo = max(hit_lo ? HIT[7] : 0, env_lo * exp(-dt * 6));
+  env_md = max(hit_md ? HIT[15] : 0, env_md * exp(-dt * 7));
+  env_hi = max(hit_hi ? HIT[23] : 0, env_hi * exp(-dt * 9));
+  // the history, thirty rows a second at Motion 100%
+  hist_acc += dm * 30;
+  hist_acc > 4 ? hist_acc = 4;
+  while (hist_acc >= 1) (
+    hist_acc -= 1;
+    hist_at = (hist_at + 1) % HN;
+    a = HIST + hist_at * HW;
+    memcpy(a, BAND, NB);
+    a[64] = min(1, lev_l * 2.2); a[65] = min(1, lev_r * 2.2); a[66] = av_lev;
+  );
+  // the song: our own steady count, put right whenever the host's word is new
+  tempo_now = PUB[1] > 0 ? PUB[1] : 120;
+  song_on = PUB[3] & 1;
+  beat_now += dt * tempo_now / 60;
+  song_on && PUB[2] != beat_heard ? (
+    a = PUB[2] - beat_now;
+    abs(a) > 0.3 ? beat_now = PUB[2] : beat_now += a * 0.15;
+  );
+  beat_heard = PUB[2];
+);
+
+// Row n of the history, 0 the newest.
+function hist_row(n) ( HIST + ((hist_at - n + HN * 4) % HN) * HW; );
+// Band at a place from 0 to 1, read between two bands.
+function band_at(x) local(p, k)
+(
+  p = clamp(x, 0, 1) * (NB - 1); k = min(NB - 2, floor(p)); p -= k;
+  mix(BAND[k], BAND[k + 1], p);
+);
