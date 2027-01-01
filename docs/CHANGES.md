@@ -15,6 +15,10 @@ nothing to do with the versions since.
 
 - New: **Audio Visualizer** (Add > Kalibre > Audio Effects; 0250): twenty-five pictures that move with the music on the track, from an oscilloscope to fireworks, a tunnel and a city at night. The sound is unchanged. Choose one, or let it change every few bars.
 
+## 1.1.18 (31 December 2026)
+
+- **Exporting right after you put a damaged recording back works** (0246). For a moment, Kalibre could still say its sound was missing.
+
 ## 1.1.17 (31 December 2026)
 
 - **Audio Drawer plays each note at its exact moment** (0153). Notes were pulled to the start of the audio buffer, and one shorter than the buffer could be silent.

@@ -16,12 +16,18 @@
 #include "Resampler.h"
 #include "Uikf.h"
 
+#include <atomic>
+#include <thread>
+#if ! KF_WINDOWS
+ #include <fcntl.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
+#endif
 #if KF_MAC
  #include <mach/mach.h>
 #endif
 #if KF_LINUX
  #include <fstream>
- #include <unistd.h>
 #endif
 
 using namespace kal;
@@ -149,6 +155,57 @@ TEST ("kept safe (0246): a song isn't exported without its sound: what's missing
     tone (at.in ("Lost Take.wav"));
     CHECK (c.exportAudio (out, aSecond(), false));
 }
+
+#if ! KF_WINDOWS
+TEST ("kept safe (0246): a sound put back while the damaged one is still being read is exported, not said to be missing")
+{
+    Place at ("put back");
+    PluginManager plugins;
+    Engine engine (plugins);
+    Controller c (engine);
+    const Id t = edit::addTrack (c.project, TrackKind::Track, "Vox");
+    const auto take = at.in ("Take.wav"), good = tone (at.in ("Good.wav")), pipe = at.in ("Pipe"), out = at.in ("Mix.wav");
+    const auto path = [] (const File& f) { return f.getFullPathName().toStdString(); };
+    // What's read is a pipe, of two names: opening it waits for its other end, and it holds no sound.
+    // So a read of it goes on for as long as it's held, and then comes to nothing.
+    CHECK_EQ (::mkfifo (path (pipe).c_str(), 0600), 0);
+    CHECK_EQ (::link (path (pipe).c_str(), path (take).c_str()), 0);
+    const auto letOneGo = [&]   // refused while nothing's opening it
+    {
+        const int fd = ::open (path (pipe).c_str(), O_WRONLY | O_NONBLOCK);
+        if (fd < 0) return false;
+        ::close (fd);
+        kf::Thread::sleep (50);   // it's gone on to the next, if there is one
+        return true;
+    };
+    // How many times a read opens it before giving up: each way of reading it in turn.
+    int opens = 0;
+    std::atomic<bool> gaveUp { false };
+    std::thread once ([&] { CHECK (kf::audio::Reader::openAny (take) == nullptr); gaveUp = true; });
+    while (! gaveUp) if (letOneGo()) ++opens; else kf::Thread::sleep (5);
+    once.join();
+    CHECK (opens > 0);
+
+    edit::addClip (c.project, t, clipOf (take));
+    engine.sync (c.project, 0, at.folder);   // asks for it
+    std::atomic<int> gone { 0 };
+    std::atomic<bool> back { false };
+    std::thread other ([&]
+    {
+        // Put back once the last way of reading the damaged one has begun, and the export waits for it.
+        for (int i = 0; i < 2000 && gone < opens; ++i)
+        {
+            if (gone == opens - 1 && ! back) { kf::Thread::sleep (300); back = good.moveFileTo (take); }
+            if (letOneGo()) ++gone; else kf::Thread::sleep (5);
+        }
+    });
+    const bool exported = c.exportAudio (out, aSecond(), false);
+    other.join();
+    CHECK (back.load() && gone == opens);   // or this has shown nothing
+    CHECK (exported);
+    CHECK (! c.messageIsWarning);
+}
+#endif
 
 TEST ("kept safe (0246): two songs of one name in different folders, and two never saved, have an autosave each")
 {
