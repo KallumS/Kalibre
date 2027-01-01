@@ -28,6 +28,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `jsfx/eq-drawer/` | KallumS/EQ-Drawer, `main` (its work branch merged in, 8 December) | 94b183d | EQ Drawer.jsfx, ed_curve.jsfx-inc, ed_bands.jsfx-inc, ed_dsp.jsfx-inc, ed_ui.jsfx-inc (decision 0154) |
 | `jsfx/waveshape-drawer/` | KallumS/Waveshape-Drawer, `main` (its work branch merged in, 8 and 9 December) | b1e18f3 | Waveshape Drawer.jsfx, ws_curve.jsfx-inc, ws_dsp.jsfx-inc, ws_ui.jsfx-inc (decision 0154) |
 | `jsfx/audio-gen/` | KallumS/Audio-Gen, `main` (its work branch merged in, 8 December) | aa6f545 | Audio Gen.jsfx, ag_eq/voice/listen/ui.jsfx-inc (decision 0156) |
+| `jsfx/audio-visualizer/` | KallumS/Audio-Visualizer, `main` | 5a7918f | Audio Visualizer.jsfx, av_listen/look/visuals/ui.jsfx-inc (decision 0250) |
 | `scripts/midular/` | KallumS/Midular | c806475 | Scripts/midular_import.lua |
 | `scripts/midi-production-center/` | KallumS/MIDI-Production-Center | c5d1e61 | the three loader scripts |
 | `tools/starting-blocks/` | KallumS/Starting-Blocks, `plugin` branch | 6d34c8c | Starting Blocks.lua, sb_engine.lua, sb_look.lua, sb_midi.lua, sb_window.lua; `tools/imgui.lua` from its plugin/lua |

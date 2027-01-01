@@ -450,11 +450,11 @@ float loudestOf (const std::vector<float>& x, size_t from, size_t to)
 } // namespace
 
 // A script's silence is ysfx's: 1e-16 (-320 dB) added to every sample, so none is exactly zero (UAT 23 December).
-TEST ("resting (0202): EQ Drawer and Waveshape Drawer rest once their sound stands still, and come out the same to the bit as played on, playing and stopped, alone and one after another")
+TEST ("resting (0202): EQ Drawer, Waveshape Drawer and Audio Visualizer rest once their sound stands still, and come out the same to the bit as played on, playing and stopped, alone and one after another")
 {
     struct Way { std::vector<std::string> ids; double nothing; bool playing; };
     for (const auto& w : { Way { { "waveshape-drawer" }, 14, true }, Way { { "waveshape-drawer" }, 14, false }, Way { { "eq-drawer" }, 14, true },
-                           Way { { "eq-drawer" }, 14, false }, Way { { "eq-drawer", "waveshape-drawer" }, 26, true } })
+                           Way { { "eq-drawer" }, 14, false }, Way { { "eq-drawer", "waveshape-drawer" }, 26, true }, Way { { "audio-visualizer" }, 14, true } })
     {
         const auto on = phrase (w.ids, false, w.playing, w.nothing), rested = phrase (w.ids, true, w.playing, w.nothing);
         std::printf ("    %s: rested through %d of %d blocks\n", w.ids.back().c_str(), rested.second, (int) on.first.size() / block);

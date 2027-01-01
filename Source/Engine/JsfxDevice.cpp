@@ -72,6 +72,9 @@ const std::vector<JsfxSpec>& jsfxDevices()
           "Draw an EQ curve and it finds the bands that make it, bells, shelves and cuts, to move by hand or automate.", true, true },
         { "waveshape-drawer", "Waveshape Drawer", "waveshape-drawer/Waveshape Drawer.jsfx", DeviceRole::AudioFx, 0.1, 1040, 640, 0xff23272e,
           "Draw a distortion: what each level coming in comes out as, saturation, clipping or folding, as a curve.", true, true },
+        // Asked for on 31 December (decision 0250): draws the music, and leaves the sound alone.
+        { "audio-visualizer", "Audio Visualizer", "audio-visualizer/Audio Visualizer.jsfx", DeviceRole::AudioFx, 0, 1040, 640, 0xff23272e,
+          "Twenty-five pictures that move with the music on the track. The sound is unchanged.", true, true },
         // Asked for on 4 December (decision 0156): a drum machine whose sixteen sounds are equations.
         { "audio-gen", "Audio Gen", "audio-gen/Audio Gen.jsfx", DeviceRole::Instrument, 10, 1100, 720, 0xff23272e,
           "A drum machine of sixteen sounds, each an equation: Generate a loop, edit any number, or drop a drum loop on it to hear it as equations." },
@@ -653,7 +656,7 @@ const char* commandKeysOf (const kf::String& id)
     if (id == "eq-drawer") return "ZYCVADIFN=+-0";
     if (id == "filter-drawer" || id == "waveshape-drawer") return "ZYCVADIN=+-0";
     if (id == "audio-gen") return "ZYG=+-0";
-    if (id == "legato-creator" || id == "audio-visualizer") return "=+-0";   // Audio Visualizer's (0250), for when it's here
+    if (id == "legato-creator" || id == "audio-visualizer") return "=+-0";
     if (id == "autocc") return "ZY";
     return "";
 }

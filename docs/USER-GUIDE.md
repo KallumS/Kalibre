@@ -1409,6 +1409,7 @@ what it makes into your song, is in **[the devices manual](DEVICES.md)**.
 | **EQ Drawer** | Audio effect | Draw an EQ curve and it finds the bands (bells, shelves, cuts) that make it; move them by hand or automate them. [In detail](DEVICES.md#eq-drawer). |
 | **Audio Gen** | Instrument | A drum machine whose sixteen sounds are equations: press Generate for a new loop, change any number of any sound, or drop a drum loop on it and it finds the equations closest to it. Notes 36 to 51 play its pads. [In detail](DEVICES.md#audio-gen). |
 | **Waveshape Drawer** | Audio effect | Draw a distortion: what each level coming in comes out as, from gentle tape to fuzz and wavefolding. [In detail](DEVICES.md#waveshape-drawer). |
+| **Audio Visualizer** | Audio effect | Twenty-five pictures that move with the music on the track; the sound is unchanged. [In detail](DEVICES.md#audio-visualizer). |
 
 A JSFX's own settings (REAPER's sliders) are shown above its window. The
 Drawers' windows have their own controls for them, so there they start

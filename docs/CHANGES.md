@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.19**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.20**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,10 +11,18 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.19 (31 December 2026)
+## 1.1.20 (1 January 2027)
 
 - **The Drawers' and Audio Gen's own keys work** (0251). Click in the window first. Tab and ⇧Tab move between controls, the arrows move the one you're on, ⌘Z undoes a stroke, ⌘= and ⌘- change the size of the words, and Delete and Esc do what they do in REAPER. The other devices made from REAPER scripts get these keys too, where they use them.
 - **A ⌘ key a device uses itself no longer acts on the song too** (0251). With a Drawer in use, ⌘Z undoes its stroke and leaves the song alone, and ⌘D doesn't duplicate a clip. Keys it doesn't use, such as ⌘S, are still Kalibre's. Click outside the Drawer to undo in the song.
+
+## 1.1.19 (31 December 2026)
+
+- New: **Audio Visualizer** (Add > Kalibre > Audio Effects; 0250): twenty-five pictures that move with the music on the track, from an oscilloscope to fireworks, a tunnel and a city at night. The sound is unchanged. Choose one, or let it change every few bars.
+
+## 1.1.18 (31 December 2026)
+
+- **Exporting right after you put a damaged recording back works** (0246). For a moment, Kalibre could still say its sound was missing.
 
 ## 1.1.17 (31 December 2026)
 
