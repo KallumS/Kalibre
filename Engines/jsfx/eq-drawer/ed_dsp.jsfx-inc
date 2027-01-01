@@ -184,6 +184,7 @@ function dsp_tidy() local(i, r, k)
 // The sizes for this sample rate, and silence in every buffer.
 function dsp_setup()
 (
+  dsp_rate = srate;
   dsp_mem();
   // as long as REAPER's fft allows (32768): 0.7 s at 44.1/48 kHz, so even
   // a narrow bell at 40 Hz keeps its shape
@@ -345,6 +346,9 @@ function fir_sample()
 
 function dsp_block()
 (
+  // a new sample rate: everything made again for it. (@init usually does
+  // it, but with ext_noinit REAPER asks for srate to be watched here too.)
+  srate != dsp_rate ? ( dsp_setup(); lin_on ? design_now(); resp_req = 1; );
   // Natural and Linear: a change of mode starts the other from silence
   linear() != lin_on ? (
     lin_on = linear();

@@ -46,7 +46,7 @@
       "name": "Transient Shuffler",
       "repo": "KallumS/Transient-Shuffler",
       "ref": "main",
-      "commit": "49195ff98618dec79d5a5e0ce566749291d41e2d",
+      "commit": "ee49492d319ea79d6f57e872dd5f9eb4c43bb49f",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -68,7 +68,7 @@
       "name": "Reverberator",
       "repo": "KallumS/Reverberator",
       "ref": "main",
-      "commit": "7c65544cb0581ca4a44fd1bde4b98bf40956bfd8",
+      "commit": "bede17d21baed1fc4e54250360f79fd4b2c0f5ef",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -171,7 +171,7 @@
       "name": "Audio Drawer",
       "repo": "KallumS/Audio-Drawer",
       "ref": "ccr-b3194c5b-duj9aq",
-      "commit": "0f39791a50bd7967275166ca30d5a44affec36f5",
+      "commit": "c0af78d30118ab03b66d476e17d7db2f576831f5",
       "kind": "jsfx",
       "decision": "0153",
       "files": {
@@ -199,7 +199,7 @@
       "name": "Filter Drawer",
       "repo": "KallumS/Filter-Drawer",
       "ref": "main",
-      "commit": "158fc51f8c894d3fd2b771e145bb6d2b666aa596",
+      "commit": "c53b1e33d51a4a566ae1fbeb8cee0bb48d6451ab",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -227,7 +227,7 @@
       "name": "EQ Drawer",
       "repo": "KallumS/EQ-Drawer",
       "ref": "main",
-      "commit": "fa17baf942f6af8164bf5f3dfbe4f156f6e2d683",
+      "commit": "94b183db18336ede149d35f849bc0d2dffd28653",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -258,7 +258,7 @@
       "name": "Waveshape Drawer",
       "repo": "KallumS/Waveshape-Drawer",
       "ref": "main",
-      "commit": "397181eeab33af573ba9b63f947d295d92a13bca",
+      "commit": "b1e18f3788dd559756123ac4392ed9f48c3c5c84",
       "kind": "jsfx",
       "decision": "0154",
       "files": {
@@ -312,6 +312,37 @@
         "tools/backup.py",
         "tools/test.sh",
         "tools/case_check.py"
+      ]
+    },
+    {
+      "name": "Audio Visualizer",
+      "repo": "KallumS/Audio-Visualizer",
+      "ref": "main",
+      "commit": "5a7918f0bf635b163eff1083e7e26304235dff32",
+      "kind": "jsfx",
+      "decision": "0250",
+      "files": {
+        "effects/Audio Visualizer.jsfx": "Engines/jsfx/audio-visualizer/Audio Visualizer.jsfx",
+        "effects/av_listen.jsfx-inc": "Engines/jsfx/audio-visualizer/av_listen.jsfx-inc",
+        "effects/av_look.jsfx-inc": "Engines/jsfx/audio-visualizer/av_look.jsfx-inc",
+        "effects/av_visuals.jsfx-inc": "Engines/jsfx/audio-visualizer/av_visuals.jsfx-inc",
+        "effects/av_ui.jsfx-inc": "Engines/jsfx/audio-visualizer/av_ui.jsfx-inc",
+        "LICENSE": "Engines/jsfx/audio-visualizer/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/check.py",
+        "tests/host.py",
+        "tests/test_listen.py",
+        "tests/test_ui.py",
+        "tests/test_visuals.py",
+        "tools/bite.py",
+        "tools/build_host.sh",
+        "tools/case_check.py",
+        "tools/cost.py",
+        "tools/host.cpp",
+        "tools/shot.py",
+        "tools/test.sh"
       ]
     },
     {
@@ -397,7 +428,7 @@
       "name": "Orchestration Helper",
       "repo": "KallumS/Orchestration-Helper",
       "ref": "main",
-      "commit": "56f70f1271b03e7d4da201b976659a1f838ea1be",
+      "commit": "dafcdd96610b349130e97b77d79af279db73fdc4",
       "kind": "lua-gfx",
       "decision": "0068",
       "files": {

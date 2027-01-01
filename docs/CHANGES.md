@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.16**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.21**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -11,13 +11,46 @@ December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
 
-## 1.1.16 (31 December 2026)
+## 1.1.21 (1 January 2027)
 
-*1.1.13 to 1.1.15 are other updates, each on its own branch.*
+*1.1.20 is on its own branch. There is no 1.1.16: it was this update's number until others went in first.*
 
 - **A sustain pedal that isn't holding anything no longer changes AutoCC's curves** (0060, 0147), in the device and in the piano roll's **Auto**. Low pedal values restarted the fall again and again, and a pedal-up just before a note stopped it swelling.
 - **AutoCC never leaves a CC stuck high** (0147) when you change **Mode**, **CC Out**, **MIDI In** or a lane's CC number, or clear a lane, while it plays. It's now its version 1.7.
 - **AutoCC keeps MIDI channels apart** (0060, 0147): one channel's pedal or key-up no longer ends another's line, and each channel gets every lane's value with its first note. Auto does the same for a clip with notes on several channels.
+
+## 1.1.19 (31 December 2026)
+
+- New: **Audio Visualizer** (Add > Kalibre > Audio Effects; 0250): twenty-five pictures that move with the music on the track, from an oscilloscope to fireworks, a tunnel and a city at night. The sound is unchanged. Choose one, or let it change every few bars.
+
+## 1.1.18 (31 December 2026)
+
+- **Exporting right after you put a damaged recording back works** (0246). For a moment, Kalibre could still say its sound was missing.
+
+## 1.1.17 (31 December 2026)
+
+- **Audio Drawer plays each note at its exact moment** (0153). Notes were pulled to the start of the audio buffer, and one shorter than the buffer could be silent.
+- **Audio Drawer's sustain pedal holds only its own MIDI channel's notes** (0153), and so do All Notes Off and All Sound Off. It's now its version 1.3.1.
+- **Filter Drawer changed from Natural to Linear while playing no longer sounds everything twice** (0154). Changing to or from Linear, or Linear's Quality, makes a short silence instead. It's now its version 1.4.1.
+- **Waveshape Drawer says that Soft Clip Output can go a little over full level** (0154) with Oversampling on: up to about 0.6 dB, on loud and very high notes. Its sound is the same. It's now its version 1.4.1, and EQ Drawer 1.3.1.
+
+## 1.1.15 (31 December 2026)
+
+- **Transient Shuffler 1.4** (0066) has new controls. **Attack blend** mixes the borrowed attack with the sample's own, **Offset** and **Flip** line the two up by ear, and **Attack** and **Body** play one part of the result alone. The result's peak is shown beside it.
+- **Its results are cleaner**: a peak inside the crossfade no longer turns the attack up too far, the body isn't shifted when that doesn't help, a short attack sample no longer leaves a silence, and a file too long to hold says so. A song that uses it may sound a little different at the splice.
+
+## 1.1.14 (31 December 2026)
+
+- **Orchestration Helper compares two instruments** (0068): type `flute vs oboe`, or click **Compare With…** on an instrument's page, for what the sources say about them together.
+- **It keeps favourites and the pages you opened last** (0068), on its index. ⌘D (Ctrl+D) adds the page you're on. Both are the same in every song.
+- **Its search reads the text before it guesses at typos** (0068): `mute` opened Flute, and `arco` Harp. It says where it found each match, and `Dvořák` can be typed with its accents.
+- **Citations from sources not yet read in full say Pending** (0068). It's now version 1.4.
+
+## 1.1.13 (31 December 2026)
+
+- **Reverberator's materials always play at their own pitch** (0066). A Steel Handpan chosen after Cling Film or Leather came out about a semitone sharp. It's now its version 1.4.
+- **Reverberator's Decay does what it says** (0066): Aluminium Foil rings longer when you turn it up, and PVC Pipe stays in tune. Below 100%, Aluminium Foil, Car Body Panel, Corrugated Tin Roof, Ice Sheet and Metal Barrel sound a little different in your songs, up to about 4 dB quieter at 50%.
+- **Reverberator's knobs don't click when they move**, by hand or by automation (0066): Decay, Brightness, Pre-Delay, Drive, Low Cut and High Cut glide. Material, Size and Tuning still start the tail again.
 
 ## 1.1.12 (30 December 2026)
 

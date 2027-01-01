@@ -1344,6 +1344,18 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
                     apart += m.picture.pixel (px, py) != t.picture.pixel (px, py) ? 1 : 0;
             std::printf ("  %s: %d of 256000 pixels apart\n", id, apart);
             CHECK (apart * 100 < 256000);
+            if (apart * 100 >= 256000)
+            {
+                // What it drew here, to look at and keep once a device's window has changed on
+                // purpose: CI uploads both folders (Transient Shuffler 1.4, 0066).
+                keptUi::show (kf::String ("family/jsfx-") + id, m.picture);
+                if (const char* to = std::getenv ("KALIBRE_DIFFERING_ANSWERS"); to != nullptr && *to != 0)
+                {
+                    const auto f = kf::File (kf::String (to)).getChildFile (keptUi::pictureName (refs::onThisScreen (kf::String ("family/jsfx-") + id)));
+                    f.getParentDirectory().createDirectory();
+                    m.picture.writePng (f);
+                }
+            }
             ++compared;
         }
     }
@@ -1751,6 +1763,65 @@ TEST ("family devices: Audio Drawer plays the library's first shape, a sine, in 
     CHECK (std::abs (hz - 440.0) < 5.0);
 }
 
+TEST ("family devices: Audio Drawer plays each note at its own sample, however short, and a pedal holds its own channel's only (0153, its 1.3.1)")
+{
+    auto made = []
+    {
+        testing::Made inst = makeJsfx (jsfxRef (spec ("audio-drawer")));
+        if (inst) inst->prepareToPlay (48000, 512);
+        return inst;
+    };
+    StoppedAt120 head;
+    // Both ways a note comes: held past its block, and begun and let go inside one (1.3 played nothing).
+    for (const int off : { -1, 192 })
+    {
+        testing::Made inst = made();
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        inst->setPlayHead (&head);
+        std::vector<float> out;
+        for (int i = 0; i < 6; ++i)
+        {
+            kf::midi::Buffer m;
+            if (i == 2)
+            {
+                m.addEvent (kf::midi::Message::noteOn (1, 69, (std::uint8_t) 110), 64);
+                if (off >= 0) m.addEvent (kf::midi::Message::noteOff (1, 69), off);
+            }
+            kf::audio::Buffer<float> b (2, 512);
+            b.clear();
+            inst->processBlock (b, m);
+            out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+        }
+        CHECK_EQ (jsfxLoadError (*inst), String());
+        int first = -1;
+        for (size_t i = 0; i < out.size() && first < 0; ++i) if (std::abs (out[i]) > 1e-5f) first = (int) i;
+        std::printf ("    a note at sample 64 of its block%s: heard from %d\n", off >= 0 ? ", let go at 192" : "", first < 0 ? -1 : first - 1024);
+        CHECK (first >= 1024 + 64 && first < 1024 + 64 + 16);   // a sine starts from nothing, under a 2 ms attack
+    }
+    // Channel 1's pedal down, a note on channel 2 let go: it ends. On channel 1 it's held.
+    for (const int channel : { 1, 2 })
+    {
+        testing::Made inst = made();
+        if (! inst) return;
+        inst->setPlayHead (&head);
+        float late = 0;
+        for (int i = 0; i < 100; ++i)
+        {
+            kf::midi::Buffer m;
+            if (i == 0) m.addEvent (kf::midi::Message::controllerEvent (1, 64, 127), 0);
+            if (i == 1) m.addEvent (kf::midi::Message::noteOn (channel, 69, (std::uint8_t) 110), 0);
+            if (i == 20) m.addEvent (kf::midi::Message::noteOff (channel, 69), 0);
+            kf::audio::Buffer<float> b (2, 512);
+            b.clear();
+            inst->processBlock (b, m);
+            if (i >= 90) late = std::max (late, b.getMagnitude (0, 0, 512));   // 0.75 s after it's let go; Release is 0.12
+        }
+        std::printf ("    channel 1's pedal down, channel %d's note let go: %.4f\n", channel, late);
+        CHECK (channel == 1 ? late > 0.05f : late < 0.001f);
+    }
+}
+
 TEST ("family devices: a JSFX's sliders that REAPER would show are shown above its window, and move it; one with none shows none (0153)")
 {
     kal::testing::TheLook look;
@@ -1850,6 +1921,56 @@ TEST ("family devices: the Drawers load, and as they start (a flat filter, a fla
         CHECK (db < -40.0);
         if (String (id) != "waveshape-drawer") CHECK (db < -120.0 && best == latency);
     }
+}
+
+TEST ("family devices: Filter Drawer changed from Natural to Linear while playing sounds nothing twice, then comes out as late as Kalibre makes up for (0154, its 1.4.1)")
+{
+    testing::Made inst = makeJsfx (jsfxRef (spec ("filter-drawer")));
+    CHECK (inst != nullptr);
+    if (! inst) return;
+    StoppedAt120 head;
+    inst->setPlayHead (&head);
+    inst->prepareToPlay (48000, 512);
+    CHECK_EQ (jsfxLoadError (*inst), String());
+    kf::audio::Parameter* phase = nullptr;
+    for (auto* p : inst->getParameters()) if (p->getName (64) == "Phase") phase = p;
+    CHECK (phase != nullptr);
+    if (! phase) return;
+    // A single click in, at the end of the block before the change; then one long after it.
+    const int change = 20, second = 120, blocks = 160;
+    std::vector<float> out;
+    int latency = 0;
+    for (int i = 0; i < blocks; ++i)
+    {
+        if (i == change) phase->setValueNotifyingHost (1.0f);
+        if (i == second)
+        {
+            // The delay told to the host, on the timer: waited for.
+            const auto end = kf::time::msCounter() + 5000;
+            while (inst->getLatencySamples() < 4000 && kf::time::msCounter() < end) kf::messages::runDispatchLoopUntil (20);
+            latency = inst->getLatencySamples();
+        }
+        kf::audio::Buffer<float> b (2, 512);
+        b.clear();
+        if (i == change - 1) for (int ch = 0; ch < 2; ++ch) b.setSample (ch, 500, 0.5f);
+        if (i == second) for (int ch = 0; ch < 2; ++ch) b.setSample (ch, 0, 0.5f);
+        kf::midi::Buffer m;
+        inst->processBlock (b, m);
+        head.samples += 512;
+        out.insert (out.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+    }
+    auto heard = [&] (int from, int to)
+    {
+        std::vector<int> at;
+        for (int i = from; i < to; ++i) if (std::abs (out[(size_t) i]) > 0.02f) at.push_back (i - from);
+        return at;
+    };
+    const auto across = heard ((change - 1) * 512, second * 512), after = heard (second * 512, blocks * 512);
+    std::printf ("    a click across the change: heard %d time(s); one after it: %d late, %d told\n",
+                 (int) across.size(), after.empty() ? -1 : after.front(), latency);
+    CHECK (across.size() <= 1);
+    CHECK_EQ (after.size(), size_t (1));
+    if (! after.empty()) CHECK_EQ (after.front(), latency);
 }
 
 TEST ("family devices: a Drawer's window has its own controls, so REAPER's sliders start folded away: one click shows them, and the song keeps which (0154)")
@@ -2052,6 +2173,72 @@ float peakOfSide (const std::vector<float>& v)
     return m;
 }
 } // namespace
+
+TEST ("family devices: Audio Visualizer leaves the sound as it was, with no delay, and its picture moves with it and settles in silence (0250)")
+{
+    kal::testing::TheLook look;
+    {
+        testing::Made inst = makeJsfx (jsfxRef (spec ("audio-visualizer")));
+        CHECK (inst != nullptr);
+        if (! inst) return;
+        CHECK_EQ (jsfxLoadError (*inst), String());
+        PlayingAt120 head;
+        inst->setPlayHead (&head);
+        inst->prepareToPlay (48000, 512);
+        CHECK_EQ (inst->getLatencySamples(), 0);
+        auto ed = testing::openedWindow (*inst);
+        ed->showOnScreen();
+        float worst = 0;
+        long at = 0;
+        // About as much sound as the window has time to draw: 5 blocks, 53 ms of it, for each 50.
+        auto play = [&] (int ms, float level)
+        {
+            for (int t = 0; t < ms; t += 50)
+            {
+                for (int blk = 0; blk < 5; ++blk)
+                {
+                    kf::audio::Buffer<float> b (2, 512);
+                    std::vector<float> was;
+                    for (int i = 0; i < 512; ++i, ++at)
+                    {
+                        const float v = level * (float) std::sin (kf::twoPi<double> * 220.0 * (double) at / 48000.0);
+                        b.setSample (0, i, v); b.setSample (1, i, v * 0.5f);
+                        was.push_back (v);
+                    }
+                    kf::midi::Buffer m;
+                    inst->processBlock (b, m);
+                    if (level > 0) for (int i = 0; i < 512; ++i) worst = std::max ({ worst, std::abs (b.getSample (0, i) - was[(size_t) i]), std::abs (b.getSample (1, i) - was[(size_t) i] * 0.5f) });
+                    head.samples += 512;
+                }
+                kf::messages::runDispatchLoopUntil (50);
+            }
+        };
+        play (1500, 0.4f);
+        const double loud = jsfxVariable (*inst, "av_lev");
+        CHECK (worst < 1e-12f);   // only the 1e-16 ysfx adds to every script's sound, -320 dB
+        CHECK_EQ (jsfxVariable (*inst, "VN"), 25.0);
+        CHECK_EQ (jsfxVariable (*inst, "kt_host"), 1.0);   // the themes are Kalibre's own
+        CHECK (loud > 0.2);
+        play (3000, 0.0f);
+        std::printf ("    audio visualizer: %.2f with sound, %.3f in silence, %.1f ms a frame\n", loud, jsfxVariable (*inst, "av_lev"), jsfxVariable (*inst, "frame_cost") * 1000.0);
+        CHECK (jsfxVariable (*inst, "av_lev") < loud * 0.1);
+        // Right arrow: the next one, kept with the song.
+        kf::ui::View* view = nullptr;
+        for (auto* ch : (*ed)->children()) if (ch->getHeight() > 400) view = ch;
+        CHECK (view != nullptr);
+        if (! view) return;
+        view->grabKeyboardFocus();
+        view->keyPressed (kf::ui::Key (kf::ui::Key::right));
+        play (300, 0.4f);
+        CHECK_EQ (jsfxVariable (*inst, "vis_now"), 1.0);
+        CHECK_EQ (jsfxVariable (*inst, "slider1"), 1.0);
+        const auto saved = inst->getStateInformation();
+        testing::Made again = makeJsfx (jsfxRef (spec ("audio-visualizer")));
+        again->prepareToPlay (48000, 512);
+        again->setStateInformation (saved.data(), (int) saved.size());
+        CHECK_EQ (jsfxVariable (*again, "slider1"), 1.0);
+    }
+}
 
 TEST ("family devices: Audio Gen loads as an instrument; its pads, notes 36 and 37, play the loop's kick and snare in stereo; still, it is silent; Volume starts at -10 dB (0156)")
 {

@@ -1,6 +1,6 @@
 # Updating the family's engines
 
-Kalibre carries twenty-three of your own projects inside it: JSFX, ReaScripts, two
+Kalibre carries twenty-four of your own projects inside it: JSFX, ReaScripts, two
 JUCE plug-ins and a port of Trombolese. Each is a copy of one commit of its
 repository. When a repository moves on, Kalibre doesn't follow by itself: the
 copy has to be brought in, checked, built and tested. This page says how, and
@@ -51,7 +51,7 @@ Its checks:
 ## By kind
 
 **JSFX** (Midi Evolver, Transient Shuffler, Reese Basser, Reverberator,
-Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer, Filter Drawer, EQ Drawer, Waveshape Drawer, Audio Gen). Usually a copy. Legato Creator and Audio Drawer have no `main`: their `ref` in `engines.json` is the branch GitHub shows first, `ccr-e1aa53e4-3cytjx` and `ccr-b3194c5b-duj9aq`. Starting Blocks and Starting Blocks Notation come from `plugin`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
+Instrument Creator, Midular, MIDI Production Center, AutoCC, Legato Creator, Audio Drawer, Filter Drawer, EQ Drawer, Waveshape Drawer, Audio Gen, Audio Visualizer). Usually a copy. Legato Creator has no `main`, and Audio Drawer's `main` (since 31 December 2026) is kept the same as its first branch: their `ref` in `engines.json` is the branch GitHub shows first, `ccr-e1aa53e4-3cytjx` and `ccr-b3194c5b-duj9aq`. Starting Blocks and Starting Blocks Notation come from `plugin`. AutoCC's engine is also ported to `Core/AutoCc.cpp` for the piano roll's Auto button (0060): the tool says when AutoCC.jsfx changed, so the port can follow. New
 sliders at the end are safe; moving or removing one changes what saved songs
 mean. Midular's importer and MIDI Production Center's loaders are REAPER
 scripts run by `Source/App/ReaperScripts.cpp`, which answers about sixty

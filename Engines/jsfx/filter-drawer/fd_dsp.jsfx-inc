@@ -52,23 +52,36 @@ function dsp_sizes()
   ND = min(32768, 2 * FIRLEN);
 );
 
-// The sizes for this sample rate, and silence in every buffer.
+// Silence in every buffer the sound goes through.
+function dsp_flush()
+(
+  memset(INL, 0, 6144);
+  memset(FDL, 0, 131072);
+  ipos = 0; fslot = 0;
+  xf_on = 0;
+);
+
+// The sizes for this sample rate, and silence everywhere.
 function dsp_setup()
 (
+  dsp_rate = srate;
   dsp_mem();
   FIRBASE = srate > 50000 ? 16384 : srate > 25000 ? 8192 : 4096;
   PART = FIRBASE / 16;
   FDLN = 32768 / PART;
   dsp_sizes();
-  memset(INL, 0, 6144);
-  memset(FDL, 0, 131072);
+  dsp_flush();
   memset(RING, 0, ANAN);
-  ipos = 0; fslot = 0; ring_pos = 0; ana_new = 0;
-  hset_on = 0; xf_on = 0;
+  ring_pos = 0; ana_new = 0;
+  hset_on = 0;
   since_design = 0;
+  sw_len = max(1, floor(0.005 * srate));
+  sw_state = 0; sw_t = 1; sw_wait = 0;
+  dsp_ran = 0;
 );
 
-// The latency REAPER is told about.
+// The latency the sliders ask for. REAPER is told lat_on, the latency of
+// the filter playing.
 function dsp_latency() ( PART + (slider5 >= 0.5 ? fir_len() / 2 : 0); );
 
 // The gain in dB the filter is asked for at f Hz: the curve, moved by
@@ -169,10 +182,11 @@ function design_run(hs) local(k, f, m, n, d, mix, g, base, x, y, e, w, lin, half
   designs += 1;
 );
 
-// Straight away, with no crossfade: at the start, and when the sample
-// rate changes.
+// Straight away, with no crossfade: at the start, when the sample rate
+// changes, and in the silence of a change of delay.
 function design_now()
 (
+  lat_on = dsp_latency();
   design_req = 0;
   design_run(hset_on);
   xf_on = 0;
@@ -183,12 +197,34 @@ function design_now()
 // at Normal, every fourth at High, every eighth at Highest (a longer
 // filter takes longer to make) - and never while a crossfade is still to
 // happen.
+//
+// Two filters with different delays (Natural and Linear, or Linear at two
+// Qualities) can't be crossfaded: everything would be heard twice. Between
+// those the sound fades out (sw_state 1), stops (2) while the new filter
+// is put in with empty buffers and REAPER is told its delay, waits (3) for
+// the first sound to come through it, and fades back in (4).
 function dsp_block()
 (
-  pdc_delay = dsp_latency();
-  pdc_bot_ch = 0; pdc_top_ch = 2;
+  // (@init usually does this, but with ext_noinit REAPER asks for srate to
+  // be watched here too)
+  srate != dsp_rate ? ( dsp_setup(); design_now(); );
   since_design += samplesblock;
-  design_req && !xf_on && since_design >= 2 * PART * FIRLEN / FIRBASE ? (
+  !dsp_ran ? (
+    // nothing has played yet: the filter asked for, from the first sample
+    design_req || dsp_latency() != lat_on ? design_now();
+    dsp_ran = 1;
+  ) : dsp_latency() != lat_on ? (
+    sw_state == 0 || sw_state == 4 ? sw_state = 1;
+    sw_state == 2 || (sw_state == 3 && since_design >= 2 * PART * FIRLEN / FIRBASE) ? (
+      dsp_flush();
+      design_now();
+      sw_wait = lat_on;
+      sw_state = 3;
+    );
+  ) : sw_state == 1 || sw_state == 2 ? sw_state = 4;   // changed back in time
+  pdc_delay = lat_on;
+  pdc_bot_ch = 0; pdc_top_ch = 2;
+  dsp_latency() == lat_on && design_req && !xf_on && since_design >= 2 * PART * FIRLEN / FIRBASE ? (
     design_req = 0;
     design_run(1 - hset_on);
     xf_on = 1;
@@ -255,6 +291,23 @@ function dsp_frame() local(i, t, s)
   fslot = (fslot + 1) % FDLN;
 );
 
+// A change of delay, sample by sample: down and up along half a cosine.
+function dsp_switch() local(g)
+(
+  sw_state == 1 ? (
+    sw_t -= 1 / sw_len;
+    sw_t <= 0 ? ( sw_t = 0; sw_state = 2; );
+  ) : sw_state == 3 ? (
+    sw_wait -= 1;
+    sw_wait <= 0 ? sw_state = 4;
+  ) : sw_state == 4 ? (
+    sw_t += 1 / sw_len;
+    sw_t >= 1 ? ( sw_t = 1; sw_state = 0; );
+  );
+  g = 0.5 - 0.5 * cos($pi * sw_t);
+  spl0 *= g; spl1 *= g;
+);
+
 // In @sample.
 function dsp_sample()
 (
@@ -265,6 +318,7 @@ function dsp_sample()
   spl0 = OUTL[ipos]; spl1 = OUTR[ipos];
   ipos += 1;
   ipos >= PART ? ( dsp_frame(); ipos = 0; );
+  sw_state ? dsp_switch();
 );
 
 // --------------------------------------------------------------------------
