@@ -46,7 +46,7 @@
       "name": "Transient Shuffler",
       "repo": "KallumS/Transient-Shuffler",
       "ref": "main",
-      "commit": "49195ff98618dec79d5a5e0ce566749291d41e2d",
+      "commit": "ee49492d319ea79d6f57e872dd5f9eb4c43bb49f",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -68,7 +68,7 @@
       "name": "Reverberator",
       "repo": "KallumS/Reverberator",
       "ref": "main",
-      "commit": "7c65544cb0581ca4a44fd1bde4b98bf40956bfd8",
+      "commit": "bede17d21baed1fc4e54250360f79fd4b2c0f5ef",
       "kind": "jsfx",
       "decision": "0066",
       "files": {
@@ -397,7 +397,7 @@
       "name": "Orchestration Helper",
       "repo": "KallumS/Orchestration-Helper",
       "ref": "main",
-      "commit": "56f70f1271b03e7d4da201b976659a1f838ea1be",
+      "commit": "dafcdd96610b349130e97b77d79af279db73fdc4",
       "kind": "lua-gfx",
       "decision": "0068",
       "files": {

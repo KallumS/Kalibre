@@ -15,9 +15,9 @@ fix them there, then copy them here again and update this table. Unchanged
 | `good-idea/` | KallumS/Good-Idea | 26330bf | gi_theory.lua, gi_idea.lua |
 | `midi-suggester/` | KallumS/Midi-Suggester, `claude/review-fixes` (until it's merged) | bdc3842 | ms_theory.lua, ms_read.lua, ms_harmony.lua, ms_melody.lua (decision 0100) |
 | `jsfx/` | KallumS/Midi-Evolver | 7391155 | Midi Evolver.jsfx |
-| `jsfx/` | KallumS/Transient-Shuffler | 49195ff | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
+| `jsfx/` | KallumS/Transient-Shuffler | ee49492 | Transient Shuffler.jsfx (TransientShuffler.jsfx) |
 | `jsfx/` | KallumS/Reese-Basser | e65a4e4 | Reese Basser.jsfx (ReeseBasser.jsfx) |
-| `jsfx/` | KallumS/Reverberator | 7c65544 | Reverberator.jsfx |
+| `jsfx/` | KallumS/Reverberator | bede17d | Reverberator.jsfx |
 | `jsfx/` | KallumS/Instrument-Creator | 90953d3 | Instrument Creator.jsfx (Instrument-Creator.jsfx) |
 | `jsfx/midular/`, `jsfx/Data/midular/` | KallumS/Midular | c806475 | Midular.jsfx, midular_core/engine/ui.jsfx-inc; its demo phrase, Data/midular/default.txt |
 | `jsfx/midi-production-center/` | KallumS/MIDI-Production-Center, `fix/stuck-and-lost-notes` (version 1.4, held there until Kalibre can do 1.5's Export) | 861052b | MIDI_Production_Center.jsfx, mpc_core/engine/ui.jsfx-inc |
@@ -35,7 +35,7 @@ fix them there, then copy them here again and update this table. Unchanged
 | `tools/midi-catalogue/` | KallumS/Midi-Catalogue | 41feb4f | Midi Catalogue.lua, mc_look.lua, mc_catalogue.lua, mc_midi.lua, mc_orchestra.lua, mc_theory.lua |
 | `tools/good-idea/` | KallumS/Good-Idea | 26330bf | Good Idea.lua, gi_idea.lua, gi_look.lua, gi_theory.lua, gi_midi.lua (its gi_place.lua replaced by Kalibre's `tools/gi_place.lua`, decision 0093) |
 | `tools/daw-battle-pass/` | KallumS/DAW-Battle-Pass | 45492e3 | bp_theory.lua, bp_fx.lua unchanged; DAW Battle Pass.lua, bp_game.lua, bp_loot.lua, bp_watch.lua in Kalibre's words, REAPER's start-up option taken out (decision 0112); its `reaper` calls answered by Kalibre's `App/BattlePass.cpp` (0111) |
-| `tools/orchestration-helper/` | KallumS/Orchestration-Helper | 56f70f1 | Orchestration Helper.lua, orchestration_look.lua, orchestration_data.lua, orchestration_composers.lua |
+| `tools/orchestration-helper/` | KallumS/Orchestration-Helper | dafcdd9 | Orchestration Helper.lua, orchestration_look.lua, orchestration_data.lua, orchestration_composers.lua |
 
 The JSFX are run by ysfx (fetched by CMake, decision 0066), through a device
 adapted from the wrapper the plugin branches of Reese Basser, Reverberator
