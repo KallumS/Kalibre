@@ -5,6 +5,9 @@
 // sound itself, once (or looped), faster or slower by the note's distance
 // from wroot. Each voice has a straight attack and release.
 //
+// MIDI is read in @block and played in @sample, each event at its own
+// sample, so a performance sounds the same at every buffer size.
+//
 // Called from @block (MIDI, requests from the window) and @sample (one
 // output value at a time). Nothing here draws.
 
@@ -23,7 +26,8 @@ function voice_setup()
   V_AGE = 6;
   V_CHAN = 7;
   V_MIP = 8;
-  V_HELD = 9;   // let go while the sustain pedal was down
+  V_HELD = 9;   // let go while its channel's sustain pedal was down
+  !rate_seen ? rate_seen = srate;
 );
 
 function note_freq(n) ( 440 * 2 ^ ((n - 69) / 12); );
@@ -72,7 +76,7 @@ function voice_off(note, chan) local(v, e)
   while (v < NV) (
     e = VOX + 16 * v;
     e[V_ON] == 1 && e[V_NOTE] == note && e[V_CHAN] == chan ? (
-      sustain ? e[V_HELD] = 1 : e[V_ON] = 2;
+      chan >= 0 && SUS[chan] ? e[V_HELD] = 1 : e[V_ON] = 2;
     );
     v += 1;
   );
@@ -84,24 +88,87 @@ function voice_all_off() local(v, e)
   while (v < NV) ( e = VOX + 16 * v; e[V_ON] == 1 ? e[V_ON] = 2; v += 1; );
 );
 
+// All Notes Off, for one channel's notes - and for the window's Play (-1),
+// which REAPER's stop has always ended.
+function voice_chan_off(chan) local(v, e)
+(
+  v = 0;
+  while (v < NV) (
+    e = VOX + 16 * v;
+    e[V_ON] == 1 && (e[V_CHAN] == chan || e[V_CHAN] < 0) ? e[V_ON] = 2;
+    v += 1;
+  );
+);
+
 function voice_kill() ( memset(VOX, 0, 16 * NV); );
 
-function sustain_set(on) local(v, e)
+function sustain_set(chan, on) local(v, e)
 (
-  sustain = on;
+  SUS[chan] = on;
   !on ? (
     v = 0;
     while (v < NV) (
       e = VOX + 16 * v;
-      e[V_ON] == 1 && e[V_HELD] ? e[V_ON] = 2;
+      e[V_ON] == 1 && e[V_HELD] && e[V_CHAN] == chan ? e[V_ON] = 2;
       v += 1;
     );
   );
 );
 
-// The MIDI of one block, and the window's requests. MIDI passes through.
-function voice_block() local(ofs, m1, m2, m3, st, ch)
+// The sample rate changed: what is sounding keeps its pitch. (With
+// ext_noinit, REAPER asks for this to be watched in @block.)
+function voice_rate() local(v, e)
 (
+  v = 0;
+  while (v < NV) (
+    e = VOX + 16 * v;
+    e[V_ON] ? (
+      e[V_INC] *= rate_seen / srate;
+      wmode == 0 ? e[V_MIP] = mip_level(note_freq(e[V_NOTE]));
+    );
+    v += 1;
+  );
+  rate_seen = srate;
+);
+
+// One MIDI event, played now.
+function midi_play(m1, m2, m3) local(st, ch)
+(
+  st = m1 & 240; ch = m1 & 15;
+  st == 144 && m3 > 0 ? voice_on(m2, m3, ch) :
+  st == 128 || st == 144 ? voice_off(m2, ch) :
+  st == 176 && m2 == 64 ? sustain_set(ch, m3 >= 64) :
+  st == 176 && (m2 == 120 || m2 == 123) ? voice_chan_off(ch);
+);
+
+// The waiting events due by sample t of the block, in the order they came.
+function midi_due(t) local(q)
+(
+  while (mq_at < mq_n && MQ[4 * mq_at] <= t) (
+    q = MQ + 4 * mq_at;
+    mq_at += 1;
+    midi_play(q[1], q[2], q[3]);
+  );
+);
+
+// All of them, now.
+function midi_flush() local(q)
+(
+  while (mq_at < mq_n) (
+    q = MQ + 4 * mq_at;
+    mq_at += 1;
+    midi_play(q[1], q[2], q[3]);
+  );
+  mq_at = 0; mq_n = 0;
+);
+
+// The MIDI of one block, kept for voice_tick to play at its own samples,
+// and the window's requests. MIDI passes through.
+function voice_block() local(ofs, m1, m2, m3, st, q)
+(
+  rate_seen != srate ? voice_rate();
+  midi_flush();     // (anything timed past the last block's end)
+  blk_pos = 0;
   atk_inc = slider2 > 0 ? 1000 / (slider2 * srate) : 1;
   rel_dec = slider3 > 0 ? 1000 / (slider3 * srate) : 1;
   out_gain = 10 ^ (slider1 / 20);
@@ -111,11 +178,13 @@ function voice_block() local(ofs, m1, m2, m3, st, ch)
   aud_stop ? ( voice_all_off(); aud_stop = 0; );
   aud_req ? ( voice_on(wmode == 0 ? 60 : wroot, 100, -1); aud_req = 0; );
   while (midirecv(ofs, m1, m2, m3)) (
-    st = m1 & 240; ch = m1 & 15;
-    st == 144 && m3 > 0 ? voice_on(m2, m3, ch) :
-    st == 128 || st == 144 ? voice_off(m2, ch) :
-    st == 176 && m2 == 64 ? sustain_set(m3 >= 64) :
-    st == 176 && (m2 == 120 || m2 == 123) ? voice_all_off();
+    st = m1 & 240;
+    st == 144 || st == 128 || (st == 176 && (m2 == 64 || m2 == 120 || m2 == 123)) ? (
+      mq_n >= MQMAX ? midi_flush();   // too many to keep: early, but none lost
+      q = MQ + 4 * mq_n;
+      q[0] = ofs; q[1] = m1; q[2] = m2; q[3] = m3;
+      mq_n += 1;
+    );
     midisend(ofs, m1, m2, m3);
   );
 );
@@ -123,6 +192,8 @@ function voice_block() local(ofs, m1, m2, m3, st, ch)
 // One output value: every voice, mixed.
 function voice_tick() local(v, e, out, x, i, f, base, p, n)
 (
+  mq_at < mq_n ? midi_due(blk_pos);
+  blk_pos += 1;
   out = 0;
   n = 0;
   v = 0;

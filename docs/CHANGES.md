@@ -15,6 +15,13 @@ nothing to do with the versions since.
 
 - **Exporting right after you put a damaged recording back works** (0246). For a moment, Kalibre could still say its sound was missing.
 
+## 1.1.17 (31 December 2026)
+
+- **Audio Drawer plays each note at its exact moment** (0153). Notes were pulled to the start of the audio buffer, and one shorter than the buffer could be silent.
+- **Audio Drawer's sustain pedal holds only its own MIDI channel's notes** (0153), and so do All Notes Off and All Sound Off. It's now its version 1.3.1.
+- **Filter Drawer changed from Natural to Linear while playing no longer sounds everything twice** (0154). Changing to or from Linear, or Linear's Quality, makes a short silence instead. It's now its version 1.4.1.
+- **Waveshape Drawer says that Soft Clip Output can go a little over full level** (0154) with Oversampling on: up to about 0.6 dB, on loud and very high notes. Its sound is the same. It's now its version 1.4.1, and EQ Drawer 1.3.1.
+
 ## 1.1.15 (31 December 2026)
 
 - **Transient Shuffler 1.4** (0066) has new controls. **Attack blend** mixes the borrowed attack with the sample's own, **Offset** and **Flip** line the two up by ear, and **Attack** and **Body** play one part of the result alone. The result's peak is shown beside it.
