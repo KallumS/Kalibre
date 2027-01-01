@@ -29,6 +29,7 @@ Each section ends with what has been tried and what hasn't.
 | | [EQ Drawer](#eq-drawer) | | |
 | | [Notepad](#notepad) | | |
 | | [Waveshape Drawer](#waveshape-drawer) | | |
+| | [Audio Visualizer](#audio-visualizer) | | |
 | [X/Y Morph (instrument)](#xy-morph) | [Stereo Split](#stereo-split) | | |
 
 **Modulators** (LFO, ADSR and ADR envelopes, Envelope Follower, Drawn
@@ -698,6 +699,40 @@ Expander, Diode, Square, and your own.
 *Tried in tests: Clean, it leaves a sound as it was to −44 dB (its
 oversampling filters' own small difference), 75 samples later, as it says.
 Its drawing is untried in Kalibre by hand.*
+
+### Audio Visualizer
+
+**Twenty-five pictures that move with the music** (KallumS/Audio-Visualizer),
+each drawn by code as the song plays. An audio effect that leaves the sound
+alone, with no delay. Put it on a track, or on the master for the whole song.
+
+| Kind | Visualizers |
+| --- | --- |
+| **Waves** | Oscilloscope, Twin Waves, Stereo Scope, Wave Ring, Ridgelines |
+| **Spectrum** | Bars, Radial Bars, Waterfall, Mountains, Note Wheel |
+| **Motion** | Fireworks, Fountain, Starfield, Rain, Constellation |
+| **Shapes** | Tunnel, Kaleidoscope, Crystal, Spirograph, Flower |
+| **Scenes** | City, Night Drive, Ocean, Lightning, Aurora |
+
+| Control | Does |
+| --- | --- |
+| **Previous**, **Next**, **Surprise Me** | Another one; the arrow keys too. |
+| **Full Picture** | Fills its window (F, or double-click the picture). |
+| **Auto Level** | Quiet and loud music move the picture equally (on at first). |
+| **Sensitivity**, **Smoothness**, **Motion** | How strongly it answers, how closely it follows, how fast it moves by itself. |
+| **Color** | The theme's, Sunset, Ocean or Rainbow. |
+| **Change Every** | Another one every 4, 8, 16 or 32 bars while the song plays. |
+
+**View** has Reduce Motion and Text Size. No picture flashes the whole window.
+
+> **In Kalibre:** its sliders start folded away, as the Drawers' do: **Show
+> Sliders** opens them, to automate which picture shows and how it moves. It
+> takes Kalibre's theme.
+
+![Audio Visualizer in the rack](guide/audio-visualizer.png)
+
+*Tried in tests: the sound comes out as it went in, the picture moves with it
+and settles in silence. Not yet tried by hand on the Mac.*
 
 ### Legato Creator
 
