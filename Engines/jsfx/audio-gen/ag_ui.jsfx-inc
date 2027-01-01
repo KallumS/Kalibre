@@ -276,6 +276,7 @@ function say(str, warn)
   strcpy(#msg, str);
   msg_on = 1;
   msg_warn = warn;
+  num_on = 0;     // another message ends typing a loop's number
 );
 
 function ui_welcome()
@@ -302,6 +303,7 @@ function ui_loaded() local(k)
   k = 0;
   while (k < SNDN) ( LVOL[k] = clamp(LVOL[k], -36, 12); LPAN[k] = clamp(LPAN[k], -1, 1); LWID[k] = clamp(LWID[k], 0, 1); k += 1; );
   swing = clamp(swing, 0, 0.75);
+  heard_score = 0;     // (the audio it was heard in isn't kept)
   hist_reset("Open");
   sel_line = 0;
   olen = 0;
@@ -554,6 +556,8 @@ function menu_loop()
   m_item("", "Play Loop\tL", A_PLAY_LOOP);
   m_item("", "Play Sound\tSpace", A_PLAY_SOUND);
   m_sep();
+  m_item("", "Loop Number…\tN", A_NUMBER);
+  m_sep();
   m_item(steps == 16 ? "!" : "", "16 Steps (1 Bar)", A_STEPS16);
   m_item(steps == 32 ? "!" : "", "32 Steps (2 Bars)", A_STEPS32);
 );
@@ -610,6 +614,7 @@ A_KIND = 200;       // 200..216: what Generate makes for the chosen sound
 A_MUTE = 300;       // 300..315
 A_NOTE = 400;       // 400..424: the chosen step's note, -12..+12
 A_ADD_FM = 66; A_ADD_LP = 67;
+A_NUMBER = 68; A_NUMBER_GO = 69;   // type a loop's number; make that loop
 
 function changed(name)
 (
@@ -626,6 +631,29 @@ function loop_words(dst) local(pc)
               pc == 6 ? "F#" : pc == 7 ? "G" : pc == 8 ? "G#" : pc == 9 ? "A" : pc == 10 ? "A#" : "B");
   heard_bpm > 0 ? sprintf(dst, "Heard at %.1f BPM", heard_bpm) : sprintf(dst, "Loop %d, in %s minor", loop_seed, #lk);
   dst;
+);
+
+// A loop by its number: typed in the Loop Number button, which shows what
+// is typed (num_v, 0 for nothing yet). The message says what to do.
+function num_start()
+(
+  say("Type a loop’s number, from 1 to 99999, then press Return to make it. Esc leaves this loop as it is.", 0);
+  num_on = 1; num_v = 0; num_press = 0;
+);
+
+function num_end() ( num_on ? ( num_on = 0; msg_on = 0; ); );
+
+// Kept sounds and Makes are part of what a number makes: say when they
+// are in play, so a number that makes another loop is no surprise.
+function num_said() local(k, kept, made)
+(
+  kept = made = 0;
+  k = 0; while (k < SNDN) ( kept += KEEP[k]; !KEEP[k] && WANT[k] != K_ANY ? made += 1; k += 1; );
+  loop_words(#t);
+  strcat(#t, ".");
+  kept > 0 ? strcat(#t, " The sounds you keep stayed as they were.");
+  made > 0 ? strcat(#t, " What you chose in Makes was used, so it can differ from the same number without.");
+  say(#t, 0);
 );
 
 function edited(s) ( sndb(s)[F_SRC] = sndb(s)[F_SRC] == SRC_HEARD ? SRC_HEARD : SRC_EDITED; );
@@ -711,8 +739,20 @@ function insert(loop) local(track, n, L, sd)
   );
 );
 
+// How well it matched, whole and in parts, added to dst.
+function add_part(dst, name, v, n) ( v >= 0 ? ( sprintf(#pt, "%s%s %d%%", n > 0 ? ", " : "", name, floor(v * 100 + 0.5)); strcat(dst, #pt); n += 1; ); n; );
+function match_words(dst) local(n)
+(
+  sprintf(dst, "%d%%: ", floor(heard_score * 100 + 0.5));
+  n = add_part(dst, "rhythm", heard_rhythm, 0);
+  n = add_part(dst, "pitch", heard_pitch, n);
+  n = add_part(dst, "tone", heard_tone, n);
+  n = add_part(dst, "stereo", heard_stereo, n);
+  dst;
+);
+
 // Listening, once audio is in ORIG.
-function do_listen(name) local(n, sc)
+function do_listen(name) local(n)
 (
   // listening writes over the loop: if nothing comes of it (silence, or
   // clicks no sound fits), the loop goes back as it was
@@ -724,18 +764,19 @@ function do_listen(name) local(n, sc)
     sprintf(#t, "Nothing in “%s” could be heard as a sound, so your loop is as it was. Try a louder or longer sound.", name);
     say(#t, 1);
   ) : (
-    sc = match_score(orate);
-    heard_score = sc;
-    k_ = 0; while (k_ < SNDN) ( KEEP[k_] = 0; k_ += 1; );
+    // (a lane muted before would leave out a sound just heard)
+    k_ = 0; while (k_ < SNDN) ( KEEP[k_] = 0; MUTE[k_] = 0; k_ += 1; );
+    heard_score = match_score(orate);
+    match_parts(orate);
     cur = 0; sel_line = 0;
     hist_push("Listen");
     disp_dirty = 1;
     n == 1 ? (
-      sprintf(#t, "Heard “%s” as one sound: its equation is on the right. It matches the original %d%%. Play Original to compare.", name, floor(sc * 100 + 0.5));
+      sprintf(#t, "Heard “%s” as one sound: its equation is on the right. It matches the original %d%%. Play Original to compare.", name, floor(heard_score * 100 + 0.5));
     ) : (
       sprintf(#t, "Heard “%s” as %d sounds on %d steps, at %.1f BPM", name, n, steps, heard_bpm);
       swing > 0 ? ( sprintf(#t2, ", swung %d%%", floor(swing * 100 + 0.5)); strcat(#t, #t2); );
-      sprintf(#t2, ": their equations match the original %d%%. Play Original to compare; the loop plays at the project’s tempo.", floor(sc * 100 + 0.5));
+      sprintf(#t2, ": their equations match the original %d%%. Play Original to compare; the loop plays at the project’s tempo.", floor(heard_score * 100 + 0.5));
       strcat(#t, #t2);
     );
     say(#t, 0);
@@ -750,12 +791,14 @@ function do_action(a) local(k, sd)
   a == A_PREV ? a = A_SOUND1 + (cur + SNDN - 1) % SNDN :
   a == A_NEXT ? a = A_SOUND1 + (cur + 1) % SNDN :
   a == A_MAKES ? ( menu_makes(); a = m_show(makes_x, makes_y); );   // a kind, or 0: nothing
-  a == A_GENERATE ? (
-    gen_loop(pick_seed());
+  a == A_NUMBER ? num_start() :
+  a == A_GENERATE || a == A_NUMBER_GO ? (
+    gen_loop(a == A_NUMBER_GO ? num_v : pick_seed());
     heard_score = 0;
     sel_line = 0;
-    sprintf(#t, "Generate %d", loop_seed);
+    sprintf(#t, a == A_NUMBER_GO ? "Loop %d" : "Generate %d", loop_seed);
     changed(#t);
+    a == A_NUMBER_GO ? num_said();
   ) :
   a == A_GEN_SOUND ? (
     k = gen_sound(cur, WANT[cur], pick_seed(), loop_key);
@@ -835,6 +878,15 @@ function handle_key(c) local(cmd, shift)
 (
   cmd = mouse_cap & 4;
   shift = mouse_cap & 8;
+  // typing a loop's number: digits, Backspace, Return and Esc are its own,
+  // and no other letter does what it does otherwise. Tab and Cmd end it.
+  num_on && (cmd || c == 9) ? num_end();
+  num_on ? (
+    c >= '0' && c <= '9' ? ( num_v * 10 + c - '0' <= MAXSEED ? num_v = num_v * 10 + c - '0'; ) :
+    c == 8 ? num_v = floor(num_v / 10) :
+    c == 13 ? ( num_v > 0 ? do_action(A_NUMBER_GO) : num_end(); ) :
+    c == 27 ? num_end();
+  ) :
   c >= 1 && c <= 26 && cmd ? (
     c == 26 ? do_action(shift ? A_REDO : A_UNDO) :
     c == 25 ? do_action(A_REDO) :
@@ -856,6 +908,7 @@ function handle_key(c) local(cmd, shift)
   c == 'up' ? do_action(A_LINE_UP) :
   c == 'down' ? do_action(A_LINE_DOWN) :
   c == 'g' ? do_action(A_GENERATE) :
+  c == 'n' ? do_action(A_NUMBER) :
   c == 'v' ? do_action(A_VARY) :
   c == 'l' ? do_action(A_PLAY_LOOP) :
   c == 'o' ? do_action(A_PLAY_ORIG) :
@@ -1207,12 +1260,23 @@ function eq_panel(x, y, w, bottom) local(yy, k, h, th, id, over, lt, t, b, top)
 // --------------------------------------------------------------------------
 // The bar of buttons over the wave
 
-function top_bar(x, y, r) local(b, lab)
+function top_bar(x, y, r) local(b, lab, short)
 (
   flow_start(x, y, r);
-  b = bw("Generate");
-  button(600, "Generate", flow_next(b), flow_y, b, 0, 1, "A new loop from a new number: every sound not kept, and its steps. G does the same.") ? do_action(A_GENERATE);
-  flow_done(last_w);
+  // a window too short for a row more: Loop Number is in the menu and on N,
+  // and what is typed shows where Generate was
+  short = gfx_h < px(300);
+  !short || !num_on ? (
+    b = bw("Generate");
+    button(600, "Generate", flow_next(b), flow_y, b, 0, 1, "A new loop from a new number: every sound not kept, and its steps. G does the same.") ? do_action(A_GENERATE);
+    flow_done(last_w);
+  );
+  !short || num_on ? (
+    num_on ? ( num_v > 0 ? sprintf(#num, "Loop %d|", num_v) : strcpy(#num, "Loop |"); ) : strcpy(#num, "Loop Number…");
+    b = max(bw("Loop Number…"), bw("Loop 99999|"));
+    button(607, #num, flow_next(b), flow_y, b, num_on, 1, "Makes the loop with a number you type: every number makes its own loop, the same each time. N does the same.") && !num_on ? do_action(A_NUMBER);
+    flow_done(last_w);
+  );
   b = bw("Vary");
   button(601, "Vary", flow_next(b), flow_y, b, 0, 1, "Nudges every number of the chosen sound’s equation a little. V does the same.") ? do_action(A_VARY);
   flow_done(last_w);
@@ -1296,10 +1360,10 @@ function status_line(x, y, w) local(b, h)
 (
   b = sndb(cur);
   loop_words(#st);
-  sprintf(#st2, ". Sound %d rings for %.2f seconds, to silence", cur + 1, snd_len(cur));
+  // (short: a second line here is a lane fewer in the window)
+  heard_score > 0 ? ( strcat(#st, ", matching "); strcat(#st, match_words(#mw)); );
+  sprintf(#st2, heard_score > 0 ? ". Sound %d rings for %.2f seconds." : ". Sound %d rings for %.2f seconds, to silence.", cur + 1, snd_len(cur));
   strcat(#st, #st2);
-  heard_score > 0 ? ( sprintf(#st2, "; the equations match what was heard %d%%", floor(heard_score * 100 + 0.5)); strcat(#st, #st2); );
-  strcat(#st, ".");
   h = wrap_text(#st, x, y, w, C_DIM, 1);
   h;
 );
@@ -1444,6 +1508,10 @@ function ui_frame() local(m, y, k, i, c, rw, cw, low, stacked, sh)
     eq_panel(2 * m + cw, px(28) + m + (msg_on ? msg_h + m : 0), rw, gfx_h - m);
   );
   mouse_wheel = 0;
+  // a click anywhere else ends typing a number (once it has done its work:
+  // ending it on the press would move the button from under the pointer)
+  num_on && mpress && hover_now != 607 ? num_press = 1;
+  num_on && mrelease && num_press ? num_end();
   menu_bar();
   tooltip();
   memcpy(CTLP, CTL, 6 * ctl_n);

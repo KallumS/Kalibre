@@ -62,6 +62,22 @@ function eq_setup()
   SNAPW = 4096;
   HISTN = 64;         // to 4456448
   BEFORE = 4456448;   // the loop as it was before listening: a snapshot
+  // listening again (ag_listen): 4470784 on
+  NEWE = 4470784;     // what is new at each step of what is left: 1024
+  TRIED = 4471808;    // the steps tried: 1024
+  KEPT = 4472832;     // the sounds before a try: 4096
+  CT = 4476928;       // where each sound's render at each note is (32 a sound): 512
+  AG_REF = 4477440;   // how far each sound's heights were turned up since: 16
+  CR = 4477472;       // AG_REF when each was rendered: 512
+  SHARE = 4477984;    // how much of each band is one sound's: 48
+  OWGT = 4478976;     // how loud each frame of the audio is: 1024
+  OPIC = 4487168;     // the audio's picture, 24 bands a frame in dB: 24576
+  MPIC = 4519936;     // the loop's, in power
+  MSPAN = 4552704;    // a stretch of it, kept
+  LEFT = 4718592;     // the audio with the loop taken out: up to AG_MAX and a frame
+  AG_MAX = 524288;
+  AG_STORE = 5308416; // the renders, to AG_END
+  AG_END = 8388608;
   ORIG = 8388608;     // the audio listened to (its middle, L+R over 2), up to
   ORIGMAX = 4194304;  // 2^22 samples: 87 seconds at 48 kHz
   SIDE = 12582912;    // and its side, L-R over 2, for where each sound sits
@@ -804,7 +820,7 @@ function vary_sound(s, vseed) local(b, k, t, r)
 
 // --------------------------------------------------------------------------
 // The history: every step keeps all four sounds, the pattern and the
-// loop's settings, whole: sounds, steps, notes, the mixer, swing (2205 numbers).
+// loop's settings, whole: sounds, steps, notes, the mixer, swing, how well it matched what was heard (2210 numbers).
 
 function snap_save(dst)
 (
@@ -816,6 +832,7 @@ function snap_save(dst)
   memcpy(dst + 2080, LPAN, SNDN);
   memcpy(dst + 2096, LWID, SNDN);
   dst[2200] = steps; dst[2201] = loop_key; dst[2202] = loop_seed; dst[2203] = heard_bpm; dst[2204] = swing;
+  dst[2205] = heard_score; dst[2206] = heard_rhythm; dst[2207] = heard_pitch; dst[2208] = heard_tone; dst[2209] = heard_stereo;
 );
 
 function snap_load(src) local(s)
@@ -828,6 +845,7 @@ function snap_load(src) local(s)
   memcpy(LPAN, src + 2080, SNDN);
   memcpy(LWID, src + 2096, SNDN);
   steps = src[2200]; loop_key = src[2201]; loop_seed = src[2202]; heard_bpm = src[2203]; swing = src[2204];
+  heard_score = src[2205]; heard_rhythm = src[2206]; heard_pitch = src[2207]; heard_tone = src[2208]; heard_stereo = src[2209];
   s = 0; while (s < SNDN) ( snd_tidy(s); s += 1; );
   eq_changed = 1;
 );
