@@ -838,8 +838,15 @@ void Window::mouseDown (draw::Point p, Modifiers mods, double time)
     if (held == nullptr) return;
     auto* target = held;
     // The keys to it, by a click (if it takes them so).
+    auto* had = focus;
     if (target->getMouseClickGrabsKeyboardFocus()) giveKeysTo (*target, View::Focus::mouse, true);
     if (carrierOf (*target) == nullptr) return;   // gone, giving it the keys
+    // Nothing took them, and what has them gives them up to a click outside it: the content's, or no one's (0251).
+    if (focus != nullptr && focus == had && focus->getClickOutsideTakesKeys() && target != focus && ! within (target, *focus))
+    {
+        setFocus (root.getWantsKeyboardFocus() ? &root : nullptr, View::Focus::mouse);
+        if (carrierOf (*target) == nullptr) return;
+    }
     clicksNow = clicksSoFar();
     target->mouseDown (mouseFor (*target, p, mods, time, clicksNow, false));
     updateCursor();

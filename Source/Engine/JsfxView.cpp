@@ -141,14 +141,15 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
             f.input.keys.pop();
             ysfx_gfx_add_key (effect, mods, key, pressed);
         }
+        // The first @gfx after opening: REAPER still says it isn't visible. Told before the mouse:
+        // Command, Shift and the rest are told with no button down only while it has the keys (0251).
+        ysfx_gfx_set_window_state (effect, f.window.hasFocus, f.window.isVisible && ! f.window.justReopened, f.window.mouseOver);
         ysfx_gfx_update_mouse (effect, f.input.mods, f.input.x, f.input.y, f.input.buttons, f.input.wheel, f.input.hwheel);
         if (! f.input.dropped.empty())   // Kalibre: the files dropped, with this frame's pointer
         {
             const std::lock_guard<std::mutex> g (droppedLock);
             dropped = f.input.dropped;
         }
-        // The first @gfx after opening: REAPER still says it isn't visible.
-        ysfx_gfx_set_window_state (effect, f.window.hasFocus, f.window.isVisible && ! f.window.justReopened, f.window.mouseOver);
 
         auto& t = *f.target;
         bool mustRepaint;
@@ -298,7 +299,7 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         return impl.droppedReturned.c_str();
     }
 
-    // ysfx's keys: the named ones its own, others the character typed (Ctrl+letter its letter).
+    // ysfx's keys: the named ones its own, others the character typed.
     static uint32_t keyCode (int code)
     {
         using K = kf::ui::Key;
@@ -314,6 +315,11 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
             case K::home: return ysfx_key_home;
             case K::end: return ysfx_key_end;
             case K::insert: return ysfx_key_insert;
+            // Kalibre's windows give these no character, so they never arrived (0251).
+            case K::deleteForward: case K::numberPadDelete: return ysfx_key_delete;
+            case K::backspace: return ysfx_key_backspace;
+            case K::escape: return ysfx_key_escape;
+            case K::enter: case K::tab: return (uint32_t) code;
             default: return 0;
         }
     }
@@ -326,6 +332,19 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         if (m.isAltDown()) y |= ysfx_mod_alt;
         if (m.isCommandDown()) y |= ysfx_mod_super;
         return y;
+    }
+
+    // The keys no longer held, told to the JSFX as let go.
+    void releaseKeys()
+    {
+        const auto now = kf::ui::modifiersNow();
+        for (auto it = keysPressed.begin(); it != keysPressed.end();)
+        {
+            if (kf::ui::isHeldNow (kf::ui::Key (it->code, now.withoutButtons()))) { ++it; continue; }
+            const auto ykey = it->ykey;
+            it = keysPressed.erase (it);
+            if (fx != nullptr && ysfx_has_section (fx.get(), ysfx_section_gfx)) input.keys.emplace (modifiers (now), ykey, false);
+        }
     }
 
     void keyModifiersNow() { input.mods = modifiers (kf::ui::modifiersNow()); }
@@ -385,8 +404,19 @@ struct JsfxView::Impl : std::enable_shared_from_this<JsfxView::Impl>
         f.input.y = kf::roundToInt (at.y * target->bitmapScale);
         f.input.wheel = input.wheel;
         f.input.hwheel = input.hwheel;
-        f.input.keys = std::move (input.keys);
-        input.keys = {};
+        // A script reads mouse_cap once a frame: the keys pressed with the same modifiers go together,
+        // with those modifiers, and any after them wait for the next frame (0251).
+        for (bool pressed = false; ! input.keys.empty(); input.keys.pop())
+        {
+            const auto& [mods, key, down] = input.keys.front();
+            if (down)
+            {
+                if (pressed && mods != f.input.mods) break;
+                f.input.mods = mods;
+                pressed = true;
+            }
+            f.input.keys.push (input.keys.front());
+        }
         if (dropping) f.input.dropped = std::exchange (input.dropped, {});
         input.wheel = input.hwheel = 0;
         f.window = window;
@@ -401,6 +431,7 @@ JsfxView::JsfxView() : impl (std::make_shared<Impl>()), passing (std::make_uniqu
     impl->self = this;
     impl->window.hasFocus = hasKeyboardFocus();
     impl->window.isVisible = isVisible();
+    setClickOutsideTakesKeys (true);   // its own Command keys are the song's again after a click elsewhere (0251)
     setWantsKeyboardFocus (true);   // not opaque, as ysfx's was: nothing's drawn until the JSFX's first frame
 }
 
@@ -469,9 +500,21 @@ void JsfxView::resized()
     if (impl->updateTarget (-1, -1, -1)) impl->dirty = true;
 }
 
+// A key of the JSFX's own with Command, and Shift or not; with Option, or the Mac's Control, it's another.
+bool JsfxView::takesCommand (const kf::ui::Key& key) const
+{
+    const auto held = key.modifiers().flags & kf::ui::Modifiers::allKeys & ~kf::ui::Modifiers::shift;
+    if (held != kf::ui::Modifiers::command) return false;
+    const auto has = [this] (int c) { return c > ' ' && c < 0x7f && commandKeys.find ((char) c) != std::string::npos; };
+    return has (key.code()) || has ((int) key.character());   // a number pad's + is the character's
+}
+
 bool JsfxView::keyPressed (const kf::ui::Key& key)
 {
     impl->keyModifiersNow();
+    // The Mac never says a key was let go while Command was held: one not held now is let go here,
+    // or a second Command+Z would be taken for the first still down (0251).
+    impl->releaseKeys();
     for (const auto& kp : impl->keysPressed)
         if (kp.code == key.code()) return true;
     Impl::Pressed kp;
@@ -479,14 +522,20 @@ bool JsfxView::keyPressed (const kf::ui::Key& key)
     kp.ykey = Impl::keyCode (key.code());
     if (kp.ykey == 0)
     {
-        kp.ykey = (uint32_t) key.character();
-        if (key.modifiers().isCtrlDown() && kp.ykey >= 1 && kp.ykey <= 26) kp.ykey = kp.ykey - 1 + 'a';
+        // With Command, Control or Alt a letter is its key, whatever it types (nothing on Windows, a
+        // sign with the Mac's Option); ysfx gives it its number. Another key that types nothing is its key too.
+        const auto m = key.modifiers();
+        const bool combined = m.isCommandDown() || m.isCtrlDown() || m.isAltDown();
+        if (combined && key.code() >= 'A' && key.code() <= 'Z') kp.ykey = (uint32_t) (key.code() - 'A' + 'a');
+        else if (key.character() != 0) kp.ykey = (uint32_t) key.character();
+        else if (combined && key.code() > ' ' && key.code() < 0x100) kp.ykey = (uint32_t) key.code();
     }
     kp.ymods = Impl::modifiers (key.modifiers());
     impl->keysPressed.push_back (kp);
     if (ysfx_t* fx = impl->fx.get(); fx != nullptr && ysfx_has_section (fx, ysfx_section_gfx))
         impl->input.keys.emplace (kp.ymods, kp.ykey, true);
-    // Escape closes the window, space plays, and combinations are the app's.
+    // Escape closes the window, space plays, and combinations are the app's, but for the JSFX's own.
+    if (takesCommand (key)) return true;
     if (key.code() == kf::ui::Key::escape || key.code() == kf::ui::Key::space) return false;
     if (key.modifiers().isCtrlDown() || key.modifiers().isCommandDown()) return false;
     return true;
@@ -495,19 +544,7 @@ bool JsfxView::keyPressed (const kf::ui::Key& key)
 bool JsfxView::keyStateChanged (bool isKeyDown)
 {
     impl->keyModifiersNow();
-    if (! isKeyDown)
-    {
-        const auto now = kf::ui::modifiersNow();
-        for (auto it = impl->keysPressed.begin(); it != impl->keysPressed.end();)
-        {
-            if (kf::ui::isHeldNow (kf::ui::Key (it->code, now.withoutButtons()))) { ++it; continue; }
-            auto kp = *it;
-            it = impl->keysPressed.erase (it);
-            kp.ymods = Impl::modifiers (now);
-            if (ysfx_t* fx = impl->fx.get(); fx != nullptr && ysfx_has_section (fx, ysfx_section_gfx))
-                impl->input.keys.emplace (kp.ymods, kp.ykey, false);
-        }
-    }
+    if (! isKeyDown) impl->releaseKeys();
     const auto mods = kf::ui::modifiersNow();
     return ! (mods.isCtrlDown() || mods.isCommandDown());
 }

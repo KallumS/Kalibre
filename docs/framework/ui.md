@@ -451,6 +451,8 @@ Layer 2 gives the views their own kind (`kf::ui`):
   JUCE's (a view that uses only some calls `passWheelOn()`).
 - `View::setEnabled` (layer 4): greyed, it and its children (JUCE's
   `setEnabled`); `View::setMouseClickGrabsKeyboardFocus`;
+  `View::setClickOutsideTakesKeys` (Kalibre's own, 0251: a click anywhere
+  outside it takes the keys back, even where nothing clicked takes them);
   `View::focusCause` (Tab, a click, or asked for); `View::tickState` and
   `View::toggle` for a screen reader's tick.
 - `kf::ui::Peer`: what carries a view on screen: Kalibre's own window
