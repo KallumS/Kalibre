@@ -1,0 +1,291 @@
+// Audio Visualizer - colours, sizes and strokes.
+//
+// The house scheme (docs/COLOUR.md), the family's themes and fades, the
+// pictures' own colours (LUT, from one of four choices), and the few shapes
+// every picture is made of: only what REAPER, Kalibre and Live all draw.
+
+@init
+
+C_ACCENT = $xFFF200;  C_ACCENT_HOVER = $xFFF42E;  C_ACCENT_HELD = $xD1C600;
+C_CONTROL = $xA9AFBA; C_CONTROL_HOVER = $xC0C6CF; C_CONTROL_HELD = $x8F96A2;
+C_GROUND = $x23272E;  C_SUNKEN = $x1A1D23;        C_RULE = $x3A404A;
+C_INK = $x14171C;     C_TEXT = $xDDE1E7;          C_DIM = $xB0B6C0;
+C_DISABLED = $x8A919C; C_ROLL = $x111419;         C_BEAT = $x1E2228;
+C_MENU = $x2A2F37;    C_BAR = $x1B1F25;           C_RING = $xF2F4F7;
+C_WARN_TEXT = $xFF9E96; C_THUMB = $x6D7581;
+
+// ==== The look: themes and fades. The same in every device of the family. ====
+//
+// Themes are Kalibre's. The window is drawn in the first one's colours, and
+// kt_turn(), after a colour is set, turns it to the chosen theme's: a grey to
+// the theme's grey of the same step, the yellow to the theme's accent, any other
+// colour its own hue at the theme's brightness. In the first it does nothing.
+// A click's change fades in over a sixth of a second (kt_begin, kt_end): what
+// was shown is laid over what is, less of it each frame. A drag is never faded.
+// kt_host is 1 in a host that does both itself (Kalibre).
+KT_THEMES = 20;
+
+function kt_pick(n)
+(
+  n == 1 ? ( // Violet Lime
+    kt_a = 0x9BFF5A; kt_1 = 0x140A1C; kt_2 = 0x1F102B; kt_3 = 0x241332; kt_4 = 0x2B163C; kt_5 = 0x452A5B;
+    kt_6 = 0x7B5C93; kt_7 = 0x9680A8; kt_8 = 0xBBB4C0; kt_9 = 0xE1DEE3; kt_10 = 0xF4F2F5;
+  )
+  : n == 2 ? ( // Crimson Night
+    kt_a = 0xFF7E6E; kt_1 = 0x1D090B; kt_2 = 0x2D0D10; kt_3 = 0x351013; kt_4 = 0x3F1317; kt_5 = 0x5F262B;
+    kt_6 = 0x98575D; kt_7 = 0xAB7D81; kt_8 = 0xC2B3B4; kt_9 = 0xE4DDDE; kt_10 = 0xF5F2F3;
+  )
+  : n == 3 ? ( // Obsidian
+    kt_a = 0xC9B6FF; kt_1 = 0x070609; kt_2 = 0x0B090E; kt_3 = 0x0C0B11; kt_4 = 0x0F0D14; kt_5 = 0x18161F;
+    kt_6 = 0x726C84; kt_7 = 0x908B9C; kt_8 = 0xB9B7BD; kt_9 = 0xE0DFE2; kt_10 = 0xF3F3F4;
+  )
+  : n == 4 ? ( // Silver Lagoon
+    kt_a = 0x58A8F8; kt_1 = 0xF5F8FC; kt_2 = 0xE1EBF5; kt_3 = 0xD5E3F1; kt_4 = 0xC4D8EB; kt_5 = 0x84ADD6;
+    kt_6 = 0x3B76B1; kt_7 = 0x3B76B1; kt_8 = 0x22384F; kt_9 = 0x10151A; kt_10 = 0x06080A;
+  )
+  : n == 5 ? ( // Cobalt Flare
+    kt_a = 0xFF8A70; kt_1 = 0x080F24; kt_2 = 0x0D1737; kt_3 = 0x0F1B40; kt_4 = 0x12204C; kt_5 = 0x263972;
+    kt_6 = 0x4764BD; kt_7 = 0x7987AE; kt_8 = 0xB2B6C3; kt_9 = 0xDDDFE4; kt_10 = 0xF2F3F5;
+  )
+  : n == 6 ? ( // Emerald Glow
+    kt_a = 0x6CFF8E; kt_1 = 0x0A1C0E; kt_2 = 0x102B16; kt_3 = 0x13321A; kt_4 = 0x163C1E; kt_5 = 0x2A5B35;
+    kt_6 = 0x5C9368; kt_7 = 0x80A889; kt_8 = 0xC1C8C2; kt_9 = 0xDEE3DF; kt_10 = 0xF2F5F3;
+  )
+  : n == 7 ? ( // Ember Gold
+    kt_a = 0xFFCB45; kt_1 = 0x1E1109; kt_2 = 0x2D1A0D; kt_3 = 0x351E0F; kt_4 = 0x3F2412; kt_5 = 0x5F3C25;
+    kt_6 = 0x997157; kt_7 = 0xAB8F7C; kt_8 = 0xC2B8B3; kt_9 = 0xE4E0DD; kt_10 = 0xF5F3F2;
+  )
+  : n == 8 ? ( // Frostbite
+    kt_a = 0x8FF3FF; kt_1 = 0x06181B; kt_2 = 0x082429; kt_3 = 0x0A2B31; kt_4 = 0x0C333A; kt_5 = 0x1B4D56;
+    kt_6 = 0x50949F; kt_7 = 0x78A8B0; kt_8 = 0xB1C1C3; kt_9 = 0xDCE3E4; kt_10 = 0xF2F5F5;
+  )
+  : n == 9 ? ( // Copper Tide
+    kt_a = 0xFFA04D; kt_1 = 0x081E18; kt_2 = 0x0D2E25; kt_3 = 0x0F362B; kt_4 = 0x124033; kt_5 = 0x256050;
+    kt_6 = 0x569987; kt_7 = 0x7CAC9F; kt_8 = 0xC5CECC; kt_9 = 0xDDE4E2; kt_10 = 0xF2F5F4;
+  )
+  : n == 10 ? ( // Plum Gold
+    kt_a = 0xFFD166; kt_1 = 0x200C19; kt_2 = 0x311227; kt_3 = 0x3A152D; kt_4 = 0x451936; kt_5 = 0x683055;
+    kt_6 = 0x935C81; kt_7 = 0xA8809A; kt_8 = 0xC0B4BC; kt_9 = 0xE3DEE1; kt_10 = 0xF5F2F4;
+  )
+  : n == 11 ? ( // Pebble Lemon
+    kt_a = 0xFFE100; kt_1 = 0xD4CDB6; kt_2 = 0xD0C8AF; kt_3 = 0xCCC3A7; kt_4 = 0xC7BEA0; kt_5 = 0xA39462;
+    kt_6 = 0x685E3D; kt_7 = 0x685E3D; kt_8 = 0x2E2A1E; kt_9 = 0x0D0C0A; kt_10 = 0x050403;
+  )
+  : n == 12 ? ( // Graphite Tangerine
+    kt_a = 0xFF7A00; kt_1 = 0x1E1C1A; kt_2 = 0x242220; kt_3 = 0x292624; kt_4 = 0x332F2C; kt_5 = 0x4F4944;
+    kt_6 = 0x9D958E; kt_7 = 0x9D958E; kt_8 = 0xC9C5C2; kt_9 = 0xE9E8E7; kt_10 = 0xF5F5F5;
+  )
+  : n == 13 ? ( // Gunmetal Blue
+    kt_a = 0x78A0FF; kt_1 = 0x292C47; kt_2 = 0x2F3353; kt_3 = 0x35395C; kt_4 = 0x3D426B; kt_5 = 0x5C63A0;
+    kt_6 = 0x959AC2; kt_7 = 0x959AC2; kt_8 = 0xDEDEE3; kt_9 = 0xF8F8F8; kt_10 = 0xFCFCFC;
+  )
+  : n == 14 ? ( // Slate Mint
+    kt_a = 0xB4F5A8; kt_1 = 0x273831; kt_2 = 0x2A3D36; kt_3 = 0x2F443D; kt_4 = 0x344B43; kt_5 = 0x507467;
+    kt_6 = 0x7EA597; kt_7 = 0x7EA597; kt_8 = 0xDEE2E0; kt_9 = 0xFDFDFD; kt_10 = 0xFEFEFE;
+  )
+  : n == 15 ? ( // Ink Azure
+    kt_a = 0x3DB8FF; kt_1 = 0x070F1B; kt_2 = 0x091323; kt_3 = 0x0A1526; kt_4 = 0x0B192D; kt_5 = 0x163159;
+    kt_6 = 0x5B8CD6; kt_7 = 0x5B8CD6; kt_8 = 0xA6BDE0; kt_9 = 0xDBE2EC; kt_10 = 0xF1F4F8;
+  )
+  : n == 16 ? ( // Chalk Apricot
+    kt_a = 0xFF9F5C; kt_1 = 0xFBF3EE; kt_2 = 0xF8E9E1; kt_3 = 0xF6E2D7; kt_4 = 0xF3DBCD; kt_5 = 0xE6B294;
+    kt_6 = 0xC1632D; kt_7 = 0xC5581A; kt_8 = 0x5D361F; kt_9 = 0x231913; kt_10 = 0x0D0907;
+  )
+  : n == 17 ? ( // Concrete Green
+    kt_a = 0x74F000; kt_1 = 0xBACEB7; kt_2 = 0xB3C9B0; kt_3 = 0xADC5AA; kt_4 = 0xA8C1A4; kt_5 = 0x6E9868;
+    kt_6 = 0x435D3F; kt_7 = 0x435D3F; kt_8 = 0x1D261C; kt_9 = 0x090B09; kt_10 = 0x030403;
+  )
+  : n == 18 ? ( // Steel Turquoise
+    kt_a = 0x3FDCC8; kt_1 = 0x193043; kt_2 = 0x1C374C; kt_3 = 0x203E56; kt_4 = 0x22425C; kt_5 = 0x35668F;
+    kt_6 = 0x71A2CA; kt_7 = 0x71A2CA; kt_8 = 0xD1D8DD; kt_9 = 0xEDEEEF; kt_10 = 0xF5F7F9;
+  )
+  : n == 19 ? ( // Linen Meadow
+    kt_a = 0x78DC4A; kt_1 = 0xFAF9F2; kt_2 = 0xF5F3E9; kt_3 = 0xF1EEE1; kt_4 = 0xECE9D8; kt_5 = 0xB9B59F;
+    kt_6 = 0x5F7FB0; kt_7 = 0x5F7FB0; kt_8 = 0x2C3C62; kt_9 = 0x14161C; kt_10 = 0x07080A;
+  );
+  kt_light = n == 4 || n == 11 || n == 16 || n == 17 || n == 19;
+  kt_0 = kt_light ? 0xFFFFFF : 0; kt_11 = kt_light ? 0 : 0xFFFFFF;
+  kt_n = n;
+);
+
+function kt_lin(v) ( v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ^ 2.4; );
+function kt_lum(r, g, b) ( 0.2126 * kt_lin(r) + 0.7152 * kt_lin(g) + 0.0722 * kt_lin(b); );
+function kt_lumc(c) ( kt_lum(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255); );
+function kt_step(lo, hi, y0, y1) ( kt_lo = lo; kt_hi = hi; kt_t = min(1, (kt_yy - y0) / (y1 - y0)); );
+function kt_hue(r, g, b) local(mx, mn, d) // to kt_h, 0 to 6
+(
+  mx = max(r, max(g, b)); mn = min(r, min(g, b)); d = max(0.000001, mx - mn);
+  kt_h = mx == mn ? 0 : mx == r ? (g - b) / d + (g < b ? 6 : 0) : mx == g ? (b - r) / d + 2 : (r - g) / d + 4;
+  kt_s = mx == mn ? 0 : d / max(0.000001, 1 - abs(mx + mn - 1));
+);
+
+function kt_turn() local(r, g, b, chroma, gr, gg, gb, want, ah, as, hr, hg, hb, lo, hi, m, c, k, d)
+(
+  kt_n > 0 ? (
+    r = min(1, max(0, gfx_r)); g = min(1, max(0, gfx_g)); b = min(1, max(0, gfx_b));
+    kt_yy = kt_lum(r, g, b);
+    kt_yy < 0.006897 ? kt_step(kt_0, kt_1, 0.000000, 0.006897)
+    : kt_yy < 0.012197 ? kt_step(kt_1, kt_2, 0.006897, 0.012197)
+    : kt_yy < 0.015733 ? kt_step(kt_2, kt_3, 0.012197, 0.015733)
+    : kt_yy < 0.020056 ? kt_step(kt_3, kt_4, 0.015733, 0.020056)
+    : kt_yy < 0.050607 ? kt_step(kt_4, kt_5, 0.020056, 0.050607)
+    : kt_yy < 0.175588 ? kt_step(kt_5, kt_6, 0.050607, 0.175588)
+    : kt_yy < 0.280544 ? kt_step(kt_6, kt_7, 0.175588, 0.280544)
+    : kt_yy < 0.464918 ? kt_step(kt_7, kt_8, 0.280544, 0.464918)
+    : kt_yy < 0.749921 ? kt_step(kt_8, kt_9, 0.464918, 0.749921)
+    : kt_yy < 0.902940 ? kt_step(kt_9, kt_10, 0.749921, 0.902940)
+    : kt_step(kt_10, kt_11, 0.902940, 1.000000);
+    gr = (((kt_lo >> 16) & 255) * (1 - kt_t) + ((kt_hi >> 16) & 255) * kt_t) / 255;
+    gg = (((kt_lo >> 8) & 255) * (1 - kt_t) + ((kt_hi >> 8) & 255) * kt_t) / 255;
+    gb = ((kt_lo & 255) * (1 - kt_t) + (kt_hi & 255) * kt_t) / 255;
+    chroma = max(r, max(g, b)) - min(r, min(g, b));
+    chroma > 0.05 ? (
+      want = kt_lumc(kt_lo) * (1 - kt_t) + kt_lumc(kt_hi) * kt_t;
+      kt_hue(r, g, b); ah = kt_h; as = kt_s;
+      d = abs(ah - 0.949020); d > 3 ? d = 6 - d;
+      d < 0.48 && as >= 0.3 ? ( // the family's yellows and oranges: the accent
+        kt_hue(((kt_a >> 16) & 255) / 255, ((kt_a >> 8) & 255) / 255, (kt_a & 255) / 255);
+        ah = kt_h; as *= kt_s;
+        // light words go on it: over a greyer theme's, darker still
+        want = kt_light ? max(want, min(0.13, (kt_lumc(kt_1) + 0.05) / 4.7 - 0.05)) : min(want, kt_lumc(kt_a));
+      );
+      hr = min(1, max(0, abs(ah - 3) - 1)) - 0.5;
+      hg = min(1, max(0, 2 - abs(ah - 2))) - 0.5;
+      hb = min(1, max(0, 2 - abs(ah - 4))) - 0.5;
+      lo = 0; hi = 1; k = 0;
+      while (k < 12) (
+        m = (lo + hi) * 0.5; c = (1 - abs(2 * m - 1)) * as;
+        kt_lum(m + c * hr, m + c * hg, m + c * hb) < want ? lo = m : hi = m;
+        k += 1;
+      );
+      k = min(1, (chroma - 0.05) / 0.1); // a grey with a little colour is partly both
+      gr += (m + c * hr - gr) * k; gg += (m + c * hg - gg) * k; gb += (m + c * hb - gb) * k;
+    );
+    gfx_r = gr; gfx_g = gg; gfx_b = gb;
+  );
+);
+
+// What gfx_clear wants, of the colour set now.
+function kt_clear() ( gfx_clear = floor(gfx_r * 255 + 0.5) + floor(gfx_g * 255 + 0.5) * 256 + floor(gfx_b * 255 + 0.5) * 65536; );
+
+KT_WAS = 126; KT_SHOWN = 127; // images
+function kt_copy(from, to) local(x, y, a, d, m)
+(
+  x = gfx_x; y = gfx_y; a = gfx_a; d = gfx_dest; m = gfx_mode;
+  gfx_setimgdim(to, gfx_w, gfx_h); gfx_dest = to; gfx_x = 0; gfx_y = 0; gfx_a = 1;
+  gfx_mode = 6; // every pixel as it is
+  gfx_blit(from, 1, 0);
+  gfx_x = x; gfx_y = y; gfx_a = a; gfx_dest = d; gfx_mode = m;
+);
+
+// First in @gfx: the theme, and a press or a release heard.
+function kt_begin() local(down)
+(
+  slider8 > KT_THEMES - 0.5 ? slider8 = 4;   // Silver Lagoon, which was the last before 28 December 2026
+  kt_pick(kt_host ? 0 : min(KT_THEMES - 1, max(0, floor(slider8 + 0.5))));
+  down = mouse_cap & 3;
+  down != kt_down ? (
+    down ? ( kt_dx = mouse_x; kt_dy = mouse_y; kt_drag = 0; );
+    !kt_drag && kt_kept && kt_w == gfx_w && kt_hh == gfx_h && !kt_host && slider9 < 0.5 ? (
+      kt_copy(KT_SHOWN, KT_WAS); kt_fade = 1; kt_new = 1;
+    );
+    kt_down = down;
+  );
+  down && !kt_drag && abs(mouse_x - kt_dx) + abs(mouse_y - kt_dy) >= 4 * max(1, gfx_ext_retina) ? ( kt_drag = 1; kt_fade = 0; );
+);
+
+// Last in @gfx: what was shown, going; then what is shown, kept while the pointer is here.
+function kt_end() local(k, m)
+(
+  kt_w != gfx_w || kt_hh != gfx_h ? kt_fade = 0;
+  kt_fade ? (
+    kt_new ? ( kt_new = 0; kt_t0 = time_precise(); ); // from now: a menu may have been open since
+    k = 1 - (time_precise() - kt_t0) / 0.16;
+    k <= 0 ? kt_fade = 0 : (
+      gfx_a = k * k * (3 - 2 * k); gfx_x = 0; gfx_y = 0;
+      m = gfx_mode; gfx_mode = 6;
+      gfx_blit(KT_WAS, 1, 0);
+      gfx_a = 1; gfx_mode = m;
+    );
+  );
+  kt_w = gfx_w; kt_hh = gfx_h;
+  kt_kept = !kt_host && slider9 < 0.5 && (kt_down || (mouse_x >= 0 && mouse_y >= 0 && mouse_x < gfx_w && mouse_y < gfx_h));
+  kt_kept ? kt_copy(-1, KT_SHOWN);
+);
+// ==== end of the look ====
+
+function px(n) ( floor(n * S + 0.5); );
+
+function hexset(c)
+(
+  gfx_set(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 1);
+  kt_turn();
+);
+
+// ------------------------------------------------------ the pictures' colours --
+// LUT holds 256 colours from quiet (0) to loud (1), already in the theme, so a
+// picture sets thousands a frame without working any out.
+function lut_span(a, b, c1, c2) local(i, k, e)
+(
+  i = a;
+  while (i <= b) (
+    k = (i - a) / (b - a);
+    gfx_r = mix((c1 >> 16) & 255, (c2 >> 16) & 255, k) / 255;
+    gfx_g = mix((c1 >> 8) & 255, (c2 >> 8) & 255, k) / 255;
+    gfx_b = mix(c1 & 255, c2 & 255, k) / 255;
+    kt_turn();
+    e = LUT + 3 * i;
+    e[0] = gfx_r; e[1] = gfx_g; e[2] = gfx_b;
+    i += 1;
+  );
+);
+
+function lut_build() local(q)
+(
+  q = floor(slider5 + 0.5);
+  lut_key != q * 100 + kt_n + 1 ? (
+    lut_key = q * 100 + kt_n + 1;
+    q == 1 ? (        // Sunset
+      lut_span(0, 80, $x3B2A6B, $x7C3FA8); lut_span(80, 160, $x7C3FA8, $xE0529C); lut_span(160, 255, $xE0529C, $xFFB3B8);
+    ) : q == 2 ? (    // Ocean
+      lut_span(0, 80, $x1D3F6E, $x1F78B4); lut_span(80, 160, $x1F78B4, $x2EC4C6); lut_span(160, 255, $x2EC4C6, $xCFF7F0);
+    ) : q == 3 ? (    // Rainbow
+      lut_span(0, 50, $x7A5CFF, $x3D8BFF); lut_span(50, 105, $x3D8BFF, $x2ED3A0); lut_span(105, 160, $x2ED3A0, $xE8E04A);
+      lut_span(160, 210, $xE8E04A, $xFF8A3D); lut_span(210, 255, $xFF8A3D, $xFF4F7B);
+    ) : (             // Theme: the greys, and the accent for what is loudest
+      lut_span(0, 70, $x3A404A, $x7A8290); lut_span(70, 125, $x7A8290, $xB8BEC8); lut_span(125, 185, $xB8BEC8, C_ACCENT); lut_span(185, 255, C_ACCENT, C_ACCENT);
+    );
+  );
+);
+
+// The picture's colour t (0 quiet to 1 loud), at strength a.
+function pc(t, a) local(e)
+(
+  e = LUT + 3 * floor(min(1, max(0, t)) * 255);
+  gfx_r = e[0]; gfx_g = e[1]; gfx_b = e[2]; gfx_a = min(1, max(0, a));
+);
+// One of the house colours, at strength a.
+function hexa(c, a) ( hexset(c); gfx_a = min(1, max(0, a)); );
+
+// ----------------------------------------------------------------- strokes --
+// A line w wide, smooth at its edges.
+function ln(x1, y1, x2, y2, w) local(ex, ey, d)
+(
+  w <= 1.6 ? gfx_line(x1, y1, x2, y2, 1) : (
+    ex = x2 - x1; ey = y2 - y1;
+    d = sqrt(ex * ex + ey * ey);
+    d > 0.01 ? (
+      d = w / 2 / d;
+      ex *= d; ey *= d;
+      gfx_triangle(x1 - ey, y1 + ex, x2 - ey, y2 + ex, x2 + ey, y2 - ex, x1 + ey, y1 - ex);
+      gfx_a > 0.6 ? (
+        gfx_line(x1 - ey, y1 + ex, x2 - ey, y2 + ex, 1);
+        gfx_line(x1 + ey, y1 - ex, x2 + ey, y2 - ex, 1);
+      );
+    );
+  );
+);
+function quad(x1, y1, x2, y2, x3, y3, x4, y4) ( gfx_triangle(x1, y1, x2, y2, x3, y3, x4, y4); );
+function dot(x, y, r) ( r < 1 ? gfx_rect(x - r, y - r, max(1, 2 * r), max(1, 2 * r)) : gfx_circle(x, y, r, 1, 1); );
+// A soft light: a few discs, each fainter and wider.
+function glow(x, y, r, t, a) ( pc(t, a * 0.10); gfx_circle(x, y, r, 1, 1); gfx_circle(x, y, r * 0.7, 1, 1); gfx_circle(x, y, r * 0.45, 1, 1); );

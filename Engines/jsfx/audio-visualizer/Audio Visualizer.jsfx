@@ -1,0 +1,65 @@
+desc:Audio Visualizer
+//author: kallums
+//version: 1.0
+//tags: analysis visualization spectrum oscilloscope
+//about:
+//  # Audio Visualizer
+//  Twenty-five pictures drawn by code that move with the music on the
+//  track: waves, spectra, fireworks, a tunnel, a kaleidoscope, a city at
+//  night and more. The sound passes through untouched and without delay.
+//  Choose a picture on the left, or let it change every few bars. The
+//  Visualizer, Sensitivity, Smoothness, Motion and Color controls are
+//  sliders, so a song can change them with automation.
+
+slider1:0<0,24,1{Oscilloscope,Twin Waves,Stereo Scope,Wave Ring,Ridgelines,Bars,Radial Bars,Waterfall,Mountains,Note Wheel,Fireworks,Fountain,Starfield,Rain,Constellation,Tunnel,Kaleidoscope,Crystal,Spirograph,Flower,City,Night Drive,Ocean,Lightning,Aurora}>Visualizer
+slider2:0<-24,24,0.1>Sensitivity (dB)
+slider3:50<0,100,1>Smoothness (%)
+slider4:100<25,200,1>Motion (%)
+slider5:0<0,3,1{Theme,Sunset,Ocean,Rainbow}>Color
+slider6:0<0,4,1{Off,4 Bars,8 Bars,16 Bars,32 Bars}>Change Every
+slider7:1<0,1,1{Off,On}>Auto Level
+slider8:0<0,19,1{Midnight Yellow,Violet Lime,Crimson Night,Obsidian,Silver Lagoon,Cobalt Flare,Emerald Glow,Ember Gold,Frostbite,Copper Tide,Plum Gold,Pebble Lemon,Graphite Tangerine,Gunmetal Blue,Slate Mint,Ink Azure,Chalk Apricot,Concrete Green,Steel Turquoise,Linen Meadow}>-Theme
+slider9:0<0,1,1{On,Off}>-Fades
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+options:maxmem=262144
+options:gfx_hz=60
+
+import av_listen.jsfx-inc
+import av_look.jsfx-inc
+import av_visuals.jsfx-inc
+import av_ui.jsfx-inc
+
+@init
+// The window does the listening (av_listen.jsfx-inc): the sound's side only
+// keeps the last third of a second, so it costs next to nothing, and nothing
+// at all is worked out while the window is closed.
+ext_noinit = 1;
+!gfx_ext_retina ? gfx_ext_retina = 1;
+!inited ? (
+  inited = 1;
+  ui_setup();
+);
+
+@block
+ring_block();
+
+@sample
+ring_sample();
+
+@gfx 1040 640
+ui_run();
+
+@serialize
+// REAPER keeps the sliders itself; these are the window's own choices.
+ser_version = 1;
+file_var(0, ser_version);
+file_var(0, ui_text);
+file_var(0, group_now);
+file_var(0, full_picture);
+file_var(0, calm);
+file_avail(0) >= 0 ? ui_loaded();

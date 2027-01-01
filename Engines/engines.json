@@ -315,6 +315,37 @@
       ]
     },
     {
+      "name": "Audio Visualizer",
+      "repo": "KallumS/Audio-Visualizer",
+      "ref": "main",
+      "commit": "5a7918f0bf635b163eff1083e7e26304235dff32",
+      "kind": "jsfx",
+      "decision": "0250",
+      "files": {
+        "effects/Audio Visualizer.jsfx": "Engines/jsfx/audio-visualizer/Audio Visualizer.jsfx",
+        "effects/av_listen.jsfx-inc": "Engines/jsfx/audio-visualizer/av_listen.jsfx-inc",
+        "effects/av_look.jsfx-inc": "Engines/jsfx/audio-visualizer/av_look.jsfx-inc",
+        "effects/av_visuals.jsfx-inc": "Engines/jsfx/audio-visualizer/av_visuals.jsfx-inc",
+        "effects/av_ui.jsfx-inc": "Engines/jsfx/audio-visualizer/av_ui.jsfx-inc",
+        "LICENSE": "Engines/jsfx/audio-visualizer/LICENSE"
+      },
+      "ignore": [
+        "index.xml",
+        "tests/check.py",
+        "tests/host.py",
+        "tests/test_listen.py",
+        "tests/test_ui.py",
+        "tests/test_visuals.py",
+        "tools/bite.py",
+        "tools/build_host.sh",
+        "tools/case_check.py",
+        "tools/cost.py",
+        "tools/host.cpp",
+        "tools/shot.py",
+        "tools/test.sh"
+      ]
+    },
+    {
       "name": "Starting Blocks",
       "repo": "KallumS/Starting-Blocks",
       "ref": "plugin",
