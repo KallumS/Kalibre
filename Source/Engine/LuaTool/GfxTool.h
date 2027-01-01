@@ -10,7 +10,7 @@
     (macos/host.c, macos/mac.m): the same gfx and reaper calls, with the
     same meanings, but one per device instead of one per program, its
     window a picture Kalibre draws, its menus Kalibre's, its settings kept
-    with the project.
+    with the project, but for its favourites and recent pages, the same in every song.
 */
 
 #pragma once
@@ -66,6 +66,7 @@ public:
     std::vector<Key> keys;
     size_t keyRead = 0;
     kf::String failure;
+    std::map<kf::String, kf::String> sharedKnown;   // each shared setting as the script last read or wrote it
     lua_State* L = nullptr;
     int deferredRef = -2, atexitRef = -2;   // LUA_NOREF
 
@@ -97,6 +98,9 @@ public:
     void setState (const std::uint8_t*, std::size_t) override;
 
     std::map<kf::String, kf::String> ext;   // REAPER's ExtState, kept with the project
+    // Two of them are the same in every song (favourites and recent pages, 0068): the script
+    // started again if another's changed the favourites since this one read them.
+    void catchUpShared();
     int editorWidth = 0, editorHeight = 0;
 
 private:

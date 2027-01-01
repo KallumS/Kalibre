@@ -1344,6 +1344,18 @@ TEST ("stage 6 (0199, layer 7, piece 6, step 9): a JSFX's own drawing in Kalibre
                     apart += m.picture.pixel (px, py) != t.picture.pixel (px, py) ? 1 : 0;
             std::printf ("  %s: %d of 256000 pixels apart\n", id, apart);
             CHECK (apart * 100 < 256000);
+            if (apart * 100 >= 256000)
+            {
+                // What it drew here, to look at and keep once a device's window has changed on
+                // purpose: CI uploads both folders (Transient Shuffler 1.4, 0066).
+                keptUi::show (kf::String ("family/jsfx-") + id, m.picture);
+                if (const char* to = std::getenv ("KALIBRE_DIFFERING_ANSWERS"); to != nullptr && *to != 0)
+                {
+                    const auto f = kf::File (kf::String (to)).getChildFile (keptUi::pictureName (refs::onThisScreen (kf::String ("family/jsfx-") + id)));
+                    f.getParentDirectory().createDirectory();
+                    m.picture.writePng (f);
+                }
+            }
             ++compared;
         }
     }

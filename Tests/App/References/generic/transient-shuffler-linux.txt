@@ -47,8 +47,12 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @362,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @370,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 164x20
+words '100.0' placed 36 @290,490 80x20
 == every row
-size 428x800
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -96,6 +100,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 0 used
 button
 begin 3
@@ -113,7 +129,10 @@ end 3
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -161,6 +180,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 1 used
 button
 0.11290
@@ -175,7 +206,10 @@ button
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -223,6 +257,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 2 used
 button
 begin 4
@@ -240,7 +286,10 @@ end 4
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -288,6 +337,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 3 used
 button
 0.11290
@@ -302,7 +363,10 @@ button
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -350,6 +414,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 4 used
 button
 0.11290
@@ -364,7 +440,10 @@ button
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -412,6 +491,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 5 used
 button
 begin 6
@@ -429,7 +520,10 @@ end 6
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -477,6 +571,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 6 used
 button
 begin 9
@@ -494,7 +600,10 @@ end 9
 0.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -542,6 +651,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 7 used
 button
 0.11290
@@ -556,7 +677,10 @@ button
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -604,6 +728,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 8 used
 button
 begin 10
@@ -621,7 +757,10 @@ end 10
 1.00000
 0.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -669,6 +808,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 9 used
 button
 0.11290
@@ -683,7 +834,10 @@ button
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -731,6 +885,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 10 used
 button
 0.11290
@@ -745,7 +911,10 @@ button
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -793,6 +962,18 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 11 used
 button
 begin 11
@@ -810,7 +991,10 @@ end 11
 1.00000
 1.00000
 1.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -858,7 +1042,176 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' up edges 2 @128,448 80x24
 button 'On' down edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == control 12 used
+button
+0.11290
+0.09548
+0.50000
+1.00000
+1.00000
+0.55556
+0.00000
+0.00000
+0.66667
+1.00000
+1.00000
+0.00000
+1.00000
+0.50000
+0.00000
+size 428x920
+words 'Attack length (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
+words '30.0' placed 36 @298,10 80x20
+words 'Crossfade (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.095477 of 0..1 by 0.00100503 default 0.095477 @126,50 172x20
+words '10.0' placed 36 @298,50 80x20
+words 'Attack trim (dB)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,90 172x20
+words '0.0' placed 36 @298,90 80x20
+words 'Match level' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' up edges 2 @128,128 80x24
+button 'On' down edges 1 @208,128 80x24
+words 'Align phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Off' up edges 2 @128,168 80x24
+button 'On' down edges 1 @208,168 80x24
+words 'Hit threshold (dB below peak)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.555556 of 0..1 by 0.01851852 default 0.555556 @126,210 172x20
+words '-30' placed 36 @298,210 80x20
+words 'Result' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'A with B's attac' down edges 2 @128,248 80x24
+button 'B with A's attac' up edges 1 @208,248 80x24
+words 'MIDI notes play' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |The result|Sample A|Sample B chosen 0 @128,290 250x20
+words 'Output (dB)' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.666667 of 0..1 by 0.00277778 default 0.666667 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Pass input audio through' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Off' up edges 2 @128,368 80x24
+button 'On' down edges 1 @208,368 80x24
+words 'Find attack' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Snap to zero crossings' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' down edges 2 @128,448 80x24
+button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 13 used
+button
+begin 14
+value 14 1.00000
+end 14
+0.11290
+0.09548
+0.50000
+1.00000
+1.00000
+0.55556
+0.00000
+0.00000
+0.66667
+1.00000
+1.00000
+0.00000
+1.00000
+0.50000
+1.00000
+size 428x920
+words 'Attack length (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
+words '30.0' placed 36 @298,10 80x20
+words 'Crossfade (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.095477 of 0..1 by 0.00100503 default 0.095477 @126,50 172x20
+words '10.0' placed 36 @298,50 80x20
+words 'Attack trim (dB)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,90 172x20
+words '0.0' placed 36 @298,90 80x20
+words 'Match level' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' up edges 2 @128,128 80x24
+button 'On' down edges 1 @208,128 80x24
+words 'Align phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Off' up edges 2 @128,168 80x24
+button 'On' down edges 1 @208,168 80x24
+words 'Hit threshold (dB below peak)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.555556 of 0..1 by 0.01851852 default 0.555556 @126,210 172x20
+words '-30' placed 36 @298,210 80x20
+words 'Result' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'A with B's attac' down edges 2 @128,248 80x24
+button 'B with A's attac' up edges 1 @208,248 80x24
+words 'MIDI notes play' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |The result|Sample A|Sample B chosen 0 @128,290 250x20
+words 'Output (dB)' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.666667 of 0..1 by 0.00277778 default 0.666667 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Pass input audio through' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Off' up edges 2 @128,368 80x24
+button 'On' down edges 1 @208,368 80x24
+words 'Find attack' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Snap to zero crossings' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' down edges 2 @128,448 80x24
+button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' up edges 2 @128,568 80x24
+button 'On' down edges 1 @208,568 80x24
+== control 14 used
 menu
 begin 7
 value 7 0.50000
@@ -875,7 +1228,10 @@ end 7
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -923,7 +1279,19 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
-== control 13 used
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 15 used
 slider
 begin 0
 value 0 0.72984
@@ -940,7 +1308,10 @@ end 0
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.729839 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -988,7 +1359,19 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
-== control 14 used
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 16 used
 slider
 begin 1
 value 1 0.72965
@@ -1005,7 +1388,10 @@ end 1
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -1053,7 +1439,19 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
-== control 15 used
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 17 used
 slider
 begin 2
 value 2 0.21042
@@ -1070,7 +1468,10 @@ end 2
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -1118,7 +1519,19 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
-== control 16 used
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 18 used
 slider
 begin 5
 value 5 0.20370
@@ -1135,7 +1548,10 @@ end 5
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -1183,7 +1599,19 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
-== control 17 used
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 19 used
 slider
 begin 8
 value 8 0.21111
@@ -1200,7 +1628,10 @@ end 8
 1.00000
 1.00000
 0.00000
-size 428x800
+1.00000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -1248,8 +1679,23 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
-== control 18 used
-nothing
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 20 used
+slider
+begin 12
+value 12 0.21000
+end 12
 0.11290
 0.09548
 0.50000
@@ -1262,7 +1708,10 @@ nothing
 1.00000
 1.00000
 0.00000
-size 428x800
+0.21000
+0.50000
+0.00000
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -1310,8 +1759,177 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' down edges 2 @128,448 80x24
 button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.210000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '21.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 21 used
+slider
+begin 13
+value 13 0.21000
+end 13
+0.11290
+0.09548
+0.50000
+1.00000
+1.00000
+0.55556
+0.00000
+0.00000
+0.66667
+1.00000
+1.00000
+0.00000
+1.00000
+0.21000
+0.00000
+size 428x920
+words 'Attack length (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
+words '30.0' placed 36 @298,10 80x20
+words 'Crossfade (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.095477 of 0..1 by 0.00100503 default 0.095477 @126,50 172x20
+words '10.0' placed 36 @298,50 80x20
+words 'Attack trim (dB)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,90 172x20
+words '0.0' placed 36 @298,90 80x20
+words 'Match level' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' up edges 2 @128,128 80x24
+button 'On' down edges 1 @208,128 80x24
+words 'Align phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Off' up edges 2 @128,168 80x24
+button 'On' down edges 1 @208,168 80x24
+words 'Hit threshold (dB below peak)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.555556 of 0..1 by 0.01851852 default 0.555556 @126,210 172x20
+words '-30' placed 36 @298,210 80x20
+words 'Result' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'A with B's attac' down edges 2 @128,248 80x24
+button 'B with A's attac' up edges 1 @208,248 80x24
+words 'MIDI notes play' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |The result|Sample A|Sample B chosen 0 @128,290 250x20
+words 'Output (dB)' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.666667 of 0..1 by 0.00277778 default 0.666667 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Pass input audio through' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Off' up edges 2 @128,368 80x24
+button 'On' down edges 1 @208,368 80x24
+words 'Find attack' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Snap to zero crossings' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' down edges 2 @128,448 80x24
+button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.210000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '-5.80' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
+== control 22 used
+nothing
+0.11290
+0.09548
+0.50000
+1.00000
+1.00000
+0.55556
+0.00000
+0.00000
+0.66667
+1.00000
+1.00000
+0.00000
+1.00000
+0.50000
+0.00000
+size 428x920
+words 'Attack length (ms)' placed 34 @20,0 100x40
+words '' placed 33 @378,0 50x40
+slider 0.112903 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
+words '30.0' placed 36 @298,10 80x20
+words 'Crossfade (ms)' placed 34 @20,40 100x40
+words '' placed 33 @378,40 50x40
+slider 0.095477 of 0..1 by 0.00100503 default 0.095477 @126,50 172x20
+words '10.0' placed 36 @298,50 80x20
+words 'Attack trim (dB)' placed 34 @20,80 100x40
+words '' placed 33 @378,80 50x40
+slider 0.500000 of 0..1 by 0.00208333 default 0.500000 @126,90 172x20
+words '0.0' placed 36 @298,90 80x20
+words 'Match level' placed 34 @20,120 100x40
+words '' placed 33 @378,120 50x40
+button 'Off' up edges 2 @128,128 80x24
+button 'On' down edges 1 @208,128 80x24
+words 'Align phase' placed 34 @20,160 100x40
+words '' placed 33 @378,160 50x40
+button 'Off' up edges 2 @128,168 80x24
+button 'On' down edges 1 @208,168 80x24
+words 'Hit threshold (dB below peak)' placed 34 @20,200 100x40
+words '' placed 33 @378,200 50x40
+slider 0.555556 of 0..1 by 0.01851852 default 0.555556 @126,210 172x20
+words '-30' placed 36 @298,210 80x20
+words 'Result' placed 34 @20,240 100x40
+words '' placed 33 @378,240 50x40
+button 'A with B's attac' down edges 2 @128,248 80x24
+button 'B with A's attac' up edges 1 @208,248 80x24
+words 'MIDI notes play' placed 34 @20,280 100x40
+words '' placed 33 @378,280 50x40
+menu |The result|Sample A|Sample B chosen 0 @128,290 250x20
+words 'Output (dB)' placed 34 @20,320 100x40
+words '' placed 33 @378,320 50x40
+slider 0.666667 of 0..1 by 0.00277778 default 0.666667 @126,330 172x20
+words '0.0' placed 36 @298,330 80x20
+words 'Pass input audio through' placed 34 @20,360 100x40
+words '' placed 33 @378,360 50x40
+button 'Off' up edges 2 @128,368 80x24
+button 'On' down edges 1 @208,368 80x24
+words 'Find attack' placed 34 @20,400 100x40
+words '' placed 33 @378,400 50x40
+button 'Off' up edges 2 @128,408 80x24
+button 'On' down edges 1 @208,408 80x24
+words 'Snap to zero crossings' placed 34 @20,440 100x40
+words '' placed 33 @378,440 50x40
+button 'Off' down edges 2 @128,448 80x24
+button 'On' up edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 1.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '100.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.500000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '0.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' down edges 2 @128,568 80x24
+button 'On' up edges 1 @208,568 80x24
 == changed elsewhere
-size 428x800
+size 428x920
 words 'Attack length (ms)' placed 34 @20,0 100x40
 words '' placed 33 @378,0 50x40
 slider 1.000000 of 0..1 by 0.00040323 default 0.112903 @126,10 172x20
@@ -1359,3 +1977,15 @@ words 'Snap to zero crossings' placed 34 @20,440 100x40
 words '' placed 33 @378,440 50x40
 button 'Off' up edges 2 @128,448 80x24
 button 'On' down edges 1 @208,448 80x24
+words 'Attack blend (%)' placed 34 @20,480 100x40
+words '' placed 33 @378,480 50x40
+slider 0.000000 of 0..1 by 0.00100000 default 1.000000 @126,490 172x20
+words '0.0' placed 36 @298,490 80x20
+words 'Attack offset (ms)' placed 34 @20,520 100x40
+words '' placed 33 @378,520 50x40
+slider 0.000000 of 0..1 by 0.00050000 default 0.500000 @126,530 172x20
+words '-10.00' placed 36 @298,530 80x20
+words 'Flip attack' placed 34 @20,560 100x40
+words '' placed 33 @378,560 50x40
+button 'Off' up edges 2 @128,568 80x24
+button 'On' down edges 1 @208,568 80x24

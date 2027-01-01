@@ -311,7 +311,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
   `CMakeLists.txt`, nowhere else. An update is a finished piece of work that changes the app and is
   built for the musician; commits on the way, and pages or tests alone, don't raise it. The first
   two numbers change only when the musician says so. 1.0.0 was released on 24
-  December 2026; the next is 1.1.20 (1.1.13 to 1.1.16 and 1.1.18 are on open branches). Add every change's line to `docs/CHANGES.md`, under its version's heading.
+  December 2026; the next is 1.1.20 (1.1.16 and 1.1.18 are on open branches). Add every change's line to `docs/CHANGES.md`, under its version's heading.
   The build's number (CI's run, `KALIBRE_BUILD`, 0 on a computer of its own) is told beside it.
 - **"1.0.0" to "1.9.0" in pages from November 2026 are an earlier numbering**, headed "Early" in
   `docs/CHANGES.md` (0136, 0145): never read them as today's versions, nor write "Early" on a new one.

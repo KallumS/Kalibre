@@ -91,3 +91,33 @@ enough before playing.
 
 The window looks at the time signature only when it draws. With it closed, a
 block keeps the bar it was last given, as before.
+
+## Amended 31 December: Orchestration Helper 1.4
+
+A plain copy, its four files unchanged. Its Mac app now takes typed and pasted
+letters past ASCII; Kalibre's `GfxView` already hands typed ones on as REAPER
+does (`'u'` over the code point), so nothing there changed. Pasting into the
+script isn't there, as before.
+
+⌘D (Ctrl+D) is the script's while its window has the keys: it keeps the page,
+and doesn't reach Kalibre's Duplicate. Anywhere else it's Duplicate.
+
+Its favourites and recent pages are ExtState, which REAPER keeps for the whole
+program and Kalibre with each device in the song. The musician wants the same
+favourites and recent pages in every song (31 December), so those two settings
+are Kalibre's own: `favourites.txt` and `recent.txt` in `Data/Orchestration
+Helper` in `kf::folders::support()`, a page a line (`GfxTool.cpp`,
+`sharedFile`). They aren't written in the song, and Undo doesn't touch them.
+
+The script reads both lists once, when it starts, and writes the whole
+list back. With two of them open, the second to write would lose what the first
+added. So Kalibre compares the favourites a script writes with those it last
+knew, and adds or removes only that. Of the recent pages it takes the one just
+visited, puts it before everyone's and keeps eight; an empty list is Clear
+Recent, and clears them for every song.
+
+A window opened after the favourites changed elsewhere starts its script again,
+so it shows them as they are. Recent pages alone don't do that: they change at
+every page, and starting again would lose the page the window was on. A list
+that can't be read is never written over. Favourites that can't be saved are
+said; recent pages aren't, as they're written at every visit.
