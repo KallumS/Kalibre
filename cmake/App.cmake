@@ -338,7 +338,62 @@ static EEL_F NSEEL_CGEN_CALL get_host_placement(void *opaque, INT_PTR np, EEL_F 
 if(NOT ysfx_host_api_fixed STREQUAL ysfx_host_api)
     file(WRITE ${YSFX_HOST_API} "${ysfx_host_api_fixed}")
 endif()
-# A fourth (0199, layer 4) corrected ysfx's own JUCE view of a JSFX's drawing, which
+# Two for the keys (decision 0251), as REAPER gives them (WDL's own eel_lice.h, in ysfx's
+# thirdparty). In ysfx_api_gfx.cpp: a named key is its letters as EEL2 writes them ('left',
+# 'del', 'f1'), which ysfx packed backwards; a letter with Command (Ctrl on Windows and
+# Linux) is 1 to 26, which ysfx gave as with Alt too, 257 to 282; and a script that has
+# called gfx_getchar is remembered. In ysfx.cpp: mouse_cap tells such a script Command,
+# Shift and the rest with no button down too, while its window has the keys.
+function(kalibre_correct_ysfx file)   # then pairs: what's there, what it becomes
+    file(READ ${file} was)
+    set(now "${was}")
+    math(EXPR last "${ARGC} - 1")
+    foreach(at RANGE 1 ${last} 2)
+        math(EXPR next "${at} + 1")
+        string(FIND "${now}" "${ARGV${next}}" done)
+        if(done EQUAL -1)
+            string(FIND "${now}" "${ARGV${at}}" there)
+            if(there EQUAL -1)
+                message(FATAL_ERROR "ysfx has changed: ${file} no longer has what Kalibre corrects (0251): ${ARGV${at}}")
+            endif()
+            string(REPLACE "${ARGV${at}}" "${ARGV${next}}" now "${now}")
+        endif()
+    endforeach()
+    if(NOT now STREQUAL was)
+        file(WRITE ${file} "${now}")
+    endif()
+endfunction()
+kalibre_correct_ysfx(${ysfx_SOURCE_DIR}/sources/ysfx_api_gfx.cpp
+    "        return a | (b << 8) | (c << 16) | (d << 24);"
+    "        uint32_t key = 0; for (uint8_t letter : {a, b, c, d}) if (letter) key = (key << 8) | letter; return key;"
+    "    uint32_t window_state = 0;"
+    "    uint32_t window_state = 0; bool asked_for_keys = false;"
+    "    if (*p >= 1/*2*/) { // NOTE(jpc)"
+    "    state->asked_for_keys = true;
+    if (*p >= 1/*2*/) { // NOTE(jpc)"
+    "        if (mods & (ysfx_mod_ctrl|ysfx_mod_alt))"
+    "#ifdef __APPLE__
+        const uint32_t command = ysfx_mod_super;
+        if ((mods & ysfx_mod_ctrl) && !(mods & command)) mods = command; // the Mac's Control: a letter's number too
+#else
+        const uint32_t command = ysfx_mod_ctrl;
+#endif
+        if ((mods & command) && (mods & ysfx_mod_alt))"
+    "        else if (mods & ysfx_mod_ctrl)"
+    "        else if (mods & command)"
+    "void ysfx_gfx_state_add_key(ysfx_gfx_state_t *state, uint32_t mods, uint32_t key, bool press)"
+    "bool kalibre_ysfx_tells_modifiers(ysfx_gfx_state_t *state) { return state->asked_for_keys && (state->window_state & 2); }
+
+void ysfx_gfx_state_add_key(ysfx_gfx_state_t *state, uint32_t mods, uint32_t key, bool press)")
+kalibre_correct_ysfx(${ysfx_SOURCE_DIR}/sources/ysfx.cpp
+    "void ysfx_gfx_update_mouse(ysfx_t *fx,"
+    "#if !defined(YSFX_NO_GFX)
+bool kalibre_ysfx_tells_modifiers(ysfx_gfx_state_t *state);
+#endif
+void ysfx_gfx_update_mouse(ysfx_t *fx,"
+    "    if (mouse_cap) {  "
+    "    if (mouse_cap || kalibre_ysfx_tells_modifiers(fx->gfx.state.get())) {")
+# Another (0199, layer 4) corrected ysfx's own JUCE view of a JSFX's drawing, which
 # the tests compared Kalibre's own with until JUCE went (0199 layer 7, piece 9).
 set(YSFX_PLUGIN OFF CACHE BOOL "" FORCE)
 set(YSFX_GFX ON CACHE BOOL "" FORCE)

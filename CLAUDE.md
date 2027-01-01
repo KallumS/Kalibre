@@ -276,6 +276,7 @@ The audio UAT and its fixes are in `docs/sessions/2026-12-23-audio-uat-chat-hist
 The comparisons with Cubase, Bitwig and Studio Pro are in `docs/sessions/2026-12-24-cubase-chat-history.md`.
 1.0.1 to 1.1.1, with the themes and the two reviews, is in `docs/sessions/2026-12-31-after-1.0.2-chat-history.md`.
 MIDI Production Center's review, the busy Mac's tests and 1.1.10 are in `docs/sessions/2027-01-01-midi-production-center-chat-history.md`.
+The keys of the Drawers and the other JSFX devices (0251, pull request 88) are in `docs/sessions/2027-01-01-jsfx-keys-chat-history.md`.
 The next session starts from [`docs/sessions/2026-12-24-after-1.0.0-prompt.md`](docs/sessions/2026-12-24-after-1.0.0-prompt.md): what was left after 1.0.0, and the musician's rules; what came after it is at the top of the session record's "Left, in order".
 
 ## Working in it
@@ -312,7 +313,7 @@ xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" ./build/KalibreRender
   `CMakeLists.txt`, nowhere else. An update is a finished piece of work that changes the app and is
   built for the musician; commits on the way, and pages or tests alone, don't raise it. The first
   two numbers change only when the musician says so. 1.0.0 was released on 24
-  December 2026; the next is 1.1.22 (1.1.16 and 1.1.20 are on open branches). Add every change's line to `docs/CHANGES.md`, under its version's heading.
+  December 2026; the next is 1.1.22 (1.1.16 is on an open branch). Add every change's line to `docs/CHANGES.md`, under its version's heading.
   The build's number (CI's run, `KALIBRE_BUILD`, 0 on a computer of its own) is told beside it.
 - **"1.0.0" to "1.9.0" in pages from November 2026 are an earlier numbering**, headed "Early" in
   `docs/CHANGES.md` (0136, 0145): never read them as today's versions, nor write "Early" on a new one.

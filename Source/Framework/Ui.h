@@ -364,6 +364,10 @@ public:
     // A click takes the keys (when it wants them); a button's doesn't (Tab still comes to it).
     void setMouseClickGrabsKeyboardFocus (bool g) { clickKeys = g; if (carrier != nullptr) carrier->flagsChanged(); }
     bool getMouseClickGrabsKeyboardFocus() const { return clickKeys; }
+    // A click outside the view takes the keys from it even when nothing clicked takes them: for
+    // a view that keeps keys the window has a use for too (a JSFX's own Command+Z, 0251).
+    void setClickOutsideTakesKeys (bool t) { outsideTakesKeys = t; }
+    bool getClickOutsideTakesKeys() const { return outsideTakesKeys; }
     // Greyed: it, and what it holds, takes no clicks or keys (JUCE's setEnabled).
     void setEnabled (bool);
     bool isEnabled() const;   // its own and every parent's
@@ -541,6 +545,7 @@ private:
     std::vector<Watcher*> watchers;
     bool wheelPassed = false;
     bool enabled = true, clickKeys = true;
+    bool outsideTakesKeys = false;
     Focus cause = Focus::asked;
     View* up = nullptr;
     std::vector<View*> kids;

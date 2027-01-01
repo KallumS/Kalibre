@@ -16,6 +16,11 @@ nothing to do with the versions since.
 - **Instrument Creator's chords are quieter** (0066): four notes are about as loud as one, and eight only a little louder. Single notes are as they were. Songs turned down for 1.1.9's chords may need turning up again. It's now its version 1.5.
 - New: **Lock a part in Instrument Creator**, and Surprise Me leaves it, and what it's made of, alone. Click the part, then **Lock**; **Options > Unlock Every Part** lets them all go.
 
+## 1.1.20 (1 January 2027)
+
+- **The Drawers' and Audio Gen's own keys work** (0251). Click in the window first. Tab and ⇧Tab move between controls, the arrows move the one you're on, ⌘Z undoes a stroke, ⌘= and ⌘- change the size of the words, and Delete and Esc do what they do in REAPER. The other devices made from REAPER scripts get these keys too, where they use them.
+- **A ⌘ key a device uses itself no longer acts on the song too** (0251). With a Drawer in use, ⌘Z undoes its stroke and leaves the song alone, and ⌘D doesn't duplicate a clip. Keys it doesn't use, such as ⌘S, are still Kalibre's. Click outside the Drawer to undo in the song.
+
 ## 1.1.19 (31 December 2026)
 
 - New: **Audio Visualizer** (Add > Kalibre > Audio Effects; 0250): twenty-five pictures that move with the music on the track, from an oscilloscope to fireworks, a tunnel and a city at night. The sound is unchanged. Choose one, or let it change every few bars.
