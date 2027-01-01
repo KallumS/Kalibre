@@ -1505,7 +1505,7 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
     const auto file = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-keys-test.jsfx");
     const auto plain = kf::File::getSpecialLocation (kf::File::tempDirectory).getChildFile ("kalibre-no-keys-test.jsfx");
     file.replaceWithText ("desc:Kalibre's keys test\n"
-                          "@init\nn = 0; named = 0;\n"
+                          "@init\nn = 0; named = 0; drawn = 0;\n"
                           "@gfx 320 200\n"
                           "cap = mouse_cap;\n"
                           "while ((c = gfx_getchar()) > 0) (\n"
@@ -1514,8 +1514,8 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
                           "      : n == 6 ? 'home' : n == 7 ? 'end' : n == 8 ? 'ins' : n == 9 ? 'del' : n == 10 ? 'f1' : n == 11 ? 'f12' : -1) ? named += 1;\n"
                           "  last = c; lastcap = mouse_cap; before = n > 0 ? 1000[n - 1]; beforecap = n > 0 ? 2000[n - 1];\n"
                           "  n += 1;\n"
-                          ");\n");
-    plain.replaceWithText ("desc:Kalibre's test of a script that never asks for keys\n@gfx 320 200\ncap = mouse_cap;\n");
+                          ");\ndrawn += 1;\n");
+    plain.replaceWithText ("desc:Kalibre's test of a script that never asks for keys\n@init\ndrawn = 0;\n@gfx 320 200\ncap = mouse_cap;\ndrawn += 1;\n");
     auto load = [] (const kf::File& f)
     {
         ysfx_config_u config { ysfx_config_new() };
@@ -1527,7 +1527,11 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
         return fx;
     };
     auto var = [] (ysfx_t* fx, const char* name) { const auto* v = ysfx_find_var (fx, name); return v != nullptr ? (double) *v : -99.0; };
-    auto run = [] (int ms) { const auto until = kf::time::msCounter() + (std::uint32_t) ms; while (kf::time::msCounter() < until) kf::messages::runDispatchLoopUntil (20); };
+    // However slow its frames are (CI's Mac can take longer than any time guessed here): until it has drawn
+    // with what it's been told. Two frames can be on their way already, so the fourth from now.
+    auto settle = [&] (ysfx_t* fx) { const double from = var (fx, "drawn"); testing::waitUntil ([&] { return var (fx, "drawn") >= from + 4; }); CHECK (var (fx, "drawn") >= from + 4); };
+    // Until it has had so many keys, and that frame is over.
+    auto had = [&] (ysfx_t* fx, double keys) { testing::waitUntil ([&] { return var (fx, "n") >= keys; }); settle (fx); };
     using K = kf::ui::Key;
     using M = kf::ui::Modifiers;
     {
@@ -1536,12 +1540,12 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
         view.setBounds ({ 0, 0, 320, 200 });
         view.setEffect (fx.get());
         view.focusGained();
-        run (300);
+        settle (fx.get());
         // As each system's window gives them: no character with a key that types none.
         for (int code : { (int) K::left, (int) K::right, (int) K::up, (int) K::down, (int) K::pageUp, (int) K::pageDown, (int) K::home,
                           (int) K::end, (int) K::insert, (int) K::deleteForward, (int) K::F1, (int) K::F1 + 11 })
             view.keyPressed (K (code));
-        run (300);
+        had (fx.get(), 12);
         CHECK_EQ (var (fx.get(), "n"), 12.0);
         CHECK_EQ (var (fx.get(), "named"), 12.0);
         // One key: what it arrives as, and mouse_cap with it.
@@ -1549,7 +1553,7 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
         {
             const double before = var (fx.get(), "n");
             view.keyPressed (k);
-            run (150);
+            had (fx.get(), before + 1);
             CHECK_EQ (var (fx.get(), "n"), before + 1.0);
             CHECK_EQ (var (fx.get(), "last"), code);
             CHECK_EQ (var (fx.get(), "lastcap"), cap);
@@ -1571,9 +1575,10 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
         gives (K ('A', M (M::ctrl)), 1, 32);                   // the Mac's Control: a letter's number too, but not Command's bit
        #endif
         // Two before the next frame: each with the modifiers it was pressed with.
+        const double before = var (fx.get(), "n");
         view.keyPressed (K (K::tab, M (M::shift)));
         view.keyPressed (K ('X', {}, U'x'));
-        run (300);
+        had (fx.get(), before + 2);
         CHECK_EQ (var (fx.get(), "before"), 9.0);
         CHECK_EQ (var (fx.get(), "beforecap"), 8.0);
         CHECK_EQ (var (fx.get(), "last"), (double) 'x');
@@ -1581,7 +1586,7 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
         // Without the keys, no modifiers (REAPER's rule).
         view.focusLost();
         view.keyPressed (K ('Q', M (M::command), U'q'));
-        run (150);
+        had (fx.get(), before + 3);
         CHECK_EQ (var (fx.get(), "lastcap"), 0.0);
     }
     {
@@ -1591,17 +1596,17 @@ TEST ("family devices: a JSFX's keys are REAPER's: the arrows and named keys as 
         view.setBounds ({ 0, 0, 320, 200 });
         view.setEffect (fx.get());
         view.focusGained();
-        run (300);
+        settle (fx.get());
         kf::ui::Mouse e;
         e.position = { 40, 30 };
         kf::ui::noteModifiers (M (M::shift));
         view.mouseMove (e);
-        run (200);
+        settle (fx.get());
         CHECK_EQ (var (fx.get(), "cap"), 0.0);
         // With a button down it's told them, as before.
         e.mods = M (M::leftButton | M::shift);
         view.mouseDown (e);
-        run (200);
+        settle (fx.get());
         CHECK_EQ (var (fx.get(), "cap"), 9.0);
         view.mouseUp (e);
         kf::ui::noteModifiers (M());
@@ -1625,16 +1630,24 @@ TEST ("family devices: the Drawers' keys work: Tab and the arrows move a slider,
     for (auto* ch : (*ed)->children()) if (auto* v = dynamic_cast<kal::JsfxView*> (ch)) view = v;
     CHECK (view != nullptr);
     if (! view) return;
-    auto frames = [&] (int ms)
-    {
-        const auto until = kf::time::msCounter() + (std::uint32_t) ms;
-        while (kf::time::msCounter() < until) { kf::messages::runDispatchLoopUntil (20); play (*inst, 1); }
-    };
     auto var = [&] (const char* name) { return jsfxVariable (*inst, name); };
+    auto until = [&] (const std::function<bool()>& so) { testing::waitUntil ([&] { play (*inst, 1); return so(); }); return so(); };
+    // Until it has drawn with what it's been told: two frames can be on their way already.
+    auto settle = [&] { const double from = var ("frame_no"); CHECK (until ([&] { return var ("frame_no") >= from + 4; })); };
     view->grabKeyboardFocus();
-    frames (600);
-    // Through its window, as the system's keys come.
-    auto press = [&] (K k) { ed->in().key (k); frames (120); };
+    CHECK (until ([&] { return var ("cvw") > 100 && var ("cvh") > 100; }));
+    settle();
+    // Through its window, as the system's keys come, then until the script has answered. (A fixed 120 ms was
+    // too short for CI's Mac: a Tab answered late moved the focus past Amount before the arrows.)
+    auto press = [&] (K k, const char* changes)
+    {
+        const double was = var (changes);
+        ed->in().key (k);
+        const bool answered = until ([&] { return var (changes) != was; });
+        CHECK (answered);
+        settle();
+        return answered;
+    };
     // A stroke with the pencil.
     CHECK_EQ (var ("hist_cur"), 0.0);
     const double cvx = var ("cvx"), cvy = var ("cvy"), cvw = var ("cvw"), cvh = var ("cvh");
@@ -1642,35 +1655,35 @@ TEST ("family devices: the Drawers' keys work: Tab and the arrows move a slider,
     kf::ui::Mouse e;
     e.mods = M (M::leftButton);
     auto at = [&] (double f, double g) { e.position = { inView (*inst, cvx + f * cvw), inView (*inst, cvy + g * cvh) }; };
-    at (0.3, 0.3); view->mouseMove (e); frames (80); view->mouseDown (e); frames (80);
-    for (int i = 1; i <= 5; ++i) { at (0.3 + 0.05 * i, 0.3 + 0.05 * i); view->mouseDrag (e); frames (50); }
-    e.mods = M(); view->mouseUp (e); frames (150);
+    at (0.3, 0.3); view->mouseMove (e); settle(); view->mouseDown (e); settle();
+    for (int i = 1; i <= 5; ++i) { at (0.3 + 0.05 * i, 0.3 + 0.05 * i); view->mouseDrag (e); settle(); }
+    e.mods = M(); view->mouseUp (e); settle();
     CHECK_EQ (var ("hist_cur"), 1.0);
-    press (K ('Z', M (M::command), U'z'));
+    press (K ('Z', M (M::command), U'z'), "hist_cur");
     CHECK_EQ (var ("hist_cur"), 0.0);
-    press (K ('Z', M (M::command | M::shift), U'z'));
+    press (K ('Z', M (M::command | M::shift), U'z'), "hist_cur");
     CHECK_EQ (var ("hist_cur"), 1.0);
-    press (K ('Z', M (M::command), U'z'));
+    press (K ('Z', M (M::command), U'z'), "hist_cur");
     CHECK_EQ (var ("hist_cur"), 0.0);
     // Tab to Amount (its control 210), then the arrows.
-    for (int i = 0; i < 80 && var ("ui_focus") != 210.0; ++i) press (K (K::tab));
+    for (int i = 0; i < 80 && var ("ui_focus") != 210.0; ++i) if (! press (K (K::tab), "ui_focus")) break;
     CHECK_EQ (var ("ui_focus"), 210.0);
     const double amount = var ("slider1");
-    press (K (K::right));
+    press (K (K::right), "slider1");
     const double up = var ("slider1");
     CHECK (up > amount);
-    press (K (K::left));
-    press (K (K::left));
+    press (K (K::left), "slider1");
+    press (K (K::left), "slider1");
     CHECK (var ("slider1") < amount);
     // Shift+Tab: back one, and Tab to it again.
-    press (K (K::tab, M (M::shift)));
+    press (K (K::tab, M (M::shift)), "ui_focus");
     CHECK (var ("ui_focus") != 210.0);
-    press (K (K::tab));
+    press (K (K::tab), "ui_focus");
     CHECK_EQ (var ("ui_focus"), 210.0);
     const double words = var ("ui_text");
-    press (K ('=', M (M::command), U'='));
+    press (K ('=', M (M::command), U'='), "ui_text");
     CHECK (var ("ui_text") > words);
-    press (K (K::escape));
+    press (K (K::escape), "ui_focus");
     CHECK_EQ (var ("ui_focus"), -1.0);
 }
 
