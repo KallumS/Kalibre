@@ -756,6 +756,43 @@ TEST ("jsfx: Instrument Creator plays every note of a chord")
     }
 }
 
+TEST ("jsfx: Instrument Creator's chords are turned down")
+{
+    // Eight notes were about 9 dB louder than one; its version 1.5 keeps them near it.
+    PluginManager plugins;
+    Engine engine (plugins);
+    const JsfxSpec* spec = nullptr;
+    for (auto& s : jsfxDevices()) if (String (s.id) == "instrument-creator") spec = &s;
+    CHECK (spec != nullptr);
+    if (spec == nullptr) return;
+    auto level = [&] (const std::vector<int>& notes)
+    {
+        Project p;
+        const Id t = edit::addTrack (p, TrackKind::Track, "Chord");
+        edit::addDevice (p, t, jsfxRef (*spec), DeviceRole::Instrument);
+        const Id clip = edit::addMidiClip (p, t, 0, PPQ * 4);
+        for (int n : notes) edit::addNote (p, clip, { .start = 0, .length = PPQ * 3, .pitch = n, .velocity = 100 });
+        Engine::RenderOptions o;
+        o.start = 0; o.end = 1.2; o.tail = 0; o.dither = false; o.bitDepth = 32;
+        kf::String error;
+        const auto out = tempFolder().getChildFile ("instrument-creator-level.wav");
+        CHECK (engine.render (p, tempFolder(), out, o, {}, error));
+        auto r = kf::audio::Reader::open (out);
+        if (! r) return 0.0;
+        kf::audio::Buffer<float> b (2, (int) r->lengthInSamples);
+        r->read (b.getArrayOfWritePointers(), b.getNumChannels(), 0, b.getNumSamples(), true);
+        double sum = 0;
+        const int from = (int) (0.3 * r->sampleRate);
+        for (int i = from; i < b.getNumSamples(); ++i) sum += (double) b.getSample (0, i) * b.getSample (0, i) + (double) b.getSample (1, i) * b.getSample (1, i);
+        return std::sqrt (sum / std::max (1, b.getNumSamples() - from));
+    };
+    double one = 0;
+    for (int n : { 48, 60, 72 }) one += level ({ n }) / 3;
+    const double louder = 20 * std::log10 (level ({ 48, 52, 55, 59, 62, 65, 69, 72 }) / one);
+    CHECK (one > 0.001 && louder > -2 && louder < 6);
+    if (! (one > 0.001 && louder > -2 && louder < 6)) std::printf ("    eight notes are %f dB from one of %f\n", louder, one);
+}
+
 TEST ("instant virtual instrument: built in, its parameters passed on, its window, its demo played, its state kept")
 {
     testing::Made inst = makeInstantVirtualInstrument();

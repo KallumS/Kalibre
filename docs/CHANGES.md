@@ -1,6 +1,6 @@
 # What changed, version by version
 
-Kalibre is **1.1.19**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
+Kalibre is **1.1.21**. It has been numbered so since 1.0.0, on 24 December 2026, and each update raises the last
 number, or the middle one when the musician says so (0234). **Kalibre > About Kalibre** (Help > About Kalibre on Windows and
 Linux) says which you have, and its build: the number of the GitHub Actions run
 that made it. Each change has its line here, under its version. The decision
@@ -10,6 +10,11 @@ Before that, Kalibre was numbered by build alone (0151, 30 November to 24
 December: the headings that are dates), and before that by an **early** 1.0.0
 to 1.9.0 (0136, 0145, 25 to 30 November), headed "Early" below. Those have
 nothing to do with the versions since.
+
+## 1.1.21 (1 January 2027)
+
+- **Instrument Creator's chords are quieter** (0066): four notes are about as loud as one, and eight only a little louder. Single notes are as they were. Songs turned down for 1.1.9's chords may need turning up again. It's now its version 1.5.
+- New: **Lock a part in Instrument Creator**, and Surprise Me leaves it, and what it's made of, alone. Click the part, then **Lock**; **Options > Unlock Every Part** lets them all go.
 
 ## 1.1.19 (31 December 2026)
 

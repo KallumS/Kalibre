@@ -450,7 +450,11 @@ Trumpet, Crystal Music Box, Rubber Tuba, Electric Bone Harp, Clay Drum, Jelly
 Gong, Steel Flute, Bowed Ice Bar, Golden Piano, Paper Accordion, Carbon
 Trombone, Buzzing Glockenspiel, Bronze Bell Plate, Plastic Recorder, Cling
 Film Kazoo, Tin Roof Banjo. **Surprise Me** picks every part at random;
-**Play C4** plays a note.
+**Play C4** plays a note. To keep a part when you press Surprise Me, click it,
+then **Lock**: the part and its material stay, and its label shows a padlock
+(the resonator, coupler and radiator share one material, so a lock on any of
+them keeps it). **Options > Unlock Every Part** lets them all go. Presets
+replace every part, locked or not.
 
 MIDI: velocity, pitch bend, mod wheel, breath (CC2), expression (CC11),
 aftertouch, sustain (CC64) and soft pedal (CC67). Up to 8 notes.
